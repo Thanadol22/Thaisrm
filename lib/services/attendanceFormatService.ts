@@ -25,6 +25,14 @@ export function configuredProgramFormat(program: any): 'onsite' | 'online' | 'bo
   return program?.type === 'workshop' ? 'onsite' : 'both';
 }
 
+/** ข้อความแสดงรูปแบบสำหรับผู้ลงทะเบียน */
+export function formatLabel(format: string | null | undefined, lang: string): string {
+  const th = lang === 'th';
+  if (format === 'online') return th ? 'ออนไลน์' : 'Online';
+  if (format === 'both') return th ? 'ที่งานหรือออนไลน์' : 'Onsite or online';
+  return th ? 'ที่งาน' : 'Onsite';
+}
+
 /**
  * รูปแบบการเข้าร่วมของผู้ลงทะเบียนในหลักสูตรหนึ่ง
  * รูปแบบที่ผู้ลงทะเบียนเลือก (attendanceType) เป็นของการประชุมหลัก — หลักสูตรที่เปิดรูปแบบเดียว

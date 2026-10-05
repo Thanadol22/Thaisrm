@@ -464,6 +464,19 @@ export function VerifyAttendeesPanel({
   // เมื่อกรองตามโปรแกรม ให้แสดงรูปแบบของโปรแกรมนั้น
   const getViewAttendanceType = (a: AttendeeItem) =>
     selectedProgram ? getProgramAttendanceType(a, selectedProgram) : getAttendanceType(a);
+  // โปรแกรมที่ลงทะเบียนพร้อมรูปแบบของแต่ละโปรแกรม (Main ออนไลน์ + WS ออนไซต์ได้)
+  const getAttendeeProgramFormats = (a: AttendeeItem) =>
+    meetingPrograms
+      .filter((prog) => attendeeHasProgram(a, prog))
+      .map((prog) => ({ name: prog.name, format: getProgramAttendanceType(a, prog) }));
+  // ป้ายรูปแบบในแถว: กรองโปรแกรมอยู่ใช้รูปแบบของโปรแกรมนั้น ไม่กรองและรูปแบบต่างกันแสดงว่าผสม
+  const getRowFormat = (a: AttendeeItem): 'onsite' | 'online' | 'mixed' => {
+    if (selectedProgram) return getViewAttendanceType(a);
+    const formats = new Set(getAttendeeProgramFormats(a).map((p) => p.format));
+    if (formats.size > 1) return 'mixed';
+    return formats.size === 1 ? [...formats][0] : getAttendanceType(a);
+  };
+  const FORMAT_TEXT = { onsite: 'ออนไซต์', online: 'ออนไลน์', mixed: 'ออนไลน์และออนไซต์' } as const;
   const getPaymentGroup = (a: AttendeeItem): 'paid' | 'pending' | 'rejected' =>
     a.paymentStatus === 'paid' ? 'paid' : a.paymentStatus === 'rejected' ? 'rejected' : 'pending';
 
@@ -880,18 +893,26 @@ export function VerifyAttendeesPanel({
                         <span className="truncate">{meeting ? meeting.titleTh : a.meetingTitle}</span>
                       </span>
                       {getAttendeeProgramNames(a).length > 0 && (
-                        <div className="flex flex-wrap gap-1 mt-1.5 max-w-[220px]">
-                          {getAttendeeProgramNames(a).map((name) => (
+                        <div className="flex flex-wrap gap-1 mt-1.5 max-w-[240px]">
+                          {(meetingPrograms.length > 0
+                            ? getAttendeeProgramFormats(a)
+                            : getAttendeeProgramNames(a).map((name) => ({ name, format: null }))
+                          ).map(({ name, format }) => (
                             <span
                               key={name}
-                              className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border truncate max-w-full ${
+                              className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md border max-w-full ${
                                 selectedProgram?.name === name
                                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                   : 'bg-slate-50 text-slate-600 border-slate-200'
                               }`}
                               title={name}
                             >
-                              {name}
+                              <span className="truncate">{name}</span>
+                              {format && (
+                                <span className={`shrink-0 font-bold ${format === 'online' ? 'text-violet-700' : 'text-sky-700'}`}>
+                                  · {FORMAT_TEXT[format]}
+                                </span>
+                              )}
                             </span>
                           ))}
                         </div>
@@ -902,12 +923,14 @@ export function VerifyAttendeesPanel({
                         <span className="text-slate-700 font-semibold whitespace-nowrap">{a.memberType}</span>
                         <span
                           className={`text-[10px] font-bold px-1.5 py-0.5 rounded border whitespace-nowrap ${
-                            getViewAttendanceType(a) === 'online'
+                            getRowFormat(a) === 'online'
                               ? 'bg-violet-50 text-violet-700 border-violet-200'
-                              : 'bg-sky-50 text-sky-700 border-sky-200'
+                              : getRowFormat(a) === 'mixed'
+                                ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                : 'bg-sky-50 text-sky-700 border-sky-200'
                           }`}
                         >
-                          {getViewAttendanceType(a) === 'online' ? 'ออนไลน์' : 'ออนไซต์'}
+                          {FORMAT_TEXT[getRowFormat(a)]}
                         </span>
                       </div>
                       <div className="text-xs text-[#0026b3] font-mono font-medium whitespace-nowrap tracking-wide mt-0.5">{a.ticketCode}</div>
@@ -1225,7 +1248,9 @@ export function VerifyAttendeesPanel({
                     <div className="flex justify-between gap-3">
                       <span className="text-slate-500 shrink-0">โปรแกรมที่ลงทะเบียน:</span>
                       <span className="text-slate-800 font-bold text-right max-w-[260px]">
-                        {getAttendeeProgramNames(selectedAttendee).join(', ')}
+                        {meetingPrograms.length > 0
+                          ? getAttendeeProgramFormats(selectedAttendee).map((p) => `${p.name} · ${FORMAT_TEXT[p.format]}`).join(', ')
+                          : getAttendeeProgramNames(selectedAttendee).join(', ')}
                       </span>
                     </div>
                   )}

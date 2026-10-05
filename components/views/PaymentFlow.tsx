@@ -7,6 +7,7 @@ import { SlipUploadModal } from '@/components/SlipUploadModal';
 import { RegistrationSuccessModal } from '@/components/RegistrationSuccessModal';
 import { ToastNotification } from '@/components/ToastNotification';
 import { useLanguage } from '@/context/LanguageContext';
+import { formatLabel } from '@/lib/services/attendanceFormatService';
 
 export type RegistrationPaymentData = {
   isGroup?: boolean;
@@ -416,7 +417,7 @@ export function PaymentFlow({
           category,
           attendanceType: attType,
           activities: itemizedActs,
-          details: `${attType === 'online' ? '💻 Online' : '🏢 Onsite'}${itemizedActs.length > 1 ? ` (${itemizedActs.length} รายการ)` : ''}`,
+          details: `${attType === 'online' ? '💻' : '🏢'} ${formatLabel(attType, lang)}${itemizedActs.length > 1 ? (lang === 'th' ? ` · ${itemizedActs.length} รายการ` : ` · ${itemizedActs.length} items`) : ''}`,
         };
       });
 

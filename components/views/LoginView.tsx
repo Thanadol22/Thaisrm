@@ -34,7 +34,7 @@ import {
   X,
   Receipt,
 } from 'lucide-react';
-import { programFormatOf } from '@/lib/services/attendanceFormatService';
+import { formatLabel } from '@/lib/services/attendanceFormatService';
 import { GoogleIcon } from '@/components/GoogleIcon';
 import { ExpiredMemberModal } from '@/components/ExpiredMemberModal';
 import { ChangeFormatModal } from '@/components/ChangeFormatModal';
@@ -2390,7 +2390,7 @@ export function LoginView({
                                               ? (isSelected ? 'bg-purple-100 text-purple-800 border-purple-300' : 'bg-purple-50 text-purple-700 border-purple-200')
                                               : (isSelected ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-emerald-50 text-emerald-700 border-emerald-200')
                                         }`}>
-                                          {fmt === 'online' ? '💻 Online' : fmt === 'both' ? '🌐 Hybrid' : '🏢 Onsite'}
+                                          {fmt === 'online' ? '💻' : fmt === 'both' ? '🌐' : '🏢'} {formatLabel(fmt, lang)}
                                         </span>
                                       );
                                     })()}
@@ -2446,7 +2446,6 @@ export function LoginView({
                         const hasOnsiteOnly = (onsiteOnlyActs.length > 0 && !hasOnlineCapableMain) || onlineMembersOnly;
                         // ลง main พร้อมหลักสูตรที่เปิดรูปแบบเดียว → ปุ่มเลือกเป็นของการประชุมหลัก ส่วนหลักสูตรอื่นแสดงรูปแบบตายตัว
                         const isMixed = hasOnlineCapableMain && onsiteOnlyActs.length > 0;
-                        const showMixedNotice = isMixed && !onlineMembersOnly;
 
                         return (
                           <div className="space-y-1.5 pt-1">
@@ -2491,79 +2490,35 @@ export function LoginView({
                               >
                                 <Monitor className="w-4 h-4 shrink-0" />
                                 <span className="truncate">{lang === 'th' ? 'เข้าร่วมออนไลน์' : 'Online'}</span>
+                                {onlineMembersOnly && (
+                                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-500 shrink-0">
+                                    {lang === 'th' ? 'เฉพาะสมาชิก' : 'Members only'}
+                                  </span>
+                                )}
                               </button>
                             </div>
 
-                            {onlineMembersOnly && (
-                              <div className="flex items-start gap-1.5 p-2.5 rounded-xl bg-amber-50/90 border border-amber-200/70 text-amber-800 text-sm leading-relaxed">
-                                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                                <span>
-                                  {lang === 'th'
-                                    ? 'การเข้าร่วมการประชุมหลักแบบออนไลน์สงวนสิทธิ์เฉพาะสมาชิกสมาคมฯ ที่มีสถานะปกติ กรุณากรอกเลขสมาชิกหากต้องการเข้าร่วมออนไลน์'
-                                    : 'Online attendance for the main program is reserved for active TSRM members. Enter a member number to attend online.'}
-                                </span>
-                              </div>
-                            )}
-
-                            {hasOnsiteOnly && !onlineMembersOnly && (
-                              <div className="flex items-start gap-1.5 p-2.5 rounded-xl bg-amber-50/90 border border-amber-200/70 text-amber-800 text-sm leading-relaxed">
-                                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                                <span>
-                                  {lang === 'th'
-                                    ? `หลักสูตร "${onsiteOnlyActs.map(a => a.name).join(', ')}" บังคับเข้าร่วม ณ สถานที่จัดงานจริง`
-                                    : `Course "${onsiteOnlyActs.map(a => a.name).join(', ')}" requires Onsite attendance.`}
-                                </span>
-                              </div>
-                            )}
-
-                            {showMixedNotice && (
-                              <div className="flex items-start gap-1.5 p-2.5 rounded-xl bg-blue-50/90 border border-blue-200/70 text-blue-800 text-sm leading-relaxed">
-                                <AlertCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                                <span>
-                                  {lang === 'th'
-                                    ? `เลือกการประชุมหลักแบบออนไลน์ได้ ส่วน "${onsiteOnlyActs.map(a => a.name).join(', ')}" เข้าร่วม ณ สถานที่จัดงานเท่านั้น`
-                                    : `You may attend the main program online. "${onsiteOnlyActs.map(a => a.name).join(', ')}" is onsite only.`}
-                                </span>
-                              </div>
-                            )}
-
-                            {/* รูปแบบของแต่ละหลักสูตรที่เลือก */}
-                            {isMixed && (
-                              <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
-                                {selectedActs.map(act => {
-                                  const isMainAct = act.type === 'main' || act.id === 'main';
-                                  const actFormat = programFormatOf(act, currentAttendee.attendanceType);
-                                  return (
-                                    <div key={act.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-                                      <span className="font-semibold text-slate-700 min-w-0 truncate" title={act.name}>{act.name}</span>
-                                      <span className={`shrink-0 inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded border ${
-                                        actFormat === 'online'
-                                          ? 'bg-violet-50 text-violet-700 border-violet-200'
-                                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      }`}>
-                                        {!isMainAct && <Lock className="w-3 h-3" />}
-                                        {actFormat === 'online'
-                                          ? (lang === 'th' ? 'ออนไลน์' : 'Online')
-                                          : isMainAct
-                                            ? (lang === 'th' ? 'ที่งาน' : 'Onsite')
-                                            : (lang === 'th' ? 'ที่งานเท่านั้น' : 'Onsite only')}
-                                      </span>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-
-                            {hasOnlineOnly && (
-                              <div className="flex items-start gap-1.5 p-2.5 rounded-xl bg-blue-50/90 border border-blue-200/70 text-blue-800 text-sm leading-relaxed">
-                                <AlertCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                                <span>
-                                  {lang === 'th'
-                                    ? `หลักสูตร "${onlineOnlyActs.map(a => a.name).join(', ')}" จัดการเรียนผ่านระบบ Online เท่านั้น`
-                                    : `Course "${onlineOnlyActs.map(a => a.name).join(', ')}" is Online only.`}
-                                </span>
-                              </div>
-                            )}
+                            {/* คำแนะนำบรรทัดเดียว เลือกข้อความที่สำคัญที่สุด */}
+                            {(() => {
+                              const names = (list: MeetingActivity[]) => list.map(a => a.name).join(', ');
+                              let hint: { icon: 'lock' | 'info'; text: string } | null = null;
+                              if (onlineMembersOnly) {
+                                hint = { icon: 'lock', text: lang === 'th' ? 'กรอกเลขสมาชิกสถานะปกติเพื่อเลือกเข้าร่วมออนไลน์' : 'Enter an active member number to attend online' };
+                              } else if (hasOnlineOnly) {
+                                hint = { icon: 'info', text: lang === 'th' ? `${names(onlineOnlyActs)} เรียนออนไลน์เท่านั้น` : `${names(onlineOnlyActs)} is online only` };
+                              } else if (onsiteOnlyActs.length > 0) {
+                                hint = { icon: 'lock', text: lang === 'th' ? `${names(onsiteOnlyActs)} เข้าร่วมที่งานเท่านั้น` : `${names(onsiteOnlyActs)} is onsite only` };
+                              }
+                              if (!hint) return null;
+                              return (
+                                <p className="flex items-start gap-1.5 text-[13px] text-slate-500 leading-relaxed">
+                                  {hint.icon === 'lock'
+                                    ? <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-slate-400" />
+                                    : <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-slate-400" />}
+                                  <span>{hint.text}</span>
+                                </p>
+                              );
+                            })()}
 
                             {/* Format Change Fee Notice */}
                             {(() => {
@@ -2576,30 +2531,27 @@ export function LoginView({
                               if (customPolicy && customPolicy.trim()) {
                                 noticeText = customPolicy.trim();
                               } else if (lang === 'th') {
-                                noticeText = `หมายเหตุ: เปลี่ยนรูปแบบการเข้าร่วม${
+                                noticeText = `เปลี่ยนรูปแบบการเข้าร่วมภายหลัง${
                                   conditionDate ? ' หลัง ' + conditionDate : ''
                                 } มีค่าธรรมเนียม ${feeAmount.toLocaleString()} บาท`;
                               } else {
-                                noticeText = `Note: Changing attendance format${
+                                noticeText = `Changing attendance format later${
                                   conditionDate ? ' after ' + conditionDate : ''
                                 } fee is ${feeAmount.toLocaleString()} THB`;
                               }
 
                               return (
-                                <div className="p-2.5 sm:p-3 rounded-xl bg-amber-50/90 border border-amber-200/90 text-amber-950 text-sm animate-fade-in shadow-2xs flex items-center gap-2">
-                                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                                  <div className="flex-1 flex flex-wrap items-center gap-x-2 gap-y-1.5 leading-relaxed">
-                                    <span className="font-medium">{noticeText}</span>
-                                    <button
-                                      type="button"
-                                      onClick={() => setIsChangeFormatOpen(true)}
-                                      className="inline-flex items-center gap-1 font-bold text-[#0026b3] hover:text-blue-900 bg-white hover:bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-lg transition-all active:scale-95 shadow-2xs text-[13px] sm:text-sm cursor-pointer shrink-0"
-                                    >
-                                      <span>{lang === 'th' ? 'แจ้งเปลี่ยนรูปแบบ' : 'Change Format Request'}</span>
-                                      <ExternalLink className="w-3 h-3 text-[#0026b3] shrink-0" />
-                                    </button>
-                                  </div>
-                                </div>
+                                <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-slate-500 leading-relaxed">
+                                  <span>{noticeText}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setIsChangeFormatOpen(true)}
+                                    className="inline-flex items-center gap-1 font-bold text-[#0026b3] hover:underline cursor-pointer"
+                                  >
+                                    <span>{lang === 'th' ? 'แจ้งเปลี่ยนรูปแบบ' : 'Change Format Request'}</span>
+                                    <ExternalLink className="w-3 h-3 shrink-0" />
+                                  </button>
+                                </p>
                               );
                             })()}
                           </div>

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { TsrmLogo } from '@/components/TsrmLogo';
 import { useLanguage } from '@/context/LanguageContext';
+import { formatLabel } from '@/lib/services/attendanceFormatService';
 
 export interface ItemizedActivity {
   id: string;
@@ -457,7 +458,7 @@ export function PaymentView({
                             )}
                             {isRegistration && att.attendanceType && (
                               <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
-                                {att.attendanceType === 'online' ? '💻 Online' : '🏢 Onsite'}
+                                {att.attendanceType === 'online' ? '💻' : '🏢'} {formatLabel(att.attendanceType, lang)}
                               </span>
                             )}
                           </div>
@@ -638,7 +639,7 @@ export function PaymentView({
                                     ? 'bg-purple-50 text-purple-700 border-purple-200'
                                     : 'bg-emerald-50 text-emerald-800 border-emerald-200'
                                 }`}>
-                                  {act.format === 'online' ? '💻 Online' : act.format === 'both' ? '🌐 Hybrid' : '🏢 Onsite'}
+                                  {act.format === 'online' ? '💻' : act.format === 'both' ? '🌐' : '🏢'} {formatLabel(act.format, lang)}
                                 </span>
                               )}
                               <h4 className="font-bold text-xs sm:text-sm text-slate-900 truncate">
