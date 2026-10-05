@@ -18,6 +18,26 @@ export function isGroupFormatPayload(parsed: any): boolean {
   );
 }
 
+/** รูปแบบที่งานประชุมเปิดให้ของแต่ละหลักสูตร — เวิร์กช็อปที่ไม่ได้ระบุถือว่าออนไซต์เท่านั้น */
+export function configuredProgramFormat(program: any): 'onsite' | 'online' | 'both' {
+  const fmt = program?.format;
+  if (fmt === 'onsite' || fmt === 'online' || fmt === 'both') return fmt;
+  return program?.type === 'workshop' ? 'onsite' : 'both';
+}
+
+/**
+ * รูปแบบการเข้าร่วมของผู้ลงทะเบียนในหลักสูตรหนึ่ง
+ * รูปแบบที่ผู้ลงทะเบียนเลือก (attendanceType) เป็นของการประชุมหลัก — หลักสูตรที่เปิดรูปแบบเดียว
+ * (เช่น เวิร์กช็อปออนไซต์เท่านั้น) ใช้รูปแบบของหลักสูตรนั้นเสมอ
+ * ทุกหน้าที่แสดงหรือนับรูปแบบรายหลักสูตรต้องใช้ฟังก์ชันนี้
+ */
+export function programFormatOf(program: any, attendeeFormat: AttendanceFormat | null | undefined): AttendanceFormat {
+  const isMain = program?.type === 'main' || program?.id === 'main';
+  const fmt = configuredProgramFormat(program);
+  if (!isMain && fmt !== 'both') return fmt;
+  return attendeeFormat === 'online' ? 'online' : 'onsite';
+}
+
 /** หลักสูตรที่งานประชุมกำหนดรูปแบบตายตัว (เช่น เวิร์กช็อปออนไซต์เท่านั้น) จะไม่ถูกเปลี่ยนตามรูปแบบที่แก้ */
 function fixedFormatOf(activity: any, meetingActivities: any[]): AttendanceFormat | null {
   if (!activity || typeof activity !== 'object') return null;

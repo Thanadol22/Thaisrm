@@ -1,6 +1,7 @@
 'use client';
 
 import { registrationStatusLabel } from '@/lib/registrationStatus';
+import { programFormatOf } from '@/lib/services/attendanceFormatService';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
 import { Btn, IconBtn, EmptyState, ContextBar, StatGrid, StatCard, Toolbar, ToolbarGroup, SearchInput, Segmented, FilterSelect } from './ui';
@@ -430,11 +431,11 @@ export function VerifyAttendeesPanel({
   }, [attendees, activeMeetingId, currentMeeting]);
 
   // Programs (activities) of the selected round
-  const meetingPrograms = useMemo<Array<{ id: string; name: string; type?: string }>>(() => {
+  const meetingPrograms = useMemo<Array<{ id: string; name: string; type?: string; format?: string }>>(() => {
     if (!currentMeeting || !Array.isArray(currentMeeting.activities)) return [];
     return currentMeeting.activities
       .filter((act: any) => act && act.id)
-      .map((act: any) => ({ id: String(act.id), name: String(act.name || act.id), type: act.type }));
+      .map((act: any) => ({ id: String(act.id), name: String(act.name || act.id), type: act.type, format: act.format }));
   }, [currentMeeting]);
 
   useEffect(() => {
@@ -457,6 +458,12 @@ export function VerifyAttendeesPanel({
   const selectedProgram = meetingPrograms.find((p) => p.id === filterProgram);
 
   const getAttendanceType = (a: AttendeeItem) => a.attendanceType || 'onsite';
+  // รูปแบบการเข้าร่วมของผู้ลงทะเบียนเป็นค่าของการประชุมหลัก — โปรแกรมที่เปิดรูปแบบเดียวใช้รูปแบบของโปรแกรมนั้น
+  const getProgramAttendanceType = (a: AttendeeItem, prog: { id: string; type?: string; format?: string }) =>
+    programFormatOf(prog, getAttendanceType(a));
+  // เมื่อกรองตามโปรแกรม ให้แสดงรูปแบบของโปรแกรมนั้น
+  const getViewAttendanceType = (a: AttendeeItem) =>
+    selectedProgram ? getProgramAttendanceType(a, selectedProgram) : getAttendanceType(a);
   const getPaymentGroup = (a: AttendeeItem): 'paid' | 'pending' | 'rejected' =>
     a.paymentStatus === 'paid' ? 'paid' : a.paymentStatus === 'rejected' ? 'rejected' : 'pending';
 
@@ -465,7 +472,7 @@ export function VerifyAttendeesPanel({
   const matchesFilters = (a: AttendeeItem, skip?: FilterKey) => {
     if (skip !== 'program' && selectedProgram && !attendeeHasProgram(a, selectedProgram)) return false;
     if (skip !== 'checkIn' && filterCheckIn !== 'all' && a.checkInStatus !== filterCheckIn) return false;
-    if (skip !== 'attendanceType' && filterAttendanceType !== 'all' && getAttendanceType(a) !== filterAttendanceType) return false;
+    if (skip !== 'attendanceType' && filterAttendanceType !== 'all' && getViewAttendanceType(a) !== filterAttendanceType) return false;
     if (skip !== 'payment' && filterPayment !== 'all' && getPaymentGroup(a) !== filterPayment) return false;
     const q = search.toLowerCase().trim();
     if (skip !== 'search' && q) {
@@ -501,7 +508,7 @@ export function VerifyAttendeesPanel({
       },
       attendanceType: {
         all: byType.length,
-        online: byType.filter((a) => getAttendanceType(a) === 'online').length,
+        online: byType.filter((a) => getViewAttendanceType(a) === 'online').length,
       },
       payment: {
         all: byPayment.length,
@@ -515,8 +522,8 @@ export function VerifyAttendeesPanel({
         return {
           ...prog,
           total: list.length,
-          onsite: list.filter((a) => getAttendanceType(a) === 'onsite').length,
-          online: list.filter((a) => getAttendanceType(a) === 'online').length,
+          onsite: list.filter((a) => getProgramAttendanceType(a, prog) === 'onsite').length,
+          online: list.filter((a) => getProgramAttendanceType(a, prog) === 'online').length,
           checkedIn: list.filter((a) => a.checkInStatus === 'checked_in').length,
           paid: list.filter((a) => getPaymentGroup(a) === 'paid').length,
           pending: list.filter((a) => getPaymentGroup(a) === 'pending').length,
@@ -895,12 +902,12 @@ export function VerifyAttendeesPanel({
                         <span className="text-slate-700 font-semibold whitespace-nowrap">{a.memberType}</span>
                         <span
                           className={`text-[10px] font-bold px-1.5 py-0.5 rounded border whitespace-nowrap ${
-                            a.attendanceType === 'online'
+                            getViewAttendanceType(a) === 'online'
                               ? 'bg-violet-50 text-violet-700 border-violet-200'
                               : 'bg-sky-50 text-sky-700 border-sky-200'
                           }`}
                         >
-                          {a.attendanceType === 'online' ? 'ออนไลน์' : 'ออนไซต์'}
+                          {getViewAttendanceType(a) === 'online' ? 'ออนไลน์' : 'ออนไซต์'}
                         </span>
                       </div>
                       <div className="text-xs text-[#0026b3] font-mono font-medium whitespace-nowrap tracking-wide mt-0.5">{a.ticketCode}</div>

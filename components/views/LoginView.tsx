@@ -34,6 +34,7 @@ import {
   X,
   Receipt,
 } from 'lucide-react';
+import { programFormatOf } from '@/lib/services/attendanceFormatService';
 import { GoogleIcon } from '@/components/GoogleIcon';
 import { ExpiredMemberModal } from '@/components/ExpiredMemberModal';
 import { ChangeFormatModal } from '@/components/ChangeFormatModal';
@@ -2443,12 +2444,16 @@ export function LoginView({
                         // ออนไลน์สงวนสิทธิ์เฉพาะสมาชิก — ไม่มีเลขสมาชิกเลือกได้เฉพาะเข้าร่วมที่งาน
                         const onlineMembersOnly = hasOnlineCapableMain && !hasOnlineOnly && !currentAttendee.memberNo.trim();
                         const hasOnsiteOnly = (onsiteOnlyActs.length > 0 && !hasOnlineCapableMain) || onlineMembersOnly;
-                        const showMixedNotice = onsiteOnlyActs.length > 0 && hasOnlineCapableMain && currentAttendee.attendanceType === 'online';
+                        // ลง main พร้อมหลักสูตรที่เปิดรูปแบบเดียว → ปุ่มเลือกเป็นของการประชุมหลัก ส่วนหลักสูตรอื่นแสดงรูปแบบตายตัว
+                        const isMixed = hasOnlineCapableMain && onsiteOnlyActs.length > 0;
+                        const showMixedNotice = isMixed && !onlineMembersOnly;
 
                         return (
                           <div className="space-y-1.5 pt-1">
                             <label className="text-sm sm:text-sm font-black text-slate-800 block">
-                              {lang === 'th' ? 'รูปแบบการเข้าร่วม' : 'Attendance Format'}
+                              {isMixed
+                                ? (lang === 'th' ? 'รูปแบบการเข้าร่วมการประชุมหลัก' : 'Main Program Attendance Format')
+                                : (lang === 'th' ? 'รูปแบบการเข้าร่วม' : 'Attendance Format')}
                             </label>
 
                             <div className="grid grid-cols-2 gap-2 sm:gap-3">
@@ -2516,9 +2521,36 @@ export function LoginView({
                                 <AlertCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                                 <span>
                                   {lang === 'th'
-                                    ? `หลักสูตรหลักเข้าร่วมออนไลน์ ส่วนหลักสูตร "${onsiteOnlyActs.map(a => a.name).join(', ')}" ต้องเข้าร่วม ณ สถานที่จัดงานจริง`
-                                    : `Main program will be attended online. Course "${onsiteOnlyActs.map(a => a.name).join(', ')}" must be attended onsite.`}
+                                    ? `เลือกการประชุมหลักแบบออนไลน์ได้ ส่วน "${onsiteOnlyActs.map(a => a.name).join(', ')}" เข้าร่วม ณ สถานที่จัดงานเท่านั้น`
+                                    : `You may attend the main program online. "${onsiteOnlyActs.map(a => a.name).join(', ')}" is onsite only.`}
                                 </span>
+                              </div>
+                            )}
+
+                            {/* รูปแบบของแต่ละหลักสูตรที่เลือก */}
+                            {isMixed && (
+                              <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+                                {selectedActs.map(act => {
+                                  const isMainAct = act.type === 'main' || act.id === 'main';
+                                  const actFormat = programFormatOf(act, currentAttendee.attendanceType);
+                                  return (
+                                    <div key={act.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+                                      <span className="font-semibold text-slate-700 min-w-0 truncate" title={act.name}>{act.name}</span>
+                                      <span className={`shrink-0 inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded border ${
+                                        actFormat === 'online'
+                                          ? 'bg-violet-50 text-violet-700 border-violet-200'
+                                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      }`}>
+                                        {!isMainAct && <Lock className="w-3 h-3" />}
+                                        {actFormat === 'online'
+                                          ? (lang === 'th' ? 'ออนไลน์' : 'Online')
+                                          : isMainAct
+                                            ? (lang === 'th' ? 'ที่งาน' : 'Onsite')
+                                            : (lang === 'th' ? 'ที่งานเท่านั้น' : 'Onsite only')}
+                                      </span>
+                                    </div>
+                                  );
+                                })}
                               </div>
                             )}
 
