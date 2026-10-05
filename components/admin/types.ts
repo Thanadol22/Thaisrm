@@ -128,6 +128,8 @@ export interface AttendeeItem {
   checkInTime?: string;
   slipId?: string | null;
   slipUrl?: string;
+  // แอดมินลงทะเบียนให้ฟรี (ไม่มีค่าใช้จ่าย)
+  isFree?: boolean;
   rejectionReason?: string | null;
   programs?: Array<{ id: string; name: string }>;
   attendanceType?: 'onsite' | 'online';

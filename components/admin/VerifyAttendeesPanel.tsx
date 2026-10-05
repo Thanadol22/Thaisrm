@@ -130,6 +130,7 @@ export function VerifyAttendeesPanel({
     positionOther: '',
     selectedPrograms: [] as string[],
     paymentStatus: 'pending' as 'paid' | 'pending',
+    isFree: false,
     checkInNow: false,
   });
 
@@ -240,7 +241,8 @@ export function VerifyAttendeesPanel({
     return adminRegIsMember ? mPrice : nonMPrice;
   };
   const adminRegSelectedActs = adminRegActivities.filter((a) => adminRegData.selectedPrograms.includes(String(a.id)));
-  const adminRegTotal = adminRegSelectedActs.reduce((sum, a) => sum + getAdminRegPrice(a), 0);
+  const adminRegFullTotal = adminRegSelectedActs.reduce((sum, a) => sum + getAdminRegPrice(a), 0);
+  const adminRegTotal = adminRegData.isFree ? 0 : adminRegFullTotal;
 
   // เปลี่ยนรอบการประชุม: เลือกหลักสูตรหลักของรอบนั้นไว้ให้ก่อน
   const adminRegMainId = adminRegActivities.find((a) => a.type === 'main' || a.id === 'main')?.id;
@@ -294,50 +296,23 @@ export function VerifyAttendeesPanel({
       alert(`สมาชิกเลขที่ ${linkedMember.memberNo} ลงทะเบียนการประชุมรอบนี้แล้ว`);
       return;
     }
-    if (!adminRegData.nameTh.trim()) {
-      alert('กรุณากรอกชื่อ-นามสกุล');
-      return;
-    }
-    if (!adminRegData.nameEn.trim()) {
-      alert('กรุณากรอกชื่อ-นามสกุล ภาษาอังกฤษ');
-      return;
-    }
+    // แอดมินไม่บังคับกรอกข้อมูล ตรวจเฉพาะรูปแบบอีเมลเมื่อกรอกมา
     const emailTrimmed = adminRegData.email.trim();
-    if (!emailTrimmed) {
-      alert('กรุณากรอกอีเมล');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
+    if (emailTrimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
       alert('รูปแบบอีเมลไม่ถูกต้อง');
       return;
     }
-    if (!linkedMember && !isPersonalEmail(emailTrimmed)) {
+    if (emailTrimmed && !linkedMember && !isPersonalEmail(emailTrimmed)) {
       alert(personalEmailRequiredMessage('th'));
       return;
     }
-    if (!adminRegData.workplace.trim()) {
-      alert('กรุณากรอกหน่วยงาน / บริษัท');
-      return;
-    }
-    if (!adminRegData.position) {
-      alert('กรุณาเลือกตำแหน่ง');
-      return;
-    }
     const isOtherPosition = adminRegData.position === '0 อื่นๆ';
-    if (isOtherPosition && !adminRegData.positionOther.trim()) {
-      alert('กรุณาระบุตำแหน่งอื่นๆ');
-      return;
-    }
-    if (adminRegActivities.length > 0 && adminRegSelectedActs.length === 0) {
-      alert('กรุณาเลือกโปรแกรมที่ต้องการเข้าร่วมอย่างน้อย 1 รายการ');
-      return;
-    }
 
     setIsSubmitting(true);
 
-    // Upload slip file if provided
+    // Upload slip file if provided (ลงทะเบียนฟรีไม่ต้องมีสลิป)
     let uploadedSlipUrl = '';
-    if (slipFile) {
+    if (slipFile && !adminRegData.isFree) {
       try {
         setIsUploading(true);
         const result = await uploadImageToStorage(slipFile, 'slips');
@@ -377,7 +352,9 @@ export function VerifyAttendeesPanel({
       meetingId: meeting?.id || '',
       meetingTitle: meeting?.titleTh || 'การประชุมวิชาการประจำปี TSRM Congress 2026',
       registeredDate: new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }),
-      paymentStatus: adminRegData.paymentStatus,
+      // ลงทะเบียนฟรีถือว่าชำระแล้ว
+      paymentStatus: adminRegData.isFree ? 'paid' : adminRegData.paymentStatus,
+      isFree: adminRegData.isFree,
       checkInStatus: adminRegData.checkInNow ? 'checked_in' : 'not_checked_in',
       checkInTime: adminRegData.checkInNow ? new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.' : undefined,
       slipUrl: uploadedSlipUrl || undefined,
@@ -404,6 +381,7 @@ export function VerifyAttendeesPanel({
       positionOther: '',
       selectedPrograms: adminRegMainId ? [String(adminRegMainId)] : [],
       paymentStatus: 'pending',
+      isFree: false,
       checkInNow: false,
     }));
   };
@@ -1459,11 +1437,10 @@ export function VerifyAttendeesPanel({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      ชื่อ-นามสกุล <span className="text-rose-500">*</span>
+                      ชื่อ-นามสกุล
                     </label>
                     <input
                       type="text"
-                      required
                       readOnly={!!linkedMember}
                       title={linkedMember ? 'ชื่อตามข้อมูลสมาชิก ยกเลิกการผูกเพื่อแก้ไข' : undefined}
                       value={adminRegData.nameTh}
@@ -1479,11 +1456,10 @@ export function VerifyAttendeesPanel({
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      ชื่อ-นามสกุล ภาษาอังกฤษ <span className="text-rose-500">*</span>
+                      ชื่อ-นามสกุล ภาษาอังกฤษ
                     </label>
                     <input
                       type="text"
-                      required
                       value={adminRegData.nameEn}
                       onChange={(e) =>
                         setAdminRegData({ ...adminRegData, nameEn: e.target.value.replace(/[^a-zA-Z\s\.\-']/g, '') })
@@ -1506,17 +1482,15 @@ export function VerifyAttendeesPanel({
                           ? 'ระบบจะส่ง QR Code เข้าร่วมงานไปยังอีเมลสมาชิกนี้'
                           : 'กรุณากรอกอีเมลที่มีอยู่จริง เพื่อรับ QR Code เข้าร่วมงาน'
                       }
-                      required
                       personalOnly={!linkedMember}
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      หน่วยงาน / บริษัท <span className="text-rose-500">*</span>
+                      หน่วยงาน / บริษัท
                     </label>
                     <input
                       type="text"
-                      required
                       value={adminRegData.workplace}
                       onChange={(e) => setAdminRegData({ ...adminRegData, workplace: e.target.value })}
                       placeholder="โรงพยาบาล / คลินิก / บริษัท"
@@ -1573,7 +1547,6 @@ export function VerifyAttendeesPanel({
                   value={adminRegData.position}
                   onChange={(val) => setAdminRegData({ ...adminRegData, position: val })}
                   label="ตำแหน่ง"
-                  required
                   showOtherInput={false}
                 />
                 {adminRegData.position === '0 อื่นๆ' && (
@@ -1589,7 +1562,7 @@ export function VerifyAttendeesPanel({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="block text-xs font-bold text-slate-700">
-                      โปรแกรมที่เข้าร่วม {adminRegActivities.length > 0 && <span className="text-rose-500">*</span>}
+                      โปรแกรมที่เข้าร่วม
                     </label>
                     {adminRegActivities.length > 0 && (
                       <span className="text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
@@ -1653,13 +1626,49 @@ export function VerifyAttendeesPanel({
                       })}
                       <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
                         <span className="text-xs font-bold text-slate-600">ยอดชำระรวม</span>
-                        <span className="text-sm font-extrabold text-[#0026b3]">{adminRegTotal.toLocaleString()} บาท</span>
+                        <span className="text-sm font-extrabold text-[#0026b3]">
+                          {adminRegData.isFree && adminRegFullTotal > 0 && (
+                            <span className="mr-2 text-xs font-bold text-slate-400 line-through">
+                              {adminRegFullTotal.toLocaleString()} บาท
+                            </span>
+                          )}
+                          {adminRegData.isFree ? 'ฟรี' : `${adminRegTotal.toLocaleString()} บาท`}
+                        </span>
                       </div>
                     </div>
                   )}
                 </div>
 
+                {/* ลงทะเบียนฟรี: ไม่มีค่าใช้จ่าย ไม่ต้องแนบสลิป และถือว่าชำระแล้ว */}
+                <label
+                  className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition ${
+                    adminRegData.isFree ? 'bg-emerald-50/80 border-emerald-300' : 'bg-slate-50/80 border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={adminRegData.isFree}
+                    onChange={(e) => {
+                      const isFree = e.target.checked;
+                      setAdminRegData({ ...adminRegData, isFree });
+                      if (isFree) {
+                        setSlipFile(null);
+                        setSlipPreview(null);
+                        if (slipInputRef.current) slipInputRef.current.value = '';
+                      }
+                    }}
+                    className="mt-0.5 w-4 h-4 accent-emerald-600 cursor-pointer"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-bold text-slate-800">ลงทะเบียนฟรี</span>
+                    <span className="block text-[11px] text-slate-500">
+                      ไม่มีค่าใช้จ่าย ไม่ต้องแนบสลิป และบันทึกเป็นลงทะเบียนสำเร็จทันที
+                    </span>
+                  </span>
+                </label>
+
                 {/* อัพโหลดสลิปการชำระเงิน */}
+                {!adminRegData.isFree && (
                 <div className="space-y-2">
                   <label className="block text-xs font-bold text-slate-700">สลิปหลักฐานการชำระเงิน</label>
                   <div
@@ -1730,8 +1739,12 @@ export function VerifyAttendeesPanel({
                     </div>
                   )}
                 </div>
+                )}
 
                 <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  {adminRegData.isFree ? (
+                    <span className="text-xs font-bold text-emerald-700">{paymentGroupLabel('paid')}</span>
+                  ) : (
                   <div className="flex items-center gap-4">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
@@ -1754,6 +1767,7 @@ export function VerifyAttendeesPanel({
                       <span className="text-xs font-bold text-amber-700">{paymentGroupLabel('pending')}</span>
                     </label>
                   </div>
+                  )}
 
                   <label className="flex items-center gap-2 cursor-pointer bg-blue-50/80 px-3 py-1.5 rounded-xl border border-blue-200/60">
                     <input

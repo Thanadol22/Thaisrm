@@ -496,6 +496,7 @@ export default function AdminPage() {
           paymentStatus: newAttendee.paymentStatus,
           checkInNow: newAttendee.checkInStatus === 'checked_in',
           slipUrl: newAttendee.slipUrl || undefined,
+          isFree: Boolean(newAttendee.isFree),
         }),
       });
       const json = await res.json();

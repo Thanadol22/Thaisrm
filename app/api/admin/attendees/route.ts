@@ -529,13 +529,19 @@ export async function POST(request: NextRequest) {
       memberNo,
       isFellow = false,
       slipUrl,
+      isFree = false,
     } = body;
+    // แอดมินลงทะเบียนให้ฟรี: ยอด 0 บาทและถือว่าชำระแล้วเสมอ
+    const freeReg = isFree === true;
+    const finalPaymentStatus = freeReg ? 'paid' : paymentStatus;
 
-    const cleanEmail = String(email || '').trim();
+    // แอดมินไม่บังคับกรอกข้อมูล บังคับเฉพาะรอบการประชุม
+    const cleanName = String(nameTh || '').trim() || null;
+    const cleanEmail = String(email || '').trim() || null;
     const cleanPhone = String(phone || '').trim() || null;
-    if (!meetingId || !nameTh || !cleanEmail) {
+    if (!meetingId) {
       return NextResponse.json(
-        { success: false, error: 'ข้อมูลไม่ครบถ้วน: กรุณาระบุรหัสการประชุม, ชื่อ-นามสกุล และอีเมล' },
+        { success: false, error: 'ข้อมูลไม่ครบถ้วน: กรุณาระบุรอบการประชุม' },
         { status: 400 }
       );
     }
@@ -569,24 +575,25 @@ export async function POST(request: NextRequest) {
       .map((p: any) => ({ id: String(p?.id ?? ''), name: String(p?.name ?? '') }))
       .filter((p: AttendeeProgram) => p.id || p.name);
     const selectedActivities =
-      activities.length > 0 || position || isFellow
+      activities.length > 0 || position || isFellow || freeReg
         ? {
             activities,
             position: position || null,
             memberType,
             ticketType,
             ...(isFellow ? { isFellow: true, priceTier: 'fellow' } : {}),
+            ...(freeReg ? { isFree: true } : {}),
           }
         : null;
     const parsedAmount = Number(amount);
-    const slipAmount = Number.isFinite(parsedAmount) && parsedAmount >= 0 ? parsedAmount : 3500;
+    const slipAmount = freeReg ? 0 : Number.isFinite(parsedAmount) && parsedAmount >= 0 ? parsedAmount : 3500;
 
     // สร้างสลิปเสมอ (ทั้งสถานะ paid และ pending) เพื่อให้การลงทะเบียนบันทึกรูปแบบเดียวกับระบบอื่นๆ
     const canCreateSlip = Boolean((prisma as any).payment_slips);
 
-    const hasUploadedSlip = Boolean(slipUrl && String(slipUrl).trim());
+    const hasUploadedSlip = !freeReg && Boolean(slipUrl && String(slipUrl).trim());
     // กำหนด status ของสลิปตามสถานะการชำระเงินจริง
-    const slipStatus = paymentStatus === 'paid' ? 'approved' : 'pending';
+    const slipStatus = finalPaymentStatus === 'paid' ? 'approved' : 'pending';
 
     const { attendance, ticketCode } = await prisma.$transaction(async (tx: any) => {
       // ตรวจที่นั่งเวิร์กช็อปที่จำกัดจำนวน (นับเฉพาะรายการที่มีสลิป)
@@ -601,7 +608,7 @@ export async function POST(request: NextRequest) {
         data: {
           meeting_id: meetingId,
           member_no: linkedMember?.member_no ?? null,
-          attendee_name: nameTh,
+          attendee_name: cleanName,
           attendee_email: cleanEmail,
           attendee_phone: cleanPhone,
           workplace: workplace || 'โรงพยาบาล/คลินิก',
@@ -618,7 +625,7 @@ export async function POST(request: NextRequest) {
           data: {
             meeting_id: meetingId,
             member_no: linkedMember?.member_no ?? null,
-            guest_name: nameTh,
+            guest_name: cleanName,
             guest_email: cleanEmail,
             guest_phone: cleanPhone,
             guest_workplace: workplace || 'โรงพยาบาล/คลินิก',
@@ -626,13 +633,13 @@ export async function POST(request: NextRequest) {
             ticket_code: code,
             amount: slipAmount,
             selected_activities: selectedActivities ?? undefined,
-            bank: hasUploadedSlip ? 'โอนเงิน' : 'ลงทะเบียนโดยแอดมิน',
+            bank: freeReg ? 'ลงทะเบียนฟรีโดยแอดมิน' : hasUploadedSlip ? 'โอนเงิน' : 'ลงทะเบียนโดยแอดมิน',
             transfer_date: new Date().toLocaleDateString('th-TH'),
             transfer_time: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }),
             slip_url: hasUploadedSlip ? String(slipUrl).trim() : '/admin-registered.png',
             status: slipStatus,
-            reviewed_by: paymentStatus === 'paid' ? `Admin: ${session.username || 'admin'}` : null,
-            reviewed_at: paymentStatus === 'paid' ? new Date() : null,
+            reviewed_by: finalPaymentStatus === 'paid' ? `Admin: ${session.username || 'admin'}` : null,
+            reviewed_at: finalPaymentStatus === 'paid' ? new Date() : null,
           },
         });
       }
