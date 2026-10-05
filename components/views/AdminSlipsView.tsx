@@ -2942,7 +2942,7 @@ export function AdminSlipsView() {
 
 
               {/* Modal Footer Actions */}
-              <div className="p-3.5 sm:p-5 border-t border-slate-200 bg-slate-50/80 rounded-b-3xl flex items-center justify-between gap-2 sm:gap-3">
+              <div className="p-3.5 sm:p-5 border-t border-slate-200 bg-slate-50/80 rounded-b-3xl flex flex-wrap items-center justify-between gap-2 sm:gap-3">
                 <button
                   onClick={() => setSelectedSlip(null)}
                   className="px-3 sm:px-4 py-2 sm:py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap active:scale-95"
@@ -2977,12 +2977,12 @@ export function AdminSlipsView() {
                 )}
 
                 {canApproveSlip(selectedSlip) && (
-                  <div className="flex items-center gap-1.5 sm:gap-2">
+                  <div className="basis-full flex items-center gap-1.5 sm:gap-2">
                     {selectedSlip.status === 'pending' && (
                       <button
                         onClick={() => openRejectModal(selectedSlip.id)}
                         disabled={isProcessing}
-                        className="px-3 sm:px-4 py-2 sm:py-2.5 bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap active:scale-95"
+                        className="flex-1 justify-center px-3 sm:px-4 py-2 sm:py-2.5 bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap active:scale-95"
                         title={lang === 'th' ? 'ปฏิเสธสลิป' : 'Reject Slip'}
                       >
                         <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -2993,7 +2993,7 @@ export function AdminSlipsView() {
                     <button
                       onClick={() => handleApprove(selectedSlip.id)}
                       disabled={isProcessing}
-                      className={`px-3 sm:px-5 py-2 sm:py-2.5 text-[#061d08] text-xs font-black rounded-xl transition cursor-pointer shadow-md flex items-center gap-1.5 active:scale-95 whitespace-nowrap ${processingSlipId === selectedSlip.id
+                      className={`flex-[2] justify-center px-3 sm:px-5 py-2 sm:py-2.5 text-[#061d08] text-xs font-black rounded-xl transition cursor-pointer shadow-md flex items-center gap-1.5 active:scale-95 whitespace-nowrap ${processingSlipId === selectedSlip.id
                           ? 'bg-emerald-300 opacity-90 cursor-wait'
                           : 'bg-[#4ade80] hover:bg-[#3ec424]'
                         }`}
