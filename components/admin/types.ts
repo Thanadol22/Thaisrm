@@ -95,6 +95,17 @@ export interface SlipItem {
   createdAt?: string;
   /** บันทึกแยกสำหรับผู้ดูแลระบบ ยอดรวมอยู่ในบิลอื่นแล้ว ไม่นับรายได้ซ้ำ */
   isAdminLedger?: boolean;
+  isMember?: boolean;
+  /** บิลลงทะเบียนกลุ่มบริษัท */
+  isGroupConference?: boolean;
+  isGroupMembership?: boolean;
+  isMembershipRegistration?: boolean;
+  isFormatChange?: boolean;
+  /** บิลลงทะเบียนเพิ่มเติม */
+  isAddOn?: boolean;
+  isPayLater?: boolean;
+  /** จำนวนคนในบิล (บิลกลุ่ม = จำนวนผู้เข้าร่วม) */
+  headcount?: number;
   selectedActivities?: Array<{
     id: string;
     name: string;

@@ -411,11 +411,17 @@ export function VerifyAttendeesPanel({
   }, [attendees, activeMeetingId, currentMeeting]);
 
   // Programs (activities) of the selected round
-  const meetingPrograms = useMemo<Array<{ id: string; name: string; type?: string; format?: string }>>(() => {
+  const meetingPrograms = useMemo<Array<{ id: string; name: string; type?: string; format?: string; maxSeats?: number }>>(() => {
     if (!currentMeeting || !Array.isArray(currentMeeting.activities)) return [];
     return currentMeeting.activities
       .filter((act: any) => act && act.id)
-      .map((act: any) => ({ id: String(act.id), name: String(act.name || act.id), type: act.type, format: act.format }));
+      .map((act: any) => ({
+        id: String(act.id),
+        name: String(act.name || act.id),
+        type: act.type,
+        format: act.format,
+        maxSeats: Number(act.maxSeats) || 0,
+      }));
   }, [currentMeeting]);
 
   useEffect(() => {
@@ -557,6 +563,28 @@ export function VerifyAttendeesPanel({
   const notCheckedInInRound = totalInRound - checkedInInRound;
   const rateInRound = totalInRound > 0 ? Math.round((checkedInInRound / totalInRound) * 100) : 0;
 
+  // ยังไม่ถึงวันงาน: ไม่แสดงอัตรา 0% หรือสีเตือน เพราะยังเช็คอินไม่ได้
+  const notStarted = currentMeeting?.status === 'upcoming' && checkedInInRound === 0;
+
+  // ตัวเลขแยกรายโปรแกรมในการ์ด (ที่นั่งจำกัดเป็นของแต่ละโปรแกรม ไม่ใช่ของทั้งรอบ)
+  const programStats = useMemo(
+    () =>
+      meetingPrograms.map((prog) => {
+        const list = roundAttendees.filter((a) => attendeeHasProgram(a, prog));
+        const checkedIn = list.filter((a) => a.checkInStatus === 'checked_in').length;
+        return {
+          id: prog.id,
+          name: prog.name.replace(/\s+/g, ' ').trim(),
+          total: list.length,
+          checkedIn,
+          notCheckedIn: list.length - checkedIn,
+          rate: list.length > 0 ? Math.round((checkedIn / list.length) * 100) : 0,
+        };
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [roundAttendees, meetingPrograms]
+  );
+
   return (
     <div className="space-y-6 animate-fade-in pb-12">
       <AdminPageHeader
@@ -662,38 +690,47 @@ export function VerifyAttendeesPanel({
       </ContextBar>
 
       <StatGrid>
-        <StatCard
-          label="ผู้ลงทะเบียน"
-          value={totalInRound}
-          unit={currentMeeting ? `/ ${currentMeeting.maxSeats} ที่นั่ง` : 'คน'}
-          icon={Users}
-          tone="blue"
-        />
+        <StatCard label="ผู้ลงทะเบียน" value={totalInRound.toLocaleString()} unit="คน" icon={Users} tone="blue" />
         <StatCard
           label="เช็คอินแล้ว"
-          value={checkedInInRound}
+          value={checkedInInRound.toLocaleString()}
           unit="คน"
+          hint={notStarted ? 'ยังไม่ถึงวันงาน' : undefined}
           icon={UserCheck}
-          tone="green"
+          tone={notStarted ? 'slate' : 'green'}
           active={filterCheckIn === 'checked_in'}
           onClick={() => setFilterCheckIn(filterCheckIn === 'checked_in' ? 'all' : 'checked_in')}
         />
         <StatCard
           label="ยังไม่เช็คอิน"
-          value={notCheckedInInRound}
+          value={notCheckedInInRound.toLocaleString()}
           unit="คน"
+          hint={notStarted ? 'เช็คอินได้ในวันงาน' : undefined}
           icon={Clock}
-          tone="amber"
+          tone={notStarted ? 'slate' : 'amber'}
           active={filterCheckIn === 'not_checked_in'}
           onClick={() => setFilterCheckIn(filterCheckIn === 'not_checked_in' ? 'all' : 'not_checked_in')}
         />
-        <StatCard label="อัตราเช็คอิน" value={`${rateInRound}%`} icon={TrendingUp} tone="violet">
-          <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden mt-2.5">
-            <div
-              className="h-full bg-gradient-to-r from-[#0026b3] to-[#4ade80] rounded-full transition-all duration-500"
-              style={{ width: `${rateInRound}%` }}
-            />
-          </div>
+        <StatCard
+          label="อัตราเช็คอิน"
+          value={notStarted ? '-' : `${rateInRound}%`}
+          hint={notStarted ? 'เริ่มนับเมื่อถึงวันงาน' : `${checkedInInRound.toLocaleString()} จาก ${totalInRound.toLocaleString()} คน`}
+          icon={TrendingUp}
+          tone={notStarted ? 'slate' : 'violet'}
+        >
+          {!notStarted && (
+            <>
+              <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden mt-2.5">
+                <div
+                  className="h-full bg-gradient-to-r from-[#0026b3] to-[#4ade80] rounded-full transition-all duration-500"
+                  style={{ width: `${rateInRound}%` }}
+                />
+              </div>
+              <ProgramBreakdown
+                rows={programStats.map((p) => ({ id: p.id, name: p.name, value: `${p.checkedIn} จาก ${p.total} คน`, bar: p.rate }))}
+              />
+            </>
+          )}
         </StatCard>
       </StatGrid>
 
@@ -790,9 +827,15 @@ export function VerifyAttendeesPanel({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span className="text-xs sm:text-[13px] font-bold text-slate-800 leading-snug line-clamp-2">{prog.name}</span>
-                    <span className="shrink-0 text-lg font-black text-[#0026b3] tabular-nums leading-none">
+                    <span
+                      className={`shrink-0 text-lg font-black tabular-nums leading-none ${
+                        prog.maxSeats && prog.total > prog.maxSeats ? 'text-rose-600' : 'text-[#0026b3]'
+                      }`}
+                    >
                       {prog.total}
-                      <span className="text-[10px] font-bold text-slate-500 ml-0.5">คน</span>
+                      <span className="text-[10px] font-bold text-slate-500 ml-0.5">
+                        {prog.maxSeats ? `/ ${prog.maxSeats} ที่นั่ง` : 'คน'}
+                      </span>
                     </span>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1 text-[10px] font-bold">
@@ -1801,5 +1844,33 @@ export function VerifyAttendeesPanel({
           document.body
         )}
     </div>
+  );
+}
+
+/* ─── ตัวเลขแยกรายโปรแกรมภายในการ์ดสถิติ ─── */
+function ProgramBreakdown({
+  rows,
+}: {
+  rows: Array<{ id: string; name: string; value: string; bar?: number }>;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <ul className="mt-3 pt-2.5 border-t border-slate-100 space-y-1.5">
+      {rows.map((r) => (
+        <li key={r.id} className="text-[11px] leading-tight">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-slate-500 font-medium truncate" title={r.name}>
+              {r.name}
+            </span>
+            <span className="shrink-0 font-extrabold text-slate-800 tabular-nums">{r.value}</span>
+          </div>
+          {r.bar !== undefined && (
+            <div className="w-full bg-slate-100 rounded-full h-1 overflow-hidden mt-1">
+              <div className="h-full bg-violet-500 rounded-full transition-all duration-500" style={{ width: `${r.bar}%` }} />
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

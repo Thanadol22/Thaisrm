@@ -1,34 +1,70 @@
 'use client';
 
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, Clock, Receipt, Tag, Minus } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, Clock, Minus } from 'lucide-react';
 import { MeetingItem, SlipItem } from './types';
+import type { MeetingProgramRevenue } from '@/lib/services/programRevenueService';
 
 /* ─── Revenue Analytics Deck: กราฟภาพรวมรายได้แบบแดชบอร์ด ───────────────── */
 
-// สีกราฟ (ผ่านการตรวจสอบ CVD/ความสว่างบนพื้นขาว) — เฉดเดียวกับสีหลักของระบบ
+// สีกราฟ (ผ่านการตรวจสอบ CVD/ความสว่างบนพื้นขาว) — ลำดับคงที่ ไม่วนสี
 const C_MAIN = '#1d4ed8';
 const C_LIGHT = '#60a5fa';
 const C_PENDING = '#d97706';
 const PENDING_TEXTURE = `repeating-linear-gradient(135deg, ${C_PENDING} 0 3px, #fbbf24 3px 6px)`;
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-const TH_DAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
 
 type Granularity = 'day' | 'week' | 'month';
 const GRAN_OPTIONS: Array<{ id: Granularity; label: string; count: number }> = [
-  { id: 'day', label: 'รายวัน', count: 14 },
-  { id: 'week', label: 'รายสัปดาห์', count: 12 },
+  { id: 'day', label: 'รายวัน', count: 30 },
+  { id: 'week', label: 'รายสัปดาห์', count: 16 },
   { id: 'month', label: 'รายเดือน', count: 12 },
 ];
+
+/* ─── ที่มาของรายได้ ─── */
+
+type ChannelId = 'member' | 'nonmember' | 'group' | 'membership' | 'other';
+const CHANNELS: Array<{ id: ChannelId; label: string; color: string; unit: 'คน' | 'รายการ' }> = [
+  { id: 'member', label: 'สมาชิกลงทะเบียนเอง', color: '#1d4ed8', unit: 'คน' },
+  { id: 'nonmember', label: 'บุคคลทั่วไปลงทะเบียนเอง', color: '#60a5fa', unit: 'คน' },
+  { id: 'group', label: 'กลุ่มบริษัท', color: '#0d9488', unit: 'คน' },
+  { id: 'membership', label: 'ค่าสมัครสมาชิก', color: '#7c3aed', unit: 'คน' },
+  { id: 'other', label: 'ลงทะเบียนเพิ่มและเปลี่ยนรูปแบบ', color: '#db2777', unit: 'รายการ' },
+];
+
+function channelOf(s: SlipItem): ChannelId {
+  const t = s.ticketType || '';
+  if (s.isMembershipRegistration || t.startsWith('Membership') || t.startsWith('Group Membership')) return 'membership';
+  if (s.isFormatChange || s.isAddOn || t.startsWith('🔄') || t.startsWith('➕')) return 'other';
+  if (s.isGroupConference || t.startsWith('Group ')) return 'group';
+  return s.isMember || s.memberCode || t === 'Member Pass' ? 'member' : 'nonmember';
+}
+
+/** ผู้ลงทะเบียนที่ชำระแล้ว (นับคนจริงในบิลกลุ่ม) และรายได้ค่าลงทะเบียนของคนกลุ่มนี้ */
+export function registrationSummary(approvedSlips: SlipItem[]) {
+  let people = 0;
+  let revenue = 0;
+  approvedSlips.forEach((s) => {
+    const id = channelOf(s);
+    if (id !== 'member' && id !== 'nonmember' && id !== 'group') return;
+    people += (s.headcount ?? 1);
+    revenue += s.amount || 0;
+  });
+  return { people, revenue, avgPerPerson: people > 0 ? Math.round(revenue / people) : 0 };
+}
 
 /* ─── Helpers ─── */
 
 function fmtCompact(n: number) {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}k`;
+  const a = Math.abs(n);
+  if (a >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (a >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}k`;
   return Math.round(n).toLocaleString();
 }
+
+const baht = (n: number) => `฿${Math.round(n).toLocaleString()}`;
 
 function niceMax(v: number) {
   if (v <= 0) return 1000;
@@ -74,12 +110,15 @@ function shiftBucket(d: Date, g: Granularity, n: number) {
 function bucketLabels(d: Date, g: Granularity) {
   const mon = TH_MONTHS[d.getMonth()];
   const yy = d.getFullYear() + 543;
-  if (g === 'day') return { short: TH_DAYS[d.getDay()], sub: `${d.getDate()}`, full: `${d.getDate()} ${mon} ${yy}` };
-  if (g === 'week') return { short: `${d.getDate()}`, sub: mon, full: `สัปดาห์ของ ${d.getDate()} ${mon} ${yy}` };
-  return { short: mon, sub: `${String(yy).slice(2)}`, full: `${mon} ${yy}` };
+  if (g === 'day') return { short: `${d.getDate()} ${mon}`, full: `${d.getDate()} ${mon} ${yy}` };
+  if (g === 'week') {
+    const end = shiftBucket(d, 'day', 6);
+    return { short: `${d.getDate()} ${mon}`, full: `${d.getDate()} ${mon} – ${end.getDate()} ${TH_MONTHS[end.getMonth()]} ${yy}` };
+  }
+  return { short: `${mon} ${String(yy).slice(2)}`, full: `${mon} ${yy}` };
 }
 
-// เส้นโค้งแบบ monotone ไม่ล้นต่ำกว่าศูนย์เหมือน Catmull-Rom
+// เส้นโค้งแบบ monotone ไม่ล้นเหมือน Catmull-Rom (เหมาะกับยอดสะสมที่ไม่ลดลง)
 function monotonePath(pts: Array<{ x: number; y: number }>) {
   const n = pts.length;
   if (n === 0) return '';
@@ -164,62 +203,54 @@ function useElementWidth<T extends HTMLElement>() {
 
 /* ─── Shared UI ─── */
 
-function Card({ className = '', children }: { className?: string; children: React.ReactNode }) {
+function Card({
+  className = '',
+  delay = 0,
+  title,
+  subtitle,
+  action,
+  children,
+}: {
+  className?: string;
+  delay?: number;
+  title: string;
+  subtitle?: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
-    <div
-      className={`bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col min-w-0 transition-shadow duration-300 hover:shadow-md ${className}`}
+    <section
+      className={`bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col min-w-0 transition-shadow duration-300 hover:shadow-md animate-fade-in ${className}`}
+      style={{ animationDelay: `${delay}ms`, opacity: 0 }}
     >
+      <header className="flex items-start justify-between gap-3 flex-wrap">
+        <div className="min-w-0">
+          <h3 className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">{title}</h3>
+          {subtitle && <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+        </div>
+        {action}
+      </header>
       {children}
+    </section>
+  );
+}
+
+function Hero({ value, tone = 'text-[#0026b3]' }: { value: number; tone?: string }) {
+  const shown = useCountUp(value);
+  return (
+    <div className="flex items-baseline gap-1 min-w-0">
+      <span className={`text-sm font-extrabold ${tone}`}>฿</span>
+      <span className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight tabular-nums truncate">
+        {Math.round(shown).toLocaleString()}
+      </span>
     </div>
   );
 }
 
-function DeltaBadge({ delta, caption }: { delta: number | null; caption: string }) {
-  if (delta === null) {
-    return <span className="text-[11px] font-medium text-slate-400">ยังไม่มีข้อมูลช่วงก่อนหน้า</span>;
-  }
-  const up = delta > 0;
-  const flat = delta === 0;
+function Empty({ children }: { children: React.ReactNode }) {
   return (
-    <span className="text-[11px] font-medium text-slate-500">
-      <span className={`font-bold ${flat ? 'text-slate-600' : up ? 'text-emerald-700' : 'text-rose-700'}`}>
-        {up ? '+' : ''}
-        {delta.toFixed(1)}%
-      </span>{' '}
-      {caption}
-    </span>
-  );
-}
-
-function TrendIcon({ delta }: { delta: number | null }) {
-  const Icon = delta === null || delta === 0 ? Minus : delta > 0 ? ArrowUpRight : ArrowDownRight;
-  const tone =
-    delta === null || delta === 0
-      ? 'bg-slate-100 text-slate-500'
-      : delta > 0
-        ? 'bg-emerald-50 text-emerald-700'
-        : 'bg-rose-50 text-rose-700';
-  return (
-    <span className={`inline-flex w-9 h-9 rounded-full items-center justify-center shrink-0 ${tone}`}>
-      <Icon className="w-4.5 h-4.5" />
-    </span>
-  );
-}
-
-function YAxisGrid({ max, ticks = 4 }: { max: number; ticks?: number }) {
-  return (
-    <div className="absolute inset-0 pointer-events-none flex flex-col justify-between">
-      {Array.from({ length: ticks + 1 }, (_, i) => {
-        const v = (max * (ticks - i)) / ticks;
-        return (
-          <div key={i} className="relative h-0">
-            <span className="absolute -left-1 -translate-x-full -translate-y-1/2 text-[10px] font-medium text-slate-400 tabular-nums">
-              {fmtCompact(v)}
-            </span>
-            <div className={`border-t ${i === ticks ? 'border-slate-200' : 'border-dashed border-slate-100'}`} />
-          </div>
-        );
-      })}
+    <div className="flex-1 min-h-[160px] mt-4 flex items-center justify-center text-center text-xs text-slate-400 rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4">
+      {children}
     </div>
   );
 }
@@ -227,229 +258,165 @@ function YAxisGrid({ max, ticks = 4 }: { max: number; ticks?: number }) {
 /* ─── Props ─── */
 
 export interface RevenueAnalyticsDeckProps {
+  /** รอบการประชุมที่ผ่านตัวกรองแล้ว */
   meetings: MeetingItem[];
   slips: SlipItem[];
+  programRevenue: Record<string, MeetingProgramRevenue>;
   selectedMeetingId: string;
   onSelectMeeting: (id: string) => void;
   onShowPending: () => void;
-  rounds: Array<{
-    id: string;
-    titleTh: string;
-    approvedRevenue: number;
-    approvedMainRevenue: number;
-    approvedWorkshopRevenue: number;
-    pendingRevenue: number;
-  }>;
 }
 
 export function RevenueAnalyticsDeck({
   meetings,
   slips,
+  programRevenue,
   selectedMeetingId,
   onSelectMeeting,
   onShowPending,
-  rounds,
 }: RevenueAnalyticsDeckProps) {
-  const [gran, setGran] = useState<Granularity>('week');
-
-  // สลิปในขอบเขตตัวกรองปัจจุบัน
-  const scopedSlips = useMemo(() => {
-    if (selectedMeetingId !== 'all') return slips.filter((s) => s.meetingId === selectedMeetingId);
-    const ids = new Set(meetings.map((m) => m.id));
-    return slips.filter((s) => ids.has(s.meetingId));
-  }, [slips, meetings, selectedMeetingId]);
-
-  const scopedMeetings = useMemo(
-    () => (selectedMeetingId === 'all' ? meetings : meetings.filter((m) => m.id === selectedMeetingId)),
+  const scopeIds = useMemo(
+    () => (selectedMeetingId === 'all' ? meetings.map((m) => m.id) : [selectedMeetingId]),
     [meetings, selectedMeetingId]
   );
 
-  // รวมยอดตามช่วงเวลา
-  const series = useMemo(() => {
-    const count = GRAN_OPTIONS.find((o) => o.id === gran)!.count;
-    const dated = scopedSlips
-      .filter((s) => s.status === 'approved' || s.status === 'pending')
-      .map((s) => ({ s, d: slipDate(s) }))
-      .filter((x): x is { s: SlipItem; d: Date } => x.d !== null);
+  // สลิปที่อนุมัติแล้วในขอบเขตตัวกรองปัจจุบัน
+  const approvedSlips = useMemo(() => {
+    const ids = new Set(scopeIds);
+    return slips.filter((s) => s.status === 'approved' && ids.has(s.meetingId));
+  }, [slips, scopeIds]);
 
-    const latest = dated.reduce<Date | null>((acc, x) => (!acc || x.d > acc ? x.d : acc), null) || new Date();
-    const end = bucketStart(latest, gran);
-    const buckets = Array.from({ length: count }, (_, i) => {
-      const start = shiftBucket(end, gran, i - count + 1);
-      return { start, approved: 0, approvedCount: 0, pending: 0, pendingCount: 0, ...bucketLabels(start, gran) };
+  // ยอดรวมจากการคำนวณฝั่ง server (ชุดเดียวกับตารางหลักสูตร)
+  const totals = useMemo(() => {
+    const t = { approved: 0, pending: 0, approvedBills: 0, pendingBills: 0, plApproved: 0, plPending: 0, plBills: 0, plPendingBills: 0 };
+    scopeIds.forEach((id) => {
+      const d = programRevenue[id];
+      if (!d) return;
+      t.approved += d.approvedTotal;
+      t.pending += d.pendingTotal;
+      t.approvedBills += d.approvedBills;
+      t.pendingBills += d.pendingBills;
+      t.plApproved += d.payLaterApprovedTotal;
+      t.plPending += d.payLaterPendingTotal;
+      t.plBills += d.payLaterBills;
+      t.plPendingBills += d.payLaterPendingBills;
     });
-    const index = new Map(buckets.map((b, i) => [b.start.getTime(), i]));
-    dated.forEach(({ s, d }) => {
-      const i = index.get(bucketStart(d, gran).getTime());
-      if (i === undefined) return;
-      if (s.status === 'approved') {
-        buckets[i].approved += s.amount || 0;
-        buckets[i].approvedCount += 1;
-      } else {
-        buckets[i].pending += s.amount || 0;
-        buckets[i].pendingCount += 1;
-      }
-    });
-    return buckets;
-  }, [scopedSlips, gran]);
+    return t;
+  }, [scopeIds, programRevenue]);
 
-  const approvedTotal = useMemo(
-    () => scopedSlips.filter((s) => s.status === 'approved').reduce((sum, s) => sum + (s.amount || 0), 0),
-    [scopedSlips]
+  const roundBars = useMemo(
+    () =>
+      meetings
+        .map((m) => ({
+          id: m.id,
+          title: m.titleTh,
+          approved: programRevenue[m.id]?.approvedTotal ?? m.revenue ?? 0,
+          pending: programRevenue[m.id]?.pendingTotal ?? 0,
+        }))
+        .filter((r) => r.approved + r.pending > 0),
+    [meetings, programRevenue]
   );
-  const pendingSlips = useMemo(() => scopedSlips.filter((s) => s.status === 'pending'), [scopedSlips]);
-  const pendingTotal = pendingSlips.reduce((sum, s) => sum + (s.amount || 0), 0);
-
-  const last = series[series.length - 1];
-  const prev = series[series.length - 2];
-  const trendDelta = prev && prev.approved > 0 ? ((last.approved - prev.approved) / prev.approved) * 100 : null;
-  const pendingDelta = prev && prev.pending > 0 ? ((last.pending - prev.pending) / prev.pending) * 100 : null;
-
-  const granCaption =
-    gran === 'day' ? 'เทียบกับวันก่อน' : gran === 'week' ? 'เทียบกับสัปดาห์ก่อน' : 'เทียบกับเดือนก่อน';
-
-  // ช่วงราคาต่อรายการตามประเภทบัตร
-  const tierRanges = useMemo(() => {
-    const map = new Map<string, number[]>();
-    scopedSlips
-      .filter((s) => s.status === 'approved' && s.amount > 0)
-      .forEach((s) => {
-        const name = s.ticketType || (s.memberCode ? 'สมาชิกสมาคม' : 'บุคคลทั่วไป');
-        map.set(name, [...(map.get(name) || []), s.amount]);
-      });
-    return Array.from(map.entries())
-      .map(([name, amounts]) => ({
-        name,
-        min: Math.min(...amounts),
-        max: Math.max(...amounts),
-        avg: amounts.reduce((a, b) => a + b, 0) / amounts.length,
-        count: amounts.length,
-      }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5);
-  }, [scopedSlips]);
-  const approvedCount = scopedSlips.filter((s) => s.status === 'approved').length;
-  const avgTicket = approvedCount > 0 ? approvedTotal / approvedCount : 0;
-
-  // อัตราความสำเร็จ
-  const rates = useMemo(() => {
-    const registered = scopedMeetings.reduce((s, m) => s + (m.registered || 0), 0);
-    const attended = scopedMeetings.reduce((s, m) => s + (m.attended || 0), 0);
-    const seats = scopedMeetings.reduce((s, m) => s + (m.maxSeats || 0), 0);
-    const inflow = approvedTotal + pendingTotal;
-    const pct = (a: number, b: number) => (b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 0);
-    return [
-      { label: 'จัดเก็บเงินสำเร็จ', value: pct(approvedTotal, inflow), color: '#0026b3', hint: `฿${fmtCompact(approvedTotal)} จาก ฿${fmtCompact(inflow)}` },
-      { label: 'เช็คอินเข้างานจริง', value: pct(attended, registered), color: C_MAIN, hint: `${attended.toLocaleString()} จาก ${registered.toLocaleString()} คน` },
-      { label: 'ที่นั่งถูกจองแล้ว', value: pct(registered, seats), color: '#3b82f6', hint: `${registered.toLocaleString()} จาก ${seats.toLocaleString()} ที่นั่ง` },
-    ];
-  }, [scopedMeetings, approvedTotal, pendingTotal]);
+  const showRounds = selectedMeetingId === 'all' && roundBars.length >= 2;
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4 sm:gap-5">
-      <TrendCard
-        className="md:col-span-2 xl:col-span-6"
-        series={series}
-        total={approvedTotal}
-        delta={trendDelta}
-        caption={granCaption}
-        gran={gran}
-        onGranChange={setGran}
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5">
+      <CumulativeCard className="xl:col-span-8" slips={approvedSlips} />
+      <CollectionCard className="xl:col-span-4" totals={totals} onShowPending={onShowPending} />
+      <ProgramCard
+        className="xl:col-span-7"
+        meetings={meetings.filter((m) => scopeIds.includes(m.id))}
+        programRevenue={programRevenue}
+        multiRound={scopeIds.length > 1}
       />
-      <PendingCard
-        className="xl:col-span-3"
-        buckets={series.slice(-4)}
-        total={pendingTotal}
-        count={pendingSlips.length}
-        delta={pendingDelta}
-        caption={granCaption}
-      />
-      <TierRangeCard className="xl:col-span-3" tiers={tierRanges} avg={avgTicket} />
-      <RoundsCard
-        className="md:col-span-2 xl:col-span-6"
-        rounds={rounds}
-        selectedMeetingId={selectedMeetingId}
-        onSelectMeeting={onSelectMeeting}
-      />
-      <RatesCard
-        className="md:col-span-2 xl:col-span-6"
-        rates={rates}
-        pendingTotal={pendingTotal}
-        pendingCount={pendingSlips.length}
-        onShowPending={onShowPending}
-      />
+      <ChannelCard className="xl:col-span-5" slips={approvedSlips} />
+      {showRounds && (
+        <RoundsCard
+          className="xl:col-span-12"
+          rounds={roundBars}
+          selectedMeetingId={selectedMeetingId}
+          onSelectMeeting={onSelectMeeting}
+        />
+      )}
     </div>
   );
 }
 
-/* ─── 1. Trend: เส้นโค้งรายได้ตามช่วงเวลา ─── */
+/* ─── 1. ยอดรายได้สะสม: เส้นเดียว อ่านจังหวะการขายได้ทันที ─── */
 
-type Bucket = {
-  start: Date;
-  approved: number;
-  approvedCount: number;
-  pending: number;
-  pendingCount: number;
-  short: string;
-  sub: string;
-  full: string;
-};
-
-function TrendCard({
-  className,
-  series,
-  total,
-  delta,
-  caption,
-  gran,
-  onGranChange,
-}: {
-  className: string;
-  series: Bucket[];
-  total: number;
-  delta: number | null;
-  caption: string;
-  gran: Granularity;
-  onGranChange: (g: Granularity) => void;
-}) {
-  const shown = useCountUp(total);
+function CumulativeCard({ className, slips }: { className: string; slips: SlipItem[] }) {
+  const [gran, setGran] = useState<Granularity>('week');
   const [wrapRef, width] = useElementWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const uid = useId().replace(/:/g, '');
 
-  const H = 236;
-  const padL = 40;
-  const padR = 14;
-  const padT = 18;
-  const plotH = 170;
+  const series = useMemo(() => {
+    const count = GRAN_OPTIONS.find((o) => o.id === gran)!.count;
+    const dated = slips.map((s) => ({ s, d: slipDate(s) }));
+    const latest = dated.reduce<Date>((acc, x) => (x.d && x.d > acc ? x.d : acc), new Date());
+    const end = bucketStart(latest, gran);
+    const first = shiftBucket(end, gran, 1 - count);
+    const buckets = Array.from({ length: count }, (_, i) => {
+      const start = shiftBucket(end, gran, i - count + 1);
+      return { start, amount: 0, bills: 0, cumulative: 0, ...bucketLabels(start, gran) };
+    });
+    const index = new Map(buckets.map((b, i) => [b.start.getTime(), i]));
+    // ยอดก่อนช่วงที่แสดง (และสลิปที่ไม่มีวันที่) นับเป็นยอดตั้งต้น เพื่อให้จุดสุดท้ายเท่ายอดรวมจริง
+    let base = 0;
+    dated.forEach(({ s, d }) => {
+      const i = d ? index.get(bucketStart(d, gran).getTime()) : undefined;
+      if (i === undefined || (d && d < first)) {
+        base += s.amount || 0;
+        return;
+      }
+      buckets[i].amount += s.amount || 0;
+      buckets[i].bills += 1;
+    });
+    let run = base;
+    buckets.forEach((b) => {
+      run += b.amount;
+      b.cumulative = run;
+    });
+    return buckets;
+  }, [slips, gran]);
+
+  const total = series.length ? series[series.length - 1].cumulative : 0;
+  const last = series[series.length - 1];
+  const H = 250;
+  const padL = 44;
+  const padR = 16;
+  const padT = 16;
+  const plotH = 190;
   const W = Math.max(width, 280);
-  const yMax = niceMax(Math.max(...series.map((b) => b.approved), 0) * 1.1);
+  const yMax = niceMax(total * 1.08);
   const stepX = series.length > 1 ? (W - padL - padR) / (series.length - 1) : 0;
-  const pts = series.map((b, i) => ({ x: padL + i * stepX, y: padT + plotH - (b.approved / yMax) * plotH }));
+  const pts = series.map((b, i) => ({ x: padL + i * stepX, y: padT + plotH - (b.cumulative / yMax) * plotH }));
   const line = monotonePath(pts);
   const area = pts.length > 1 ? `${line} L${pts[pts.length - 1].x},${padT + plotH} L${pts[0].x},${padT + plotH} Z` : '';
-  const signature = `${gran}-${series.map((b) => b.approved).join(',')}`;
-  const labelEvery = series.length > 12 ? 2 : 1;
-  const active = hover ?? null;
+  const signature = `${gran}-${total}-${series.length}`;
+  const labelEvery = Math.ceil(series.length / Math.max(2, Math.floor((W - padL) / 64)));
   const lastIdx = series.length - 1;
+  const active = hover;
 
   const handleMove = (e: React.PointerEvent<SVGRectElement>) => {
     const rect = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const i = stepX > 0 ? Math.round((x - padL) / stepX) : 0;
-    setHover(Math.max(0, Math.min(series.length - 1, i)));
+    const i = stepX > 0 ? Math.round((e.clientX - rect.left - padL) / stepX) : 0;
+    setHover(Math.max(0, Math.min(lastIdx, i)));
   };
 
+  const periodName = gran === 'day' ? 'วันนี้' : gran === 'week' ? 'สัปดาห์นี้' : 'เดือนนี้';
+
   return (
-    <Card className={className}>
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <h3 className="text-sm sm:text-base font-extrabold text-slate-900">แนวโน้มรายได้ที่อนุมัติแล้ว</h3>
+    <Card
+      className={className}
+      title="ยอดรายได้สะสม"
+      subtitle="รายได้ที่อนุมัติแล้วสะสมตามวันที่โอน ช่วยดูจังหวะการลงทะเบียนก่อนวันงาน"
+      action={
         <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70 text-[11px] font-bold">
           {GRAN_OPTIONS.map((o) => (
             <button
               key={o.id}
               type="button"
-              onClick={() => onGranChange(o.id)}
+              onClick={() => setGran(o.id)}
               className={`px-2.5 py-1 rounded-lg transition-all duration-300 cursor-pointer whitespace-nowrap ${
                 gran === o.id ? 'bg-white text-[#0026b3] shadow-xs' : 'text-slate-500 hover:text-slate-800'
               }`}
@@ -458,29 +425,28 @@ function TrendCard({
             </button>
           ))}
         </div>
+      }
+    >
+      <div className="flex items-end justify-between gap-3 mt-3 flex-wrap">
+        <Hero value={total} />
+        {last && (
+          <span
+            className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full ${
+              last.amount > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
+            }`}
+          >
+            {last.amount > 0 ? <ArrowUpRight className="w-3.5 h-3.5" /> : <Minus className="w-3.5 h-3.5" />}
+            {last.amount > 0 ? `${periodName} +${baht(last.amount)}` : `${periodName}ยังไม่มียอดใหม่`}
+          </span>
+        )}
       </div>
 
-      <div className="flex items-center justify-between gap-3 mt-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <TrendIcon delta={delta} />
-          <div className="flex items-baseline gap-1 min-w-0">
-            <span className="text-sm font-extrabold text-[#0026b3]">฿</span>
-            <span className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight tabular-nums truncate">
-              {Math.round(shown).toLocaleString()}
-            </span>
-          </div>
-        </div>
-        <div className="text-right shrink-0">
-          <DeltaBadge delta={delta} caption={caption} />
-        </div>
-      </div>
-
-      <div ref={wrapRef} className="relative mt-2 -mx-1 select-none" style={{ height: H }}>
-        {width > 0 && (
-          <svg width={W} height={H} className="block overflow-visible" role="img" aria-label="กราฟแนวโน้มรายได้">
+      <div ref={wrapRef} className="relative mt-3 select-none" style={{ height: H }}>
+        {width > 0 && slips.length > 0 && (
+          <svg width={W} height={H} className="block overflow-visible" role="img" aria-label="กราฟยอดรายได้สะสม">
             <defs>
               <linearGradient id={`area-${uid}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={C_MAIN} stopOpacity="0.22" />
+                <stop offset="0%" stopColor={C_MAIN} stopOpacity="0.2" />
                 <stop offset="100%" stopColor={C_MAIN} stopOpacity="0" />
               </linearGradient>
               <clipPath id={`reveal-${uid}`}>
@@ -488,14 +454,13 @@ function TrendCard({
               </clipPath>
             </defs>
 
-            {/* เส้นกริดแนวนอน */}
-            {[0, 1, 2, 3].map((i) => {
-              const y = padT + (plotH * i) / 3;
+            {[0, 1, 2, 3, 4].map((i) => {
+              const y = padT + (plotH * i) / 4;
               return (
                 <g key={i}>
-                  <line x1={padL} x2={W - padR} y1={y} y2={y} stroke="#e2e8f0" strokeDasharray={i === 3 ? '' : '3 4'} />
+                  <line x1={padL} x2={W - padR} y1={y} y2={y} stroke="#e2e8f0" strokeDasharray={i === 4 ? '' : '3 5'} />
                   <text x={padL - 8} y={y + 3.5} textAnchor="end" className="fill-slate-400 text-[10px] font-medium tabular-nums">
-                    {fmtCompact((yMax * (3 - i)) / 3)}
+                    {fmtCompact((yMax * (4 - i)) / 4)}
                   </text>
                 </g>
               );
@@ -503,26 +468,32 @@ function TrendCard({
 
             <g clipPath={`url(#reveal-${uid})`}>
               <path d={area} fill={`url(#area-${uid})`} />
-              <path d={line} fill="none" stroke={C_MAIN} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+              <path d={line} fill="none" stroke={C_MAIN} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
             </g>
 
-            {/* เส้นตัดแนวตั้งเมื่อชี้ */}
-            {active !== null && pts[active] && (
-              <line
-                x1={pts[active].x}
-                x2={pts[active].x}
-                y1={padT}
-                y2={padT + plotH}
-                stroke="#94a3b8"
-                strokeDasharray="3 3"
-                className="transition-all duration-200"
-              />
+            {series.map((b, i) =>
+              i % labelEvery === lastIdx % labelEvery ? (
+                <text
+                  key={i}
+                  x={pts[i].x}
+                  y={padT + plotH + 22}
+                  textAnchor="middle"
+                  className={`text-[10px] font-bold transition-colors duration-200 ${
+                    active === i || (active === null && i === lastIdx) ? 'fill-[#0026b3]' : 'fill-slate-400'
+                  }`}
+                >
+                  {b.short}
+                </text>
+              ) : null
             )}
 
-            {/* จุดล่าสุดแบบเรือง */}
+            {active !== null && pts[active] && (
+              <line x1={pts[active].x} x2={pts[active].x} y1={padT} y2={padT + plotH} stroke="#94a3b8" strokeDasharray="3 3" />
+            )}
+
             {active === null && pts[lastIdx] && (
-              <g key={`pulse-${signature}`} className="animate-fade-in" style={{ animationDelay: '1.1s', opacity: 0 }}>
-                <circle cx={pts[lastIdx].x} cy={pts[lastIdx].y} r={9} fill={C_MAIN} opacity={0.18} className="chart-pulse" />
+              <g key={`pulse-${signature}`} className="animate-fade-in" style={{ animationDelay: '1.2s', opacity: 0 }}>
+                <circle cx={pts[lastIdx].x} cy={pts[lastIdx].y} r={10} fill={C_MAIN} opacity={0.18} className="chart-pulse" />
                 <circle cx={pts[lastIdx].x} cy={pts[lastIdx].y} r={5} fill="#fff" stroke={C_MAIN} strokeWidth={2.5} />
               </g>
             )}
@@ -530,50 +501,19 @@ function TrendCard({
               <circle
                 cx={pts[active].x}
                 cy={pts[active].y}
-                r={6}
+                r={5.5}
                 fill="#fff"
                 stroke={C_MAIN}
                 strokeWidth={2.5}
-                style={{ transition: 'cx 200ms ease-out, cy 200ms ease-out' }}
+                style={{ transition: `cx 180ms ${EASE}, cy 180ms ${EASE}` }}
               />
             )}
-
-            {/* แกน X: จุดและป้าย */}
-            {series.map((b, i) => {
-              const isActive = active === i || (active === null && i === lastIdx);
-              return (
-                <g key={i}>
-                  <circle
-                    cx={pts[i].x}
-                    cy={padT + plotH + 18}
-                    r={4}
-                    fill={isActive ? C_MAIN : '#fff'}
-                    stroke={isActive ? C_MAIN : '#cbd5e1'}
-                    strokeWidth={1.5}
-                    className="transition-colors duration-200"
-                  />
-                  {i % labelEvery === (lastIdx % labelEvery) && (
-                    <text
-                      x={pts[i].x}
-                      y={padT + plotH + 40}
-                      textAnchor="middle"
-                      className={`text-[10px] font-bold transition-colors duration-200 ${isActive ? 'fill-[#0026b3]' : 'fill-slate-500'}`}
-                    >
-                      {b.short}
-                      <tspan x={pts[i].x} dy="12" className="fill-slate-400 font-medium text-[9px]">
-                        {b.sub}
-                      </tspan>
-                    </text>
-                  )}
-                </g>
-              );
-            })}
 
             <rect
               x={padL - stepX / 2}
               y={0}
               width={W - padL - padR + stepX}
-              height={padT + plotH + 30}
+              height={padT + plotH + 28}
               fill="transparent"
               onPointerMove={handleMove}
               onPointerLeave={() => setHover(null)}
@@ -581,20 +521,25 @@ function TrendCard({
             />
           </svg>
         )}
+        {slips.length === 0 && <Empty>ยังไม่มีรายได้ที่อนุมัติในขอบเขตนี้</Empty>}
 
         {active !== null && pts[active] && (
           <div
             className="absolute pointer-events-none z-10 -translate-x-1/2 -translate-y-full"
             style={{
-              left: Math.min(Math.max(pts[active].x, 70), W - 70),
-              top: pts[active].y - 12,
-              transition: 'left 200ms ease-out, top 200ms ease-out',
+              left: Math.min(Math.max(pts[active].x, 90), W - 90),
+              top: pts[active].y - 14,
+              transition: `left 180ms ${EASE}, top 180ms ${EASE}`,
             }}
           >
-            <div className="bg-slate-900 text-white rounded-xl px-3 py-2 shadow-lg text-center whitespace-nowrap">
-              <div className="text-sm font-black tabular-nums">฿{series[active].approved.toLocaleString()}</div>
+            <div className="bg-slate-900/95 backdrop-blur text-white rounded-xl px-3 py-2 shadow-lg whitespace-nowrap">
               <div className="text-[10px] text-slate-300 font-medium">{series[active].full}</div>
-              <div className="text-[10px] text-slate-400">{series[active].approvedCount} รายการ</div>
+              <div className="text-sm font-black tabular-nums">ยอดสะสม {baht(series[active].cumulative)}</div>
+              <div className="text-[11px] text-emerald-300 font-bold tabular-nums">
+                {series[active].amount > 0
+                  ? `+${baht(series[active].amount)} จาก ${series[active].bills} บิล`
+                  : 'ไม่มียอดใหม่ในช่วงนี้'}
+              </div>
             </div>
           </div>
         )}
@@ -603,244 +548,163 @@ function TrendCard({
   );
 }
 
-/* ─── 2. อนุมัติแล้วกับรอตรวจ: แท่งคู่ 4 ช่วงล่าสุด ─── */
+/* ─── 2. สถานะการรับเงิน: แถบเดียวแบ่ง 3 ส่วนไม่ซ้ำกัน ─── */
 
-function PendingCard({
+function CollectionCard({
   className,
-  buckets,
-  total,
-  count,
-  delta,
-  caption,
+  totals,
+  onShowPending,
 }: {
   className: string;
-  buckets: Bucket[];
-  total: number;
-  count: number;
-  delta: number | null;
-  caption: string;
+  totals: { approved: number; pending: number; approvedBills: number; pendingBills: number; plApproved: number; plPending: number; plBills: number; plPendingBills: number };
+  onShowPending: () => void;
 }) {
-  const shown = useCountUp(total);
   const ready = useReady();
   const [hover, setHover] = useState<number | null>(null);
-  const yMax = niceMax(Math.max(...buckets.flatMap((b) => [b.approved, b.pending]), 0));
+  const expected = totals.approved + totals.pending;
+  const parts = [
+    {
+      label: 'รับเงินแล้ว',
+      note: 'อนุมัติสลิปแล้ว',
+      value: totals.approved - totals.plApproved,
+      bills: totals.approvedBills - (totals.plBills - totals.plPendingBills),
+      bg: C_MAIN,
+    },
+    {
+      label: 'ชำระภายหลัง',
+      note: 'ยืนยันสิทธิ์แล้ว รอโอนเงิน',
+      value: totals.plApproved + totals.plPending,
+      bills: totals.plBills,
+      bg: C_LIGHT,
+    },
+    {
+      label: 'รอตรวจสลิป',
+      note: 'ยังไม่นับเป็นรายได้',
+      value: totals.pending - totals.plPending,
+      bills: totals.pendingBills - totals.plPendingBills,
+      bg: PENDING_TEXTURE,
+    },
+  ];
+  const rate = expected > 0 ? Math.round((parts[0].value / expected) * 100) : 0;
+  const shownRate = useCountUp(rate, 1200);
+  const reviewBills = parts[2].bills;
 
   return (
-    <Card className={className}>
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm sm:text-base font-extrabold text-slate-900">ยอดรอตรวจสลิป</h3>
-        <span className="inline-flex w-9 h-9 rounded-full items-center justify-center bg-amber-50 text-amber-700 shrink-0">
-          <Clock className="w-4.5 h-4.5" />
-        </span>
-      </div>
-      <div className="flex items-baseline gap-1 mt-1">
-        <span className="text-sm font-extrabold text-amber-700">฿</span>
-        <span className="text-2xl font-black text-slate-900 tracking-tight tabular-nums">
-          {Math.round(shown).toLocaleString()}
-        </span>
-      </div>
-      <div className="flex items-center gap-2 flex-wrap">
-        <DeltaBadge delta={delta} caption={caption} />
-        <span className="text-[11px] text-slate-400">• {count} รายการ</span>
-      </div>
-
-      <div className="flex items-center gap-3 mt-3 text-[10px] font-bold text-slate-600">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-sm" style={{ background: C_MAIN }} />
-          อนุมัติแล้ว
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-sm" style={{ background: PENDING_TEXTURE }} />
-          รอตรวจ
-        </span>
-      </div>
-
-      <div className="relative mt-3 ml-8 flex-1 min-h-[170px]">
-        <div className="absolute inset-x-0 top-0 bottom-7">
-          <YAxisGrid max={yMax} />
-          <div className="absolute inset-0 flex items-end justify-around gap-2">
-            {buckets.map((b, i) => (
-              <div
-                key={b.start.getTime()}
-                className="relative h-full flex items-end justify-center gap-[2px] flex-1 cursor-default"
-                onPointerEnter={() => setHover(i)}
-                onPointerLeave={() => setHover(null)}
-              >
-                {[
-                  { v: b.approved, bg: C_MAIN },
-                  { v: b.pending, bg: PENDING_TEXTURE },
-                ].map((bar, j) => (
-                  <div
-                    key={j}
-                    className="w-3.5 rounded-t-[4px]"
-                    style={{
-                      height: ready ? `${Math.max(bar.v > 0 ? 3 : 0, (bar.v / yMax) * 100)}%` : '0%',
-                      background: bar.bg,
-                      transition: `height 900ms cubic-bezier(0.22, 1, 0.36, 1) ${i * 80 + j * 40}ms, opacity 250ms`,
-                      opacity: hover === null || hover === i ? 1 : 0.35,
-                    }}
-                  />
-                ))}
-                {hover === i && (
-                  <div className="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 z-10 bg-slate-900 text-white rounded-lg px-2.5 py-1.5 text-[10px] whitespace-nowrap shadow-lg pointer-events-none animate-fade-in">
-                    <div className="font-bold text-slate-300">{b.full}</div>
-                    <div>อนุมัติ ฿{b.approved.toLocaleString()}</div>
-                    <div className="text-amber-300">รอตรวจ ฿{b.pending.toLocaleString()}</div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="absolute inset-x-0 bottom-0 h-6 flex justify-around">
-          {buckets.map((b) => (
-            <span key={b.start.getTime()} className="flex-1 text-center text-[10px] font-bold text-slate-500 truncate">
-              {b.short} {b.sub}
-            </span>
-          ))}
+    <Card className={className} delay={80} title="สถานะการรับเงิน" subtitle="แยกยอดที่ได้รับจริงออกจากยอดที่ยังค้างอยู่">
+      <div className="flex items-end justify-between gap-3 mt-3">
+        <Hero value={parts[0].value} />
+        <div className="text-right shrink-0">
+          <div className="text-xl font-black text-slate-900 tabular-nums">{Math.round(shownRate)}%</div>
+          <div className="text-[10px] font-medium text-slate-400">ของยอดทั้งหมด {baht(expected)}</div>
         </div>
       </div>
-    </Card>
-  );
-}
 
-/* ─── 3. ช่วงราคาต่อรายการตามประเภทบัตร: แท่งลอย ─── */
-
-function TierRangeCard({
-  className,
-  tiers,
-  avg,
-}: {
-  className: string;
-  tiers: Array<{ name: string; min: number; max: number; avg: number; count: number }>;
-  avg: number;
-}) {
-  const shown = useCountUp(avg);
-  const ready = useReady();
-  const [hover, setHover] = useState<number | null>(null);
-  const yMax = niceMax(Math.max(...tiers.map((t) => t.max), 0));
-  const focus = hover !== null ? tiers[hover] : null;
-
-  return (
-    <Card className={className}>
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm sm:text-base font-extrabold text-slate-900">ช่วงราคาต่อรายการ</h3>
-        <span className="inline-flex w-9 h-9 rounded-full items-center justify-center bg-blue-50 text-[#0026b3] shrink-0">
-          <Tag className="w-4.5 h-4.5" />
-        </span>
+      <div className="flex w-full h-3.5 rounded-full overflow-hidden bg-slate-100 mt-4 gap-[2px]">
+        {parts.map((p, i) =>
+          p.value > 0 ? (
+            <div
+              key={p.label}
+              className="h-full first:rounded-l-full last:rounded-r-full"
+              onPointerEnter={() => setHover(i)}
+              onPointerLeave={() => setHover(null)}
+              style={{
+                width: ready && expected > 0 ? `${(p.value / expected) * 100}%` : '0%',
+                background: p.bg,
+                opacity: hover === null || hover === i ? 1 : 0.35,
+                transition: `width 1100ms ${EASE} ${i * 120}ms, opacity 200ms`,
+              }}
+            />
+          ) : null
+        )}
       </div>
-      <div className="flex items-baseline gap-1 mt-1">
-        <span className="text-sm font-extrabold text-[#0026b3]">฿</span>
-        <span className="text-2xl font-black text-slate-900 tracking-tight tabular-nums">
-          {Math.round(shown).toLocaleString()}
-        </span>
-      </div>
-      <div className="text-[11px] text-slate-500 font-medium">ค่าเฉลี่ยต่อสลิปที่อนุมัติแล้ว</div>
 
-      {tiers.length === 0 ? (
-        <div className="flex-1 min-h-[170px] mt-3 flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60">
-          <Receipt className="w-6 h-6 text-slate-300" />
-          <p className="text-[11px] text-slate-400 mt-1">ยังไม่มีสลิปที่อนุมัติ</p>
-        </div>
-      ) : (
-        <>
-          <div className="relative mt-4 ml-8 flex-1 min-h-[150px]">
-            <div className="absolute inset-x-0 top-0 bottom-6">
-              <YAxisGrid max={yMax} />
-              <div className="absolute inset-0 flex justify-around">
-                {tiers.map((t, i) => {
-                  const bottom = (t.min / yMax) * 100;
-                  const height = Math.max(4, ((t.max - t.min) / yMax) * 100);
-                  return (
-                    <div
-                      key={t.name}
-                      className="relative h-full flex-1 flex justify-center cursor-default"
-                      onPointerEnter={() => setHover(i)}
-                      onPointerLeave={() => setHover(null)}
-                    >
-                      <div
-                        className="absolute w-3 rounded-full"
-                        style={{
-                          bottom: ready ? `${bottom}%` : '0%',
-                          height: ready ? `${height}%` : '0%',
-                          background: `linear-gradient(to top, ${C_MAIN}, ${C_LIGHT})`,
-                          transition: `bottom 1000ms cubic-bezier(0.22, 1, 0.36, 1) ${i * 90}ms, height 1000ms cubic-bezier(0.22, 1, 0.36, 1) ${i * 90}ms, opacity 250ms`,
-                          opacity: hover === null || hover === i ? 1 : 0.35,
-                        }}
-                      />
-                      <div
-                        className="absolute w-2 h-2 rounded-full bg-white border-2"
-                        style={{
-                          borderColor: '#0026b3',
-                          bottom: `calc(${ready ? (t.avg / yMax) * 100 : 0}% - 4px)`,
-                          opacity: ready ? 1 : 0,
-                          transition: 'all 1000ms cubic-bezier(0.22, 1, 0.36, 1)',
-                          transitionDelay: `${i * 90 + 200}ms`,
-                        }}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="absolute inset-x-0 bottom-0 h-5 flex justify-around">
-              {tiers.map((t, i) => (
-                <span
-                  key={t.name}
-                  className={`flex-1 text-center text-[10px] font-bold tabular-nums ${hover === i ? 'text-[#0026b3]' : 'text-slate-500'}`}
-                >
-                  {String(i + 1).padStart(2, '0')}
-                </span>
-              ))}
-            </div>
-          </div>
-          <div className="mt-2 h-9 text-[11px] leading-tight rounded-lg bg-slate-50 px-2.5 py-1.5 border border-slate-100">
-            {focus ? (
-              <>
-                <div className="font-bold text-slate-800 truncate">{focus.name}</div>
-                <div className="text-slate-500 tabular-nums">
-                  ฿{focus.min.toLocaleString()} – ฿{focus.max.toLocaleString()} • {focus.count} รายการ
+      <ul className="mt-4 space-y-1 flex-1">
+        {parts.map((p, i) => (
+          <li
+            key={p.label}
+            onPointerEnter={() => setHover(i)}
+            onPointerLeave={() => setHover(null)}
+            className={`flex items-center justify-between gap-3 px-2.5 py-2 rounded-xl transition-colors duration-200 ${
+              hover === i ? 'bg-slate-50' : ''
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: p.bg }} />
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-bold text-slate-800">{p.label}</div>
+                <div className="text-[10px] text-slate-400">
+                  {p.note} · {p.bills.toLocaleString()} บิล
                 </div>
-              </>
-            ) : (
-              <div className="text-slate-400 pt-1.5">ชี้ที่แท่งเพื่อดูประเภทบัตร • จุดขาวคือค่าเฉลี่ย</div>
-            )}
-          </div>
-        </>
+              </div>
+            </div>
+            <div className="text-right shrink-0">
+              <div className="text-sm font-black text-slate-900 tabular-nums">{baht(p.value)}</div>
+              <div className="text-[10px] font-bold text-slate-400 tabular-nums">
+                {expected > 0 ? `${((p.value / expected) * 100).toFixed(1)}%` : '0%'}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      {reviewBills > 0 ? (
+        <button
+          type="button"
+          onClick={onShowPending}
+          className="mt-3 w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+        >
+          <Clock className="w-3.5 h-3.5" />
+          ตรวจสลิปที่ค้าง {reviewBills} บิล
+        </button>
+      ) : (
+        <div className="mt-3 text-center text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl py-2.5">
+          ตรวจสลิปครบทุกรายการแล้ว
+        </div>
       )}
     </Card>
   );
 }
 
-/* ─── 4. รายได้แยกตามรอบ: แท่งคู่หลักสูตรหลักกับเวิร์กช็อป ─── */
+/* ─── 3. รายได้แยกตามหลักสูตร: แท่งแนวนอนเรียงจากมากไปน้อย ─── */
 
-function RoundsCard({
+function ProgramCard({
   className,
-  rounds,
-  selectedMeetingId,
-  onSelectMeeting,
+  meetings,
+  programRevenue,
+  multiRound,
 }: {
   className: string;
-  rounds: RevenueAnalyticsDeckProps['rounds'];
-  selectedMeetingId: string;
-  onSelectMeeting: (id: string) => void;
+  meetings: MeetingItem[];
+  programRevenue: Record<string, MeetingProgramRevenue>;
+  multiRound: boolean;
 }) {
   const ready = useReady();
-  const [hover, setHover] = useState<number | null>(null);
-  const data = rounds.map((r) => {
-    const split = r.approvedMainRevenue + r.approvedWorkshopRevenue > 0;
-    return {
-      ...r,
-      main: split ? r.approvedMainRevenue : r.approvedRevenue,
-      ws: split ? r.approvedWorkshopRevenue : 0,
-    };
-  });
-  const yMax = niceMax(Math.max(...data.flatMap((d) => [d.main, d.ws]), 0));
+  const [hover, setHover] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+
+  const rows = useMemo(
+    () =>
+      meetings
+        .flatMap((m) =>
+          (programRevenue[m.id]?.rows || [])
+            .filter((r) => r.kind === 'main' || r.kind === 'workshop')
+            .map((r) => ({ ...r, id: `${m.id}_${r.key}`, meetingId: m.id }))
+        )
+        .sort((a, b) => b.approvedRevenue + b.pendingRevenue - (a.approvedRevenue + a.pendingRevenue)),
+    [meetings, programRevenue]
+  );
+  const withRevenue = rows.filter((r) => r.approvedRevenue + r.pendingRevenue > 0);
+  const LIMIT = 8;
+  const shown = expanded ? withRevenue : withRevenue.slice(0, LIMIT);
+  const max = niceMax(Math.max(...withRevenue.map((r) => r.approvedRevenue + r.pendingRevenue), 0));
 
   return (
-    <Card className={className}>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h3 className="text-sm sm:text-base font-extrabold text-slate-900">รายได้แยกตามรอบการประชุม</h3>
+    <Card
+      className={className}
+      delay={160}
+      title="รายได้แยกตามหลักสูตร"
+      subtitle="แจกยอดทุกบิลรวมบิลกลุ่มบริษัทตามหลักสูตรที่ผู้ลงทะเบียนเลือก"
+      action={
         <div className="flex items-center gap-3 text-[11px] font-bold text-slate-600">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-sm" style={{ background: C_MAIN }} />
@@ -850,158 +714,251 @@ function RoundsCard({
             <span className="w-2.5 h-2.5 rounded-sm" style={{ background: C_LIGHT }} />
             เวิร์กช็อป
           </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-sm" style={{ background: PENDING_TEXTURE }} />
+            รอตรวจ
+          </span>
         </div>
-      </div>
-
-      {data.length === 0 ? (
-        <div className="mt-4 h-[240px] flex items-center justify-center text-xs text-slate-400 rounded-xl border border-dashed border-slate-200">
-          ไม่มีรอบการประชุมในตัวกรองนี้
-        </div>
+      }
+    >
+      {withRevenue.length === 0 ? (
+        <Empty>ยังไม่มีรายได้ของหลักสูตรในขอบเขตนี้</Empty>
       ) : (
-        <div className="overflow-x-auto mt-4 pb-1 scrollbar-thin">
-          <div className="relative ml-9 h-[250px]" style={{ minWidth: `${Math.max(320, data.length * 64)}px` }}>
-            <div className="absolute inset-x-0 top-2 bottom-8">
-              <YAxisGrid max={yMax} />
-              <div className="absolute inset-0 flex items-end justify-around">
-                {data.map((d, i) => {
-                  const selected = selectedMeetingId === d.id;
-                  const dim = (hover !== null && hover !== i) || (selectedMeetingId !== 'all' && !selected);
-                  return (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => onSelectMeeting(selected ? 'all' : d.id)}
-                      onPointerEnter={() => setHover(i)}
-                      onPointerLeave={() => setHover(null)}
-                      className="relative h-full flex-1 flex items-end justify-center gap-[2px] cursor-pointer"
-                      title={d.titleTh}
-                    >
-                      {[
-                        { v: d.main, bg: `linear-gradient(to top, #0026b3, ${C_MAIN})` },
-                        { v: d.ws, bg: `linear-gradient(to top, #3b82f6, ${C_LIGHT})` },
-                      ].map((bar, j) => (
-                        <span
-                          key={j}
-                          className="block w-4 sm:w-5 rounded-t-[4px]"
-                          style={{
-                            height: ready ? `${bar.v > 0 ? Math.max(2, (bar.v / yMax) * 100) : 0}%` : '0%',
-                            background: bar.bg,
-                            transition: `height 1000ms cubic-bezier(0.22, 1, 0.36, 1) ${i * 70 + j * 35}ms, opacity 250ms`,
-                            opacity: dim ? 0.3 : 1,
-                          }}
-                        />
-                      ))}
-                      {hover === i && (
-                        <span className="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 z-10 bg-slate-900 text-white rounded-lg px-2.5 py-1.5 text-[10px] text-left whitespace-nowrap shadow-lg pointer-events-none animate-fade-in">
-                          <span className="block font-bold text-slate-200 max-w-[220px] truncate">{d.titleTh}</span>
-                          <span className="block">หลักสูตรหลัก ฿{d.main.toLocaleString()}</span>
-                          <span className="block text-blue-300">เวิร์กช็อป ฿{d.ws.toLocaleString()}</span>
-                          {d.pendingRevenue > 0 && (
-                            <span className="block text-amber-300">รอตรวจ ฿{d.pendingRevenue.toLocaleString()}</span>
-                          )}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="absolute inset-x-0 bottom-0 h-7 flex justify-around">
-              {data.map((d) => (
-                <span
-                  key={d.id}
-                  className={`flex-1 text-center text-[10px] font-bold truncate px-0.5 pt-1.5 ${
-                    selectedMeetingId === d.id ? 'text-[#0026b3]' : 'text-slate-500'
-                  }`}
-                >
-                  {d.id}
-                </span>
-              ))}
-            </div>
-          </div>
+        <ul className="mt-5 space-y-3.5">
+          {shown.map((r, i) => {
+            const isMain = r.kind === 'main';
+            const color = isMain ? C_MAIN : C_LIGHT;
+            const dim = hover !== null && hover !== r.id;
+            return (
+              <li
+                key={r.id}
+                onPointerEnter={() => setHover(r.id)}
+                onPointerLeave={() => setHover(null)}
+                className="relative transition-opacity duration-200"
+                style={{ opacity: dim ? 0.45 : 1 }}
+              >
+                <div className="flex items-baseline justify-between gap-3">
+                  <div className="min-w-0 flex items-baseline gap-2">
+                    <span className="text-xs sm:text-sm font-bold text-slate-800 truncate" title={r.name}>
+                      {r.name}
+                    </span>
+                    {multiRound && <span className="text-[10px] font-bold text-slate-400 shrink-0">{r.meetingId}</span>}
+                  </div>
+                  <div className="shrink-0 text-right tabular-nums">
+                    <span className="text-xs sm:text-sm font-black text-slate-900">{baht(r.approvedRevenue)}</span>
+                    {r.pendingRevenue > 0 && (
+                      <span className="text-[10px] font-bold text-amber-700 ml-1.5">+{fmtCompact(r.pendingRevenue)}</span>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <div className="flex-1 h-2.5 rounded-full bg-slate-100 overflow-hidden flex gap-[2px]">
+                    {r.approvedRevenue > 0 && (
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: ready ? `${(r.approvedRevenue / max) * 100}%` : '0%',
+                          background: color,
+                          transition: `width 1000ms ${EASE} ${i * 60}ms`,
+                        }}
+                      />
+                    )}
+                    {r.pendingRevenue > 0 && (
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: ready ? `${(r.pendingRevenue / max) * 100}%` : '0%',
+                          background: PENDING_TEXTURE,
+                          transition: `width 1000ms ${EASE} ${i * 60 + 150}ms`,
+                        }}
+                      />
+                    )}
+                  </div>
+                  <span className="w-12 text-right text-[10px] font-bold text-slate-400 tabular-nums shrink-0">
+                    {r.approvedPeople} คน
+                  </span>
+                </div>
+                {hover === r.id && (
+                  <div className="absolute right-0 bottom-full mb-1 z-10 bg-slate-900/95 text-white rounded-lg px-2.5 py-1.5 text-[10px] whitespace-nowrap shadow-lg pointer-events-none animate-fade-in">
+                    <div className="font-bold text-slate-200">
+                      {isMain ? 'หลักสูตรหลัก' : 'เวิร์กช็อป'} · {r.meetingId}
+                    </div>
+                    <div>
+                      อนุมัติ {baht(r.approvedRevenue)} · {r.approvedPeople} คน
+                    </div>
+                    {r.approvedPeople > 0 && <div className="text-slate-300">เฉลี่ย {baht(r.approvedRevenue / r.approvedPeople)} ต่อคน</div>}
+                    {r.pendingRevenue > 0 && (
+                      <div className="text-amber-300">
+                        รอตรวจ {baht(r.pendingRevenue)} · {r.pendingPeople} คน
+                      </div>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {(withRevenue.length > LIMIT || rows.length > withRevenue.length) && (
+        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-3 text-[11px]">
+          <span className="text-slate-400">
+            {rows.length > withRevenue.length ? `อีก ${rows.length - withRevenue.length} หลักสูตรยังไม่มีรายได้` : ''}
+          </span>
+          {withRevenue.length > LIMIT && (
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className="inline-flex items-center gap-1 font-bold text-[#0026b3] hover:underline cursor-pointer"
+            >
+              {expanded ? 'แสดงน้อยลง' : `ดูทั้งหมด ${withRevenue.length} หลักสูตร`}
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`} />
+            </button>
+          )}
         </div>
       )}
     </Card>
   );
 }
 
-/* ─── 5. วงแหวนอัตราความสำเร็จ ─── */
+/* ─── 4. ที่มาของรายได้: รายบุคคล กลุ่มบริษัท ค่าสมาชิก ─── */
 
-function Ring({ value, color, label, hint, delay }: { value: number; color: string; label: string; hint: string; delay: number }) {
+function ChannelCard({ className, slips }: { className: string; slips: SlipItem[] }) {
   const ready = useReady();
-  const shown = useCountUp(value, 1200);
-  const r = 40;
-  const c = 2 * Math.PI * r;
+  const [hover, setHover] = useState<ChannelId | null>(null);
+
+  const data = useMemo(() => {
+    const map = new Map<ChannelId, { amount: number; bills: number; people: number }>();
+    slips.forEach((s) => {
+      const id = channelOf(s);
+      const cur = map.get(id) || { amount: 0, bills: 0, people: 0 };
+      cur.amount += s.amount || 0;
+      cur.bills += 1;
+      cur.people += id === 'other' ? 1 : (s.headcount ?? 1);
+      map.set(id, cur);
+    });
+    return CHANNELS.map((c) => ({ ...c, ...(map.get(c.id) || { amount: 0, bills: 0, people: 0 }) })).filter((c) => c.bills > 0);
+  }, [slips]);
+
+  const total = data.reduce((s, c) => s + c.amount, 0);
+  const registrants = data.filter((c) => c.id === 'member' || c.id === 'nonmember' || c.id === 'group').reduce((s, c) => s + c.people, 0);
+  const people = useCountUp(registrants);
+
   return (
-    <div className="flex flex-col items-center text-center min-w-0 group">
-      <div className="relative w-24 h-24 sm:w-28 sm:h-28 transition-transform duration-300 group-hover:scale-105">
-        <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-          <circle cx="50" cy="50" r={r} fill="none" stroke="#e2e8f0" strokeWidth="11" />
-          <circle
-            cx="50"
-            cy="50"
-            r={r}
-            fill="none"
-            stroke={color}
-            strokeWidth="11"
-            strokeLinecap="round"
-            strokeDasharray={c}
-            strokeDashoffset={ready ? c * (1 - value / 100) : c}
-            style={{ transition: `stroke-dashoffset 1300ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms` }}
-          />
-        </svg>
-        <div className="absolute inset-0 flex items-center justify-center">
-          <span className="text-base sm:text-lg font-black text-slate-900 tabular-nums">{Math.round(shown)}%</span>
-        </div>
-      </div>
-      <div className="mt-2 text-xs sm:text-sm font-bold text-slate-800">{label}</div>
-      <div className="text-[10px] sm:text-[11px] text-slate-400 tabular-nums">{hint}</div>
-    </div>
+    <Card className={className} delay={240} title="ที่มาของรายได้" subtitle="แยกตามช่องทางการลงทะเบียนจากบิลที่อนุมัติแล้ว">
+      {data.length === 0 ? (
+        <Empty>ยังไม่มีบิลที่อนุมัติในขอบเขตนี้</Empty>
+      ) : (
+        <>
+          <div className="flex items-baseline gap-1.5 mt-3">
+            <span className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">{Math.round(people).toLocaleString()}</span>
+            <span className="text-xs font-bold text-slate-500">คนที่ชำระค่าลงทะเบียนแล้ว</span>
+          </div>
+
+          <div className="flex w-full h-3.5 rounded-full overflow-hidden bg-slate-100 mt-4 gap-[2px]">
+            {data.map((c, i) => (
+              <div
+                key={c.id}
+                className="h-full first:rounded-l-full last:rounded-r-full"
+                onPointerEnter={() => setHover(c.id)}
+                onPointerLeave={() => setHover(null)}
+                style={{
+                  width: ready && total > 0 ? `${(c.amount / total) * 100}%` : '0%',
+                  background: c.color,
+                  opacity: hover === null || hover === c.id ? 1 : 0.35,
+                  transition: `width 1100ms ${EASE} ${i * 100}ms, opacity 200ms`,
+                }}
+              />
+            ))}
+          </div>
+
+          <ul className="mt-4 space-y-1">
+            {data.map((c) => {
+              const pct = total > 0 ? (c.amount / total) * 100 : 0;
+              return (
+                <li
+                  key={c.id}
+                  onPointerEnter={() => setHover(c.id)}
+                  onPointerLeave={() => setHover(null)}
+                  className={`flex items-center justify-between gap-3 px-2.5 py-2 rounded-xl transition-colors duration-200 ${
+                    hover === c.id ? 'bg-slate-50' : ''
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: c.color }} />
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-bold text-slate-800 truncate">{c.label}</div>
+                      <div className="text-[10px] text-slate-400 tabular-nums">
+                        {c.id === 'group'
+                          ? `${c.bills} บิล · ${c.people} คน · เฉลี่ย ${baht(c.amount / Math.max(1, c.people))} ต่อคน`
+                          : c.unit === 'คน'
+                            ? `${c.people} คน · เฉลี่ย ${baht(c.amount / Math.max(1, c.people))} ต่อคน`
+                            : `${c.bills} รายการ`}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-sm font-black text-slate-900 tabular-nums">{baht(c.amount)}</div>
+                    <div className="text-[10px] font-bold text-slate-400 tabular-nums">{pct.toFixed(1)}%</div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </Card>
   );
 }
 
-function RatesCard({
+/* ─── 5. รายได้แยกตามรอบการประชุม (แสดงเมื่อมีหลายรอบที่มีรายได้) ─── */
+
+function RoundsCard({
   className,
-  rates,
-  pendingTotal,
-  pendingCount,
-  onShowPending,
+  rounds,
+  selectedMeetingId,
+  onSelectMeeting,
 }: {
   className: string;
-  rates: Array<{ label: string; value: number; color: string; hint: string }>;
-  pendingTotal: number;
-  pendingCount: number;
-  onShowPending: () => void;
+  rounds: Array<{ id: string; title: string; approved: number; pending: number }>;
+  selectedMeetingId: string;
+  onSelectMeeting: (id: string) => void;
 }) {
+  const ready = useReady();
+  const max = niceMax(Math.max(...rounds.map((r) => r.approved + r.pending), 0));
+
   return (
-    <Card className={className}>
-      <h3 className="text-sm sm:text-base font-extrabold text-slate-900">อัตราความสำเร็จ</h3>
-      <div className="grid grid-cols-3 gap-2 sm:gap-4 mt-4 flex-1 items-center">
-        {rates.map((r, i) => (
-          <Ring key={r.label} {...r} delay={i * 150} />
+    <Card className={className} delay={320} title="รายได้แยกตามรอบการประชุม" subtitle="กดที่รอบเพื่อดูรายละเอียดเฉพาะรอบนั้น">
+      <ul className="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-3.5">
+        {rounds.map((r, i) => (
+          <li key={r.id}>
+            <button
+              type="button"
+              onClick={() => onSelectMeeting(selectedMeetingId === r.id ? 'all' : r.id)}
+              className="w-full text-left group cursor-pointer"
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-xs sm:text-sm font-bold text-slate-800 truncate group-hover:text-[#0026b3] transition-colors">
+                  {r.title} <span className="text-[10px] text-slate-400">{r.id}</span>
+                </span>
+                <span className="text-xs sm:text-sm font-black text-slate-900 tabular-nums shrink-0">{baht(r.approved)}</span>
+              </div>
+              <div className="mt-1.5 h-2.5 rounded-full bg-slate-100 overflow-hidden flex gap-[2px]">
+                <div
+                  className="h-full rounded-full group-hover:brightness-110"
+                  style={{ width: ready ? `${(r.approved / max) * 100}%` : '0%', background: C_MAIN, transition: `width 1000ms ${EASE} ${i * 70}ms` }}
+                />
+                {r.pending > 0 && (
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: ready ? `${(r.pending / max) * 100}%` : '0%', background: PENDING_TEXTURE, transition: `width 1000ms ${EASE} ${i * 70 + 150}ms` }}
+                  />
+                )}
+              </div>
+            </button>
+          </li>
         ))}
-      </div>
-      <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-sm font-extrabold text-slate-900">
-            {pendingCount > 0 ? 'ตรวจสลิปที่ค้างเพื่อเพิ่มยอดจัดเก็บ' : 'ตรวจสลิปครบทุกรายการแล้ว'}
-          </div>
-          <p className="text-[11px] text-slate-500">
-            {pendingCount > 0
-              ? `มีสลิปรอตรวจ ${pendingCount} รายการ รวม ฿${pendingTotal.toLocaleString()} ยังไม่นับเป็นรายได้`
-              : 'รายได้ทั้งหมดในขอบเขตนี้ผ่านการอนุมัติแล้ว'}
-          </p>
-        </div>
-        {pendingCount > 0 && (
-          <button
-            type="button"
-            onClick={onShowPending}
-            className="shrink-0 px-4 py-2 rounded-full bg-[#0026b3] hover:bg-[#001f94] text-white text-xs font-bold shadow-xs transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-          >
-            ดูรายการรอตรวจ
-          </button>
-        )}
-      </div>
+      </ul>
     </Card>
   );
 }

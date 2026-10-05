@@ -232,7 +232,8 @@ export async function getMeetings(params: GetMeetingsParams = {}) {
         take: limit,
         include: {
           _count: {
-            select: { meeting_attendances: true },
+            // ผู้ลงทะเบียน: ไม่นับรายการที่ยกเลิกหรือไม่อนุมัติ
+            select: { meeting_attendances: { where: { attendance_status: { notIn: ['Cancelled', 'Rejected'] } } } },
           },
         },
       }),
@@ -265,7 +266,9 @@ export async function getMeetings(params: GetMeetingsParams = {}) {
         ORDER BY meeting_date DESC
       `;
       const attCounts: any[] = await prisma.$queryRaw`
-        SELECT meeting_id, COUNT(*)::int as count FROM meeting_attendances GROUP BY meeting_id
+        SELECT meeting_id, COUNT(*)::int as count FROM meeting_attendances
+        WHERE attendance_status NOT IN ('Cancelled', 'Rejected')
+        GROUP BY meeting_id
       `;
       const attCountMap = new Map<string, number>();
       attCounts.forEach((ac: any) => attCountMap.set(ac.meeting_id, Number(ac.count) || 0));

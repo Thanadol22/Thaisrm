@@ -329,6 +329,17 @@ export default function AdminPage() {
           createdAt: s.createdAt,
           isAdminLedger: Boolean(s.isAdminLedger),
           selectedActivities: s.selectedActivities || [],
+          isMember: Boolean(s.isMember),
+          isGroupConference: Boolean(s.isGroupConference),
+          isGroupMembership: Boolean(s.isGroupMembership),
+          isMembershipRegistration: Boolean(s.isMembershipRegistration),
+          isFormatChange: Boolean(s.isFormatChange),
+          isAddOn: Boolean(s.isAddOn),
+          isPayLater: Boolean(s.isPayLater),
+          // บิลกลุ่ม: นับเฉพาะคนใหม่ (ผู้ที่ลงเพิ่มหลักสูตรเป็นคนเดิมที่ลงทะเบียนไว้แล้ว)
+          headcount: Array.isArray(s.groupPayload?.attendees)
+            ? s.groupPayload.attendees.filter((a: any) => !a?.isAddOn).length
+            : s.groupPayload?.applicants?.length || 1,
         }));
         setSlips(mapped);
       }
