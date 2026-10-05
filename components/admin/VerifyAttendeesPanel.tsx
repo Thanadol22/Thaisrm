@@ -460,13 +460,15 @@ export function VerifyAttendeesPanel({
 
   // ตัวกรองทุกตัว ยกเว้นตัวที่ระบุใน skip — ใช้นับจำนวนของแต่ละตัวเลือกตามตัวกรองอื่นที่เลือกอยู่
   type FilterKey = 'search' | 'checkIn' | 'program' | 'attendanceType' | 'payment';
-  const matchesFilters = (a: AttendeeItem, skip?: FilterKey) => {
-    if (skip !== 'program' && selectedProgram && !attendeeHasProgram(a, selectedProgram)) return false;
-    if (skip !== 'checkIn' && filterCheckIn !== 'all' && a.checkInStatus !== filterCheckIn) return false;
-    if (skip !== 'attendanceType' && filterAttendanceType !== 'all' && getViewAttendanceType(a) !== filterAttendanceType) return false;
-    if (skip !== 'payment' && filterPayment !== 'all' && getPaymentGroup(a) !== filterPayment) return false;
+  const matchesFilters = (a: AttendeeItem, skip?: FilterKey | FilterKey[]) => {
+    const skips = Array.isArray(skip) ? skip : skip ? [skip] : [];
+    const use = (key: FilterKey) => !skips.includes(key);
+    if (use('program') && selectedProgram && !attendeeHasProgram(a, selectedProgram)) return false;
+    if (use('checkIn') && filterCheckIn !== 'all' && a.checkInStatus !== filterCheckIn) return false;
+    if (use('attendanceType') && filterAttendanceType !== 'all' && getViewAttendanceType(a) !== filterAttendanceType) return false;
+    if (use('payment') && filterPayment !== 'all' && getPaymentGroup(a) !== filterPayment) return false;
     const q = search.toLowerCase().trim();
-    if (skip !== 'search' && q) {
+    if (use('search') && q) {
       const matchSearch =
         a.nameTh.toLowerCase().includes(q) ||
         a.nameEn.toLowerCase().includes(q) ||
@@ -492,6 +494,8 @@ export function VerifyAttendeesPanel({
     const byType = roundAttendees.filter((a) => matchesFilters(a, 'attendanceType'));
     const byPayment = roundAttendees.filter((a) => matchesFilters(a, 'payment'));
     const byProgram = roundAttendees.filter((a) => matchesFilters(a, 'program'));
+    // การ์ดโปรแกรม: กรองรูปแบบตามรูปแบบของโปรแกรมนั้นเอง (Main ออนไลน์ไม่ทำให้ WS ออนไซต์ถูกนับเป็นออนไลน์)
+    const byProgramAnyFormat = roundAttendees.filter((a) => matchesFilters(a, ['program', 'attendanceType']));
     return {
       checkIn: {
         all: byCheckIn.length,
@@ -509,7 +513,11 @@ export function VerifyAttendeesPanel({
       },
       programAll: byProgram.length,
       programs: meetingPrograms.map((prog) => {
-        const list = byProgram.filter((a) => attendeeHasProgram(a, prog));
+        const list = byProgramAnyFormat.filter(
+          (a) =>
+            attendeeHasProgram(a, prog) &&
+            (filterAttendanceType === 'all' || getProgramAttendanceType(a, prog) === filterAttendanceType)
+        );
         return {
           ...prog,
           total: list.length,
