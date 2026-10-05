@@ -59,7 +59,7 @@
     "mobileLabel": "เบอร์โทรศัพท์มือถือ",
     "mobilePlaceholder": "0812345678",
     "emailLabel": "อีเมล",
-    "emailPlaceholder": "name@example.com",
+    "emailPlaceholder": "อีเมลส่วนตัว เช่น yourname@gmail.com",
     "lineIdLabel": "Line ID",
     "lineIdPlaceholder": "line_id",
     "workplaceLabel": "สถานที่ทำงาน",

@@ -858,11 +858,13 @@ export function VerifyAttendeesPanel({
                 return (
                   <tr key={a.id} className="hover:bg-slate-50/80 transition group">
                     <td className="px-5 py-4 font-mono text-slate-700 font-bold whitespace-nowrap">
-                      {a.code}
-                      <div className="text-xs text-slate-400 font-normal whitespace-nowrap">ID4: {a.id4Digits}</div>
+                      <div className="leading-snug">{a.code}</div>
+                      {a.id4Digits && (
+                        <div className="text-xs text-slate-400 font-normal whitespace-nowrap">ID4: {a.id4Digits}</div>
+                      )}
                     </td>
                     <td className="px-5 py-4 min-w-[220px]">
-                      <div className="font-bold text-slate-900 group-hover:text-[#0026b3] transition whitespace-nowrap">{a.nameTh}</div>
+                      <div className="leading-snug font-bold text-slate-900 group-hover:text-[#0026b3] transition whitespace-nowrap">{a.nameTh}</div>
                       <div className="text-xs text-slate-500 truncate max-w-[240px]" title={a.workplace}>{a.workplace}</div>
                     </td>
                     <td className="px-5 py-4 min-w-[200px]">
@@ -1476,7 +1478,6 @@ export function VerifyAttendeesPanel({
                       value={adminRegData.email}
                       onChange={(val) => setAdminRegData({ ...adminRegData, email: val })}
                       label="อีเมล"
-                      placeholder="youremail@example.com"
                       helperText={
                         linkedMember
                           ? 'ระบบจะส่ง QR Code เข้าร่วมงานไปยังอีเมลสมาชิกนี้'

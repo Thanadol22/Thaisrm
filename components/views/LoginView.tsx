@@ -2230,7 +2230,6 @@ export function LoginView({
                                 )}
                               </span>
                             }
-                            placeholder="youremail@example.com"
                             helperText={
                               currentAttendee.memberCheckStatus === 'valid'
                                 ? (lang === 'th' ? 'ระบบจะส่ง QR Code เข้าร่วมงานไปยังอีเมลสมาชิกนี้' : 'Event QR Code will be sent to this member email.')

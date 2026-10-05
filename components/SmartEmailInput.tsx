@@ -167,7 +167,8 @@ export function SmartEmailInput({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const defaultLabel = lang === 'th' ? 'อีเมล' : 'Email Address';
-  const defaultPlaceholder = placeholder || 'person1111@example.com';
+  const defaultPlaceholder =
+    placeholder || (personalOnly && lang === 'th' ? 'อีเมลส่วนตัว เช่น yourname@gmail.com' : 'yourname@gmail.com');
 
   // ตรวจจับชื่อผู้ใช้และโดเมนปัจจุบัน
   const { prefix, domainQuery, hasAt } = useMemo(() => {
@@ -272,15 +273,15 @@ export function SmartEmailInput({
       {showLabel && (
         <label
           htmlFor={id}
-          className="block text-[13px] sm:text-sm font-bold text-slate-700 mb-1 flex items-center justify-between"
+          className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 text-[13px] sm:text-sm font-bold text-slate-700"
         >
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-1 whitespace-nowrap">
             {label || defaultLabel}
             {required && <span className="text-rose-500 font-bold">*</span>}
           </span>
           {personalOnly && (
-            <span className="text-[13px] text-slate-400 font-normal">
-              {lang === 'th' ? 'เฉพาะอีเมลส่วนตัว เช่น Gmail, Hotmail, Outlook' : 'Personal email only'}
+            <span className="text-[11px] sm:text-xs text-slate-400 font-normal">
+              {lang === 'th' ? 'Gmail, Hotmail, Outlook' : 'Personal email only'}
             </span>
           )}
         </label>
