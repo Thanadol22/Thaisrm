@@ -7,6 +7,7 @@ import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
 import { Btn, IconBtn, EmptyState, ContextBar, StatGrid, StatCard, Toolbar, ToolbarGroup, SearchInput, Segmented, FilterSelect } from './ui';
 import { createPortal } from 'react-dom';
 import { AttendeeItem, MeetingItem } from './types';
+import { AttendeeExportModal, ExportProgram } from './AttendeeExportModal';
 import { PaginationControls } from '@/components/PaginationControls';
 import { SmartEmailInput } from '@/components/SmartEmailInput';
 import { PositionSelect, POSITION_CATEGORY_OPTIONS } from '@/components/PositionSelect';
@@ -102,6 +103,7 @@ export function VerifyAttendeesPanel({
   const [filterProgram, setFilterProgram] = useState<string>('all');
   const [filterAttendanceType, setFilterAttendanceType] = useState<'all' | 'onsite' | 'online'>('all');
   const [selectedAttendee, setSelectedAttendee] = useState<AttendeeItem | null>(null);
+  const [isExportOpen, setIsExportOpen] = useState(false);
 
   // Status Edit Modal State
   const [editingStatusAttendee, setEditingStatusAttendee] = useState<AttendeeItem | null>(null);
@@ -440,16 +442,16 @@ export function VerifyAttendeesPanel({
   const getProgramAttendanceType = (a: AttendeeItem, prog: { id: string; type?: string; format?: string }) =>
     programFormatOf(prog, getAttendanceType(a));
   // เมื่อกรองตามโปรแกรม ให้แสดงรูปแบบของโปรแกรมนั้น
-  const getViewAttendanceType = (a: AttendeeItem) =>
-    selectedProgram ? getProgramAttendanceType(a, selectedProgram) : getAttendanceType(a);
+  const getViewAttendanceType = (a: AttendeeItem, prog: ExportProgram | undefined = selectedProgram) =>
+    prog ? getProgramAttendanceType(a, prog) : getAttendanceType(a);
   // โปรแกรมที่ลงทะเบียนพร้อมรูปแบบของแต่ละโปรแกรม (Main ออนไลน์ + WS ออนไซต์ได้)
   const getAttendeeProgramFormats = (a: AttendeeItem) =>
     meetingPrograms
       .filter((prog) => attendeeHasProgram(a, prog))
       .map((prog) => ({ name: prog.name, format: getProgramAttendanceType(a, prog) }));
   // ป้ายรูปแบบในแถว: กรองโปรแกรมอยู่ใช้รูปแบบของโปรแกรมนั้น ไม่กรองและรูปแบบต่างกันแสดงว่าผสม
-  const getRowFormat = (a: AttendeeItem): 'onsite' | 'online' | 'mixed' => {
-    if (selectedProgram) return getViewAttendanceType(a);
+  const getRowFormat = (a: AttendeeItem, prog: ExportProgram | undefined = selectedProgram): 'onsite' | 'online' | 'mixed' => {
+    if (prog) return getViewAttendanceType(a, prog);
     const formats = new Set(getAttendeeProgramFormats(a).map((p) => p.format));
     if (formats.size > 1) return 'mixed';
     return formats.size === 1 ? [...formats][0] : getAttendanceType(a);
@@ -457,6 +459,20 @@ export function VerifyAttendeesPanel({
   const FORMAT_TEXT = { onsite: 'ออนไซต์', online: 'ออนไลน์', mixed: 'ออนไลน์และออนไซต์' } as const;
   const getPaymentGroup = (a: AttendeeItem): 'paid' | 'pending' | 'rejected' =>
     a.paymentStatus === 'paid' ? 'paid' : a.paymentStatus === 'rejected' ? 'rejected' : 'pending';
+
+  const matchesSearch = (a: AttendeeItem) => {
+    const q = search.toLowerCase().trim();
+    if (!q) return true;
+    return (
+      a.nameTh.toLowerCase().includes(q) ||
+      a.nameEn.toLowerCase().includes(q) ||
+      a.id4Digits.includes(q) ||
+      a.code.toLowerCase().includes(q) ||
+      a.phone.includes(q) ||
+      a.workplace.toLowerCase().includes(q) ||
+      a.ticketCode.toLowerCase().includes(q)
+    );
+  };
 
   // ตัวกรองทุกตัว ยกเว้นตัวที่ระบุใน skip — ใช้นับจำนวนของแต่ละตัวเลือกตามตัวกรองอื่นที่เลือกอยู่
   type FilterKey = 'search' | 'checkIn' | 'program' | 'attendanceType' | 'payment';
@@ -467,18 +483,7 @@ export function VerifyAttendeesPanel({
     if (use('checkIn') && filterCheckIn !== 'all' && a.checkInStatus !== filterCheckIn) return false;
     if (use('attendanceType') && filterAttendanceType !== 'all' && getViewAttendanceType(a) !== filterAttendanceType) return false;
     if (use('payment') && filterPayment !== 'all' && getPaymentGroup(a) !== filterPayment) return false;
-    const q = search.toLowerCase().trim();
-    if (use('search') && q) {
-      const matchSearch =
-        a.nameTh.toLowerCase().includes(q) ||
-        a.nameEn.toLowerCase().includes(q) ||
-        a.id4Digits.includes(q) ||
-        a.code.toLowerCase().includes(q) ||
-        a.phone.includes(q) ||
-        a.workplace.toLowerCase().includes(q) ||
-        a.ticketCode.toLowerCase().includes(q);
-      if (!matchSearch) return false;
-    }
+    if (use('search') && !matchesSearch(a)) return false;
     return true;
   };
 
@@ -552,57 +557,6 @@ export function VerifyAttendeesPanel({
   const notCheckedInInRound = totalInRound - checkedInInRound;
   const rateInRound = totalInRound > 0 ? Math.round((checkedInInRound / totalInRound) * 100) : 0;
 
-  // Export CSV handler
-  const handleExportCSV = () => {
-    const headers = [
-      'รหัสสมาชิก',
-      'เลขท้าย 4 หลัก',
-      'ชื่อ-นามสกุล (ไทย)',
-      'ชื่อ-นามสกุล (อังกฤษ)',
-      'อีเมล',
-      'โทรศัพท์',
-      'สถานที่ทำงาน',
-      'ประเภทสมาชิก',
-      'ประเภทบัตร',
-      'รหัสตั๋ว',
-      'รอบการประชุม',
-      'โปรแกรมที่ลงทะเบียน',
-      'สถานะการลงทะเบียน',
-      'สถานะเช็คอิน',
-      'เวลาเช็คอิน',
-    ];
-    const rows = filteredAttendees.map((a) => [
-      a.code,
-      a.id4Digits,
-      `"${a.nameTh}"`,
-      `"${a.nameEn}"`,
-      a.email,
-      a.phone,
-      `"${a.workplace}"`,
-      `"${a.memberType}"`,
-      `"${a.ticketType}"`,
-      a.ticketCode,
-      `"${a.meetingTitle}"`,
-      `"${getAttendeeProgramNames(a).join(', ')}"`,
-      paymentGroupLabel(getPaymentGroup(a)),
-      a.checkInStatus === 'checked_in' ? 'เช็คอินแล้ว' : 'ยังไม่เข้าร่วม',
-      a.checkInTime || '-',
-    ]);
-
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    const roundSlug =
-      (selectedMeetingId === 'all' ? 'all-rounds' : selectedMeetingId.toLowerCase()) +
-      (selectedProgram ? `_${selectedProgram.id.toLowerCase()}` : '');
-    link.setAttribute('download', `attendees_${roundSlug}_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
   return (
     <div className="space-y-6 animate-fade-in pb-12">
       <AdminPageHeader
@@ -614,12 +568,38 @@ export function VerifyAttendeesPanel({
             <HeaderButton variant="primary" icon={PlusCircle} onClick={() => setIsAddModalOpen(true)}>
               ลงทะเบียนผู้เข้าร่วม
             </HeaderButton>
-            <HeaderButton icon={FileSpreadsheet} onClick={handleExportCSV}>
-              Export รายชื่อ ({filteredAttendees.length})
+            <HeaderButton icon={FileSpreadsheet} onClick={() => setIsExportOpen(true)}>
+              ส่งออกรายชื่อ
             </HeaderButton>
           </>
         }
       />
+
+      {isExportOpen && (
+      <AttendeeExportModal
+        isOpen={isExportOpen}
+        onClose={() => setIsExportOpen(false)}
+        attendees={roundAttendees}
+        programs={meetingPrograms}
+        initialFilters={{
+          payment: filterPayment === 'all' ? [] : [filterPayment],
+          format: filterAttendanceType,
+          program: filterProgram,
+          checkIn: filterCheckIn,
+        }}
+        search={search}
+        matchesSearch={matchesSearch}
+        meetingLabel={currentMeeting ? currentMeeting.titleTh : 'รวมทุกรอบการประชุม'}
+        meetingDetail={currentMeeting ? [currentMeeting.date, currentMeeting.location].filter(Boolean).join(' · ') : undefined}
+        fileSlug={`attendees_${activeMeetingId === 'all' ? 'all-rounds' : activeMeetingId.toLowerCase()}`}
+        hasProgram={attendeeHasProgram}
+        formatOf={getViewAttendanceType}
+        rowFormat={getRowFormat}
+        paymentGroup={getPaymentGroup}
+        paymentLabel={paymentGroupLabel}
+        programNames={getAttendeeProgramNames}
+      />
+      )}
 
       <ContextBar
         icon={Filter}
