@@ -2464,13 +2464,6 @@ export function LoginView({
                               )}
                             </div>
                           )}
-                          {currentNameMismatch && (
-                            <div className="p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-[13px] sm:text-sm font-semibold leading-relaxed">
-                              {lang === 'th'
-                                ? `⚠️ รายการเดิมลงทะเบียนในชื่อ "${currentNameMismatch}" ซึ่งไม่ตรงกับชื่อที่กรอก กรุณาตรวจสอบว่าเป็นคนเดียวกัน หากไม่ใช่ แสดงว่า${currentAttendee.memberNo.trim() ? 'เลขสมาชิก' : 'อีเมล'}อาจกรอกผิด`
-                                : `⚠️ The existing registration is under "${currentNameMismatch}", which differs from the name entered. Please confirm this is the same person; otherwise the ${currentAttendee.memberNo.trim() ? 'member number' : 'email'} may be wrong.`}
-                            </div>
-                          )}
                           {activeAddOn && (
                             <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-[13px] sm:text-sm font-semibold leading-relaxed">
                               {lang === 'th'
@@ -2493,6 +2486,14 @@ export function LoginView({
                                   {lang === 'th' ? 'ลงไว้แล้ว: ' : 'Already registered: '}{currentRegisteredVia}
                                 </p>
                               )}
+                            </div>
+                          )}
+                          {/* เตือนหลังกล่องบริบท: ผู้ใช้รู้ก่อนว่าลงอะไรไว้ แล้วจึงเห็นว่าชื่อไม่ตรง */}
+                          {currentNameMismatch && (
+                            <div className="p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-[13px] sm:text-sm font-semibold leading-relaxed">
+                              {lang === 'th'
+                                ? `⚠️ รายการเดิมลงทะเบียนในชื่อ "${currentNameMismatch}" ซึ่งไม่ตรงกับชื่อที่กรอก กรุณาตรวจสอบว่าเป็นคนเดียวกัน หากไม่ใช่ แสดงว่า${currentAttendee.memberNo.trim() ? 'เลขสมาชิก' : 'อีเมล'}อาจกรอกผิด`
+                                : `⚠️ The existing registration is under "${currentNameMismatch}", which differs from the name entered. Please confirm this is the same person; otherwise the ${currentAttendee.memberNo.trim() ? 'member number' : 'email'} may be wrong.`}
                             </div>
                           )}
                           {effectiveActivities.map((act) => {

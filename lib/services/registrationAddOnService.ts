@@ -501,11 +501,17 @@ export async function getRegistrationSummary(
   return summary;
 }
 
+/** ชื่อบริษัทสำหรับแสดงผล: ไม่เติม "บริษัท" ซ้ำเมื่อชื่อขึ้นต้นด้วยคำนี้อยู่แล้ว */
+function companyLabel(name: string): string {
+  const clean = name.trim();
+  return /^บริษัท/.test(clean) ? clean : `บริษัท ${clean}`;
+}
+
 /** ข้อความสรุปว่าลงทะเบียนอะไรไว้แล้ว ผ่านช่องทางไหน เช่น "GRP-2026-2484 บริษัท Thipthai: Genetic counseling" */
 export function describeRegistrationSources(sources: RegistrationSource[]): string {
   return sources
     .map((s) => {
-      const via = s.companyName ? `บริษัท ${s.companyName}` : s.kind === 'individual' ? 'ลงทะเบียนรายบุคคล' : 'สิทธิ์เข้าร่วมเดิม';
+      const via = s.companyName ? companyLabel(s.companyName) : s.kind === 'individual' ? 'ลงทะเบียนรายบุคคล' : 'สิทธิ์เข้าร่วมเดิม';
       const head = [s.ticketCode, via].filter(Boolean).join(' ');
       const status = s.status === 'pending' ? ' รอตรวจสอบ' : '';
       return `${head}${s.activityNames.length ? `: ${s.activityNames.join(', ')}` : ''}${status}`;
@@ -609,7 +615,7 @@ export async function assertActivitiesStillAvailable(
     const source = summary.sources.find((s) => s.activityNames.some((n) => names.includes(n)));
     const via = source
       ? source.companyName
-        ? `บริษัท ${source.companyName}`
+        ? companyLabel(source.companyName)
         : source.kind === 'individual'
           ? 'การลงทะเบียนรายบุคคล'
           : 'สิทธิ์เข้าร่วมเดิม'
