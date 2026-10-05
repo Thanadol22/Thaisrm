@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import prisma from '@/lib/prisma';
+import { sendFormatChangeReceivedEmail } from '@/lib/email';
 import { getSystemSettings } from '@/lib/services/settingsService';
 import {
   getMemberRegistrationSummary,
@@ -11,6 +12,43 @@ import { isActiveMemberNo, ONLINE_MEMBERS_ONLY_MESSAGE } from '@/lib/services/on
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
+
+/**
+ * หาผู้ขอเปลี่ยนรูปแบบจากการลงทะเบียนเดิมของงานนี้ เพื่อส่งอีเมลแจ้งรับคำขอ
+ * สมาชิก: ต้องมีการลงทะเบียนในงานนี้ และใช้อีเมลจากทะเบียนสมาชิก
+ * บุคคลทั่วไป: ต้องอ้างรายการเดิมของงานนี้ และใช้อีเมลที่บันทึกในรายการนั้น
+ * ไม่พบ = ไม่ส่งอีเมล (คำขอยังบันทึกตามปกติ)
+ */
+async function findFormatChangeRequester(
+  meetingId: string,
+  memberNo: string | null | undefined,
+  originalSlipId: string | null | undefined,
+  changeSlipId: string
+): Promise<{ email: string; name: string; ticketCode: string | null } | null> {
+  const valid = (email?: string | null) => (email && email.includes('@') ? email.trim() : null);
+
+  if (memberNo) {
+    const [member, summary] = await Promise.all([
+      prisma.member.findUnique({ where: { member_no: memberNo }, select: { email: true, fullNameTh: true } }),
+      getMemberRegistrationSummary(meetingId, memberNo),
+    ]);
+    const email = valid(member?.email);
+    if (!email || !summary.registered) return null;
+    return { email, name: member?.fullNameTh || 'ผู้ลงทะเบียน', ticketCode: summary.originalTicketCode };
+  }
+
+  if (originalSlipId && originalSlipId !== changeSlipId) {
+    const slip = await prisma.payment_slips.findUnique({
+      where: { slip_id: originalSlipId },
+      select: { meeting_id: true, guest_email: true, guest_name: true, ticket_code: true, status: true },
+    });
+    const email = valid(slip?.guest_email);
+    if (!slip || !email || slip.meeting_id !== meetingId || !['pending', 'approved'].includes(slip.status)) return null;
+    return { email, name: slip.guest_name || 'ผู้ลงทะเบียน', ticketCode: slip.ticket_code };
+  }
+
+  return null;
+}
 
 /**
  * GET /api/meetings/[meetingId]/change-format?query=...
@@ -443,6 +481,23 @@ export async function POST(
         updated_at: new Date(),
       },
     });
+
+    // แจ้งรับคำขอกลับไปยังผู้ขอ — endpoint นี้ไม่มีการยืนยันตัวตน จึงส่งเฉพาะเมื่อพบการลงทะเบียนเดิมของงานนี้
+    // และใช้อีเมล/ชื่อ/รหัสจากฐานข้อมูลเท่านั้น (ไม่ใช้ค่าจากคำขอ กันการใช้ระบบส่งอีเมลไปหาผู้อื่น)
+    const notifyTarget = await findFormatChangeRequester(meetingId, memberNo, originalSlipId, changeSlipId);
+    if (notifyTarget) {
+      after(() =>
+        sendFormatChangeReceivedEmail({
+          to: notifyTarget.email,
+          recipientName: notifyTarget.name,
+          meetingName: meeting.meeting_name,
+          ticketCode: notifyTarget.ticketCode,
+          originalFormat,
+          targetFormat,
+          fee: feeAmount,
+        }).catch((mailErr) => console.error('[change-format] Failed to send request received email:', mailErr))
+      );
+    }
 
     return NextResponse.json({
       success: true,

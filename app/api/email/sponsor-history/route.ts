@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
-import { sendSponsorHistoryEmail } from '@/lib/email';
+import { getEmailLayoutContext, sendSponsorHistoryEmail } from '@/lib/email';
 import { getSystemSettings } from '@/lib/services/settingsService';
 import {
   getSponsorRegistrationRows,
@@ -191,7 +191,10 @@ export async function POST(req: NextRequest) {
         success: true,
         data: {
           subject: sponsorHistoryEmailSubject(kind, first.sponsor.name),
-          html: renderSponsorHistoryEmail(first.options),
+          html: renderSponsorHistoryEmail({
+            ...first.options,
+            layout: await getEmailLayoutContext({ name: first.options.bills[0]?.meetingName }),
+          }),
           recipient: first.sponsor.contact_email,
           companies: jobs.length,
         },

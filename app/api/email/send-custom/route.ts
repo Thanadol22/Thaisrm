@@ -173,6 +173,7 @@ export async function POST(req: NextRequest) {
           recipientName: r.name,
           rawHtmlContent: content,
           placeholders,
+          meetingName: r.meetingName,
         });
 
         if (result.success) {

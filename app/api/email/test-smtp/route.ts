@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { testSmtpConnection, getMailTransporter, getDefaultFromAddress } from '@/lib/email';
+import { testSmtpConnection, getMailTransporter, getDefaultFromAddress, getEmailLayoutContext } from '@/lib/email';
+import { renderBaseEmailLayout } from '@/lib/emailTemplates/baseLayout';
+import { card, esc, intro, kv } from '@/lib/emailTemplates/components';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 
 export const dynamic = 'force-dynamic';
@@ -33,17 +35,21 @@ export async function POST(req: NextRequest) {
         await transporter.sendMail({
           from: getDefaultFromAddress(),
           to: testRecipient,
-          subject: '🧪 [TSRM Email Test] ทดสอบการเชื่อมต่อระบบอีเมลสมาคมสำเร็จ',
-          html: `
-            <div style="font-family: sans-serif; padding: 20px; color: #1e293b;">
-              <h2 style="color: #0026b3;">การทดสอบส่งอีเมลจากระบบ TSRM สำเร็จ ✅</h2>
-              <p>อีเมลนี้เป็นการทดสอบการเชื่อมต่อ SMTP Server ของสมาคมเวชศาสตร์การเจริญพันธุ์ไทย</p>
-              <div style="background-color: #f1f5f9; padding: 12px; border-radius: 8px; font-size: 13px;">
-                <strong>วันและเวลาที่ทดสอบ:</strong> ${new Date().toLocaleString('th-TH')}<br/>
-                <strong>ผู้ทดสอบ:</strong> ${session.username || 'Admin'}
-              </div>
-            </div>
-          `,
+          subject: 'ทดสอบการส่งอีเมลจากระบบสมาคมเวชศาสตร์การเจริญพันธุ์ไทย',
+          html: renderBaseEmailLayout({
+            title: 'ทดสอบการส่งอีเมลจากระบบ',
+            preheader: 'ระบบส่งอีเมลของสมาคมเชื่อมต่อสำเร็จ',
+            layout: await getEmailLayoutContext(),
+            hero: 'assoc',
+            tagline: 'ทดสอบระบบอีเมล',
+            contentHtml: `
+              ${intro({ chip: '✓ เชื่อมต่อสำเร็จ', title: 'ทดสอบการส่งอีเมลจากระบบสำเร็จ', lead: 'อีเมลนี้ใช้ตรวจสอบการเชื่อมต่อเซิร์ฟเวอร์ส่งอีเมลของสมาคม รวมถึงการแสดงผลโลโก้และรูปแบบอีเมลในแอปของผู้รับ' })}
+              ${card('รายละเอียดการทดสอบ', kv([
+                ['วันและเวลาที่ทดสอบ', esc(new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }))],
+                ['ผู้ทดสอบ', esc(session.username || 'แอดมิน')],
+              ]))}
+            `,
+          }),
         });
       }
     }

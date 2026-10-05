@@ -6,7 +6,8 @@ import {
   sendSlipRejectionEmail, 
   sendMembershipApprovedEmail, 
   sendCompanyGroupMembershipApprovedEmail,
-  sendAttendeeSponsoredRegistrationEmail
+  sendAttendeeSponsoredRegistrationEmail,
+  sendGroupFormatChangedEmail
 } from '@/lib/email';
 import { createMember } from '@/lib/services/memberService';
 import { getSystemSettings } from '@/lib/services/settingsService';
@@ -2001,6 +2002,26 @@ export async function POST(request: NextRequest) {
                 selected_activities: applyAttendanceFormat(origActs, targetFormat, meetingActs, attendeeIndex),
               },
             });
+
+            // ผู้เข้าร่วมในรายการกลุ่ม: แจ้งบริษัทผู้ลงทะเบียนให้ทราบรูปแบบใหม่ (ผู้ขอได้รับอีเมลยืนยันตามปกติ)
+            if (attendeeIndex !== null) {
+              const groupAttendee = origActs.attendees[attendeeIndex] || {};
+              const companyEmail = String(origActs.groupContact?.coordinatorEmail || origSlip.guest_email || '').trim();
+              if (companyEmail.includes('@')) {
+                after(() =>
+                  sendGroupFormatChangedEmail({
+                    to: companyEmail,
+                    companyName: origActs.companyName || origActs.sponsorCompanyName || origSlip.guest_name || 'บริษัท',
+                    attendeeName: groupAttendee.nameTh || groupAttendee.fullName || groupAttendee.nameEn || slip.members?.fullNameTh || 'ผู้เข้าร่วม',
+                    memberNo: targetMemberNo,
+                    meetingName: slip.meetings?.meeting_name || '',
+                    ticketCode: origSlip.ticket_code,
+                    originalFormat: formatChangePayload.originalFormat,
+                    targetFormat,
+                  }).catch((mailErr) => console.error('[FormatChange] Failed to notify company:', mailErr))
+                );
+              }
+            }
           }
         } catch (fmtErr) {
           console.error('Error updating original registration format:', fmtErr);

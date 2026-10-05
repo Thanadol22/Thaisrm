@@ -18,11 +18,15 @@ import { Btn, IconBtn, Panel, SearchInput, StatCard, StatGrid } from '@/componen
 import { PaginationControls } from '@/components/PaginationControls';
 import { EmailPreviewModal } from '@/components/EmailPreviewModal';
 import { renderEventPassEmail } from '@/lib/emailTemplates/eventPassTemplate';
+import { eventHeaderFromMeeting } from '@/lib/emailTemplates/components';
 
 interface MeetingOption {
   meeting_id: string;
   meeting_name: string;
   meeting_date: string;
+  start_date?: string | null;
+  end_date?: string | null;
+  meeting_time?: string | null;
   location?: string;
 }
 
@@ -223,6 +227,8 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
       passCode: 'K7M2QX',
       qrCodeUrl: 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=K7M2QX&color=0026b3',
       allPasses: (sample?.passes || []).map((p, i) => ({ dateLabel: p.dateLabel, programName: p.programName, current: i === 0 })),
+      timeLabel: meeting?.meeting_time || undefined,
+      layout: { event: eventHeaderFromMeeting(meeting) },
     });
     setPreview({ subject: `[ตัวอย่าง] บัตรเข้างาน ${programName} ${pass?.dateLabel || ''}`, html });
   };

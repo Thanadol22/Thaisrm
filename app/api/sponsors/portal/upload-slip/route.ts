@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import prisma from '@/lib/prisma';
+import { sendSponsorSlipReceivedEmail } from '@/lib/email';
 import { extractOtpSessionFromRequest } from '@/lib/security/otpSessionAuth';
 
 export async function POST(req: NextRequest) {
@@ -124,6 +125,27 @@ export async function POST(req: NextRequest) {
           id: updatedOrCreatedSlip.id?.toString?.() ?? null,
         }
       : null;
+
+    // แจ้งรับสลิปกลับไปยังอีเมลบริษัทที่ยืนยันตัวตนด้วย OTP
+    if (updatedOrCreatedSlip) {
+      const slipMeetingId = updatedOrCreatedSlip.meeting_id || meetingId;
+      const [sponsor, meeting] = await Promise.all([
+        prisma.sponsors.findUnique({ where: { id: sponsorId }, select: { name: true, contact_name: true } }).catch(() => null),
+        slipMeetingId
+          ? prisma.meetings.findUnique({ where: { meeting_id: slipMeetingId }, select: { meeting_name: true } }).catch(() => null)
+          : null,
+      ]);
+      after(() =>
+        sendSponsorSlipReceivedEmail({
+          to: session.email,
+          companyName: sponsor?.name || sponsorName || 'บริษัท',
+          contactName: sponsor?.contact_name,
+          meetingName: meeting?.meeting_name || 'การประชุมวิชาการ',
+          ticketCode: updatedOrCreatedSlip.ticket_code,
+          amount: Number(updatedOrCreatedSlip.amount) || null,
+        }).catch((mailErr) => console.error('[SponsorUploadSlip] Failed to send slip received email:', mailErr))
+      );
+    }
 
     return NextResponse.json({
       success: true,

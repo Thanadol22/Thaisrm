@@ -1,284 +1,172 @@
 /**
  * Base HTML Layout for TSRM Email Templates
- * Designed for maximum compatibility across Gmail, Apple Mail, Outlook, and mobile clients.
+ * ส่วนหัว: โลโก้ + ข้อมูลงานประชุม (หรือชื่อสมาคม) · ส่วนท้าย: แถบไล่สีเดียวกับส่วนหัว + ช่องทางติดต่อ
+ * ออกแบบจากจอมือถือก่อน และใช้ table + inline style เพื่อให้แสดงผลได้ใน Gmail, Apple Mail, Outlook
  */
+
+import {
+  C,
+  FONT,
+  DEFAULT_ASSOCIATION,
+  assocNameHtml,
+  esc,
+  eventTitleHtml,
+  keep,
+  type EmailEventHeader,
+  type EmailLayoutContext,
+} from './components';
+
+export type { EmailLayoutContext, EmailEventHeader } from './components';
 
 export interface BaseLayoutOptions {
   title: string;
   preheader?: string;
   contentHtml: string;
+  /** ข้อมูลจริงจากระบบ (สมาคม งานประชุม โดเมนรูปภาพ) */
+  layout?: EmailLayoutContext;
+  /** event = ส่วนหัวแสดงข้อมูลงานประชุม, assoc = ส่วนหัวแสดงชื่อสมาคม */
+  hero?: 'event' | 'assoc';
+  /** ป้ายใต้ชื่อสมาคม เมื่อใช้ส่วนหัวแบบสมาคม */
+  tagline?: string;
+  /** ชื่องานสำรอง เมื่อไม่มีข้อมูลงานจากระบบ */
+  eventName?: string;
+  /** วันที่จัดงานสำรอง (ข้อความที่โค้ดส่งมา) เมื่อไม่มีข้อมูลงานจากระบบ */
+  eventDate?: string;
   associationNameTh?: string;
   associationNameEn?: string;
   contactEmail?: string;
   websiteUrl?: string;
 }
 
-export function renderBaseEmailLayout({
-  title,
-  preheader = '',
-  contentHtml,
-  associationNameTh = 'สมาคมเวชศาสตร์การเจริญพันธุ์ไทย',
-  associationNameEn = 'Thai Society for Reproductive Medicine (TSRM)',
-  contactEmail = 'tsrm.info@gmail.com',
-  websiteUrl = 'https://tsrm.com',
-}: BaseLayoutOptions): string {
-  const currentYear = new Date().getFullYear();
+const BAND_STYLE = (pad: string) =>
+  `bgcolor="${C.brandSoft}" style="background-color:${C.brandSoft};background-image:linear-gradient(115deg,#f4f6ff 0%,#e4eaff 58%,#fbe7f0 100%);padding:${pad};`;
+
+const pill = (text: string, size = 12.5) =>
+  `<span class="hero-pill" style="display:inline-block;background-color:${C.navy};color:${C.white};font-family:${FONT};font-size:${size}px;font-weight:600;line-height:1;padding:7px 12px;border-radius:999px;white-space:nowrap;">${text}</span>`;
+
+const logoCell = (logoUrl: string, size: number, cls: string, alt: string) => `
+    <td class="${cls}" width="${size}" valign="middle" style="width:${size}px;padding-right:12px;">
+      <img src="${logoUrl}" width="${size}" alt="${esc(alt)}" style="display:block;width:${size}px;height:auto;border:0;font-family:${FONT};font-size:13px;font-weight:700;line-height:1.2;color:${C.navy};">
+    </td>`;
+
+function heroEvent(logoUrl: string, alt: string, event: EmailEventHeader): string {
+  const meta = [
+    event.time ? `<span style="white-space:nowrap;">เวลา ${esc(event.time)}</span>` : '',
+    event.location ? keep(esc(event.location)) : '',
+  ].filter(Boolean).join('<br>');
+  return `
+<tr><td class="hero" ${BAND_STYLE('20px 16px')}border-bottom:1px solid ${C.brandLine};">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    ${logoCell(logoUrl, 56, 'hero-logo', alt)}
+    <td valign="middle">
+      <div class="hero-title" style="font-family:${FONT};font-size:27px;line-height:1.1;font-weight:700;color:${C.navy};letter-spacing:-0.5px;">${eventTitleHtml(event.name)}</div>
+      ${event.dateRange ? `<div style="padding-top:10px;">${pill(esc(event.dateRange))}</div>` : ''}
+      ${meta ? `<div class="hero-venue" style="font-family:${FONT};font-size:12.5px;line-height:1.6;color:${C.body};padding-top:8px;">${meta}</div>` : ''}
+    </td>
+  </tr></table>
+</td></tr>`;
+}
+
+function heroAssoc(logoUrl: string, nameTh: string, nameEn: string, tagline?: string): string {
+  return `
+<tr><td class="hero" ${BAND_STYLE('20px 16px')}border-bottom:1px solid ${C.brandLine};">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    ${logoCell(logoUrl, 64, 'hero-logo', 'TSRM')}
+    <td valign="middle">
+      <div class="hero-assoc" style="font-family:${FONT};font-size:18px;line-height:1.35;font-weight:700;color:${C.navy};">${assocNameHtml(nameTh)}</div>
+      <div style="font-family:${FONT};font-size:12.5px;line-height:1.4;color:${C.body};padding-top:2px;">${keep(esc(nameEn))}</div>
+      ${tagline ? `<div style="padding-top:9px;">${pill(esc(tagline))}</div>` : ''}
+    </td>
+  </tr></table>
+</td></tr>`;
+}
+
+function footerBand(logoUrl: string, nameTh: string, nameEn: string, email: string, website: string): string {
+  const link = (href: string, text: string) =>
+    `<a href="${esc(href)}" style="color:${C.brand};text-decoration:none;font-weight:600;white-space:nowrap;">${esc(text)}</a>`;
+  const webLabel = website.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  return `
+<tr><td class="foot" ${BAND_STYLE('18px 16px')}border-top:1px solid ${C.brandLine};">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    ${logoCell(logoUrl, 48, 'foot-logo', 'TSRM')}
+    <td valign="middle">
+      <div style="font-family:${FONT};font-size:14.5px;line-height:1.35;font-weight:700;color:${C.navy};">${assocNameHtml(nameTh)}</div>
+      <div style="font-family:${FONT};font-size:12px;line-height:1.4;color:${C.body};padding-top:1px;">${keep(esc(nameEn))}</div>
+    </td>
+  </tr></table>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:14px;border-top:1px solid ${C.brandLine};">
+    <tr><td style="padding-top:12px;font-family:${FONT};font-size:13px;line-height:1.9;color:${C.body};">
+      ${email ? `<span style="white-space:nowrap;">อีเมล ${link(`mailto:${email}`, email)}</span>` : ''}
+      ${email && webLabel ? `<span style="color:${C.faint};"> &nbsp;·&nbsp; </span>` : ''}
+      ${webLabel ? `<span style="white-space:nowrap;">เว็บไซต์ ${link(website, webLabel)}</span>` : ''}
+    </td></tr>
+  </table>
+</td></tr>`;
+}
+
+export function renderBaseEmailLayout(options: BaseLayoutOptions): string {
+  const { title, preheader = '', contentHtml, layout, tagline, eventName, eventDate } = options;
+  const assoc = { ...DEFAULT_ASSOCIATION, ...(layout?.association || {}) };
+  const nameTh = options.associationNameTh || assoc.nameTh;
+  const nameEn = options.associationNameEn || assoc.nameEn;
+  const email = options.contactEmail || assoc.email;
+  const website = options.websiteUrl || assoc.website;
+  const logoUrl = `${(layout?.assetBaseUrl || '').replace(/\/$/, '')}/tsrm-logoPNG.png`;
+
+  const event: EmailEventHeader | null = layout?.event || (eventName ? { name: eventName, dateRange: eventDate } : null);
+  const useEvent = options.hero !== 'assoc' && Boolean(event);
+  const hero = useEvent ? heroEvent(logoUrl, 'TSRM', event as EmailEventHeader) : heroAssoc(logoUrl, nameTh, nameEn, tagline);
 
   return `<!DOCTYPE html>
-<html lang="th">
+<html lang="th" xmlns="http://www.w3.org/1999/xhtml">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <title>${title}</title>
-  <!--[if mso]>
-  <style type="text/css">
-    table, td, div, p, a, h1, h2, h3 { font-family: Arial, sans-serif !important; }
-  </style>
-  <![endif]-->
-  <style>
-    body {
-      margin: 0;
-      padding: 0;
-      background-color: #f1f5f9;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      -webkit-font-smoothing: antialiased;
-      color: #1e293b;
-    }
-    .wrapper {
-      width: 100%;
-      table-layout: fixed;
-      background-color: #f1f5f9;
-      padding: 30px 0;
-    }
-    .main-table {
-      background-color: #ffffff;
-      margin: 0 auto;
-      width: 100%;
-      max-width: 620px;
-      border-spacing: 0;
-      border-radius: 16px;
-      overflow: hidden;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
-      border: 1px solid #e2e8f0;
-    }
-    .header-banner {
-      background: linear-gradient(135deg, #0026b3 0%, #001768 100%);
-      padding: 32px 30px;
-      text-align: center;
-      color: #ffffff;
-    }
-    .content-cell {
-      padding: 36px 32px;
-      font-size: 15px;
-      line-height: 1.65;
-      color: #334155;
-    }
-    .footer {
-      background-color: #0f172a;
-      padding: 26px 30px;
-      text-align: center;
-      font-size: 12px;
-      color: #94a3b8;
-      border-top: 1px solid #e2e8f0;
-    }
-    .footer a {
-      color: #60a5fa;
-      text-decoration: none;
-    }
-    .btn {
-      display: inline-block;
-      padding: 14px 28px;
-      background-color: #0026b3;
-      color: #ffffff !important;
-      text-decoration: none;
-      border-radius: 10px;
-      font-weight: 700;
-      font-size: 15px;
-      text-align: center;
-      box-shadow: 0 4px 12px rgba(0, 38, 179, 0.25);
-    }
-    .btn-reject {
-      background-color: #dc2626;
-      box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25);
-    }
-    .info-card {
-      background-color: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 20px;
-      margin: 20px 0;
-    }
-    .info-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 8px 0;
-      border-bottom: 1px dashed #e2e8f0;
-      font-size: 14px;
-    }
-    .info-row:last-child {
-      border-bottom: none;
-    }
-    .badge-success {
-      background-color: #dcfce7;
-      color: #15803d;
-      padding: 4px 12px;
-      border-radius: 9999px;
-      font-size: 12px;
-      font-weight: bold;
-      display: inline-block;
-    }
-    .badge-alert {
-      background-color: #fee2e2;
-      color: #b91c1c;
-      padding: 4px 12px;
-      border-radius: 9999px;
-      font-size: 12px;
-      font-weight: bold;
-      display: inline-block;
-    }
-    .content-cell img {
-      max-width: 100%;
-    }
-    .kv-label,
-    .kv-value,
-    .item-name,
-    .item-meta {
-      vertical-align: top;
-      word-break: break-word;
-      overflow-wrap: anywhere;
-    }
-
-    /* Mobile layout: inline styles win over <style> rules, so overrides need !important */
-    @media only screen and (max-width: 600px) {
-      .wrapper {
-        padding: 0 !important;
-      }
-      .main-table {
-        border-radius: 0 !important;
-        border-left: none !important;
-        border-right: none !important;
-        box-shadow: none !important;
-      }
-      .header-banner {
-        padding: 24px 16px !important;
-      }
-      .header-banner h1 {
-        font-size: 19px !important;
-      }
-      .content-cell {
-        padding: 24px 16px !important;
-        font-size: 14px !important;
-      }
-      .content-cell h2 {
-        font-size: 19px !important;
-      }
-      .footer {
-        padding: 20px 16px !important;
-      }
-      .info-card {
-        padding: 14px !important;
-        margin: 16px 0 !important;
-      }
-      .btn {
-        display: block !important;
-        padding: 14px 16px !important;
-      }
-      .m-pad {
-        padding-left: 14px !important;
-        padding-right: 14px !important;
-      }
-      /* Label/value rows stack: label on top, value below, both left-aligned */
-      .kv-label,
-      .kv-value,
-      .item-name,
-      .item-meta {
-        display: block !important;
-        width: auto !important;
-        text-align: left !important;
-      }
-      .kv-label {
-        padding-bottom: 0 !important;
-        font-size: 12.5px !important;
-      }
-      .kv-value {
-        padding-top: 2px !important;
-      }
-      .item-name {
-        padding-bottom: 0 !important;
-      }
-      .item-meta {
-        padding-top: 4px !important;
-        padding-left: 0 !important;
-        white-space: normal !important;
-      }
-      .summary-cell {
-        display: block !important;
-        width: auto !important;
-        padding: 8px 12px !important;
-      }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>${esc(title)}</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&family=IBM+Plex+Mono:wght@600;700&display=swap" rel="stylesheet">
+<!--[if mso]><style>table,td,div,p,a,h1{font-family:Tahoma,Arial,sans-serif!important;}</style><![endif]-->
+<style>
+  body{margin:0;padding:0;width:100%!important;background-color:${C.canvas};-webkit-text-size-adjust:100%;}
+  img{border:0;outline:none;text-decoration:none;}
+  a{color:${C.brand};}
+  .content img{max-width:100%;height:auto;}
+  /* จอกว้าง (แท็บเล็ต/เดสก์ท็อป): ขยายระยะ ตัวอักษร และแสดงหัวข้อ/ค่าเป็นสองคอลัมน์ */
+  @media only screen and (min-width:600px){
+    .outer{padding:32px 24px!important;}
+    .hero{padding:28px 32px!important;}
+    .hero-logo{width:100px!important;padding-right:22px!important;}
+    .hero-logo img{width:100px!important;}
+    .hero-title{font-size:42px!important;}
+    .hero-assoc{font-size:21px!important;}
+    .hero-pill{font-size:14px!important;padding:8px 14px!important;}
+    .hero-venue{font-size:13.5px!important;}
+    .content{padding:32px 36px 36px 36px!important;}
+    .foot{padding:22px 36px!important;}
+    .h1{font-size:25px!important;}
+    .kv-l{display:table-cell!important;width:36%;padding:11px 12px 11px 0!important;vertical-align:top;}
+    .kv-v{display:table-cell!important;padding:11px 0!important;text-align:right;vertical-align:top;}
+    .kv-b{border-bottom:1px solid ${C.lineSoft}!important;}
+    .it-n{display:table-cell!important;padding:13px 12px 13px 16px!important;vertical-align:top;}
+    .it-m{display:table-cell!important;padding:13px 16px 13px 0!important;text-align:right;vertical-align:top;white-space:nowrap;}
+  }
+</style>
 </head>
-<body>
-  <div style="display:none;font-size:1px;color:#333333;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;">
-    ${preheader || title}
-  </div>
-
-  <table class="wrapper" role="presentation" width="100%" cellspacing="0" cellpadding="0">
-    <tr>
-      <td align="center">
-        <table class="main-table" role="presentation" width="100%" cellspacing="0" cellpadding="0">
-          <!-- Header -->
-          <tr>
-            <td class="header-banner">
-              <div style="font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #93c5fd; margin-bottom: 6px;">
-                TSRM OFFICIAL NOTIFICATION
-              </div>
-              <h1 style="margin: 0; font-size: 22px; font-weight: 800; color: #ffffff; line-height: 1.3;">
-                ${associationNameTh}
-              </h1>
-              <div style="font-size: 12px; color: #cbd5e1; margin-top: 4px; font-weight: 500;">
-                ${associationNameEn}
-              </div>
-            </td>
-          </tr>
-
-          <!-- Body Content -->
-          <tr>
-            <td class="content-cell">
-              ${contentHtml}
-
-              <!-- Spam folder notice & guidance -->
-              <div style="margin-top: 28px; padding: 14px 18px; background-color: #f8fafc; border-left: 4px solid #f59e0b; border-radius: 6px; font-size: 13px; line-height: 1.6; color: #64748b;">
-                <div style="font-weight: 700; color: #b45309; margin-bottom: 4px;">
-                  💡 คำแนะนำในการรับข่าวสาร
-                </div>
-                <div>
-                  หากท่านไม่พบอีเมลในกล่องจดหมายหลัก กรุณาตรวจสอบในโฟลเดอร์ <strong>&ldquo;จดหมายขยะ&rdquo;</strong> และกด <strong>&ldquo;ไม่ใช่จดหมายขยะ&rdquo;</strong> เพื่อให้มั่นใจว่าจะได้รับข่าวสารและเอกสารสำคัญในครั้งถัดไปอย่างต่อเนื่อง
-                </div>
-              </div>
-            </td>
-          </tr>
-
-          <!-- Footer -->
-          <tr>
-            <td class="footer">
-              <p style="margin: 0 0 8px 0; font-weight: 600; color: #cbd5e1;">
-                ${associationNameTh} (${associationNameEn})
-              </p>
-              <p style="margin: 0 0 12px 0; color: #94a3b8; font-size: 11px;">
-                อีเมลฉบับนี้ส่งโดยระบบอัตโนมัติจากสมาคมฯ หากมีข้อสงสัยกรุณาติดต่อ <a href="mailto:${contactEmail}">${contactEmail}</a>
-              </p>
-              <p style="margin: 0; font-size: 11px; color: #64748b;">
-                © ${currentYear} TSRM. All rights reserved. | <a href="${websiteUrl}">tsrm.com</a>
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
+<body style="margin:0;padding:0;background-color:${C.canvas};">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${C.canvas};">${esc(preheader || title)}&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.canvas}" style="background-color:${C.canvas};">
+<tr><td class="outer" align="center" style="padding:12px 10px 24px 10px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:${C.white};border-radius:18px;border:1px solid ${C.line};border-collapse:separate;overflow:hidden;font-family:${FONT};">
+    ${hero}
+    <tr><td class="content" style="padding:24px 18px 28px 18px;font-family:${FONT};color:${C.body};">
+      ${contentHtml}
+    </td></tr>
+    ${footerBand(logoUrl, nameTh, nameEn, email, website)}
   </table>
+</td></tr>
+</table>
 </body>
 </html>`;
 }

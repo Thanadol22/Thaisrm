@@ -25,12 +25,16 @@ import { matchAttendee } from '@/lib/onlineLinkMatching';
 import { OnlineLinksImportModal, LinkGridRow } from '@/components/admin/OnlineLinksImportModal';
 import { EmailPreviewModal } from '@/components/EmailPreviewModal';
 import { renderOnlineLinkEmail, renderOnlineReminderEmail } from '@/lib/emailTemplates/onlineMeetingTemplates';
+import { eventHeaderFromMeeting } from '@/lib/emailTemplates/components';
 
 interface MeetingOption {
   meeting_id: string;
   meeting_name: string;
   meeting_date: string;
+  start_date?: string | null;
+  end_date?: string | null;
   meeting_time?: string | null;
+  location?: string | null;
 }
 
 export interface OnlineAttendee {
@@ -299,6 +303,7 @@ export function OnlineAttendeesPanel({ meetings, meetingId, onMeetingChange, not
       dateLabel: formatThaiDate(selectedDate) || selectedDate,
       timeLabel: meeting?.meeting_time || undefined,
       programNames: sample ? programsOnDay(sample) : dayPrograms.map((p) => p.programName),
+      layout: { event: eventHeaderFromMeeting(meeting) },
     };
     if (type === 'reminder') {
       setPreview({ subject: `แจ้งเตือนการประชุมออนไลน์พรุ่งนี้ ${opts.meetingName}`, html: renderOnlineReminderEmail(opts) });

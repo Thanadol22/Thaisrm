@@ -1,6 +1,14 @@
 import nodemailer from 'nodemailer';
 import QRCode from 'qrcode';
+import prisma from './prisma';
 import { writeEmailLog, serializeAttachments, getEmailLog, markEmailLogResent } from './services/emailLog';
+import {
+  DEFAULT_ASSOCIATION,
+  eventHeaderFromMeeting,
+  type EmailAssociationInfo,
+  type EmailEventHeader,
+  type EmailLayoutContext,
+} from './emailTemplates/components';
 import {
   renderSponsorHistoryEmail,
   sponsorHistoryEmailSubject,
@@ -36,6 +44,14 @@ import {
   AttendeeOnlineEmailOptions,
 } from './emailTemplates/attendeeOnlineTemplate';
 import { renderEventPassEmail, type EventPassEmailOptions } from './emailTemplates/eventPassTemplate';
+import {
+  renderFormatChangeReceivedEmail,
+  renderGroupFormatChangedEmail,
+  renderSponsorSlipReceivedEmail,
+  type FormatChangeReceivedEmailOptions,
+  type GroupFormatChangedEmailOptions,
+  type SponsorSlipReceivedEmailOptions,
+} from './emailTemplates/requestNoticeTemplate';
 import {
   renderCustomBroadcastEmail,
   CustomBroadcastEmailOptions,
@@ -138,6 +154,70 @@ export function getDefaultFromAddress(): string {
     return `${fromEnv.replace(/"/g, '')} <${userEnv}>`;
   }
   return fromEnv;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   ข้อมูลจริงสำหรับส่วนหัว/ท้ายอีเมล: ชื่อสมาคมและช่องทางติดต่อจาก system_settings,
+   ชื่องาน วันที่ เวลา สถานที่ จากตาราง meetings (แคช 5 นาที ลดการ query ตอนส่งทีละมากๆ)
+   ────────────────────────────────────────────────────────────────────────── */
+
+const LAYOUT_CACHE_MS = 5 * 60 * 1000;
+const layoutCache = globalThis as unknown as {
+  emailAssociation?: { at: number; value: EmailAssociationInfo };
+  emailEvents?: Map<string, { at: number; value: EmailEventHeader | null }>;
+};
+
+async function getAssociationInfo(): Promise<EmailAssociationInfo> {
+  const cached = layoutCache.emailAssociation;
+  if (cached && Date.now() - cached.at < LAYOUT_CACHE_MS) return cached.value;
+  const value = { ...DEFAULT_ASSOCIATION };
+  try {
+    const rows = await prisma.system_settings.findMany({
+      where: { key: { in: ['association_name_th', 'association_name_en', 'association_contact'] } },
+      select: { key: true, value: true },
+    });
+    const get = (k: string) => rows.find((r) => r.key === k)?.value?.trim();
+    value.nameTh = get('association_name_th') || value.nameTh;
+    value.nameEn = get('association_name_en') || value.nameEn;
+    const contact = get('association_contact') || '';
+    value.email = contact.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/)?.[0] || value.email;
+    value.website = contact.match(/https?:\/\/[^\s]+/)?.[0]?.replace(/\/$/, '') || value.website;
+  } catch (err) {
+    console.error('[EMAIL] Failed to load association settings:', err);
+  }
+  layoutCache.emailAssociation = { at: Date.now(), value };
+  return value;
+}
+
+async function getEventHeader(meeting?: { id?: string | null; name?: string | null }): Promise<EmailEventHeader | null> {
+  const key = meeting?.id ? `id:${meeting.id}` : meeting?.name ? `name:${meeting.name}` : '';
+  if (!key) return null;
+  layoutCache.emailEvents ||= new Map();
+  const cached = layoutCache.emailEvents.get(key);
+  if (cached && Date.now() - cached.at < LAYOUT_CACHE_MS) return cached.value;
+  let value: EmailEventHeader | null = null;
+  try {
+    const row = await prisma.meetings.findFirst({
+      where: meeting?.id ? { meeting_id: meeting.id } : { meeting_name: meeting!.name! },
+      select: { meeting_name: true, start_date: true, end_date: true, meeting_date: true, meeting_time: true, location: true },
+    });
+    value = eventHeaderFromMeeting(row);
+  } catch (err) {
+    console.error('[EMAIL] Failed to load meeting header:', err);
+  }
+  layoutCache.emailEvents.set(key, { at: Date.now(), value });
+  return value;
+}
+
+/** โดเมนสาธารณะของระบบ สำหรับรูปโลโก้และลิงก์ในอีเมล */
+export function getPublicBaseUrl(): string {
+  return (process.env.FRONTEND_URL || process.env.NEXTAUTH_URL || process.env.AUTH_URL || 'https://thaisrm.vercel.app').replace(/\/$/, '');
+}
+
+/** รวมข้อมูลจริงทั้งหมดที่ส่วนหัว/ท้ายอีเมลต้องใช้ */
+export async function getEmailLayoutContext(meeting?: { id?: string | null; name?: string | null }): Promise<EmailLayoutContext> {
+  const [association, event] = await Promise.all([getAssociationInfo(), getEventHeader(meeting)]);
+  return { assetBaseUrl: getPublicBaseUrl(), association, event };
 }
 
 /**
@@ -389,11 +469,18 @@ export async function sendMembershipApprovedEmail(params: SendMembershipApproved
   const httpsQrUrl = params.qrCodeImageUrl || `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(qrPayload)}&color=0026b3`;
   const qrCodeUrl = httpsQrUrl;
 
+  const layout = await getEmailLayoutContext();
+  const member = await prisma.member
+    .findUnique({ where: { member_no: params.memberNo }, select: { applied_at: true } })
+    .catch(() => null);
   const html = renderMembershipApprovedEmail({
     recipientName: params.recipientName,
     memberNo: params.memberNo,
     amountPaid: params.amountPaid,
     qrCodeUrl,
+    loginUrl: `${layout.assetBaseUrl}/login`,
+    appliedAt: member?.applied_at,
+    layout,
   });
 
   return dispatchEmail({
@@ -439,6 +526,7 @@ export async function sendCompanyGroupMembershipApprovedEmail(params: SendCompan
     amountPaid: params.amountPaid,
     isPayLater: params.isPayLater,
     applicants: params.applicants,
+    layout: await getEmailLayoutContext(),
   });
 
   return dispatchEmail({
@@ -496,6 +584,7 @@ export async function sendRegistrationApprovedEmail(params: SendRegistrationAppr
     isFreeRegistration: params.isFreeRegistration,
     selectedActivities: params.selectedActivities,
     items: params.items,
+    layout: await getEmailLayoutContext({ name: params.meetingName }),
   });
 
   return dispatchEmail({
@@ -534,6 +623,7 @@ export async function sendAttendeeSponsoredRegistrationEmail(params: SendAttende
     ticketCode: params.ticketCode,
     items: params.items,
     format: params.format,
+    layout: await getEmailLayoutContext({ name: params.meetingName }),
   });
 
   return dispatchEmail({
@@ -577,6 +667,7 @@ export async function sendSlipRejectionEmail(params: SendSlipRejectionParams): P
     isCorporate: params.isCorporate,
     companyName: params.companyName,
     rejectType: params.rejectType,
+    layout: await getEmailLayoutContext({ name: params.meetingName }),
   });
 
   const subjectPrefix = isInfoMode ? 'แจ้งผลการตรวจสอบข้อมูล' : 'แจ้งผลการตรวจสอบสลิปการโอนเงิน';
@@ -626,6 +717,7 @@ export async function sendAttendeeTicketEmail(params: SendAttendeeTicketParams):
     attendanceStatus: params.attendanceStatus,
     qrCodeUrl,
     extraNote: params.extraNote,
+    layout: await getEmailLayoutContext({ name: params.meetingName }),
   });
 
   const programText = params.dailyProgram ? ` ${params.dailyProgram}` : '';
@@ -667,7 +759,7 @@ export async function sendEventPassEmail(params: SendEventPassParams): Promise<E
   return dispatchEmail({
     to,
     subject: `บัตรเข้างาน ${options.programName} ${shortDateLabel} | ${options.meetingName}`,
-    html: renderEventPassEmail({ ...options, qrCodeUrl }),
+    html: renderEventPassEmail({ ...options, qrCodeUrl, layout: options.layout || (await getEmailLayoutContext({ name: options.meetingName })) }),
     attachments: qrBuffer
       ? [{
           filename: `QR-${options.passCode}.png`,
@@ -714,6 +806,7 @@ export async function sendAttendeeOnlineEmail(params: SendAttendeeOnlineParams):
     passcode: params.passcode,
     onlineInstructions: params.onlineInstructions,
     extraNote: params.extraNote,
+    layout: await getEmailLayoutContext({ name: params.meetingName }),
   });
 
   return dispatchEmail({
@@ -733,7 +826,7 @@ export async function sendOnlineReminderEmail(
   return dispatchEmail({
     to: params.to,
     subject: `แจ้งเตือนการประชุมออนไลน์พรุ่งนี้ ${params.meetingName}`,
-    html: renderOnlineReminderEmail(params),
+    html: renderOnlineReminderEmail({ ...params, layout: params.layout || (await getEmailLayoutContext({ name: params.meetingName })) }),
     customConfig: params.customConfig,
   });
 }
@@ -747,7 +840,7 @@ export async function sendOnlineLinkEmail(
   return dispatchEmail({
     to: params.to,
     subject: `ลิงก์เข้าห้องประชุมออนไลน์ ${params.meetingName} - คุณ ${params.recipientName}`,
-    html: renderOnlineLinkEmail(params),
+    html: renderOnlineLinkEmail({ ...params, layout: params.layout || (await getEmailLayoutContext({ name: params.meetingName })) }),
     customConfig: params.customConfig,
   });
 }
@@ -758,6 +851,8 @@ export interface SendCustomBroadcastParams {
   recipientName?: string;
   rawHtmlContent: string;
   placeholders?: Record<string, string | number | undefined | null>;
+  /** ชื่องานเมื่อส่งถึงผู้เข้าร่วมประชุม (แสดงส่วนหัวแบบงานประชุม) */
+  meetingName?: string;
   customConfig?: SmtpConfig;
 }
 
@@ -777,6 +872,8 @@ export async function sendCustomBroadcastEmail(params: SendCustomBroadcastParams
     subject,
     recipientName: params.recipientName,
     rawHtmlContent: content,
+    meetingName: params.meetingName,
+    layout: await getEmailLayoutContext(params.meetingName ? { name: params.meetingName } : undefined),
   });
 
   return dispatchEmail({
@@ -797,9 +894,40 @@ export async function sendSponsorHistoryEmail(
   return dispatchEmail({
     to: params.to,
     subject,
-    html: renderSponsorHistoryEmail(params),
+    html: renderSponsorHistoryEmail({ ...params, layout: params.layout || (await getEmailLayoutContext({ name: params.bills[0]?.meetingName })) }),
     customConfig: params.customConfig,
   });
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   แจ้งรับคำขอ (ส่งกลับไปยังผู้ส่งคำขอ) และแจ้งบริษัทเมื่อคำขอของผู้เข้าร่วมในรายการกลุ่มได้รับอนุมัติ
+   ────────────────────────────────────────────────────────────────────────── */
+
+/** ผู้เข้าร่วมส่งคำขอเปลี่ยนรูปแบบการเข้าร่วม (พร้อมสลิปค่าธรรมเนียม) */
+export async function sendFormatChangeReceivedEmail(
+  params: Omit<FormatChangeReceivedEmailOptions, 'layout'> & { to: string }
+): Promise<EmailSendResult> {
+  const { to, ...options } = params;
+  const html = renderFormatChangeReceivedEmail({ ...options, layout: await getEmailLayoutContext({ name: options.meetingName }) });
+  return dispatchEmail({ to, subject: `ได้รับคำขอเปลี่ยนรูปแบบการเข้าร่วม ${options.meetingName}`, html });
+}
+
+/** บริษัทแนบสลิปชำระค่าลงทะเบียนในเมนูบริษัท */
+export async function sendSponsorSlipReceivedEmail(
+  params: Omit<SponsorSlipReceivedEmailOptions, 'layout'> & { to: string }
+): Promise<EmailSendResult> {
+  const { to, ...options } = params;
+  const html = renderSponsorSlipReceivedEmail({ ...options, layout: await getEmailLayoutContext({ name: options.meetingName }) });
+  return dispatchEmail({ to, subject: `ได้รับสลิปการชำระเงิน ${options.companyName} - ${options.meetingName}`, html });
+}
+
+/** แจ้งบริษัทเมื่อผู้เข้าร่วมในรายการกลุ่มเปลี่ยนรูปแบบการเข้าร่วมสำเร็จ */
+export async function sendGroupFormatChangedEmail(
+  params: Omit<GroupFormatChangedEmailOptions, 'layout'> & { to: string }
+): Promise<EmailSendResult> {
+  const { to, ...options } = params;
+  const html = renderGroupFormatChangedEmail({ ...options, layout: await getEmailLayoutContext({ name: options.meetingName }) });
+  return dispatchEmail({ to, subject: `ผู้เข้าร่วมเปลี่ยนรูปแบบการเข้าร่วม ${options.attendeeName} - ${options.meetingName}`, html });
 }
 
 /**
@@ -841,7 +969,10 @@ export async function sendSponsorOtpEmail(
   const subject = isMembership
     ? `รหัสผ่านชั่วคราวสำหรับเข้าสู่ระบบสมัครสมาชิกบริษัท: ${options.otpCode}`
     : `รหัสผ่านชั่วคราวสำหรับเข้าสู่ระบบลงทะเบียนบริษัท: ${options.otpCode}`;
-  const html = renderSponsorOtpEmail(options);
+  const html = renderSponsorOtpEmail({
+    ...options,
+    layout: options.layout || (await getEmailLayoutContext(options.systemType === 'membership' ? undefined : { name: options.meetingName })),
+  });
 
   return dispatchEmail({
     to,
@@ -860,7 +991,7 @@ export async function sendMemberOtpEmail(
   customConfig?: SmtpConfig
 ) {
   const subject = `รหัสผ่านชั่วคราวสำหรับตรวจสอบและแก้ไขข้อมูลสมาชิก: ${options.otpCode}`;
-  const html = renderMemberOtpEmail(options);
+  const html = renderMemberOtpEmail({ ...options, layout: options.layout || (await getEmailLayoutContext()) });
 
   return dispatchEmail({
     to,

@@ -1,0 +1,177 @@
+<title>ตัวอย่างอีเมล TSRM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+  /* Layout: แถบรายการอีเมลด้านซ้าย + พื้นที่พรีวิวที่สลับความกว้างจอได้; จอแคบเปลี่ยนเป็นเมนูเลือกด้านบน */
+  :root {
+    --bg: #eef1f6;
+    --panel: #ffffff;
+    --ink: #0f172a;
+    --muted: #5b6478;
+    --line: #dde3ee;
+    --brand: #0026b3;
+    --brand-soft: #e8edff;
+    --stage: #e3e8f1;
+    --font: 'IBM Plex Sans Thai', 'Leelawadee UI', Tahoma, system-ui, sans-serif;
+    --mono: 'IBM Plex Mono', Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b1020; --panel: #121a2e; --ink: #e6eaf5; --muted: #95a0b8; --line: #243050;
+      --brand: #8ea2ff; --brand-soft: #1c2650; --stage: #0f1628; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b1020; --panel: #121a2e; --ink: #e6eaf5; --muted: #95a0b8; --line: #243050;
+    --brand: #8ea2ff; --brand-soft: #1c2650; --stage: #0f1628; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding-inline: 16px; padding-block: 20px 40px; }
+  header.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; margin-bottom: 18px; }
+  header.top h1 { margin: 0; font-size: 22px; font-weight: 700; text-wrap: balance; }
+  header.top p { margin: 4px 0 0; color: var(--muted); max-width: 62ch; line-height: 1.6; }
+  .count { font-size: 13px; color: var(--muted); }
+
+  .grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 20px; align-items: start; }
+  nav.list { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); max-height: calc(100vh - 24px); overflow: auto; }
+  .group { padding: 12px 10px 4px; font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.3px; }
+  nav.list a { display: block; padding: 9px 10px; border-radius: 9px; color: var(--ink); text-decoration: none; line-height: 1.4; }
+  nav.list a small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  nav.list a:hover { background: var(--bg); }
+  nav.list a[aria-current="true"] { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+  nav.list a:focus-visible, button:focus-visible, select:focus-visible, .open:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+  .picker { display: none; }
+  .picker label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .picker select { width: 100%; font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+
+  main { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .meta { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 6px; }
+  .meta .row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; line-height: 1.5; }
+  .meta .k { color: var(--muted); font-size: 13px; }
+  .meta .subject { font-weight: 700; font-size: 15px; }
+  .meta .pre { color: var(--muted); }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--muted); padding: 7px 12px; border-radius: 7px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+  :root[data-theme="dark"] .seg button[aria-pressed="true"] { color: #0b1020; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .seg button[aria-pressed="true"] { color: #0b1020; } }
+  .open { font-size: 13px; color: var(--brand); text-decoration: none; font-weight: 600; padding: 7px 4px; }
+  .open span { font-family: var(--mono); font-weight: 500; color: var(--muted); }
+  .stage { background: var(--stage); border-radius: 16px; padding: 20px 12px; overflow-x: auto; }
+  .device { margin: 0 auto; background: #eef1f6; border-radius: 22px; overflow: hidden; box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgba(15, 23, 42, 0.12); transition: width 0.25s ease; max-width: 100%; }
+  .device[data-w="390"] { width: 390px; border: 8px solid #1e2537; border-radius: 34px; }
+  .device[data-w="768"] { width: 768px; }
+  .device[data-w="1100"] { width: 1100px; border-radius: 12px; }
+  iframe { display: block; width: 100%; border: 0; height: 1600px; background: #eef1f6; }
+  @media (prefers-reduced-motion: reduce) { .device { transition: none; } }
+
+  @media (max-width: 860px) {
+    .grid { grid-template-columns: minmax(0, 1fr); }
+    nav.list { display: none; }
+    .picker { display: block; }
+    .seg { display: none; }
+    .stage { padding: 0; background: transparent; }
+    .device, .device[data-w] { width: 100%; border: 1px solid var(--line); border-radius: 14px; box-shadow: none; }
+  }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>ตัวอย่างอีเมลดีไซน์ใหม่</h1>
+      <p>ทุกฟอร์มใช้ข้อมูลสมมติ ส่วนหัวแสดงข้อมูลงาน 34th TSRM 2026 จากระบบ เลือกอีเมลจากรายการและสลับความกว้างจอเพื่อดูการแสดงผล</p>
+    </div>
+    <div class="count" id="count"></div>
+  </header>
+
+  <div class="grid">
+    <nav class="list" id="list" aria-label="รายการอีเมล"></nav>
+    <main>
+      <div class="picker">
+        <label for="pick">เลือกอีเมล</label>
+        <select id="pick"></select>
+      </div>
+      <section class="meta" aria-label="หัวอีเมล">
+        <div class="row"><span class="k">จาก</span><span>สมาคมเวชศาสตร์การเจริญพันธุ์ไทย</span></div>
+        <div class="row"><span class="k">หัวเรื่อง</span><span class="subject" id="subject"></span></div>
+        <div class="row"><span class="k">ข้อความย่อ</span><span class="pre" id="pre"></span></div>
+      </section>
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="ความกว้างหน้าจอ">
+          <button type="button" id="w390" data-w="390" aria-pressed="true">มือถือ</button>
+          <button type="button" id="w768" data-w="768" aria-pressed="false">แท็บเล็ต</button>
+          <button type="button" id="w1100" data-w="1100" aria-pressed="false">เดสก์ท็อป</button>
+        </div>
+        <a class="open" id="open" href="#" target="_blank" rel="noopener">เปิดเต็มหน้า <span id="file"></span></a>
+      </div>
+      <div class="stage">
+        <div class="device" id="device" data-w="390">
+          <iframe id="frame" title="พรีวิวอีเมล"></iframe>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+  const EMAILS = [{"id":"membership-approved","group":"สมาชิก","label":"อนุมัติสมาชิกใหม่","subject":"ยินดีต้อนรับสมาชิกใหม่ - รหัสสมาชิกของคุณคือ 0427","preheader":"ยินดีต้อนรับ พญ.ศิริพร วงศ์ไพบูลย์ รหัสสมาชิกของท่านคือ 0427"},{"id":"member-otp","group":"สมาชิก","label":"รหัสยืนยันตัวตนสมาชิก","subject":"รหัสผ่านชั่วคราวสำหรับตรวจสอบและแก้ไขข้อมูลสมาชิก: 482913","preheader":"รหัสยืนยันตัวตน 482913 ใช้ได้ภายใน 10 นาที"},{"id":"registration-approved","group":"ลงทะเบียน","label":"ยืนยันการลงทะเบียน","subject":"ยืนยันการลงทะเบียนเข้าร่วมประชุม 34th TSRM2026 V.2","preheader":"การลงทะเบียน 2 รายการของ พญ.ศิริพร วงศ์ไพบูลย์ ได้รับการยืนยันแล้ว บัตรเข้างานจะส่งให้ก่อนวันงาน"},{"id":"registration-group","group":"ลงทะเบียน","label":"ยืนยันการลงทะเบียนแบบกลุ่ม","subject":"ยืนยันการลงทะเบียนเข้าร่วมประชุม 34th TSRM2026 V.2","preheader":"ผู้เข้าร่วม 3 ท่านจาก บริษัท เมดิแคร์ ซัพพลาย จำกัด ได้รับการยืนยันสิทธิ์แล้ว"},{"id":"registration-sponsored","group":"ลงทะเบียน","label":"ลงทะเบียนโดยบริษัท","subject":"ยืนยันการลงทะเบียนเข้าร่วมประชุม 34th TSRM2026 V.2 - ได้รับการสนับสนุนโดย บริษัท เมดิแคร์ ซัพพลาย จำกัด","preheader":"บริษัท เมดิแคร์ ซัพพลาย จำกัด ลงทะเบียนให้ท่านแล้ว บัตรเข้างานจะส่งให้ก่อนวันงาน"},{"id":"rejection-slip","group":"ลงทะเบียน","label":"แจ้งแนบสลิปใหม่","subject":"แจ้งผลการตรวจสอบสลิปการโอนเงิน รายการ 34th TSRM2026 V.2 - TSRM34-0427","preheader":"กรุณาแนบหลักฐานการโอนเงินใหม่ เหตุผล: ภาพสลิปไม่ชัดเจน มองไม่เห็นยอดเงินและเวลาที่โอน"},{"id":"rejection-info","group":"ลงทะเบียน","label":"แจ้งแก้ไขข้อมูล","subject":"แจ้งผลการตรวจสอบข้อมูล รายการ 34th TSRM2026 V.2 - TSRM34-0427","preheader":"กรุณาตรวจสอบและแก้ไขข้อมูลการลงทะเบียน เหตุผล: ชื่อภาษาอังกฤษไม่ตรงกับบัตรประชาชน กรุณาแก้ไขให้ตรงเพื่อใช้พิมพ์ในเกียรติบัตร"},{"id":"format-change-received","group":"เปลี่ยนรูปแบบ","label":"ได้รับคำขอเปลี่ยนรูปแบบ","subject":"ได้รับคำขอเปลี่ยนรูปแบบการเข้าร่วม 34th TSRM2026 V.2","preheader":"คำขอเปลี่ยนเป็นรูปแบบออนไลน์ รอเจ้าหน้าที่ตรวจสอบ"},{"id":"group-format-changed","group":"เปลี่ยนรูปแบบ","label":"แจ้งบริษัทเมื่อผู้เข้าร่วมเปลี่ยนรูปแบบ","subject":"ผู้เข้าร่วมเปลี่ยนรูปแบบการเข้าร่วม พว.สุนิสา แก้วมณี - 34th TSRM2026 V.2","preheader":"พว.สุนิสา แก้วมณี เปลี่ยนเป็นรูปแบบออนไลน์แล้ว"},{"id":"event-pass","group":"บัตรเข้างาน","label":"บัตรเข้างานรายหลักสูตร","subject":"บัตรเข้างาน ART Nurse | 34th TSRM2026 V.2","preheader":"บัตรเข้างาน ART Nurse วันอังคารที่ 20 ตุลาคม 2569 รหัส K7M4QX"},{"id":"attendee-ticket","group":"บัตรเข้างาน","label":"บัตรเข้างานรวม","subject":"บัตรเข้างาน 34th TSRM2026 V.2 - คุณ พญ.ศิริพร วงศ์ไพบูลย์","preheader":"บัตรเข้างานของ พญ.ศิริพร วงศ์ไพบูลย์ รหัส TSRM34-0427"},{"id":"online-confirmed","group":"ออนไลน์","label":"ยืนยันสิทธิ์ออนไลน์","subject":"ยืนยันสิทธิ์เข้าร่วมประชุมออนไลน์ 34th TSRM2026 V.2 - คุณ พญ.ศิริพร วงศ์ไพบูลย์","preheader":"สิทธิ์เข้าร่วมประชุมออนไลน์ของ พญ.ศิริพร วงศ์ไพบูลย์ รหัส TSRM34-0427"},{"id":"online-reminder","group":"ออนไลน์","label":"แจ้งเตือนก่อนวันงาน","subject":"แจ้งเตือนการประชุมออนไลน์พรุ่งนี้ 34th TSRM2026 V.2","preheader":"การประชุม 34th TSRM2026 V.2 จะจัดขึ้นวันพรุ่งนี้ ลิงก์เข้าห้องประชุมจะส่งให้ก่อนเริ่ม 1 ชั่วโมง"},{"id":"online-link","group":"ออนไลน์","label":"ลิงก์เข้าห้องประชุม","subject":"ลิงก์เข้าห้องประชุมออนไลน์ 34th TSRM2026 V.2 - คุณ พญ.ศิริพร วงศ์ไพบูลย์","preheader":"ลิงก์เข้าห้องประชุมเฉพาะของ พญ.ศิริพร วงศ์ไพบูลย์ สำหรับ 34th TSRM2026 V.2"},{"id":"sponsor-otp","group":"บริษัท","label":"รหัสยืนยันตัวตนและคูปองบริษัท","subject":"รหัสผ่านชั่วคราวสำหรับเข้าสู่ระบบลงทะเบียนบริษัท: 905172","preheader":"รหัสยืนยันตัวตน 905172 ใช้ได้ภายใน 10 นาที"},{"id":"sponsor-slip-received","group":"บริษัท","label":"ได้รับสลิปจากบริษัท","subject":"ได้รับสลิปการชำระเงิน บริษัท เมดิแคร์ ซัพพลาย จำกัด - 34th TSRM2026 V.2","preheader":"ได้รับสลิปแล้ว รอเจ้าหน้าที่ตรวจสอบ"},{"id":"company-group-membership","group":"บริษัท","label":"อนุมัติสมาชิกแบบกลุ่ม","subject":"แจ้งผลการอนุมัติสมาชิกแบบกลุ่ม - บริษัท เมดิแคร์ ซัพพลาย จำกัด (3 ท่าน)","preheader":"อนุมัติสมาชิกแบบกลุ่ม บริษัท เมดิแคร์ ซัพพลาย จำกัด จำนวน 3 ท่าน"},{"id":"sponsor-history","group":"บริษัท","label":"สรุปประวัติการลงทะเบียน","subject":"สรุปประวัติการลงทะเบียน บริษัท เมดิแคร์ ซัพพลาย จำกัด","preheader":"2 บิล 3 ท่าน ยอดรวม 8,500 บาท"},{"id":"sponsor-overdue","group":"บริษัท","label":"แจ้งยอดค้างชำระ","subject":"แจ้งเตือนยอดค้างชำระค่าลงทะเบียน บริษัท เมดิแคร์ ซัพพลาย จำกัด","preheader":"ยอดค้างชำระ 4,000 บาท"},{"id":"broadcast","group":"ข่าวสาร","label":"ข่าวสารถึงผู้เข้าร่วมประชุม","subject":"ข้อมูลการเดินทางและที่จอดรถ 34th TSRM2026 V.2","preheader":"ข้อมูลการเดินทาง"},{"id":"broadcast-members","group":"ข่าวสาร","label":"ข่าวสารถึงสมาชิก","subject":"ประกาศต่ออายุสมาชิกประจำปี 2570","preheader":"ประกาศต่ออายุสมาชิกประจำปี 2570"}];
+  const $ = (id) => document.getElementById(id);
+  const list = $('list'), pick = $('pick'), frame = $('frame'), device = $('device');
+  $('count').textContent = EMAILS.length + ' ฟอร์ม';
+
+  let lastGroup = '';
+  EMAILS.forEach((e) => {
+    if (e.group !== lastGroup) {
+      lastGroup = e.group;
+      const g = document.createElement('div');
+      g.className = 'group'; g.textContent = e.group;
+      list.appendChild(g);
+      const og = document.createElement('optgroup');
+      og.label = e.group; og.id = 'og-' + e.id;
+      pick.appendChild(og);
+    }
+    const a = document.createElement('a');
+    a.href = '#' + e.id; a.dataset.id = e.id;
+    a.innerHTML = '<span></span><small></small>';
+    a.firstChild.textContent = e.label; a.lastChild.textContent = e.subject;
+    list.appendChild(a);
+    const o = document.createElement('option');
+    o.value = e.id; o.textContent = e.label;
+    pick.lastChild.appendChild(o);
+  });
+
+  function fit() {
+    try {
+      const d = frame.contentDocument;
+      if (d && d.body) frame.style.height = Math.max(600, d.documentElement.scrollHeight) + 'px';
+    } catch (err) { /* ถ้าอ่านความสูงไม่ได้ ใช้ค่าเริ่มต้น */ }
+  }
+  frame.addEventListener('load', () => { fit(); setTimeout(fit, 400); setTimeout(fit, 1500); });
+
+  function show(id) {
+    const e = EMAILS.find((x) => x.id === id) || EMAILS[0];
+    $('subject').textContent = e.subject;
+    $('pre').textContent = e.preheader;
+    const src = 'emails/' + e.id + '.html';
+    if (frame.getAttribute('src') !== src) frame.setAttribute('src', src);
+    $('open').href = src; $('file').textContent = e.id + '.html';
+    list.querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', a.dataset.id === e.id ? 'true' : 'false'));
+    pick.value = e.id;
+    try { localStorage.setItem('tsrm-email', e.id); } catch (err) {}
+  }
+
+  document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    device.dataset.w = b.dataset.w;
+    setTimeout(fit, 300);
+  }));
+  pick.addEventListener('change', () => { location.hash = pick.value; });
+  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+  let start = location.hash.slice(1);
+  if (!start) { try { start = localStorage.getItem('tsrm-email') || ''; } catch (err) {} }
+  show(start);
+</script>
