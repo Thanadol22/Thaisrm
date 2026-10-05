@@ -18,6 +18,7 @@ import {
   ADD_ON_MERGED_STATUS,
   AddOnMergeError,
   isAddOnPayload,
+  carriesPriorEntitlement,
   mergeAddOnSlip,
   mergeGroupAddOnAttendees,
   parseSlipPayload,
@@ -2107,6 +2108,8 @@ export async function POST(request: NextRequest) {
                 },
               });
               if (existingAtt) {
+                // แถวเดิมยังมีผล: คงบริษัทแรกไว้ / แถวที่ถูกยกเลิกหรือปฏิเสธ: ใช้บริษัทของรายการนี้แทน
+                const keepFirst = !['Cancelled', 'Rejected'].includes(existingAtt.attendance_status || '');
                 await (prisma as any).meeting_attendances.update({
                   where: { attendance_id: existingAtt.attendance_id },
                   data: {
@@ -2114,9 +2117,9 @@ export async function POST(request: NextRequest) {
                     attendee_name: attName,
                     attendee_phone: attPhone || existingAtt.attendee_phone,
                     workplace: attWorkplace || existingAtt.workplace,
-                    sponsor_id: effectiveSponsorId || existingAtt.sponsor_id,
-                    sponsor_company_name: effectiveSponsorName || existingAtt.sponsor_company_name,
-                    coupon_code: effectiveCouponCode || existingAtt.coupon_code,
+                    sponsor_id: keepFirst ? existingAtt.sponsor_id || effectiveSponsorId : effectiveSponsorId,
+                    sponsor_company_name: keepFirst ? existingAtt.sponsor_company_name || effectiveSponsorName : effectiveSponsorName,
+                    coupon_code: keepFirst ? existingAtt.coupon_code || effectiveCouponCode : effectiveCouponCode,
                   },
                 });
               } else {
@@ -2196,6 +2199,8 @@ export async function POST(request: NextRequest) {
             });
           }
           if (existingAtt) {
+            // แถวเดิมยังมีผล: คงบริษัทแรกไว้ / แถวที่ถูกยกเลิกหรือปฏิเสธ: ใช้บริษัทของรายการนี้แทน
+            const keepFirst = !['Cancelled', 'Rejected'].includes(existingAtt.attendance_status || '');
             await (prisma as any).meeting_attendances.update({
               where: { attendance_id: existingAtt.attendance_id },
               data: {
@@ -2203,9 +2208,9 @@ export async function POST(request: NextRequest) {
                 attendee_name: guestName,
                 attendee_phone: guestPhone || existingAtt.attendee_phone,
                 workplace: guestWorkplace || existingAtt.workplace,
-                sponsor_id: effectiveSponsorId || existingAtt.sponsor_id,
-                sponsor_company_name: effectiveSponsorName || existingAtt.sponsor_company_name,
-                coupon_code: effectiveCouponCode || existingAtt.coupon_code,
+                sponsor_id: keepFirst ? existingAtt.sponsor_id || effectiveSponsorId : effectiveSponsorId,
+                sponsor_company_name: keepFirst ? existingAtt.sponsor_company_name || effectiveSponsorName : effectiveSponsorName,
+                coupon_code: keepFirst ? existingAtt.coupon_code || effectiveCouponCode : effectiveCouponCode,
               },
             });
           } else {
@@ -2546,7 +2551,8 @@ export async function POST(request: NextRequest) {
         const otherRegistrants = await collectOtherActiveRegistrants(slip.meeting_id, slipId);
         if (isGroupConference && groupPayload?.attendees && Array.isArray(groupPayload.attendees)) {
           for (const att of groupPayload.attendees) {
-            if (att.isAddOn || otherRegistrants.has({ memberNo: att.memberNo, email: att.email })) continue;
+            // คงสิทธิ์เฉพาะผู้ที่ยังมีรายการอื่นที่มีผลอยู่ หรือมีสิทธิ์เดิมจากโควต้า (ติดมากับรายการนี้)
+            if (carriesPriorEntitlement(att) || otherRegistrants.has({ memberNo: att.memberNo, email: att.email })) continue;
             if (att.isMember && att.memberNo) {
               await prisma.$executeRaw`
                 UPDATE meeting_attendances
@@ -2568,7 +2574,11 @@ export async function POST(request: NextRequest) {
               WHERE ticket_code = ${slip.ticket_code}
             `.catch(() => {});
           }
-        } else if (otherRegistrants.has({ memberNo: slip.member_no, email: slip.guest_email })) {
+        } else if (
+          // มีสิทธิ์เดิมจากโควต้าบริษัท (ติดมากับรายการนี้) หรือยังมีรายการอื่นที่ใช้สิทธิ์อยู่: คงสถานะสิทธิ์เข้าร่วมไว้
+          carriesPriorEntitlement(slip.selected_activities) ||
+          otherRegistrants.has({ memberNo: slip.member_no, email: slip.guest_email })
+        ) {
           // มีรายการลงทะเบียนอื่นที่ยังใช้สิทธิ์อยู่: คงสถานะสิทธิ์เข้าร่วมไว้
         } else if (slip.member_no) {
           await prisma.$executeRaw`
@@ -2644,7 +2654,8 @@ export async function POST(request: NextRequest) {
           for (const att of groupPayload.attendees) {
             const memNo = att.memberNo?.trim();
             const attEmail = att.email?.trim()?.toLowerCase();
-            if (att.isAddOn || otherRegistrants.has({ memberNo: memNo, email: attEmail })) continue;
+            // คงสิทธิ์เฉพาะผู้ที่ยังมีรายการอื่นที่มีผลอยู่ หรือมีสิทธิ์เดิมจากโควต้า (ติดมากับรายการนี้)
+            if (carriesPriorEntitlement(att) || otherRegistrants.has({ memberNo: memNo, email: attEmail })) continue;
             if (memNo) {
               await prisma.$executeRaw`
                 UPDATE meeting_attendances
@@ -2673,7 +2684,11 @@ export async function POST(request: NextRequest) {
               WHERE ticket_code = ${slip.ticket_code}
             `.catch(() => {});
           }
-        } else if (otherRegistrants.has({ memberNo: slip.member_no, email: slip.guest_email })) {
+        } else if (
+          // มีสิทธิ์เดิมจากโควต้าบริษัท (ติดมากับรายการนี้) หรือยังมีรายการอื่นที่ใช้สิทธิ์อยู่: คงสถานะสิทธิ์เข้าร่วมไว้
+          carriesPriorEntitlement(slip.selected_activities) ||
+          otherRegistrants.has({ memberNo: slip.member_no, email: slip.guest_email })
+        ) {
           // มีรายการลงทะเบียนอื่นที่ยังใช้สิทธิ์อยู่: คงสถานะสิทธิ์เข้าร่วมไว้
         } else if (slip.member_no) {
           await prisma.$executeRaw`

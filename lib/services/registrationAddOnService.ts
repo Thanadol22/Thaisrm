@@ -267,14 +267,38 @@ function mainActivityOf(meeting: { activities: unknown; meeting_name: string } |
     : { id: 'main', name: meeting?.meeting_name || 'Main Program', type: 'main' };
 }
 
+/** ผู้ลงทะเบียน: เลขสมาชิก หรืออีเมลสำหรับบุคคลทั่วไป (ใช้อีเมลเฉพาะเมื่อไม่มีเลขสมาชิก) */
+export interface RegistrationIdentity {
+  memberNo?: string | null;
+  email?: string | null;
+}
+
+/** รายการที่ผู้ลงทะเบียนมีอยู่แล้ว ใช้แจ้งผู้กรอกว่าใครเคยลงทะเบียนให้ */
+export interface RegistrationSource {
+  ticketCode: string | null;
+  kind: 'individual' | 'group' | 'attendance';
+  /** บริษัทที่ลงทะเบียนให้ (เฉพาะแบบกลุ่ม / โควต้าบริษัท) */
+  companyName: string | null;
+  /** ชื่อผู้เข้าร่วมตามรายการเดิม ใช้เตือนเมื่ออีเมลตรงแต่ชื่อไม่ตรง */
+  attendeeName: string | null;
+  status: string | null;
+  activityNames: string[];
+  /** เวลาที่ระบบได้รับรายการ (ใช้ตัดสินเมื่อหลายบริษัทส่งพร้อมกัน: รายการที่มาก่อนได้สิทธิ์) */
+  submittedAt: Date | null;
+}
+
+/** ฐานข้อมูลที่ใช้อ่านสรุปการลงทะเบียน (prisma หรือ transaction) */
+type RegistrationDb = Pick<typeof prisma, 'meetings' | 'payment_slips' | 'member' | 'meeting_attendances'>;
+
 export interface MemberRegistrationSummary {
   registered: boolean;
-  /** รายการที่เก็บข้อมูลลงทะเบียนหลักของสมาชิก (null = ลงทะเบียนโดยไม่มีรายการชำระเงิน เช่น โควต้าบริษัท) */
+  /** รายการที่เก็บข้อมูลลงทะเบียนหลักของผู้ลงทะเบียน (null = ลงทะเบียนโดยไม่มีรายการชำระเงิน เช่น โควต้าบริษัท) */
   originalSlipId: string | null;
   originalTicketCode: string | null;
   originalKind: 'individual' | 'group' | 'attendance' | null;
   originalStatus: string | null;
   registeredActivities: RegisteredActivity[];
+  sources: RegistrationSource[];
 }
 
 /** สรุปการลงทะเบียนของสมาชิกในงานประชุม จากทุกช่องทาง (รายบุคคล, กลุ่ม, รายการเพิ่มเติม, โควต้าบริษัท) */
@@ -282,7 +306,20 @@ export async function getMemberRegistrationSummary(
   meetingId: string,
   memberNo: string
 ): Promise<MemberRegistrationSummary> {
-  const key = normalizeMemberNo(memberNo);
+  return getRegistrationSummary(meetingId, { memberNo });
+}
+
+/**
+ * สรุปการลงทะเบียนของผู้ลงทะเบียน (สมาชิกหรือบุคคลทั่วไป) ในงานประชุม จากทุกช่องทางและทุกบริษัท
+ * สมาชิกเทียบด้วยเลขสมาชิก บุคคลทั่วไปเทียบด้วยอีเมลของผู้เข้าร่วม (ไม่ใช่อีเมลผู้ประสานงานของรายการกลุ่ม)
+ */
+export async function getRegistrationSummary(
+  meetingId: string,
+  identity: RegistrationIdentity,
+  db: RegistrationDb = prisma
+): Promise<MemberRegistrationSummary> {
+  const key = normalizeMemberNo(identity.memberNo);
+  const email = key ? '' : String(identity.email ?? '').trim().toLowerCase();
   const summary: MemberRegistrationSummary = {
     registered: false,
     originalSlipId: null,
@@ -290,16 +327,37 @@ export async function getMemberRegistrationSummary(
     originalKind: null,
     originalStatus: null,
     registeredActivities: [],
+    sources: [],
   };
-  if (!key) return summary;
+  if (!key && !email) return summary;
 
-  const [meeting, slips] = await Promise.all([
-    prisma.meetings.findUnique({ where: { meeting_id: meetingId }, select: { activities: true, meeting_name: true } }),
-    prisma.payment_slips.findMany({
+  const [meeting, slips, member] = await Promise.all([
+    db.meetings.findUnique({ where: { meeting_id: meetingId }, select: { activities: true, meeting_name: true } }),
+    db.payment_slips.findMany({
       where: { meeting_id: meetingId, status: { in: ['pending', 'approved'] } },
       orderBy: { created_at: 'asc' },
     }),
+    key
+      ? db.member.findFirst({
+          where: { member_no: { in: [String(identity.memberNo).trim(), key, key.padStart(4, '0')] } },
+          select: { email: true, member_no: true },
+        })
+      : db.member.findFirst({
+          where: { email: { equals: email, mode: 'insensitive' } },
+          select: { email: true, member_no: true },
+        }),
   ]);
+
+  const sameEmail = (value: unknown) => String(value ?? '').trim().toLowerCase() === email;
+  // สมาชิกที่บริษัทส่งชื่อมาโดยไม่ระบุเลขสมาชิก (ระบบผูกกับสมาชิกจากอีเมลตอนอนุมัติ) จับคู่ด้วยอีเมลในทะเบียนสมาชิก
+  const memberEmail = key ? String(member?.email ?? '').trim().toLowerCase() : '';
+  // กลับกัน: อีเมลนี้เป็นของสมาชิก — นับการลงทะเบียนด้วยเลขสมาชิกนั้นด้วย (กันลง Main ซ้ำในฐานะบุคคลทั่วไป)
+  const emailMemberKey = key ? '' : normalizeMemberNo(member?.member_no);
+  const isSamePerson = (memberNo: unknown, personEmail: unknown) => {
+    const no = normalizeMemberNo(memberNo);
+    if (key) return no === key || (!no && !!memberEmail && String(personEmail ?? '').trim().toLowerCase() === memberEmail);
+    return (!no && sameEmail(personEmail)) || (!!emailMemberKey && no === emailMemberKey);
+  };
 
   const seen = new Set<string>();
   const collect = (acts: any[], pending: boolean) => {
@@ -310,12 +368,39 @@ export async function getMemberRegistrationSummary(
       summary.registeredActivities.push({ id, name: a?.name || id, type: a?.type, pending });
     }
   };
+  const addSource = (source: RegistrationSource) => {
+    const existing = source.ticketCode ? summary.sources.find((s) => s.ticketCode === source.ticketCode) : null;
+    if (existing) {
+      existing.activityNames = [...new Set([...existing.activityNames, ...source.activityNames])];
+      return;
+    }
+    summary.sources.push(source);
+  };
   const setOriginal = (slip: any, kind: 'individual' | 'group') => {
     if (summary.originalSlipId) return;
     summary.originalSlipId = slip.slip_id;
     summary.originalTicketCode = slip.ticket_code;
     summary.originalKind = kind;
     summary.originalStatus = slip.status;
+  };
+  // การประชุมหลักที่ติดมาจากสิทธิ์เดิม: แสดงเป็นสิทธิ์เดิม ไม่ใช่ของบริษัท/รายการที่ลงเพิ่ม
+  const namesOf = (acts: any[]) =>
+    acts
+      .filter((a) => !isCarriedOverActivity(a))
+      .map((a) => String(a?.name || a?.id || ''))
+      .filter(Boolean);
+  const noteCarried = (acts: any[]) => {
+    const carried = acts.filter(isCarriedOverActivity);
+    if (carried.length === 0 || summary.sources.some((src) => src.kind === 'attendance')) return;
+    summary.sources.push({
+      ticketCode: null,
+      kind: 'attendance',
+      companyName: null,
+      attendeeName: null,
+      status: 'approved',
+      activityNames: carried.map((a) => String(a?.name || a?.id || '')),
+      submittedAt: null,
+    });
   };
 
   for (const slip of slips) {
@@ -335,38 +420,214 @@ export async function getMemberRegistrationSummary(
       Array.isArray(payload.attendees) &&
       (payload.isGroup || slip.ticket_code?.startsWith('GRP'))
     ) {
-      const att = payload.attendees.find((a: any) => normalizeMemberNo(a?.memberNo || a?.member_no) === key);
+      const att = payload.attendees.find((a: any) => isSamePerson(a?.memberNo || a?.member_no, a?.email));
       if (!att) continue;
+      const acts = groupAttendeeActivities(att, meeting?.activities);
       // รายการเพิ่มเติมที่รวมเข้ารายการเดิมแล้วจะซ้ำกับรายการเดิม (collect ข้ามกิจกรรมซ้ำให้)
       if (!att.isAddOn) setOriginal(slip, 'group');
-      collect(groupAttendeeActivities(att, meeting?.activities), pending);
+      collect(acts, pending);
+      noteCarried(acts);
+      addSource({
+        ticketCode: slip.ticket_code,
+        kind: 'group',
+        companyName: payload.companyName || slip.guest_workplace || null,
+        attendeeName: att.nameTh || att.nameEn || att.fullName || null,
+        status: slip.status,
+        activityNames: namesOf(acts),
+        submittedAt: slip.created_at,
+      });
       continue;
     }
 
-    if (normalizeMemberNo(slip.member_no) !== key) continue;
-    if (!isAddOnPayload(payload)) setOriginal(slip, 'individual');
-    collect(slipActivityList(payload), pending);
+    const matched = key
+      ? normalizeMemberNo(slip.member_no) === key
+      : (sameEmail(slip.guest_email) && (!normalizeMemberNo(slip.member_no) || slip.is_member === false)) ||
+        (!!emailMemberKey && normalizeMemberNo(slip.member_no) === emailMemberKey);
+    if (!matched) continue;
+    const acts = slipActivityList(payload);
+    const addOnSlip = isAddOnPayload(payload);
+    if (!addOnSlip) setOriginal(slip, 'individual');
+    collect(acts, pending);
+    noteCarried(acts);
+    addSource({
+      ticketCode: addOnSlip ? payload.originalTicketCode || slip.ticket_code : slip.ticket_code,
+      kind: 'individual',
+      companyName: null,
+      attendeeName: (payload && !Array.isArray(payload) && (payload.nameTh || payload.nameEn)) || slip.guest_name || null,
+      status: slip.status,
+      activityNames: namesOf(acts),
+      submittedAt: slip.created_at,
+    });
   }
 
   if (!summary.originalSlipId && summary.registeredActivities.length === 0) {
-    const attendance = await prisma.meeting_attendances.findFirst({
+    const attendance = await db.meeting_attendances.findFirst({
       where: {
         meeting_id: meetingId,
         attendance_status: { notIn: ['Cancelled', 'Rejected'] },
-        member_no: { in: [memberNo.trim(), key, key.padStart(4, '0')] },
+        ...(key
+          ? { member_no: { in: [String(identity.memberNo).trim(), key, key.padStart(4, '0')] } }
+          : {
+              // ตรงกับ findGuestRegistration: แถวใดก็ได้ที่ใช้อีเมลนี้ รวมแถวของสมาชิกเจ้าของอีเมล
+              OR: [
+                { attendee_email: { equals: email, mode: 'insensitive' as const } },
+                ...(emailMemberKey
+                  ? [{ member_no: { in: [member!.member_no, emailMemberKey, emailMemberKey.padStart(4, '0')] } }]
+                  : []),
+              ],
+            }),
       },
-      select: { attendance_id: true },
+      select: { attendance_id: true, attendee_name: true, sponsor_company_name: true },
     });
     if (attendance) {
       // ลงทะเบียนผ่านโควต้าบริษัทหรือแอดมินเพิ่มโดยตรง: ถือว่าลงการประชุมหลักแล้ว
+      const main = mainActivityOf(meeting);
       summary.originalKind = 'attendance';
       summary.originalStatus = 'approved';
-      collect([mainActivityOf(meeting)], false);
+      collect([main], false);
+      addSource({
+        ticketCode: null,
+        kind: 'attendance',
+        companyName: attendance.sponsor_company_name || null,
+        attendeeName: attendance.attendee_name || null,
+        status: 'approved',
+        activityNames: [main.name],
+        submittedAt: null,
+      });
     }
   }
 
   summary.registered = Boolean(summary.originalSlipId) || summary.registeredActivities.length > 0;
   return summary;
+}
+
+/** ข้อความสรุปว่าลงทะเบียนอะไรไว้แล้ว ผ่านช่องทางไหน เช่น "GRP-2026-2484 บริษัท Thipthai: Genetic counseling" */
+export function describeRegistrationSources(sources: RegistrationSource[]): string {
+  return sources
+    .map((s) => {
+      const via = s.companyName ? `บริษัท ${s.companyName}` : s.kind === 'individual' ? 'ลงทะเบียนรายบุคคล' : 'สิทธิ์เข้าร่วมเดิม';
+      const head = [s.ticketCode, via].filter(Boolean).join(' ');
+      const status = s.status === 'pending' ? ' รอตรวจสอบ' : '';
+      return `${head}${s.activityNames.length ? `: ${s.activityNames.join(', ')}` : ''}${status}`;
+    })
+    .join(' / ');
+}
+
+/**
+ * รหัสผู้เข้าร่วมในรายการกลุ่ม: เลขสมาชิก หรือ `e:อีเมล` สำหรับบุคคลทั่วไป
+ * ใช้ร่วมกันทุกจุดที่อ้างถึงผู้ลงเพิ่มที่รวมเข้ารายการเดิมแล้ว (เครื่องหมายใน addOnSlipIds, ที่นั่ง, รายได้)
+ */
+export function addOnPersonKey(att: any): string {
+  const no = normalizeMemberNo(att?.memberNo || att?.member_no);
+  if (no) return no;
+  const email = String(att?.email || att?.attendee_email || '').trim().toLowerCase();
+  return email ? `e:${email}` : '';
+}
+
+/** กิจกรรมเดิมที่ติดมากับรายการใหม่ (ไม่คิดเงิน ไม่นับที่นั่งและรายได้ซ้ำ) */
+export function isCarriedOverActivity(activity: any): boolean {
+  return Boolean(activity && typeof activity === 'object' && activity.carriedOver === true);
+}
+
+/**
+ * ผู้ที่ได้สิทธิ์การประชุมหลักจากสิทธิ์เข้าร่วมโดยตรง (โควต้าบริษัทแบบเดิม / แอดมินอนุมัติ) ซึ่งไม่มีรายการชำระเงิน
+ * เมื่อลงกิจกรรมเพิ่ม ระบบใส่การประชุมหลักติดไปกับรายการใหม่ (ไม่คิดเงิน) เพื่อไม่ให้สิทธิ์เดิมหายจากบัตรเข้างานและรายชื่อ
+ * ซึ่งเดิมอนุมานว่า "ไม่มีรายการชำระเงิน = ลงการประชุมหลัก"
+ */
+export function carriedMainActivity(
+  summary: MemberRegistrationSummary,
+  meeting: { activities: unknown; meeting_name: string } | null,
+  requestedIds: string[] = []
+): Record<string, unknown> | null {
+  if (summary.originalKind !== 'attendance') return null;
+  const main = mainActivityOf(meeting);
+  if (requestedIds.map(String).includes(main.id)) return null;
+  return {
+    id: main.id,
+    name: main.name,
+    type: 'main',
+    price: 0,
+    originalPrice: 0,
+    netPrice: 0,
+    carriedOver: true,
+  };
+}
+
+/**
+ * รายการนี้มีสิทธิ์การประชุมหลักเดิมติดมา (สิทธิ์เดิมเป็นสิทธิ์เข้าร่วมโดยตรง ไม่มีรายการชำระเงิน)
+ * ใช้ตอนปฏิเสธ/ย้อน/ยกเลิกรายการนี้: สิทธิ์เข้าร่วมเดิมยังต้องคงอยู่
+ * รับได้ทั้ง payload ของรายการรายบุคคลและผู้เข้าร่วม 1 คนในรายการกลุ่ม
+ */
+export function carriesPriorEntitlement(source: unknown): boolean {
+  const obj = parseSlipPayload(source);
+  const lists = Array.isArray(obj) ? [obj] : obj && typeof obj === 'object' ? [obj.activities, obj.selectedActivities] : [];
+  return lists.some((list) => Array.isArray(list) && list.some(isCarriedOverActivity));
+}
+
+/** รายการรายบุคคลที่ลงแยกจากรายการเดิมของคนเดียวกัน (ไม่ใช่สิทธิ์หลักของคนนั้น) */
+export function isSeparateFromPriorPayload(raw: unknown): boolean {
+  const payload = parseSlipPayload(raw);
+  return Boolean(payload && typeof payload === 'object' && !Array.isArray(payload) && payload.isSeparateFromPrior === true);
+}
+
+export class DuplicateRegistrationError extends Error {}
+
+/**
+ * คิวการลงทะเบียนของงานประชุม (เรียกใน transaction ก่อนบันทึกรายการ)
+ * รายการที่ส่งพร้อมกันจะถูกต่อคิวทีละรายการ และคืนเวลาของฐานข้อมูล ณ ตอนที่ได้คิว
+ * ใช้เป็น created_at ของรายการ — ลำดับเวลาจึงตรงกับลำดับที่ระบบรับรายการจริง
+ * (เรียกหลัง lockAndAssertSeats เสมอ เพื่อให้ลำดับการล็อกเหมือนกันทุกช่องทาง)
+ */
+export async function claimRegistrationTurn(
+  tx: Pick<typeof prisma, '$queryRaw'>,
+  meetingId: string
+): Promise<Date> {
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${`registration:${meetingId}`}))`;
+  const rows = await tx.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS now`;
+  return rows[0]?.now ?? new Date();
+}
+
+/**
+ * ตรวจซ้ำหลังได้คิว: กิจกรรมที่ขอต้องยังไม่ถูกลงทะเบียนโดยรายการที่ระบบได้รับก่อนหน้า (บริษัทใดหรือช่องทางใดก็ได้)
+ * หากหลายบริษัทส่งพร้อมกัน รายการที่มาก่อนตามเวลาได้สิทธิ์ รายการที่มาทีหลังถูกยกเลิกทั้งรายการ
+ */
+export async function assertActivitiesStillAvailable(
+  tx: RegistrationDb,
+  meetingId: string,
+  people: Array<{ label: string; memberNo?: string | null; email?: string | null; activityIds: string[] }>
+): Promise<void> {
+  for (const person of people) {
+    const memberNo = String(person.memberNo ?? '').trim();
+    const email = String(person.email ?? '').trim();
+    if ((!memberNo && !email) || person.activityIds.length === 0) continue;
+    const summary = await getRegistrationSummary(meetingId, memberNo ? { memberNo } : { email }, tx);
+    const registered = new Map(summary.registeredActivities.map((a) => [a.id, a.name]));
+    const duplicated = person.activityIds.filter((id) => registered.has(String(id)));
+    if (duplicated.length === 0) continue;
+
+    const names = duplicated.map((id) => registered.get(String(id)) || id);
+    const source = summary.sources.find((s) => s.activityNames.some((n) => names.includes(n)));
+    const via = source
+      ? source.companyName
+        ? `บริษัท ${source.companyName}`
+        : source.kind === 'individual'
+          ? 'การลงทะเบียนรายบุคคล'
+          : 'สิทธิ์เข้าร่วมเดิม'
+      : '';
+    const at = source?.submittedAt
+      ? new Date(source.submittedAt).toLocaleString('th-TH', {
+          timeZone: 'Asia/Bangkok',
+          day: 'numeric',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        })
+      : '';
+    throw new DuplicateRegistrationError(
+      `${person.label}: ${names.join(', ')} ถูกลงทะเบียนไปก่อนแล้ว${via ? ` โดย${via}` : ''}${source?.ticketCode ? ` รหัส ${source.ticketCode}` : ''}${at ? ` เมื่อ ${at}` : ''} ระบบให้สิทธิ์รายการที่ส่งถึงก่อนตามเวลา กรุณาตรวจสอบและเลือกกิจกรรมอื่น`
+    );
+  }
 }
 
 /**
@@ -507,13 +768,24 @@ export async function mergeGroupAddOnAttendees(groupSlipId: string): Promise<num
     const newActs = groupAttendeeActivities(att, meeting?.activities);
     if (newActs.length === 0) continue;
     const memberKey = normalizeMemberNo(att.memberNo || att.member_no);
+    // บุคคลทั่วไประบุตัวตนด้วยอีเมล
+    const emailKey = memberKey ? '' : String(att.email || '').trim().toLowerCase();
+    if (!memberKey && !emailKey) continue;
+    const personKey = addOnPersonKey(att);
+    // สมาชิกอาจอยู่ในรายการเดิมโดยไม่มีเลขสมาชิก (บริษัทกรอกเฉพาะอีเมล) จึงเทียบอีเมลด้วย
+    const attEmail = String(att.email || '').trim().toLowerCase();
+    const isSamePerson = (o: any) => {
+      const no = normalizeMemberNo(o?.memberNo || o?.member_no);
+      const oEmail = String(o?.email || '').trim().toLowerCase();
+      return memberKey ? no === memberKey || (!no && !!attEmail && oEmail === attEmail) : !no && oEmail === emailKey;
+    };
 
     await prisma.$transaction(async (tx) => {
       const original = await tx.payment_slips.findUnique({ where: { slip_id: att.addOnOriginalSlipId } });
       if (!original || original.status === 'rejected' || original.status === 'cancelled') return;
       const origPayload = parseSlipPayload(original.selected_activities);
       const addOnSlipIds: string[] = Array.isArray(origPayload?.addOnSlipIds) ? origPayload.addOnSlipIds : [];
-      const marker = `${groupSlipId}:${memberKey}`;
+      const marker = `${groupSlipId}:${personKey}`;
       if (addOnSlipIds.includes(marker)) return;
 
       const appendNew = (list: any[]) => {
@@ -526,7 +798,7 @@ export async function mergeGroupAddOnAttendees(groupSlipId: string): Promise<num
         nextPayload = {
           ...origPayload,
           attendees: origPayload.attendees.map((o: any) => {
-            if (o?.isAddOn || normalizeMemberNo(o?.memberNo || o?.member_no) !== memberKey) return o;
+            if (o?.isAddOn || !isSamePerson(o)) return o;
             const merged = appendNew(groupAttendeeActivities(o, meeting?.activities));
             const label = merged.map((a: any) => a.name).join(' + ');
             return {

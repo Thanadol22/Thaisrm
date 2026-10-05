@@ -1,4 +1,4 @@
-import { isAddOnPayload, parseSlipPayload } from '@/lib/services/registrationAddOnService';
+import { isAddOnPayload, isSeparateFromPriorPayload, parseSlipPayload } from '@/lib/services/registrationAddOnService';
 
 /**
  * ข้อมูลการลงทะเบียนรายบุคคลจาก payment_slips.selected_activities
@@ -146,7 +146,14 @@ export function attendeeHasProgram(
 export function filterPrimarySlips<T extends { selected_activities: unknown }>(slips: T[]): T[] {
   return slips.filter((s) => {
     const payload = parseSlipPayload(s.selected_activities);
-    return !isAddOnPayload(payload) && !payload?.isFormatChange && payload?.type !== 'format_change';
+    // รายการที่ลงแยกจากรายการเดิมไม่ใช่รายการหลักของคนนั้น: หลักสูตรรวมผ่านดัชนีรายการที่อนุมัติแล้ว
+    // (ยังรอตรวจสอบ = ยังไม่ได้สิทธิ์กิจกรรมใหม่)
+    return (
+      !isAddOnPayload(payload) &&
+      !isSeparateFromPriorPayload(payload) &&
+      !payload?.isFormatChange &&
+      payload?.type !== 'format_change'
+    );
   });
 }
 
@@ -218,7 +225,8 @@ export function buildSlipMatcher(slips: any[], sponsorGroupMembers: any[]) {
       if (Array.isArray(attendees)) {
         attendees.forEach((att: any) => {
           // ผู้ที่ลงเพิ่มซึ่งมีรายการเดิมอยู่แล้ว ใช้รายการเดิมเป็นรายการหลัก (กิจกรรมถูกรวมไว้ที่รายการเดิม)
-          if (att.isAddOn && att.addOnOriginalSlipId) return;
+          // รวมถึงผู้ที่สิทธิ์เดิมไม่มีรายการชำระเงิน: หลักสูตรรวมผ่านดัชนีรายการที่อนุมัติแล้ว
+          if (att.isAddOn) return;
           if (att.memberNo) registerMemberKey(att.memberNo);
           if (att.member_no) registerMemberKey(att.member_no);
           if (att.email) registerEmailKey(att.email);

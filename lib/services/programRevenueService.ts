@@ -1,6 +1,7 @@
 import prisma from '@/lib/prisma';
 import { attendeeBackdatedCharges, resolveAttendeeActivities } from '@/lib/services/sponsorCouponService';
 import { groupPeople } from '@/lib/services/sponsorRegistrationService';
+import { addOnPersonKey, isCarriedOverActivity } from '@/lib/services/registrationAddOnService';
 
 // รายได้แยกตามหลักสูตรของแต่ละรอบประชุม
 // แจกยอดเงินของทุกบิล (รวมบิลกลุ่มบริษัท) ลงหลักสูตรตามที่ผู้เข้าร่วมแต่ละคนเลือก โดยยอดรวมทุกแถวเท่ากับยอดสลิปจริงเสมอ
@@ -108,7 +109,14 @@ export type SlipRow = {
   bank: string | null;
 };
 
-const memberKey = (v: unknown) => String(v ?? '').trim().replace(/^0+/, '');
+/**
+ * ตัดการประชุมหลักที่ติดมาจากสิทธิ์เดิม (ไม่คิดเงิน) ออกจากการแจกยอด — ยอดของบิลเป็นของกิจกรรมที่ลงเพิ่มเท่านั้น
+ * ถ้าตัดแล้วไม่เหลือรายการ ใช้รายการเดิม (กันการตีความว่าไม่เลือกอะไร = ลงการประชุมหลัก)
+ */
+const withoutCarriedOver = (items: any[]): any[] => {
+  const own = items.filter((it) => !isCarriedOverActivity(it));
+  return own.length > 0 ? own : items;
+};
 
 /**
  * หลักสูตรที่ผู้เข้าร่วมลงเพิ่มผ่านบิลกลุ่มอื่น แล้วถูกรวมเข้ารายการเดิมของคนนั้น
@@ -121,7 +129,7 @@ export function buildGroupAddOnIndex(slips: Pick<SlipRow, 'selected_activities'>
     if (!payload || !Array.isArray(payload.attendees)) continue;
     for (const att of payload.attendees) {
       if (!att?.isAddOn || !att.addOnOriginalSlipId) continue;
-      const key = `${att.addOnOriginalSlipId}:${memberKey(att.memberNo || att.member_no)}`;
+      const key = `${att.addOnOriginalSlipId}:${addOnPersonKey(att)}`;
       const ids = index.get(key) || new Set<string>();
       for (const a of att.selectedActivities || att.activities || []) if (a?.id) ids.add(String(a.id));
       for (const id of att.selectedProgramIds || []) ids.add(String(id));
@@ -281,10 +289,10 @@ export function aggregateMeetingSlips(
           const listTotal = items.reduce((sum: number, it: any) => sum + (priceOrNull(it?.netPrice ?? it?.originalPrice ?? it?.price) ?? 0), 0);
           if (items.length === 0 || personNet - backdatedSum <= listTotal) personNet -= backdatedSum;
         }
-        let items = resolveAttendeeActivities(att, acts);
+        let items = withoutCarriedOver(resolveAttendeeActivities(att, acts));
         // หลักสูตรที่ลงเพิ่มผ่านบิลกลุ่มอื่นแล้วรวมเข้ามา: ยอดอยู่ที่บิลนั้น ไม่แจกยอดของบิลนี้ให้
         // (ข้ามเมื่อยอดของคนครอบคลุมทุกรายการแล้ว เช่น แอดมินแก้ราคาให้รวมหลักสูตรนั้น)
-        const paidElsewhere = addOnIndex.get(`${s.slip_id}:${memberKey(att?.memberNo || att?.member_no)}`);
+        const paidElsewhere = addOnIndex.get(`${s.slip_id}:${addOnPersonKey(att)}`);
         if (paidElsewhere && personNet !== null && items.length > 1) {
           const gross = items.reduce((sum: number, it: any) => sum + (priceOrNull(it?.originalPrice ?? it?.price) ?? 0), 0);
           const own = items.filter((it: any) => !paidElsewhere.has(String(it?.id)));
@@ -302,7 +310,7 @@ export function aggregateMeetingSlips(
             ? obj.selectedActivities
             : [];
       const online = (obj?.attendanceType || obj?.attendees?.[0]?.attendanceType) === 'online';
-      lines = personLines(items.filter((x) => x && typeof x === 'object'), s.slip_id, Boolean(s.is_member), online);
+      lines = personLines(withoutCarriedOver(items.filter((x) => x && typeof x === 'object')), s.slip_id, Boolean(s.is_member), online);
     }
 
     if (amount === 0 && lines.length === 0) continue;

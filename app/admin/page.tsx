@@ -551,6 +551,8 @@ export default function AdminPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           attendanceId: attendeeId,
+          // รายการที่แสดงบนแถวนี้ ให้เปลี่ยนสถานะตรงรายการ (คนเดียวอาจมีหลายรายการ)
+          slipId: attendees.find((a) => a.id === attendeeId)?.slipId || undefined,
           action: 'update_payment_status',
           paymentStatus: newPaymentStatus,
           rejectionReason: reason,

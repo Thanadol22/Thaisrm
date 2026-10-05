@@ -81,22 +81,58 @@ export interface ConferenceAttendee {
   registeredAddOn?: GroupAddOnInfo | null;
 }
 
-/** ข้อมูลการลงทะเบียนเดิมของผู้เข้าร่วมในโหมดกลุ่ม (จากการตรวจสอบเลขสมาชิก) */
+/** รายการที่ผู้ลงทะเบียนมีอยู่แล้ว (บริษัทหรือช่องทางที่ลงให้) จาก API ตรวจสอบการลงทะเบียน */
+interface RegistrationSourceInfo {
+  ticketCode: string | null;
+  kind: 'individual' | 'group' | 'attendance';
+  companyName: string | null;
+  attendeeName: string | null;
+  status: string | null;
+  activityNames: string[];
+}
+
+/** ข้อมูลการลงทะเบียนเดิมของผู้เข้าร่วมในโหมดกลุ่ม (สมาชิกจากเลขสมาชิก บุคคลทั่วไปจากอีเมล) */
 interface GroupAddOnInfo {
   memberNo: string;
+  /** บุคคลทั่วไป: อีเมลที่ใช้ตรวจสอบ (memberNo ว่าง) */
+  email?: string;
   originalSlipId: string | null;
   ticketCode: string | null;
   originalStatus?: string | null;
   registeredActivityIds: string[];
   registeredActivities: Array<{ id: string; name: string; type?: string; pending?: boolean }>;
+  /** สรุปว่าลงไว้แล้วผ่านบริษัท/ช่องทางใด */
+  registeredVia?: string | null;
+  sources?: RegistrationSourceInfo[];
 }
 
 const sameMemberNo = (a?: string | null, b?: string | null) =>
   !!a && !!b && a.trim().replace(/^0+/, '') === b.trim().replace(/^0+/, '');
 
-/** ข้อมูลลงทะเบียนเพิ่มเติมของผู้เข้าร่วมคนนี้ ใช้ได้เฉพาะเมื่อเลขสมาชิกยังตรงกับที่ตรวจสอบไว้ */
-const groupAddOnOf = (att?: ConferenceAttendee): GroupAddOnInfo | null =>
-  att?.registeredAddOn && sameMemberNo(att.registeredAddOn.memberNo, att.memberNo) ? att.registeredAddOn : null;
+/** ข้อมูลลงทะเบียนเพิ่มเติมของผู้เข้าร่วมคนนี้ ใช้ได้เฉพาะเมื่อเลขสมาชิกหรืออีเมลยังตรงกับที่ตรวจสอบไว้ */
+const groupAddOnOf = (att?: ConferenceAttendee): GroupAddOnInfo | null => {
+  const info = att?.registeredAddOn;
+  if (!att || !info) return null;
+  if (info.memberNo) return sameMemberNo(info.memberNo, att.memberNo) ? info : null;
+  return !att.memberNo.trim() && !!info.email && info.email === att.email.trim().toLowerCase() ? info : null;
+};
+
+/**
+ * ชื่อในรายการลงทะเบียนเดิมไม่ตรงกับชื่อที่กรอก — ใช้เตือนเผื่อกรอกอีเมล/เลขสมาชิกผิดคน
+ * คืนชื่อเดิมเมื่อไม่ตรง หรือ null เมื่อตรงหรือยังไม่มีข้อมูลพอให้เทียบ
+ */
+const registrationNameMismatch = (
+  sources: RegistrationSourceInfo[] | undefined,
+  inputNames: Array<string | null | undefined>
+): string | null => {
+  const clean = (v: string) => v.toLowerCase().replace(/\s+/g, '');
+  const inputs = inputNames.map((n) => clean(String(n || ''))).filter(Boolean);
+  const names = (sources || []).map((s) => s.attendeeName).filter((n): n is string => Boolean(n && n.trim()));
+  if (inputs.length === 0 || names.length === 0 || names.some((n) => inputs.includes(clean(n)))) return null;
+  return names[0];
+};
+
+const isValidEmailFormat = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
 type MemberLockableField = 'nameTh' | 'nameEn' | 'email' | 'workplace' | 'position';
 
@@ -110,6 +146,8 @@ interface AddOnInfo {
   registeredActivityIds: string[];
   /** pending = อยู่ในรายการที่ยังรอเจ้าหน้าที่ตรวจสอบ */
   registeredActivities: Array<{ id: string; name: string; type?: string; pending?: boolean }>;
+  registeredVia?: string | null;
+  sources?: RegistrationSourceInfo[];
 }
 
 /** รายการลงทะเบียนเดิมแบบกลุ่มหรือที่เจ้าหน้าที่บันทึกให้ (รวมไม่ได้) — ลงกิจกรรมอื่นเป็นรายการใหม่ */
@@ -120,6 +158,8 @@ interface PriorRegistrationInfo {
   originalStatus?: 'pending' | 'approved';
   registeredActivityIds: string[];
   registeredActivities: Array<{ id: string; name: string; type?: string; pending?: boolean }>;
+  registeredVia?: string | null;
+  sources?: RegistrationSourceInfo[];
 }
 
 /** ตัวระบุผู้ลงทะเบียน: เลขสมาชิก หรืออีเมลสำหรับบุคคลทั่วไป */
@@ -606,6 +646,14 @@ export function LoginView({
         return g ? { ...g, originalStatus: g.originalStatus === 'pending' ? 'pending' : 'approved' } : null;
       })();
 
+  // ลงไว้แล้วผ่านบริษัท/ช่องทางใด และเตือนเมื่อชื่อในรายการเดิมไม่ตรงกับชื่อที่กรอก
+  const currentRegistrationInfo: { registeredVia?: string | null; sources?: RegistrationSourceInfo[] } | null =
+    regMode === 'individual' ? activeAddOn || activePriorReg : groupAddOnOf(currentAttendee);
+  const currentRegisteredVia = currentRegistrationInfo?.registeredVia || null;
+  const currentNameMismatch = currentRegistrationInfo
+    ? registrationNameMismatch(currentRegistrationInfo.sources, [currentAttendee?.nameTh, currentAttendee?.nameEn])
+    : null;
+
   const isMemberFieldLocked = (field: MemberLockableField) =>
     currentAttendee?.memberCheckStatus === 'valid' && !!currentAttendee.lockedFields?.includes(field);
 
@@ -906,6 +954,80 @@ export function LoginView({
 
     return () => clearTimeout(timer);
   }, [currentAttendee?.memberNo, activeAttendeeIdx, activeMeeting?.meeting_id, sponsorSession?.sponsorId]);
+
+  // ผู้ที่ไม่ได้ตรวจสอบผ่านเลขสมาชิก (บุคคลทั่วไปจากอีเมล / สมาชิกหมดอายุจากเลขสมาชิก):
+  // ตรวจว่าลงทะเบียนไว้แล้วหรือยัง จากบริษัทใดหรือช่องทางใดก็ได้ แล้วล็อกกิจกรรมที่ลงไว้ ให้เลือกได้เฉพาะกิจกรรมเพิ่ม
+  const unverifiedIdentity = (() => {
+    const memNo = currentAttendee?.memberNo?.trim() || '';
+    const mail = currentAttendee?.email?.trim().toLowerCase() || '';
+    if (memNo) return currentAttendee?.memberCheckStatus === 'expired' ? { memberNo: memNo, email: '' } : null;
+    return mail && isValidEmailFormat(mail) ? { memberNo: '', email: mail } : null;
+  })();
+  const unverifiedIdentityKey = unverifiedIdentity ? `${unverifiedIdentity.memberNo}|${unverifiedIdentity.email}` : '';
+  useEffect(() => {
+    const meetingId = activeMeeting?.meeting_id;
+    if (!unverifiedIdentity || !meetingId) return;
+    const attendeeIdx = activeAttendeeIdx;
+    const identityKey = unverifiedIdentity.memberNo || unverifiedIdentity.email;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const query = unverifiedIdentity.memberNo
+          ? `memberNo=${encodeURIComponent(unverifiedIdentity.memberNo)}`
+          : `email=${encodeURIComponent(unverifiedIdentity.email)}`;
+        const res = await fetch(`/api/meetings/${encodeURIComponent(meetingId)}/check-registration?${query}`, { cache: 'no-store' });
+        const data = await res.json().catch(() => null);
+        if (cancelled || !data?.success) return;
+        const info = data.isRegistered ? data.addOn || data.priorRegistration || null : null;
+
+        if (regMode === 'individual') {
+          setAddOnInfo(data.isRegistered && data.canAddOn && data.addOn ? { ...data.addOn, identityKey } : null);
+          setPriorRegInfo(
+            data.isRegistered && !data.canAddOn && data.canRegisterSeparately && data.priorRegistration
+              ? { ...data.priorRegistration, identityKey }
+              : null
+          );
+        }
+
+        setAttendees(prev => prev.map((att, idx) => {
+          if (idx !== attendeeIdx) return att;
+          // ข้อมูลเปลี่ยนไปแล้วระหว่างรอผล
+          const stillSame = unverifiedIdentity.memberNo
+            ? sameMemberNo(att.memberNo, unverifiedIdentity.memberNo)
+            : !att.memberNo.trim() && att.email.trim().toLowerCase() === unverifiedIdentity.email;
+          if (!stillSame) return att;
+          if (!info) {
+            return groupAddOnOf(att) ? { ...att, registeredAddOn: null } : att;
+          }
+          const registeredIds: string[] = (info.registeredActivityIds || []).map(String);
+          return {
+            ...att,
+            registeredAddOn: regMode === 'group'
+              ? {
+                memberNo: unverifiedIdentity.memberNo,
+                email: unverifiedIdentity.email || undefined,
+                originalSlipId: info.originalSlipId ?? null,
+                ticketCode: info.ticketCode ?? null,
+                originalStatus: info.originalStatus ?? null,
+                registeredActivityIds: registeredIds,
+                registeredActivities: info.registeredActivities || [],
+                registeredVia: data.registeredVia ?? null,
+                sources: data.sources || [],
+              }
+              : null,
+            selectedPrograms: att.selectedPrograms.filter(id => !registeredIds.includes(String(id))),
+          };
+        }));
+      } catch (err) {
+        console.error('Failed to check existing registration:', err);
+      }
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unverifiedIdentityKey, activeAttendeeIdx, activeMeeting?.meeting_id, regMode]);
 
   // แอดมินทำรายการแทนบริษัท: ดึงคูปองปัจจุบันของบริษัทมากรอกและตรวจสอบให้อัตโนมัติ
   // (คูปองใช้ได้ 1 ครั้ง หลังบันทึกระบบจะออกรหัสใหม่ให้ตามสิทธิ์คงเหลือ)
@@ -1404,6 +1526,34 @@ export function LoginView({
       }
 
 
+      // แบบกลุ่ม: ยืนยันก่อนส่งเมื่อมีผู้ที่ลงทะเบียนไว้แล้ว (จากบริษัทอื่นหรือช่องทางอื่น)
+      // แสดงว่าลงอะไรไว้แล้วผ่านใคร จะลงเพิ่มอะไร และเตือนเมื่อชื่อไม่ตรงกับรายการเดิม
+      if (regMode === 'group') {
+        const addOnLines = attendeesToSubmit
+          .map((att, i) => ({ att, i, info: groupAddOnOf(att), processed: processedAttendees.find(p => p.id === att.id) }))
+          .filter(x => x.info && x.processed)
+          .map(({ att, i, info, processed }) => {
+            const name = processed.nameTh || processed.nameEn || att.email;
+            const before = info!.registeredVia || info!.registeredActivities.map(a => a.name).join(', ');
+            const adding = processed.selectedActivities.map((a: any) => a.name).join(', ');
+            const mismatch = registrationNameMismatch(info!.sources, [processed.nameTh, processed.nameEn]);
+            return lang === 'th'
+              ? `${i + 1}. ${name}\n   ลงไว้แล้ว: ${before}\n   ลงเพิ่ม: ${adding}${mismatch ? `\n   ⚠️ รายการเดิมเป็นชื่อ "${mismatch}" กรุณาตรวจสอบว่าเป็นคนเดียวกัน` : ''}`
+              : `${i + 1}. ${name}\n   Already registered: ${before}\n   Adding: ${adding}${mismatch ? `\n   ⚠️ Existing registration is under "${mismatch}". Please confirm it is the same person.` : ''}`;
+          });
+        if (addOnLines.length > 0) {
+          const proceed = confirm(
+            lang === 'th'
+              ? `ผู้ลงทะเบียนต่อไปนี้ลงทะเบียนงานประชุมนี้ไว้แล้ว ระบบจะลงทะเบียนเพิ่มเฉพาะกิจกรรมที่ยังไม่ได้ลง\n\n${addOnLines.join('\n\n')}\n\nต้องการดำเนินการต่อหรือไม่`
+              : `The following attendees are already registered. Only the activities not yet registered will be added.\n\n${addOnLines.join('\n\n')}\n\nContinue?`
+          );
+          if (!proceed) {
+            setVerifyingMember(false);
+            return;
+          }
+        }
+      }
+
       // If single individual registration, keep backward compatible structure
       if (regMode === 'individual' && processedAttendees.length === 1) {
         let single = processedAttendees[0];
@@ -1421,24 +1571,27 @@ export function LoginView({
             setPriorRegInfo(prior);
             const registeredIds = new Set(prior.registeredActivityIds.map(String));
             const duplicated = single.selectedActivities.filter((a: any) => registeredIds.has(String(a.id)));
-            if (duplicated.length > 0) {
-              const remaining = single.selectedActivities.filter((a: any) => !registeredIds.has(String(a.id)));
-              const duplicatedNames = duplicated.map((a: any) => a.name).join(', ');
-              if (remaining.length === 0) {
-                alert(
-                  lang === 'th'
-                    ? `สมาชิกท่านนี้ลงทะเบียนกิจกรรมที่เลือกไว้แล้ว: ${duplicatedNames}\nกรุณาเลือกกิจกรรมอื่นที่ยังไม่ได้ลงทะเบียน`
-                    : `This member is already registered for: ${duplicatedNames}\nPlease select other activities.`
-                );
-                return;
-              }
-              const remainingNames = remaining.map((a: any) => a.name).join(', ');
-              const proceed = confirm(
+            const remaining = single.selectedActivities.filter((a: any) => !registeredIds.has(String(a.id)));
+            const duplicatedNames = duplicated.map((a: any) => a.name).join(', ');
+            if (remaining.length === 0) {
+              alert(
                 lang === 'th'
-                  ? `สมาชิกท่านนี้ลงทะเบียนกิจกรรมต่อไปนี้ไว้แล้ว: ${duplicatedNames}\n\nระบบจะสร้างรายการลงทะเบียนใหม่เฉพาะ: ${remainingNames}\n\nต้องการดำเนินการต่อหรือไม่`
-                  : `This member is already registered for: ${duplicatedNames}\n\nA new registration will be created for: ${remainingNames}\n\nContinue?`
+                  ? `ผู้ลงทะเบียนท่านนี้ลงทะเบียนกิจกรรมที่เลือกไว้แล้ว: ${duplicatedNames}\nกรุณาเลือกกิจกรรมอื่นที่ยังไม่ได้ลงทะเบียน`
+                  : `This attendee is already registered for: ${duplicatedNames}\nPlease select other activities.`
               );
-              if (!proceed) return;
+              return;
+            }
+            // ยืนยันทุกครั้งที่ลงไว้แล้ว: แสดงว่าลงอะไรไว้ผ่านใคร และเตือนเมื่อชื่อไม่ตรงกับรายการเดิม
+            const remainingNames = remaining.map((a: any) => a.name).join(', ');
+            const before = checkData.registeredVia || prior.registeredActivities.map(a => a.name).join(', ');
+            const mismatch = registrationNameMismatch(checkData.sources, [single.nameTh, single.nameEn]);
+            const proceed = confirm(
+              lang === 'th'
+                ? `ผู้ลงทะเบียนท่านนี้ลงทะเบียนงานประชุมนี้ไว้แล้ว: ${before}${duplicated.length > 0 ? `\n\nกิจกรรมที่ลงไว้แล้วจะไม่ถูกลงซ้ำ: ${duplicatedNames}` : ''}\n\nระบบจะสร้างรายการลงทะเบียนใหม่เฉพาะ: ${remainingNames}${mismatch ? `\n\n⚠️ รายการเดิมเป็นชื่อ "${mismatch}" กรุณาตรวจสอบว่าเป็นคนเดียวกัน` : ''}\n\nต้องการดำเนินการต่อหรือไม่`
+                : `This attendee is already registered: ${before}${duplicated.length > 0 ? `\n\nAlready-registered activities will be skipped: ${duplicatedNames}` : ''}\n\nA new registration will be created for: ${remainingNames}${mismatch ? `\n\n⚠️ Existing registration is under "${mismatch}". Please confirm it is the same person.` : ''}\n\nContinue?`
+            );
+            if (!proceed) return;
+            if (duplicated.length > 0) {
               const remainingLabel = remaining.map((a: any) => a.name).join(' + ');
               single = {
                 ...single,
@@ -2302,8 +2455,20 @@ export function LoginView({
                           {currentAddOn && regMode === 'group' && (
                             <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-[13px] sm:text-sm font-semibold leading-relaxed">
                               {lang === 'th'
-                                ? `ผู้ลงทะเบียนท่านนี้ลงทะเบียนงานประชุมนี้ไว้แล้ว${currentAddOn.ticketCode ? ` รหัส ${currentAddOn.ticketCode}` : ''} เลือกเฉพาะกิจกรรมที่ต้องการลงเพิ่ม คิดค่าใช้จ่ายเฉพาะกิจกรรมที่เพิ่ม หากลงการประชุมหลักเพิ่มจะใช้สิทธิ์คูปองของบริษัทได้ เมื่อเจ้าหน้าที่อนุมัติ ระบบจะรวมกิจกรรมเข้ากับรายการลงทะเบียนเดิมของผู้ลงทะเบียนท่านนี้`
-                                : `This attendee is already registered${currentAddOn.ticketCode ? ` (${currentAddOn.ticketCode})` : ''}. Select only the activities to add; only those are charged, and adding the Main Program can use the company coupon. Once approved, they are merged into this attendee's existing registration.`}
+                                ? `ผู้ลงทะเบียนท่านนี้ลงทะเบียนงานประชุมนี้ไว้แล้ว${currentAddOn.ticketCode ? ` รหัส ${currentAddOn.ticketCode}` : ''} เลือกเฉพาะกิจกรรมที่ต้องการลงเพิ่ม คิดค่าใช้จ่ายเฉพาะกิจกรรมที่เพิ่ม${currentAttendee.memberNo.trim() ? ' หากลงการประชุมหลักเพิ่มจะใช้สิทธิ์คูปองของบริษัทได้' : ''} เมื่อเจ้าหน้าที่อนุมัติ ระบบจะรวมกิจกรรมเข้ากับรายการลงทะเบียนเดิมของผู้ลงทะเบียนท่านนี้`
+                                : `This attendee is already registered${currentAddOn.ticketCode ? ` (${currentAddOn.ticketCode})` : ''}. Select only the activities to add; only those are charged${currentAttendee.memberNo.trim() ? ', and adding the Main Program can use the company coupon' : ''}. Once approved, they are merged into this attendee's existing registration.`}
+                              {currentRegisteredVia && (
+                                <p className="mt-1.5 text-[13px] font-medium text-emerald-900">
+                                  {lang === 'th' ? 'ลงไว้แล้ว: ' : 'Already registered: '}{currentRegisteredVia}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                          {currentNameMismatch && (
+                            <div className="p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-[13px] sm:text-sm font-semibold leading-relaxed">
+                              {lang === 'th'
+                                ? `⚠️ รายการเดิมลงทะเบียนในชื่อ "${currentNameMismatch}" ซึ่งไม่ตรงกับชื่อที่กรอก กรุณาตรวจสอบว่าเป็นคนเดียวกัน หากไม่ใช่ แสดงว่า${currentAttendee.memberNo.trim() ? 'เลขสมาชิก' : 'อีเมล'}อาจกรอกผิด`
+                                : `⚠️ The existing registration is under "${currentNameMismatch}", which differs from the name entered. Please confirm this is the same person; otherwise the ${currentAttendee.memberNo.trim() ? 'member number' : 'email'} may be wrong.`}
                             </div>
                           )}
                           {activeAddOn && (
@@ -2311,13 +2476,23 @@ export function LoginView({
                               {lang === 'th'
                                 ? `ท่านลงทะเบียนงานประชุมนี้ไว้แล้ว${activeAddOn.ticketCode ? ` รหัส ${activeAddOn.ticketCode}` : ''}${activeAddOn.originalStatus === 'pending' ? ' ซึ่งอยู่ระหว่างรอเจ้าหน้าที่ตรวจสอบ' : ''} เลือกเฉพาะกิจกรรมที่ต้องการเพิ่ม ยอดชำระคิดเฉพาะกิจกรรมที่เพิ่ม และระบบจะรวมเข้ากับรายการเดิมหลังเจ้าหน้าที่ตรวจสอบการชำระเงิน`
                                 : `You are already registered${activeAddOn.ticketCode ? ` (${activeAddOn.ticketCode})` : ''}${activeAddOn.originalStatus === 'pending' ? ', pending staff review' : ''}. Select only the activities you want to add; you pay only for those, and they will be merged into your registration after payment is verified.`}
+                              {currentRegisteredVia && (
+                                <p className="mt-1.5 text-[13px] font-medium text-emerald-900">
+                                  {lang === 'th' ? 'ลงไว้แล้ว: ' : 'Already registered: '}{currentRegisteredVia}
+                                </p>
+                              )}
                             </div>
                           )}
                           {activePriorReg && (
                             <div className="p-3 rounded-xl border border-sky-200 bg-sky-50 text-sky-800 text-[13px] sm:text-sm font-semibold leading-relaxed">
                               {lang === 'th'
-                                ? `สมาชิกท่านนี้ลงทะเบียนงานประชุมนี้ไว้แล้ว${activePriorReg.ticketCode ? ` รหัส ${activePriorReg.ticketCode}` : ''}${activePriorReg.originalKind === 'group' ? ' แบบกลุ่ม' : ''} เลือกกิจกรรมที่ยังไม่ได้ลงทะเบียน ระบบจะสร้างเป็นรายการลงทะเบียนใหม่แยกจากรายการเดิม`
-                                : `This member is already registered${activePriorReg.ticketCode ? ` (${activePriorReg.ticketCode})` : ''}. Select activities not yet registered; they will be submitted as a new, separate registration.`}
+                                ? `ผู้ลงทะเบียนท่านนี้ลงทะเบียนงานประชุมนี้ไว้แล้ว${activePriorReg.ticketCode ? ` รหัส ${activePriorReg.ticketCode}` : ''}${activePriorReg.originalKind === 'group' ? ' แบบกลุ่ม' : ''} เลือกกิจกรรมที่ยังไม่ได้ลงทะเบียน ระบบจะสร้างเป็นรายการลงทะเบียนใหม่แยกจากรายการเดิม`
+                                : `This attendee is already registered${activePriorReg.ticketCode ? ` (${activePriorReg.ticketCode})` : ''}. Select activities not yet registered; they will be submitted as a new, separate registration.`}
+                              {currentRegisteredVia && (
+                                <p className="mt-1.5 text-[13px] font-medium text-sky-900">
+                                  {lang === 'th' ? 'ลงไว้แล้ว: ' : 'Already registered: '}{currentRegisteredVia}
+                                </p>
+                              )}
                             </div>
                           )}
                           {effectiveActivities.map((act) => {

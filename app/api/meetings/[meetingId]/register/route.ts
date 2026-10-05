@@ -8,12 +8,20 @@ import {
   retireUsedSponsorCoupon,
 } from '@/lib/services/sponsorCouponService';
 import {
+  assertActivitiesStillAvailable,
+  carriedMainActivity,
+  claimRegistrationTurn,
+  isCarriedOverActivity,
   findGuestRegistration,
+  describeRegistrationSources,
+  DuplicateRegistrationError,
   getAddOnEligibility,
   getMemberRegistrationSummary,
+  getRegistrationSummary,
   mergeAddOnSlip,
   mergeGroupAddOnAttendees,
   slipActivityList,
+  type MemberRegistrationSummary,
 } from '@/lib/services/registrationAddOnService';
 import {
   countSlipSeatClaims,
@@ -147,33 +155,23 @@ export async function POST(
         seenAttendeeKeys.set(key, i);
       }
 
-      // ผู้ที่ลงทะเบียนงานนี้แล้ว: ลงได้เฉพาะกิจกรรมเพิ่มเติม (isAddOn) และห้ามเลือกกิจกรรมที่ลงไว้แล้ว
+      // ผู้ที่ลงทะเบียนงานนี้แล้ว (จากบริษัทใดหรือช่องทางใดก็ได้): ลงได้เฉพาะกิจกรรมเพิ่มเติม (isAddOn)
+      // และห้ามเลือกกิจกรรมที่ลงไว้แล้ว — สมาชิกเทียบเลขสมาชิก บุคคลทั่วไปเทียบอีเมล
+      // สิทธิ์การประชุมหลักเดิมที่ไม่มีรายการชำระเงิน: ใส่ติดไปกับรายการนี้ (ใส่หลังตรวจคูปอง/สิทธิ์ออนไลน์)
+      const carriedMainByIndex = new Map<number, Record<string, unknown>>();
       for (let i = 0; i < attendees.length; i++) {
         const att = attendees[i];
         const attMemberNo = att?.memberNo ? String(att.memberNo).trim() : '';
-        if (!attMemberNo) {
+        const attEmail = !attMemberNo && att?.email ? String(att.email).trim() : '';
+        if (!attMemberNo && !attEmail) {
           att.isAddOn = false;
-          // บุคคลทั่วไป: ตรวจจากอีเมล ทั้งรายการรายบุคคลและรายชื่อในรายการกลุ่มอื่น
-          const guestEmail = att?.email ? String(att.email).trim() : '';
-          const existing = guestEmail ? await findGuestRegistration(meetingId, guestEmail) : null;
-          if (existing) {
-            const label = `ผู้ลงทะเบียนลำดับที่ ${i + 1} ${att.nameTh || att.nameEn || ''}`.trim();
-            const ref = existing.ticketCode ? ` ${existing.ticketCode}` : '';
-            return NextResponse.json(
-              {
-                success: false,
-                error: existing.approved
-                  ? `${label}: อีเมล ${guestEmail} ได้ลงทะเบียนและได้รับการยืนยันเข้าร่วมงานประชุมนี้แล้ว${ref} ไม่สามารถลงทะเบียนซ้ำได้`
-                  : `${label}: อีเมล ${guestEmail} มีรายการลงทะเบียนงานประชุมนี้แล้ว${ref} กำลังรอเจ้าหน้าที่ตรวจสอบ ไม่สามารถลงทะเบียนซ้ำได้`,
-                code: 'DUPLICATE_REGISTRATION',
-              },
-              { status: 400 }
-            );
-          }
           continue;
         }
-        const registration = await getMemberRegistrationSummary(meetingId, attMemberNo);
-        const label = `ผู้ลงทะเบียนลำดับที่ ${i + 1} ${att.nameTh || att.nameEn || ''} #${attMemberNo}`.trim();
+        const registration = await getRegistrationSummary(
+          meetingId,
+          attMemberNo ? { memberNo: attMemberNo } : { email: attEmail }
+        );
+        const label = `ผู้ลงทะเบียนลำดับที่ ${i + 1} ${att.nameTh || att.nameEn || ''}${attMemberNo ? ` #${attMemberNo}` : ''}`.trim();
 
         if (!registration.registered) {
           att.isAddOn = false;
@@ -181,10 +179,13 @@ export async function POST(
           continue;
         }
         if (!att.isAddOn) {
+          const via = describeRegistrationSources(registration.sources);
           return NextResponse.json(
             {
               success: false,
-              error: `${label}: ได้ลงทะเบียนงานประชุมนี้แล้ว กรุณาตรวจสอบเลขสมาชิกอีกครั้ง แล้วเลือกเฉพาะกิจกรรมที่ต้องการลงเพิ่ม`,
+              error: attMemberNo
+                ? `${label}: ได้ลงทะเบียนงานประชุมนี้แล้ว${via ? ` (${via})` : ''} กรุณาตรวจสอบเลขสมาชิกอีกครั้ง แล้วเลือกเฉพาะกิจกรรมที่ต้องการลงเพิ่ม`
+                : `${label}: อีเมล ${attEmail} ลงทะเบียนงานประชุมนี้แล้ว${via ? ` (${via})` : ''} กรุณาตรวจสอบอีเมลอีกครั้ง แล้วเลือกเฉพาะกิจกรรมที่ต้องการลงเพิ่ม`,
               code: 'DUPLICATE_REGISTRATION',
             },
             { status: 400 }
@@ -214,6 +215,8 @@ export async function POST(
         att.addOnOriginalSlipId = registration.originalSlipId;
         att.addOnOriginalTicketCode = registration.originalTicketCode;
         att.registeredActivities = registration.registeredActivities;
+        const carried = carriedMainActivity(registration, meeting, requested.map((a: any) => String(a?.id ?? '')));
+        if (carried) carriedMainByIndex.set(i, carried);
       }
 
       // ตรวจสอบคูปองอีกครั้งฝั่งเซิร์ฟเวอร์ (คูปองที่ใช้ไปแล้วจะถูกปิด ไม่สามารถใช้ซ้ำได้)
@@ -375,6 +378,15 @@ export async function POST(
           )
         : [];
 
+      // ใส่การประชุมหลักที่ติดมาจากสิทธิ์เดิม (ไม่คิดเงิน) ให้บัตรเข้างานและรายชื่อยังแสดงสิทธิ์เดิมครบ
+      carriedMainByIndex.forEach((carried, i) => {
+        const att = attendees[i];
+        const own = resolveAttendeeActivities(att, meeting.activities);
+        att.selectedActivities = [carried, ...own.filter((a: any) => !isCarriedOverActivity(a))];
+        att.selectedProgramIds = att.selectedActivities.map((a: any) => String(a?.id ?? ''));
+        if (Array.isArray(att.activities)) att.activities = att.selectedActivities;
+      });
+
       const randomSuffix = Math.floor(1000 + Math.random() * 9000);
       const ticketCode = `GRP-${new Date().getFullYear()}-${randomSuffix}`;
       const slipId = `SLIP-GRP-${Date.now().toString(36).toUpperCase()}`;
@@ -431,6 +443,25 @@ export async function POST(
         // ตัดที่นั่งเวิร์กช็อปตั้งแต่ส่งรายการ (ยังไม่ต้องรออนุมัติ)
         await lockAndAssertSeats(tx, meetingId, requestedSeats, { meetingActivities: meeting.activities });
 
+        // หลายบริษัทส่งพร้อมกัน: ต่อคิวตามเวลาที่ระบบได้รับ แล้วตรวจซ้ำกับรายการที่มาก่อน (รายการที่มาก่อนได้สิทธิ์)
+        const receivedAt = await claimRegistrationTurn(tx, meetingId);
+        await assertActivitiesStillAvailable(
+          tx,
+          meetingId,
+          attendees.map((att: any, i: number) => {
+            const attMemberNo = att?.memberNo ? String(att.memberNo).trim() : '';
+            return {
+              label: `ผู้ลงทะเบียนลำดับที่ ${i + 1} ${att.nameTh || att.nameEn || ''}`.trim(),
+              memberNo: attMemberNo || null,
+              email: attMemberNo ? null : att?.email ? String(att.email).trim() : null,
+              activityIds: resolveAttendeeActivities(att, meeting.activities)
+                .filter((a: any) => !isCarriedOverActivity(a))
+                .map((a: any) => String(a?.id ?? ''))
+                .filter(Boolean),
+            };
+          })
+        );
+
         let effectiveCompanyEmail = groupContact?.coordinatorEmail?.trim() || (groupPayload as any)?.companyEmail?.trim() || (groupPayload as any)?.sponsorSession?.contactEmail?.trim() || null;
         if (!effectiveCompanyEmail && effectiveSponsorId) {
           const spRec = await tx.sponsors.findUnique({
@@ -455,6 +486,7 @@ export async function POST(
         slip = await tx.payment_slips.create({
           data: {
             slip_id: slipId,
+            created_at: receivedAt,
             meeting_id: meetingId,
             member_no: primaryMemberNo,
             guest_name: `${companyName || 'Corporate Group'} (${attendees.length} ท่าน)`,
@@ -569,6 +601,8 @@ export async function POST(
               });
 
               if (existingNonMember) {
+                // แถวเดิมยังมีผล: คงบริษัทแรกไว้ / แถวที่ถูกยกเลิกหรือปฏิเสธ: ใช้บริษัทของรายการนี้แทน
+                const keepFirst = !['Cancelled', 'Rejected'].includes(existingNonMember.attendance_status || '');
                 await tx.meeting_attendances.update({
                   where: { attendance_id: existingNonMember.attendance_id },
                   data: {
@@ -576,9 +610,11 @@ export async function POST(
                     attendee_phone: attPhone || existingNonMember.attendee_phone,
                     workplace: attWorkplace || existingNonMember.workplace,
                     attendance_status: 'Registered',
-                    sponsor_id: effectiveSponsorId || existingNonMember.sponsor_id,
-                    sponsor_company_name: effectiveSponsorName || existingNonMember.sponsor_company_name,
-                    coupon_code: couponCode || existingNonMember.coupon_code,
+                    sponsor_id: keepFirst ? existingNonMember.sponsor_id || effectiveSponsorId : effectiveSponsorId,
+                    sponsor_company_name: keepFirst
+                      ? existingNonMember.sponsor_company_name || effectiveSponsorName
+                      : effectiveSponsorName,
+                    coupon_code: keepFirst ? existingNonMember.coupon_code || couponCode : couponCode || null,
                   },
                 });
                 attendanceId = existingNonMember.attendance_id;
@@ -788,6 +824,8 @@ export async function POST(
     }
 
     let validMemberNo: string | null = null;
+    // ลงแยกจากรายการเดิมของคนเดียวกัน: เก็บสรุปรายการเดิมไว้ใส่ข้อมูลประกอบในรายการใหม่
+    let priorSummary: MemberRegistrationSummary | null = null;
     let effectiveAttendeeName = guestName || '';
     let effectiveAttendeeEmail = guestEmail || '';
     let effectiveAttendeePhone = guestPhone || null;
@@ -855,9 +893,14 @@ export async function POST(
       // ลงทะเบียนไว้แล้วแบบกลุ่มหรือเจ้าหน้าที่บันทึกให้ (ไม่มีรายการรายบุคคลให้รวม):
       // ลงกิจกรรมที่ยังไม่ได้ลงทะเบียนเป็นรายการใหม่ได้ แต่ห้ามเลือกกิจกรรมซ้ำ
       let separateFromPrior = false;
-      if (!addOnToSlipId && (existingSlip || existingAttendance)) {
+      // รายชื่อในรายการกลุ่มของบริษัทอื่น (เลขสมาชิกของรายการกลุ่มเป็นของผู้ลงทะเบียนคนแรกเท่านั้น จึงไม่พบจากการค้นด้านบน)
+      const listedInGroup =
+        !addOnToSlipId && !existingSlip && !existingAttendance
+          ? (await getMemberRegistrationSummary(meetingId, validMemberNo!)).registered
+          : false;
+      if (!addOnToSlipId && (existingSlip || existingAttendance || listedInGroup)) {
         const eligibility = await getAddOnEligibility(meetingId, { memberNo: validMemberNo });
-        if (eligibility.state === 'unsupported') {
+        if (eligibility.state !== 'eligible') {
           const summary = await getMemberRegistrationSummary(meetingId, validMemberNo!);
           const registeredIds = new Set(summary.registeredActivities.map((a) => a.id));
           const requested = slipActivityList(selectedActivities);
@@ -879,6 +922,7 @@ export async function POST(
             );
           }
           separateFromPrior = true;
+          priorSummary = summary;
         }
       }
 
@@ -912,10 +956,44 @@ export async function POST(
       }
 
       // Duplicate registration check for non-member (รวมรายชื่อในรายการกลุ่มด้วย)
+      // ตรวจทั้งรายการของบุคคลทั่วไป และรายการของสมาชิกเจ้าของอีเมลนี้ (เกณฑ์เดียวกับหน้าฟอร์มและการตรวจในคิว)
+      const guestListing = addOnToSlipId ? null : await getRegistrationSummary(meetingId, { email: guestEmail });
       const existingGuest = addOnToSlipId ? null : await findGuestRegistration(meetingId, guestEmail);
+      const guestRegistered = Boolean(existingGuest || guestListing?.registered);
 
-      if (existingGuest) {
-        const isApproved = existingGuest.approved;
+      // ลงไว้แล้วแบบกลุ่ม (บริษัทใดก็ได้) หรือเจ้าหน้าที่บันทึกให้: ลงกิจกรรมที่ยังไม่ได้ลงเป็นรายการใหม่ได้ แต่ห้ามเลือกกิจกรรมซ้ำ
+      let guestSeparateFromPrior = false;
+      if (guestRegistered) {
+        const eligibility = await getAddOnEligibility(meetingId, { email: guestEmail });
+        const summary = eligibility.state !== 'eligible' ? guestListing : null;
+        // ตัวสรุปต้องเห็นรายการเดิมด้วย จึงจะรู้ว่ากิจกรรมไหนซ้ำ — ถ้าไม่เห็นให้บล็อกไว้ก่อนตามเดิม
+        if (summary?.registered) {
+          const registeredIds = new Set(summary.registeredActivities.map((a) => a.id));
+          const requested = slipActivityList(selectedActivities);
+          if (requested.length === 0) {
+            return NextResponse.json(
+              { success: false, error: 'กรุณาเลือกกิจกรรมที่ต้องการลงทะเบียนอย่างน้อย 1 รายการ' },
+              { status: 400 }
+            );
+          }
+          const duplicated = requested.filter((a: any) => registeredIds.has(String(a?.id)));
+          if (duplicated.length > 0) {
+            return NextResponse.json(
+              {
+                success: false,
+                error: `อีเมลนี้ (${guestEmail}) ลงทะเบียนกิจกรรมนี้ไว้แล้ว: ${duplicated.map((a: any) => a?.name || a?.id).join(', ')}`,
+                code: 'DUPLICATE_REGISTRATION',
+              },
+              { status: 400 }
+            );
+          }
+          guestSeparateFromPrior = true;
+          priorSummary = summary;
+        }
+      }
+
+      if (guestRegistered && !guestSeparateFromPrior) {
+        const isApproved = existingGuest ? existingGuest.approved : guestListing?.originalStatus !== 'pending';
         return NextResponse.json(
           {
             success: false,
@@ -952,11 +1030,12 @@ export async function POST(
       }
 
       const registeredIds = new Set(eligibility.registeredActivities.map((a) => a.id));
-      if (isMember && validMemberNo) {
-        // รวมกิจกรรมที่ลงผ่านช่องทางอื่น (เช่น แบบกลุ่ม) ด้วย
-        const summary = await getMemberRegistrationSummary(meetingId, validMemberNo);
-        summary.registeredActivities.forEach((a) => registeredIds.add(a.id));
-      }
+      // รวมกิจกรรมที่ลงผ่านช่องทางอื่น (เช่น แบบกลุ่มของบริษัทใดก็ได้) ด้วย
+      const otherChannels = await getRegistrationSummary(
+        meetingId,
+        isMember && validMemberNo ? { memberNo: validMemberNo } : { email: guestEmail }
+      );
+      otherChannels.registeredActivities.forEach((a) => registeredIds.add(a.id));
       const requestedActivities = slipActivityList(selectedActivities);
       if (requestedActivities.length === 0) {
         return NextResponse.json(
@@ -1093,6 +1172,22 @@ export async function POST(
       };
     }
 
+    if (priorSummary) {
+      // ลงแยกจากรายการเดิม: ไม่ใช่รายการหลักของคนนี้ (รายการเดิมยังเป็นสิทธิ์หลัก) และใส่การประชุมหลักเดิมที่ไม่มีรายการชำระเงินติดไป
+      const listKey =
+        !Array.isArray(effectiveSelectedActivities.activities) && Array.isArray(effectiveSelectedActivities.selectedActivities)
+          ? 'selectedActivities'
+          : 'activities';
+      const own = slipActivityList(effectiveSelectedActivities);
+      const carried = carriedMainActivity(priorSummary, meeting, own.map((a: any) => String(a?.id ?? '')));
+      effectiveSelectedActivities = {
+        ...effectiveSelectedActivities,
+        isSeparateFromPrior: true,
+        priorTicketCode: priorSummary.originalTicketCode,
+        ...(carried ? { [listKey]: [carried, ...own] } : {}),
+      };
+    }
+
     if (isAddOn) {
       effectiveSelectedActivities = {
         ...effectiveSelectedActivities,
@@ -1108,9 +1203,23 @@ export async function POST(
     let slip: any = null;
     await prisma.$transaction(async (tx) => {
       await lockAndAssertSeats(tx, meetingId, requestedSeats, { meetingActivities: meeting.activities });
+      // ส่งพร้อมกับรายการอื่น: ต่อคิวตามเวลาที่ระบบได้รับ แล้วตรวจซ้ำกับรายการที่มาก่อน
+      const receivedAt = await claimRegistrationTurn(tx, meetingId);
+      await assertActivitiesStillAvailable(tx, meetingId, [
+        {
+          label: isMember ? `สมาชิกเลขที่ ${validMemberNo}` : `อีเมล ${guestEmail}`,
+          memberNo: isMember ? validMemberNo : null,
+          email: isMember ? null : guestEmail,
+          activityIds: slipActivityList(effectiveSelectedActivities)
+            .filter((a: any) => !isCarriedOverActivity(a))
+            .map((a: any) => String(a?.id ?? ''))
+            .filter(Boolean),
+        },
+      ]);
       slip = await tx.payment_slips.create({
         data: {
           slip_id: slipId,
+          created_at: receivedAt,
           meeting_id: meetingId,
           member_no: validMemberNo,
           guest_name: !isMember ? guestName : null,
@@ -1131,7 +1240,7 @@ export async function POST(
           reviewed_at: registrationStatus === 'approved' ? new Date() : null,
         },
       });
-    });
+    }, { timeout: 30000 }); // รอคิวเมื่อมีหลายรายการส่งพร้อมกัน
 
     // กิจกรรมเพิ่มเติมที่ไม่มีค่าใช้จ่าย: รวมเข้ารายการเดิมทันที ไม่ต้องรอเจ้าหน้าที่
     if (isAddOn) {
@@ -1301,6 +1410,12 @@ export async function POST(
     if (error instanceof SeatUnavailableError) {
       return NextResponse.json(
         { success: false, error: error.message, code: 'SEATS_UNAVAILABLE', shortages: error.shortages },
+        { status: 409 }
+      );
+    }
+    if (error instanceof DuplicateRegistrationError) {
+      return NextResponse.json(
+        { success: false, error: error.message, code: 'DUPLICATE_REGISTRATION' },
         { status: 409 }
       );
     }

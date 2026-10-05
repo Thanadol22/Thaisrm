@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { buildSpecialFormMeeting, resolveSpecialFormItems } from '@/lib/services/specialFormService';
-import { parseSlipPayload } from '@/lib/services/registrationAddOnService';
+import { isCarriedOverActivity, parseSlipPayload } from '@/lib/services/registrationAddOnService';
 import {
   countSlipSeatClaims,
   lockAndAssertSeats,
@@ -608,7 +608,15 @@ export async function POST(req: NextRequest) {
           if (chosen.some((a) => !a)) throw new EditError('พบหลักสูตรที่ไม่มีในงานประชุมนี้');
 
           const requestedFormat: 'onsite' | 'online' = input.attendanceType === 'online' ? 'online' : 'onsite';
+          // การประชุมหลักที่ติดมาจากสิทธิ์เดิม (ไม่คิดเงิน) คงไว้ตามเดิม ไม่ให้กลายเป็นรายการที่คิดเงินเมื่อแก้ไข
+          const carriedBefore = new Map(
+            (before ? resolveAttendeeActivities(before, meetingActivities) : [])
+              .filter(isCarriedOverActivity)
+              .map((a: any) => [String(a.id), a] as const)
+          );
           const selectedActivities = chosen.map((a: any) => {
+            const carried = carriedBefore.get(String(a.id));
+            if (carried) return carried;
             const isMain = a.type === 'main' || a.id === 'main';
             const fmt = isMain || a.format === 'both' || !a.format ? requestedFormat : a.format;
             return {

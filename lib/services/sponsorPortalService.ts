@@ -1,6 +1,7 @@
 import prisma from '@/lib/prisma';
 import { statusLabelTh } from '@/lib/statusLabels';
 import { attendeeBackdatedCharges, resolveAttendeeActivities } from '@/lib/services/sponsorCouponService';
+import { isCarriedOverActivity } from '@/lib/services/registrationAddOnService';
 import { getAttendeePricingReason } from '@/lib/attendeePricingReason';
 import { registrationStatusLabel, type RegistrationStatusKey } from '@/lib/registrationStatus';
 
@@ -310,7 +311,10 @@ export async function buildSponsorPortalData(email: string) {
 
       // หลักสูตรและรูปแบบการเข้าร่วม: หลักสูตรที่งานกำหนดรูปแบบตายตัวคงตามนั้น ที่เหลือตามรูปแบบที่ผู้เข้าร่วมเลือก
       const attFormat: 'onsite' | 'online' = (att.selectedFormat || att.attendanceType || att.format) === 'online' ? 'online' : 'onsite';
-      let acts = resolveAttendeeActivities(att, meetingActs);
+      // การประชุมหลักที่ติดมาจากสิทธิ์เดิมไม่ใช่สิ่งที่บริษัทนี้ลงให้: ไม่แสดงในรายการของบริษัท
+      const ownActs = resolveAttendeeActivities(att, meetingActs);
+      let acts = ownActs.filter((a: any) => !isCarriedOverActivity(a));
+      if (acts.length === 0) acts = ownActs;
       if (acts.length === 0) acts = meetingActs.filter((a: any) => a?.type === 'main').slice(0, 1);
       let discountLeft = Math.max(0, Number(att.discountTotal ?? att.discountAmount ?? 0) || 0);
       const isFellowAttendee = Boolean(isFellowSlip || att.priceTier === 'fellow');

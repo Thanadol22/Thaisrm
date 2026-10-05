@@ -125,7 +125,7 @@ const NON_REGISTRATION_TYPES = new Set(['format_change', 'membership_registratio
  * ดัชนีรายการลงทะเบียนที่อนุมัติแล้ว (รายบุคคลและรายชื่อในรายการกลุ่ม) สำหรับรวมสิทธิ์ของผู้เข้าร่วม 1 คนจากทุกรายการ
  * สมาชิกจับคู่ด้วยเลขสมาชิก บุคคลทั่วไปจับคู่ด้วยอีเมล/เบอร์โทร และการลงทะเบียนโดยแอดมินจับคู่ด้วยรหัสรายการ
  */
-function buildRegistrationIndex(slips: Array<{
+export function buildRegistrationIndex(slips: Array<{
   slip_id: string;
   guest_name: string | null;
   status: string | null;

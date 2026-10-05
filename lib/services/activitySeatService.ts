@@ -1,5 +1,5 @@
 import prisma from '@/lib/prisma';
-import { parseSlipPayload, slipActivityList } from '@/lib/services/registrationAddOnService';
+import { addOnPersonKey, isCarriedOverActivity, parseSlipPayload, slipActivityList } from '@/lib/services/registrationAddOnService';
 import { resolveAttendeeActivities } from '@/lib/services/sponsorCouponService';
 
 /**
@@ -37,7 +37,6 @@ export class SeatUnavailableError extends Error {
   }
 }
 
-const normalizeMemberNo = (value: unknown) => String(value ?? '').trim().replace(/^0+/, '');
 const normalizeName = (value: unknown) => String(value ?? '').trim().toLowerCase();
 
 /** กิจกรรมที่จำกัดที่นั่ง (ไม่รวมการประชุมหลัก) */
@@ -59,6 +58,8 @@ function matchLimitedId(act: any, limited: any[]): string | null {
 function addPersonClaims(acts: any[], limited: any[], counts: Map<string, number>) {
   const seen = new Set<string>();
   for (const act of acts) {
+    // การประชุมหลักที่ติดมาจากสิทธิ์เดิม (ไม่ได้ใช้ที่นั่งเพิ่ม)
+    if (isCarriedOverActivity(act)) continue;
     const id = matchLimitedId(act, limited);
     if (!id || seen.has(id)) continue;
     seen.add(id);
@@ -106,7 +107,7 @@ export function countSlipSeatClaims(
   if (isGroupPayload(payload, slip.ticket_code)) {
     for (const att of payload.attendees) {
       if (att?.isAddOn && slip.slip_id) {
-        const marker = `${slip.slip_id}:${normalizeMemberNo(att.memberNo || att.member_no)}`;
+        const marker = `${slip.slip_id}:${addOnPersonKey(att)}`;
         if (mergedMarkers.has(marker)) continue;
       }
       addPersonClaims(resolveAttendeeActivities(att, meetingActivities), limited, counts);

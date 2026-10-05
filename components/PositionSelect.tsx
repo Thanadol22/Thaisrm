@@ -159,7 +159,7 @@ export function PositionSelect({
   const { lang } = useLanguage();
 
   const normalizedVal = normalizePosition(value);
-  const isOther = normalizedVal === 'อื่นๆ';
+  const isOther = normalizedVal === '0 อื่นๆ';
 
   const defaultLabel = lang === 'th' ? 'ตำแหน่ง / กลุ่มวิชาชีพ' : 'Position / Professional Category';
   const defaultPlaceholder = placeholder || unspecifiedLabel || (lang === 'th' ? '-- เลือกตำแหน่ง --' : '-- Select Position --');

@@ -148,24 +148,47 @@ export function VerifyAttendeesPanel({
   // ค้นหาสมาชิกจากเลขสมาชิกแล้วเติมข้อมูลอัตโนมัติ
   const [linkedMember, setLinkedMember] = useState<{ memberNo: string; nameTh: string; status: string; isActive: boolean } | null>(null);
   const [memberLookup, setMemberLookup] = useState<{ state: 'idle' | 'loading' | 'error'; message?: string }>({ state: 'idle' });
-  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
+  // ลงทะเบียนรอบนี้ไว้แล้ว (จากบริษัทใดหรือช่องทางใดก็ได้): ลงเพิ่มได้เฉพาะกิจกรรมที่ยังไม่ได้ลง
+  const [priorReg, setPriorReg] = useState<{ registeredIds: string[]; registeredVia: string | null } | null>(null);
 
-  const checkAdminRegRegistration = async (meetingId: string, memberNo: string) => {
-    if (!meetingId || !memberNo) return setAlreadyRegistered(false);
+  const checkAdminRegRegistration = async (meetingId: string, identity: { memberNo?: string; email?: string }) => {
+    const query = identity.memberNo
+      ? `memberNo=${encodeURIComponent(identity.memberNo)}`
+      : identity.email
+        ? `email=${encodeURIComponent(identity.email)}`
+        : '';
+    if (!meetingId || !query) return setPriorReg(null);
     try {
-      const res = await fetch(
-        `/api/meetings/${encodeURIComponent(meetingId)}/check-registration?memberNo=${encodeURIComponent(memberNo)}`
-      );
+      const res = await fetch(`/api/meetings/${encodeURIComponent(meetingId)}/check-registration?${query}`);
       const data = await res.json().catch(() => null);
-      setAlreadyRegistered(Boolean(data?.isRegistered));
+      if (!data?.isRegistered) return setPriorReg(null);
+      const info = data.addOn || data.priorRegistration;
+      const registeredIds: string[] = (info?.registeredActivityIds || []).map(String);
+      setPriorReg({ registeredIds, registeredVia: data.registeredVia || null });
+      setAdminRegData((prev) => ({
+        ...prev,
+        selectedPrograms: prev.selectedPrograms.filter((id) => !registeredIds.includes(id)),
+      }));
     } catch {
-      setAlreadyRegistered(false);
+      setPriorReg(null);
     }
   };
 
+  // บุคคลทั่วไป (ไม่ได้ผูกเลขสมาชิก): ตรวจจากอีเมลว่าลงทะเบียนรอบนี้ไว้แล้วหรือยัง
+  useEffect(() => {
+    if (linkedMember) return;
+    const mail = adminRegData.email.trim().toLowerCase();
+    const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail);
+    const timer = setTimeout(
+      () => (valid ? checkAdminRegRegistration(adminRegData.meetingId, { email: mail }) : setPriorReg(null)),
+      valid ? 600 : 0
+    );
+    return () => clearTimeout(timer);
+  }, [adminRegData.email, adminRegData.meetingId, linkedMember]);
+
   const unlinkAdminRegMember = () => {
     setLinkedMember(null);
-    setAlreadyRegistered(false);
+    setPriorReg(null);
     setMemberLookup({ state: 'idle' });
   };
 
@@ -173,7 +196,7 @@ export function VerifyAttendeesPanel({
     const raw = adminRegData.memberNo.trim();
     if (!raw) return;
     setMemberLookup({ state: 'loading' });
-    setAlreadyRegistered(false);
+    setPriorReg(null);
     try {
       const res = await fetch(`/api/members/verify/${encodeURIComponent(raw)}`);
       const result = await res.json().catch(() => null);
@@ -214,7 +237,7 @@ export function VerifyAttendeesPanel({
       }));
       setLinkedMember({ memberNo, nameTh: m.full_name_th || '', status, isActive });
       setMemberLookup({ state: 'idle' });
-      checkAdminRegRegistration(adminRegData.meetingId, memberNo);
+      checkAdminRegRegistration(adminRegData.meetingId, { memberNo });
     } catch {
       setMemberLookup({ state: 'error', message: 'ค้นหาสมาชิกไม่สำเร็จ กรุณาลองใหม่' });
     }
@@ -294,9 +317,17 @@ export function VerifyAttendeesPanel({
       alert('กรุณากดค้นหาเลขสมาชิกก่อน หรือลบเลขสมาชิกออกหากไม่ใช่สมาชิก');
       return;
     }
-    if (linkedMember && alreadyRegistered) {
-      alert(`สมาชิกเลขที่ ${linkedMember.memberNo} ลงทะเบียนการประชุมรอบนี้แล้ว`);
-      return;
+    if (priorReg) {
+      const who = linkedMember ? `สมาชิกเลขที่ ${linkedMember.memberNo}` : `อีเมล ${adminRegData.email.trim()}`;
+      const adding = adminRegSelectedActs.filter((a) => !priorReg.registeredIds.includes(String(a.id)));
+      if (adding.length === 0) {
+        alert(`${who} ลงทะเบียนการประชุมรอบนี้แล้ว กรุณาเลือกกิจกรรมที่ต้องการลงเพิ่ม`);
+        return;
+      }
+      const proceed = confirm(
+        `${who} ลงทะเบียนการประชุมรอบนี้ไว้แล้ว${priorReg.registeredVia ? `: ${priorReg.registeredVia}` : ''}\n\nระบบจะบันทึกเพิ่มเฉพาะ: ${adding.map((a) => a.name || a.id).join(', ')}\n\nต้องการดำเนินการต่อหรือไม่`
+      );
+      if (!proceed) return;
     }
     // แอดมินไม่บังคับกรอกข้อมูล ตรวจเฉพาะรูปแบบอีเมลเมื่อกรอกมา
     const emailTrimmed = adminRegData.email.trim();
@@ -1385,7 +1416,7 @@ export function VerifyAttendeesPanel({
                     value={adminRegData.meetingId}
                     onChange={(e) => {
                       setAdminRegData({ ...adminRegData, meetingId: e.target.value });
-                      if (linkedMember) checkAdminRegRegistration(e.target.value, linkedMember.memberNo);
+                      if (linkedMember) checkAdminRegRegistration(e.target.value, { memberNo: linkedMember.memberNo });
                     }}
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 font-medium focus:bg-white focus:outline-none focus:border-[#0026b3]"
                     required
@@ -1452,11 +1483,7 @@ export function VerifyAttendeesPanel({
                           สมาชิกภาพหมดอายุ คิดราคาบุคคลทั่วไป
                         </p>
                       )}
-                      {alreadyRegistered && (
-                        <p className="text-[11px] font-semibold text-rose-600">
-                          สมาชิกคนนี้ลงทะเบียนการประชุมรอบนี้แล้ว บันทึกซ้ำไม่ได้
-                        </p>
-                      )}
+
                     </div>
                   )}
                 </div>
@@ -1597,6 +1624,12 @@ export function VerifyAttendeesPanel({
                     )}
                   </div>
 
+                  {priorReg && (
+                    <div className="mb-2 p-2.5 rounded-xl border border-amber-300 bg-amber-50 text-[11px] sm:text-xs font-semibold text-amber-900 leading-relaxed">
+                      {linkedMember ? 'สมาชิกคนนี้' : 'อีเมลนี้'}ลงทะเบียนการประชุมรอบนี้ไว้แล้ว
+                      {priorReg.registeredVia ? `: ${priorReg.registeredVia}` : ''} เลือกได้เฉพาะกิจกรรมที่ยังไม่ได้ลง ระบบจะบันทึกเป็นรายการเพิ่ม
+                    </div>
+                  )}
                   {adminRegActivities.length === 0 ? (
                     <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5">
                       รอบการประชุมนี้ยังไม่มีรายการโปรแกรม
@@ -1605,15 +1638,23 @@ export function VerifyAttendeesPanel({
                     <div className="grid grid-cols-1 gap-2">
                       {adminRegActivities.map((act) => {
                         const id = String(act.id);
-                        const isSelected = adminRegData.selectedPrograms.includes(id);
+                        const isRegistered = Boolean(priorReg?.registeredIds.includes(id));
+                        const isSelected = !isRegistered && adminRegData.selectedPrograms.includes(id);
                         const price = getAdminRegPrice(act);
                         return (
                           <button
                             key={id}
                             type="button"
+                            disabled={isRegistered}
                             onClick={() => toggleAdminRegProgram(id)}
-                            className={`p-3 rounded-xl border text-left transition flex items-center justify-between gap-3 cursor-pointer ${
-                              isSelected
+                            className={`p-3 rounded-xl border text-left transition flex items-center justify-between gap-3 ${
+                              isRegistered
+                                ? 'bg-slate-100 border-slate-200 opacity-70 cursor-not-allowed'
+                                : 'cursor-pointer'
+                            } ${
+                              isRegistered
+                                ? ''
+                                : isSelected
                                 ? 'bg-blue-50/90 border-[#0026b3] ring-1 ring-[#0026b3]/30'
                                 : 'bg-slate-50/80 border-slate-200 hover:border-slate-300'
                             }`}
@@ -1637,7 +1678,7 @@ export function VerifyAttendeesPanel({
                             </div>
                             <div className="flex items-center gap-2.5 shrink-0">
                               <span className="text-xs font-extrabold text-slate-700">
-                                {price > 0 ? `${price.toLocaleString()} บาท` : 'ฟรี'}
+                                {isRegistered ? 'ลงไว้แล้ว' : price > 0 ? `${price.toLocaleString()} บาท` : 'ฟรี'}
                               </span>
                               <div
                                 className={`w-5 h-5 rounded-full flex items-center justify-center ${

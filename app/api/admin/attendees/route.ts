@@ -9,6 +9,17 @@ import {
   extractAttendeePrograms,
   filterPrimarySlips,
 } from '@/lib/services/attendeeProgramService';
+import { buildRegistrationIndex } from '@/lib/services/eventPassService';
+import {
+  assertActivitiesStillAvailable,
+  carriedMainActivity,
+  claimRegistrationTurn,
+  carriesPriorEntitlement,
+  collectOtherActiveRegistrants,
+  describeRegistrationSources,
+  DuplicateRegistrationError,
+  getRegistrationSummary,
+} from '@/lib/services/registrationAddOnService';
 import {
   assertSeatsForReactivatedSlip,
   countSlipSeatClaims,
@@ -73,6 +84,7 @@ export async function GET(request: NextRequest) {
 
     // 2. Fetch payment slips to map payment status & ticket info
     let slips: any[] = [];
+    let rawSlips: any[] = [];
     if ((prisma as any).payment_slips) {
       slips = await (prisma as any).payment_slips.findMany({
         where: meetingId && meetingId !== 'all' ? { meeting_id: meetingId } : {},
@@ -83,6 +95,7 @@ export async function GET(request: NextRequest) {
           slip_id: true,
           meeting_id: true,
           member_no: true,
+          guest_name: true,
           guest_email: true,
           guest_phone: true,
           ticket_code: true,
@@ -94,8 +107,20 @@ export async function GET(request: NextRequest) {
           selected_activities: true,
         },
       });
+      rawSlips = slips;
       slips = filterPrimarySlips(slips);
     }
+    // ผู้ที่ลงทะเบียนหลายรายการ (เช่น ต่างบริษัท หรือรายบุคคล + กลุ่ม) แสดงหลักสูตรรวมจากทุกรายการที่อนุมัติแล้ว
+    // แยกดัชนีตามรอบการประชุม เพื่อไม่ให้หลักสูตรของรอบอื่นปนเข้ามา (กรณีเลือกดูทุกรอบ)
+    const slipsByMeeting = new Map<string, any[]>();
+    for (const s of rawSlips) {
+      const list = slipsByMeeting.get(s.meeting_id) || [];
+      list.push(s);
+      slipsByMeeting.set(s.meeting_id, list);
+    }
+    const registrationIndexes = new Map(
+      [...slipsByMeeting.entries()].map(([id, list]) => [id, buildRegistrationIndex(list)] as const)
+    );
 
     // Fetch sponsor group members to enrich ticket_code & slip matching
     let sponsorGroupMembers: any[] = [];
@@ -222,7 +247,12 @@ export async function GET(request: NextRequest) {
         email: email || att.attendee_email,
         phone: phone || att.attendee_phone,
       };
-      const programs = matchingSlip ? extractAttendeePrograms(matchingSlip.selected_activities, attendeeMatch) : [];
+      const programs: AttendeeProgram[] = matchingSlip ? extractAttendeePrograms(matchingSlip.selected_activities, attendeeMatch) : [];
+      for (const reg of registrationIndexes.get(att.meeting_id)?.find(att) || []) {
+        for (const prog of reg.programs) {
+          if (!programs.some((p) => (prog.id && p.id === prog.id) || (!!prog.name && p.name === prog.name))) programs.push(prog);
+        }
+      }
       const attendanceType = matchingSlip
         ? extractAttendanceType(matchingSlip.selected_activities, attendeeMatch)
         : 'onsite';
@@ -338,16 +368,6 @@ export async function POST(request: NextRequest) {
       if (!linkedMember) {
         return NextResponse.json({ success: false, error: `ไม่พบเลขสมาชิก ${rawMemberNo} ในระบบ` }, { status: 404 });
       }
-      const existing = await prisma.meeting_attendances.findFirst({
-        where: { meeting_id: meetingId, member_no: linkedMember.member_no },
-        select: { attendance_id: true },
-      });
-      if (existing) {
-        return NextResponse.json(
-          { success: false, error: `สมาชิกเลขที่ ${linkedMember.member_no} ลงทะเบียนการประชุมรอบนี้แล้ว` },
-          { status: 409 }
-        );
-      }
     }
     const linkedStatus = String(linkedMember?.membership_status || '').toLowerCase().trim();
     const isActiveMember = Boolean(linkedMember) && (linkedStatus === '' || linkedStatus === 'active');
@@ -355,10 +375,59 @@ export async function POST(request: NextRequest) {
     const activities = (Array.isArray(programs) ? programs : [])
       .map((p: any) => ({ id: String(p?.id ?? ''), name: String(p?.name ?? '') }))
       .filter((p: AttendeeProgram) => p.id || p.name);
+
+    // ลงทะเบียนไว้แล้ว (จากบริษัทใดหรือช่องทางใดก็ได้): เพิ่มได้เฉพาะกิจกรรมที่ยังไม่ได้ลง
+    // สมาชิกเทียบเลขสมาชิก บุคคลทั่วไปเทียบอีเมล
+    const identity = linkedMember ? { memberNo: linkedMember.member_no } : cleanEmail ? { email: cleanEmail } : null;
+    const prior = identity ? await getRegistrationSummary(meetingId, identity) : null;
+    if (prior?.registered) {
+      const who = linkedMember ? `สมาชิกเลขที่ ${linkedMember.member_no}` : `อีเมล ${cleanEmail}`;
+      const via = describeRegistrationSources(prior.sources);
+      if (activities.length === 0) {
+        return NextResponse.json(
+          { success: false, error: `${who} ลงทะเบียนการประชุมรอบนี้แล้ว${via ? ` (${via})` : ''} กรุณาเลือกกิจกรรมที่ต้องการลงเพิ่ม` },
+          { status: 409 }
+        );
+      }
+      const registeredIds = new Set(prior.registeredActivities.map((a) => a.id));
+      const duplicated = activities.filter((a: AttendeeProgram) => registeredIds.has(a.id));
+      if (duplicated.length > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `${who} ลงทะเบียนกิจกรรมนี้ไว้แล้ว: ${duplicated.map((a: AttendeeProgram) => a.name || a.id).join(', ')}${via ? ` (${via})` : ''}`,
+            code: 'DUPLICATE_REGISTRATION',
+          },
+          { status: 409 }
+        );
+      }
+    }
+
+    // สิทธิ์เข้าร่วมเดิมของคนนี้ (สมาชิก 1 คนมีได้ 1 แถวต่อรอบ บุคคลทั่วไปใช้แถวเดิมของอีเมลเดียวกัน) ใช้ต่อแทนการสร้างใหม่
+    const existingAttendance = linkedMember
+      ? await prisma.meeting_attendances.findFirst({
+          where: { meeting_id: meetingId, member_no: linkedMember.member_no },
+        })
+      : cleanEmail
+        ? await prisma.meeting_attendances.findFirst({
+            where: { meeting_id: meetingId, member_no: null, attendee_email: { equals: cleanEmail, mode: 'insensitive' } },
+            orderBy: { attendance_id: 'asc' },
+          })
+        : null;
+    // ลงเพิ่มให้ผู้ที่ลงทะเบียนไว้แล้ว: เป็นรายการแยกจากรายการเดิม และใส่การประชุมหลักเดิมที่ไม่มีรายการชำระเงินติดไป
+    const carriedMain =
+      prior?.registered && prior.originalKind === 'attendance'
+        ? carriedMainActivity(
+            prior,
+            await prisma.meetings.findUnique({ where: { meeting_id: meetingId }, select: { activities: true, meeting_name: true } }),
+            activities.map((a: AttendeeProgram) => a.id)
+          )
+        : null;
     const selectedActivities =
       activities.length > 0 || position || isFellow || freeReg
         ? {
-            activities,
+            activities: carriedMain ? [carriedMain, ...activities] : activities,
+            ...(prior?.registered ? { isSeparateFromPrior: true, priorTicketCode: prior.originalTicketCode } : {}),
             position: position || null,
             memberType,
             ticketType,
@@ -384,26 +453,60 @@ export async function POST(request: NextRequest) {
         await lockAndAssertSeats(tx, meetingId, requested, { meetingActivities: meeting?.activities });
       }
 
-      // 1. Create meeting_attendances record
-      const created = await tx.meeting_attendances.create({
-        data: {
-          meeting_id: meetingId,
-          member_no: linkedMember?.member_no ?? null,
-          attendee_name: cleanName,
-          attendee_email: cleanEmail,
-          attendee_phone: cleanPhone,
-          workplace: String(workplace || '').trim() || null,
-          attendance_status: checkInNow ? 'Attended' : 'Registered',
-          checkin_time: checkInNow ? new Date() : null,
-        },
-      });
+      // บันทึกพร้อมกับรายการอื่น: ต่อคิวตามเวลาที่ระบบได้รับ แล้วตรวจซ้ำกับรายการที่มาก่อน
+      const receivedAt = await claimRegistrationTurn(tx, meetingId);
+      if (identity) {
+        await assertActivitiesStillAvailable(tx, meetingId, [
+          {
+            label: linkedMember ? `สมาชิกเลขที่ ${linkedMember.member_no}` : `อีเมล ${cleanEmail}`,
+            ...identity,
+            activityIds: activities.map((a: AttendeeProgram) => a.id).filter(Boolean),
+          },
+        ]);
+      }
 
-      const code = adminRegistrationTicketCode(created.attendance_id);
+      // 1. Create meeting_attendances record (หรือใช้แถวเดิมของคนนี้ เมื่อลงกิจกรรมเพิ่ม)
+      let created: any;
+      let code: string;
+      if (existingAttendance) {
+        const reactivate = ['Cancelled', 'Rejected'].includes(existingAttendance.attendance_status || '');
+        created = await tx.meeting_attendances.update({
+          where: { attendance_id: existingAttendance.attendance_id },
+          data: {
+            ...(reactivate ? { attendance_status: 'Registered' } : {}),
+            ...(checkInNow ? { attendance_status: 'Attended', checkin_time: existingAttendance.checkin_time || new Date() } : {}),
+          },
+        });
+        // แยกรหัสรายการจากรายการเดิมของแถวเดียวกัน
+        const baseCode = adminRegistrationTicketCode(created.attendance_id);
+        const sameBase = await tx.payment_slips.count({
+          where: {
+            meeting_id: meetingId,
+            OR: [{ ticket_code: baseCode }, { ticket_code: { startsWith: `${baseCode}-` } }],
+          },
+        });
+        code = sameBase > 0 ? `${baseCode}-${sameBase + 1}` : baseCode;
+      } else {
+        created = await tx.meeting_attendances.create({
+          data: {
+            meeting_id: meetingId,
+            member_no: linkedMember?.member_no ?? null,
+            attendee_name: cleanName,
+            attendee_email: cleanEmail,
+            attendee_phone: cleanPhone,
+            workplace: String(workplace || '').trim() || null,
+            attendance_status: checkInNow ? 'Attended' : 'Registered',
+            checkin_time: checkInNow ? new Date() : null,
+          },
+        });
+        code = adminRegistrationTicketCode(created.attendance_id);
+      }
 
       // 2. Create payment slip record (ทั้ง paid และ pending)
       if (canCreateSlip) {
         await tx.payment_slips.create({
           data: {
+            created_at: receivedAt,
             meeting_id: meetingId,
             member_no: linkedMember?.member_no ?? null,
             guest_name: cleanName,
@@ -426,7 +529,7 @@ export async function POST(request: NextRequest) {
       }
 
       return { attendance: created, ticketCode: code };
-    });
+    }, { timeout: 30000 }); // รอคิวเมื่อมีหลายรายการส่งพร้อมกัน
 
     return NextResponse.json({
       success: true,
@@ -440,6 +543,12 @@ export async function POST(request: NextRequest) {
     if (error instanceof SeatUnavailableError) {
       return NextResponse.json(
         { success: false, error: error.message, code: 'SEATS_UNAVAILABLE' },
+        { status: 409 }
+      );
+    }
+    if (error instanceof DuplicateRegistrationError) {
+      return NextResponse.json(
+        { success: false, error: error.message, code: 'DUPLICATE_REGISTRATION' },
         { status: 409 }
       );
     }
@@ -462,7 +571,7 @@ export async function PATCH(request: NextRequest) {
   }
   try {
     const body = await request.json();
-    const { attendanceId, action, paymentStatus, rejectionReason } = body;
+    const { attendanceId, action, paymentStatus, rejectionReason, slipId: requestedSlipId } = body;
 
     if (!attendanceId) {
       return NextResponse.json(
@@ -497,17 +606,28 @@ export async function PATCH(request: NextRequest) {
       if (existing.attendee_email) slipWhereOr.push({ guest_email: existing.attendee_email });
       if (existing.attendee_phone) slipWhereOr.push({ guest_phone: existing.attendee_phone });
 
-      const slip = slipWhereOr.length > 0 && (prisma as any).payment_slips
+      // ใช้รายการที่แสดงอยู่บนแถวนี้ (หน้าจอส่งรหัสมา) — ไม่เช่นนั้นใช้รายการหลักล่าสุดของคนนี้
+      // ไม่ใช้รายการลงเพิ่ม/ลงแยก ซึ่งไม่ได้แสดงบนแถว เพื่อไม่ให้เปลี่ยนสถานะผิดรายการ
+      const requestedSlip = requestedSlipId
         ? await (prisma as any).payment_slips.findFirst({
-            where: {
-              meeting_id: existing.meeting_id,
-              // รายการที่ยกเลิกและคืนสิทธิ์แล้ว เปลี่ยนสถานะกลับไม่ได้
-              status: { not: 'cancelled' },
-              OR: slipWhereOr,
-            },
-            orderBy: { created_at: 'desc' },
+            where: { slip_id: String(requestedSlipId), meeting_id: existing.meeting_id, status: { not: 'cancelled' } },
           })
         : null;
+      const slip =
+        requestedSlip ||
+        (slipWhereOr.length > 0 && (prisma as any).payment_slips
+          ? filterPrimarySlips(
+              await (prisma as any).payment_slips.findMany({
+                where: {
+                  meeting_id: existing.meeting_id,
+                  // รายการที่ยกเลิกและคืนสิทธิ์แล้ว เปลี่ยนสถานะกลับไม่ได้
+                  status: { not: 'cancelled' },
+                  OR: slipWhereOr,
+                },
+                orderBy: { created_at: 'desc' },
+              })
+            )[0] || null
+          : null);
 
       // รายการที่ถูกปฏิเสธคืนที่นั่งไปแล้ว: เปลี่ยนกลับได้เฉพาะเมื่อเวิร์กช็อปยังมีที่นั่งเหลือ
       if (slip?.status === 'rejected' && targetPaymentStatus !== 'rejected') {
@@ -524,9 +644,22 @@ export async function PATCH(request: NextRequest) {
         }
       }
 
+      // ผู้ที่ยังมีรายการลงทะเบียนอื่นที่มีผลอยู่ (เช่น ลงเพิ่มต่างบริษัท) หรือมีสิทธิ์เดิมจากโควต้าติดมากับรายการนี้
+      // ปฏิเสธ/ย้อนเฉพาะรายการนี้ ไม่ลดสิทธิ์เข้าร่วมของคนนั้น
+      const keepAttendance =
+        targetPaymentStatus !== 'paid' &&
+        Boolean(slip) &&
+        (carriesPriorEntitlement(slip.selected_activities) ||
+          (await collectOtherActiveRegistrants(existing.meeting_id, slip.slip_id)).has({
+            memberNo: existing.member_no,
+            email: existing.attendee_email || existing.members?.email,
+          }));
+
       let nextAttendanceStatus = existing.attendance_status;
       if (targetPaymentStatus === 'paid') {
         nextAttendanceStatus = existing.checkin_time ? 'Attended' : 'Registered';
+      } else if (keepAttendance) {
+        nextAttendanceStatus = existing.attendance_status;
       } else if (targetPaymentStatus === 'rejected') {
         nextAttendanceStatus = 'Rejected';
       } else if (targetPaymentStatus === 'pending') {

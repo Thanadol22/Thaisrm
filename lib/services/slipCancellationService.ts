@@ -1,5 +1,5 @@
 import prisma from '@/lib/prisma';
-import { collectOtherActiveRegistrants, parseSlipPayload } from '@/lib/services/registrationAddOnService';
+import { carriesPriorEntitlement, collectOtherActiveRegistrants, parseSlipPayload } from '@/lib/services/registrationAddOnService';
 import {
   ensureActiveSponsorCoupon,
   isCouponApplicableToActivities,
@@ -54,15 +54,17 @@ export async function cancelRejectedSlip(slipId: string, reviewer: string, reaso
   const meeting = await prisma.meetings.findUnique({ where: { meeting_id: slip.meeting_id }, select: { activities: true } });
   const otherRegistrants = await collectOtherActiveRegistrants(slip.meeting_id, slipId);
 
-  // ผู้ลงทะเบียนในรายการนี้ (ไม่นับผู้ที่ลงกิจกรรมเพิ่มเติม ซึ่งสิทธิ์หลักอยู่ที่รายการเดิม)
+  // ผู้ลงทะเบียนในรายการนี้ (ไม่นับผู้ที่มีสิทธิ์เดิมจากโควต้าติดมา — ผู้ที่ยังมีรายการอื่นที่มีผลอยู่ถูกคงสิทธิ์ไว้ด้านล่าง)
   const people: Array<{ memberNo: string; email: string }> = isGroup
     ? payload.attendees
-        .filter((att: any) => att && typeof att === 'object' && !att.isAddOn)
+        .filter((att: any) => att && typeof att === 'object' && !carriesPriorEntitlement(att))
         .map((att: any) => ({
           memberNo: String(att.memberNo || att.member_no || '').trim(),
           email: String(att.email || '').trim().toLowerCase(),
         }))
-    : [{ memberNo: String(slip.member_no || '').trim(), email: String(slip.guest_email || '').trim().toLowerCase() }];
+    : carriesPriorEntitlement(payload)
+      ? [] // มีสิทธิ์เดิมจากโควต้าบริษัท: ไม่ยกเลิกสิทธิ์เข้าร่วม
+      : [{ memberNo: String(slip.member_no || '').trim(), email: String(slip.guest_email || '').trim().toLowerCase() }];
 
   const couponCode = String(payload?.couponCode || payload?.couponData?.code || '').trim().toUpperCase();
 

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getMemberRegistrationSummary } from '@/lib/services/registrationAddOnService';
+import { describeRegistrationSources, getMemberRegistrationSummary } from '@/lib/services/registrationAddOnService';
 
 // ฟังก์ชันช่วย normalize ชื่อเพื่อเปรียบเทียบ (ตัดคำนำหน้าส่วนหัว, ช่องว่าง, อักขระพิเศษ)
 function normalizeName(name: string): string {
@@ -129,6 +129,9 @@ export async function POST(req: NextRequest) {
           originalStatus: registration.originalStatus,
           registeredActivityIds: registration.registeredActivities.map((a) => a.id),
           registeredActivities: registration.registeredActivities,
+          // บริษัท/ช่องทางที่ลงทะเบียนให้ไว้แล้ว ให้ผู้กรอกเห็นก่อนลงเพิ่ม
+          registeredVia: describeRegistrationSources(registration.sources) || null,
+          sources: registration.sources,
         };
       }
     } else if (meetingId) {

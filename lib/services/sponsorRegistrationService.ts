@@ -1,6 +1,6 @@
 import prisma from '@/lib/prisma';
 import { attendeeBackdatedCharges, resolveAttendeeActivities } from '@/lib/services/sponsorCouponService';
-import { ADD_ON_MERGED_STATUS } from '@/lib/services/registrationAddOnService';
+import { ADD_ON_MERGED_STATUS, isCarriedOverActivity } from '@/lib/services/registrationAddOnService';
 import { getAttendeePricingReason, type AttendeePricingKind } from '@/lib/attendeePricingReason';
 import { deriveRegistrationStatus, registrationStatusLabel, type RegistrationStatusKey, type RegistrationStatusKind } from '@/lib/registrationStatus';
 
@@ -163,7 +163,8 @@ export async function getSponsorRegistrationRows(): Promise<SponsorRegistrationR
       const programItems: { name: string; price?: number }[] = isMembership
         ? []
         : [
-            ...resolveAttendeeActivities(att, meetingActs).map((a: any) => {
+            // การประชุมหลักที่ติดมาจากสิทธิ์เดิมไม่ใช่สิ่งที่บริษัทนี้ลงให้
+            ...resolveAttendeeActivities(att, meetingActs).filter((a: any) => !isCarriedOverActivity(a)).map((a: any) => {
               const listPrice = Number(a?.price);
               return { name: String(a?.name || ''), price: Number.isFinite(listPrice) ? listPrice : undefined };
             }),
