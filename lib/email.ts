@@ -35,6 +35,7 @@ import {
   renderAttendeeOnlineEmail,
   AttendeeOnlineEmailOptions,
 } from './emailTemplates/attendeeOnlineTemplate';
+import { renderEventPassEmail, type EventPassEmailOptions } from './emailTemplates/eventPassTemplate';
 import {
   renderCustomBroadcastEmail,
   CustomBroadcastEmailOptions,
@@ -644,6 +645,40 @@ export async function sendAttendeeTicketEmail(params: SendAttendeeTicketParams):
       },
     }] : undefined,
     customConfig: params.customConfig,
+  });
+}
+
+export interface SendEventPassParams extends Omit<EventPassEmailOptions, 'qrCodeUrl'> {
+  to: string;
+  shortDateLabel: string; // วันที่แบบย่อสำหรับหัวข้ออีเมล เช่น 20 ต.ค. 2569
+  customConfig?: SmtpConfig;
+}
+
+/**
+ * ส่งบัตรเข้างานรายหลักสูตร 1 ใบ (QR = รหัสบัตร 6 ตัวอักษร)
+ */
+export async function sendEventPassEmail(params: SendEventPassParams): Promise<EmailSendResult> {
+  const { to, shortDateLabel, customConfig, ...options } = params;
+  const qrBuffer = await generateQrCodeBuffer(options.passCode);
+  const cid = `event-pass-${options.passCode}`;
+  // ใช้รูป QR แบบ HTTPS เพื่อให้แสดงได้ในทุกแอปอีเมล และแนบไฟล์ QR ไว้ด้วยเผื่อรูปจากลิงก์ไม่แสดง
+  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(options.passCode)}&color=0026b3`;
+
+  return dispatchEmail({
+    to,
+    subject: `บัตรเข้างาน ${options.programName} ${shortDateLabel} | ${options.meetingName}`,
+    html: renderEventPassEmail({ ...options, qrCodeUrl }),
+    attachments: qrBuffer
+      ? [{
+          filename: `QR-${options.passCode}.png`,
+          content: qrBuffer,
+          cid,
+          contentType: 'image/png',
+          contentDisposition: 'inline',
+          headers: { 'Content-ID': `<${cid}>`, 'X-Attachment-Id': cid },
+        }]
+      : undefined,
+    customConfig,
   });
 }
 

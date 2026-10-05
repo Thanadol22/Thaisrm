@@ -28,13 +28,41 @@ import {
 import { TsrmLogo } from '@/components/TsrmLogo';
 import { useLanguage } from '@/context/LanguageContext';
 
-interface CheckInRecord {
+interface StaffPass {
   id: string;
+  code: string;
+  programName: string;
+  date: string;
+  dateLabel: string;
+  isToday: boolean;
+  status: 'pending' | 'attended' | 'void';
+  checkinTime: string | null;
+}
+
+interface StaffPerson {
+  attendanceId: string;
   name: string;
-  ticketType: string;
+  memberNo: string | null;
   email: string;
-  checkInTime: string;
-  status: 'success' | 'duplicate' | 'invalid';
+  onlineOnly: boolean;
+  passes: StaffPass[];
+}
+
+/** ผลการสแกน/ค้นหา: select = พบรายชื่อ ให้เจ้าหน้าที่เลือกบัตรที่จะเช็คอิน */
+interface ScanResult {
+  status: 'success' | 'duplicate' | 'invalid' | 'select';
+  message: string;
+  query: string;
+  pass?: StaffPass;
+  person?: StaffPerson | null;
+  candidates?: StaffPerson[];
+}
+
+interface TodayStats {
+  date?: string;
+  total: number;
+  checkedIn: number;
+  programs?: Array<{ programId: string; programName: string; total: number; checkedIn: number }>;
 }
 
 interface ActiveMeetingInfo {
@@ -55,7 +83,8 @@ export function StaffScannerView() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
   const [pin, setPin] = useState('');
-  const [savedPin, setSavedPin] = useState<string>('');
+  // โทเค็นที่ได้หลังกรอก PIN ถูกต้อง (ไม่เก็บรหัส PIN ไว้ในเครื่อง)
+  const [staffToken, setStaffToken] = useState<string>('');
   const [pinError, setPinError] = useState(false);
   const [pinErrorMessage, setPinErrorMessage] = useState<string>('');
   const [isShake, setIsShake] = useState(false);
@@ -64,8 +93,9 @@ export function StaffScannerView() {
   const [activeMeeting, setActiveMeeting] = useState<ActiveMeetingInfo | null>(null);
 
   const [manualCode, setManualCode] = useState('');
-  const [lastScanned, setLastScanned] = useState<CheckInRecord | null>(null);
-  const [stats, setStats] = useState({ total: 0, checkedIn: 0 });
+  const [lastResult, setLastResult] = useState<ScanResult | null>(null);
+  const [busyPassId, setBusyPassId] = useState<string | null>(null);
+  const [stats, setStats] = useState<TodayStats>({ total: 0, checkedIn: 0 });
   const [isRefreshingStats, setIsRefreshingStats] = useState(false);
   const [isCameraOn, setIsCameraOn] = useState(true);
   const [cameraPermissionError, setCameraPermissionError] = useState<string | null>(null);
@@ -75,15 +105,33 @@ export function StaffScannerView() {
   const readerId = "html5-qr-reader";
   const cameraPermErrorRef = useRef<string>('');
 
-  // Fetch / Refresh Stats from Database
-  const fetchMeetingStats = useCallback(async (meetingId?: string, staffPinVal?: string) => {
+  // ออกจากโหมดเจ้าหน้าที่ (กดล็อกเอง หรือรหัส PIN ใช้ไม่ได้แล้ว)
+  const clearStaffSession = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('tsrm_staff_authed');
+      sessionStorage.removeItem('tsrm_staff_meeting');
+      sessionStorage.removeItem('tsrm_staff_pin');
+      sessionStorage.removeItem('tsrm_staff_token');
+      sessionStorage.removeItem('thaisrm_staff_authed');
+      sessionStorage.removeItem('thaisrm_staff_meeting');
+      sessionStorage.removeItem('thaisrm_staff_pin');
+    }
+    setIsAuthenticated(false);
+    setActiveMeeting(null);
+    setStaffToken('');
+    setPin('');
+    setLastResult(null);
+  }, []);
+
+  // จำนวนบัตรและผู้เช็คอินของวันนี้ (ทุกคำขอแนบโทเค็นเจ้าหน้าที่)
+  const fetchMeetingStats = useCallback(async (token: string) => {
     try {
       setIsRefreshingStats(true);
-      const queryParams = new URLSearchParams();
-      if (meetingId) queryParams.set('meetingId', meetingId);
-      if (staffPinVal) queryParams.set('pin', staffPinVal);
-
-      const res = await fetch(`/api/staff/stats?${queryParams.toString()}`);
+      const res = await fetch('/api/staff/stats', { headers: { 'x-staff-token': token } });
+      if (res.status === 401) {
+        clearStaffSession();
+        return;
+      }
       const json = await res.json();
       if (json.success) {
         if (json.stats) {
@@ -98,29 +146,27 @@ export function StaffScannerView() {
     } finally {
       setIsRefreshingStats(false);
     }
-  }, []);
+  }, [clearStaffSession]);
 
   // Check saved staff session on mount
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const isAuthed = (sessionStorage.getItem('tsrm_staff_authed') || sessionStorage.getItem('thaisrm_staff_authed')) === 'true';
       const storedMeeting = sessionStorage.getItem('tsrm_staff_meeting') || sessionStorage.getItem('thaisrm_staff_meeting');
-      const storedPin = sessionStorage.getItem('tsrm_staff_pin') || sessionStorage.getItem('thaisrm_staff_pin') || '';
+      const storedToken = sessionStorage.getItem('tsrm_staff_token') || '';
 
-      if (isAuthed) {
+      // เซสชันแบบเดิมที่ไม่มีโทเค็นต้องกรอก PIN ใหม่
+      if (isAuthed && storedToken) {
         setIsAuthenticated(true);
-        if (storedPin) setSavedPin(storedPin);
+        setStaffToken(storedToken);
         if (storedMeeting) {
           try {
-            const parsed = JSON.parse(storedMeeting);
-            setActiveMeeting(parsed);
-            fetchMeetingStats(parsed.id, storedPin);
+            setActiveMeeting(JSON.parse(storedMeeting));
           } catch {
-            fetchMeetingStats(undefined, storedPin);
+            // ข้อมูลงานเสีย: ดึงใหม่จากสถิติ
           }
-        } else {
-          fetchMeetingStats(undefined, storedPin);
         }
+        fetchMeetingStats(storedToken);
       }
     }
     setIsAuthChecking(false);
@@ -130,10 +176,10 @@ export function StaffScannerView() {
   useEffect(() => {
     if (!isAuthenticated) return;
     const interval = setInterval(() => {
-      fetchMeetingStats(activeMeeting?.id, savedPin);
+      fetchMeetingStats(staffToken);
     }, 20000);
     return () => clearInterval(interval);
-  }, [isAuthenticated, activeMeeting?.id, savedPin, fetchMeetingStats]);
+  }, [isAuthenticated, staffToken, fetchMeetingStats]);
 
   // Shared Web Audio API Beep Generator for Instant Audio Feedback
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -200,12 +246,12 @@ export function StaffScannerView() {
         playBeepSound('success');
         if (typeof window !== 'undefined') {
           sessionStorage.setItem('tsrm_staff_authed', 'true');
-          sessionStorage.setItem('tsrm_staff_pin', inputPin);
+          sessionStorage.setItem('tsrm_staff_token', data.token);
           if (data.meeting) {
             sessionStorage.setItem('tsrm_staff_meeting', JSON.stringify(data.meeting));
           }
         }
-        setSavedPin(inputPin);
+        setStaffToken(data.token);
         if (data.meeting) {
           setActiveMeeting(data.meeting);
         }
@@ -249,20 +295,7 @@ export function StaffScannerView() {
     setPinError(false);
   };
 
-  const handleLockSystem = () => {
-    if (typeof window !== 'undefined') {
-      sessionStorage.removeItem('tsrm_staff_authed');
-      sessionStorage.removeItem('tsrm_staff_meeting');
-      sessionStorage.removeItem('tsrm_staff_pin');
-      sessionStorage.removeItem('thaisrm_staff_authed');
-      sessionStorage.removeItem('thaisrm_staff_meeting');
-      sessionStorage.removeItem('thaisrm_staff_pin');
-    }
-    setIsAuthenticated(false);
-    setActiveMeeting(null);
-    setSavedPin('');
-    setPin('');
-  };
+  const handleLockSystem = clearStaffSession;
 
   const handleBackToLogin = () => {
     handleLockSystem();
@@ -284,60 +317,40 @@ export function StaffScannerView() {
     try {
       const res = await fetch('/api/staff/scan', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          meetingId: activeMeeting?.id,
-          code: trimmed,
-          staffPin: savedPin,
-        }),
+        headers: { 'Content-Type': 'application/json', 'x-staff-token': staffToken },
+        body: JSON.stringify({ code: trimmed }),
       });
-
+      if (res.status === 401) {
+        clearStaffSession();
+        return;
+      }
       const json = await res.json();
 
-      if (json.success && json.record) {
-        // Play appropriate sound feedback
-        if (json.status === 'success') {
-          playBeepSound('success');
-        } else if (json.status === 'duplicate') {
-          playBeepSound('warning');
-        } else {
-          playBeepSound('error');
-        }
+      if (json.success) {
+        if (json.status === 'success') playBeepSound('success');
+        else if (json.status === 'duplicate' || json.status === 'select') playBeepSound('warning');
+        else playBeepSound('error');
 
-        setLastScanned({
-          id: json.record.id,
-          name: json.record.name,
-          ticketType: json.record.ticketType,
-          email: json.record.email,
-          checkInTime: json.record.checkInTime,
-          status: json.record.status,
+        setLastResult({
+          status: json.status,
+          message: json.message,
+          query: trimmed,
+          pass: json.pass,
+          person: json.person,
+          candidates: json.candidates,
         });
-
-        // Update real-time stats count from database
-        if (json.stats) {
-          setStats(json.stats);
-        }
+        if (json.stats) setStats(json.stats);
       } else {
         playBeepSound('error');
-        setLastScanned({
-          id: trimmed,
-          name: json.error || t.staff.unidentified,
-          ticketType: '-',
-          email: 'N/A',
-          checkInTime: 'N/A',
-          status: 'invalid',
-        });
+        setLastResult({ status: 'invalid', message: json.error || t.staff.unidentified, query: trimmed });
       }
     } catch (err) {
       console.error('Scan processing error:', err);
       playBeepSound('error');
-      setLastScanned({
-        id: trimmed,
-        name: 'เกิดข้อผิดพลาดในการเชื่อมต่อ',
-        ticketType: '-',
-        email: 'N/A',
-        checkInTime: 'N/A',
+      setLastResult({
         status: 'invalid',
+        message: 'เชื่อมต่อระบบไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วสแกนใหม่',
+        query: trimmed,
       });
     } finally {
       // Pause for 1.8 seconds before allowing next camera frame scan
@@ -345,7 +358,58 @@ export function StaffScannerView() {
         setIsProcessing(false);
       }, 1800);
     }
-  }, [activeMeeting?.id, savedPin, t.staff.unidentified]);
+  }, [staffToken, t.staff.unidentified, clearStaffSession]);
+
+  // เจ้าหน้าที่เลือกบัตรจากผลการค้นหาเพื่อเช็คอิน หรือยกเลิกการเช็คอินที่บันทึกผิด
+  const handlePassAction = async (pass: StaffPass, action: 'checkin' | 'undo', personName: string) => {
+    if (action === 'undo' && !window.confirm(`ยกเลิกการเช็คอิน ${pass.programName} ของ ${personName}?`)) return;
+    setBusyPassId(pass.id);
+    try {
+      const res = await fetch('/api/staff/checkin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-staff-token': staffToken },
+        body: JSON.stringify({ passId: pass.id, action }),
+      });
+      if (res.status === 401) {
+        clearStaffSession();
+        return;
+      }
+      const json = await res.json();
+      if (json.stats) setStats(json.stats);
+      if (!json.success) {
+        playBeepSound('error');
+        alert(json.error || 'บันทึกไม่สำเร็จ');
+        return;
+      }
+      const updated: StaffPass | undefined = json.pass;
+      if (action === 'checkin') {
+        playBeepSound(json.status === 'success' ? 'success' : json.status === 'duplicate' ? 'warning' : 'error');
+      }
+      // ปรับสถานะบัตรในผลลัพธ์ที่แสดงอยู่
+      setLastResult((prev) => {
+        if (!prev || !updated) return prev;
+        const patchPerson = (p: StaffPerson): StaffPerson => ({
+          ...p,
+          passes: p.passes.map((x) => (x.id === updated.id ? updated : x)),
+        });
+        const header =
+          action === 'checkin'
+            ? { status: (json.status === 'success' ? 'success' : json.status) as ScanResult['status'], message: json.message, pass: updated }
+            : { status: 'select' as const, message: json.message || 'ยกเลิกการเช็คอินแล้ว', pass: prev.pass?.id === updated.id ? updated : prev.pass };
+        return {
+          ...prev,
+          ...header,
+          person: prev.person ? patchPerson(prev.person) : prev.person,
+          candidates: prev.candidates?.map(patchPerson),
+        };
+      });
+    } catch {
+      playBeepSound('error');
+      alert('เชื่อมต่อระบบไม่ได้ กรุณาลองใหม่');
+    } finally {
+      setBusyPassId(null);
+    }
+  };
 
   // Refs to avoid restarting camera when scan processing state changes
   const isProcessingRef = useRef(isProcessing);
@@ -667,7 +731,7 @@ export function StaffScannerView() {
                   <p className="text-[11px] sm:text-xs text-slate-500 font-extrabold whitespace-nowrap">{t.staff.statsTotal}</p>
                   <button
                     type="button"
-                    onClick={() => fetchMeetingStats(activeMeeting?.id, savedPin)}
+                    onClick={() => fetchMeetingStats(staffToken)}
                     disabled={isRefreshingStats}
                     className="text-slate-400 hover:text-[#0026b3] transition cursor-pointer p-0.5"
                     title="รีเฟรชสถิติล่าสุด"
@@ -676,8 +740,20 @@ export function StaffScannerView() {
                   </button>
                 </div>
                 <p className="text-base sm:text-xl font-black text-slate-900 leading-tight whitespace-nowrap">
-                  {stats.checkedIn} <span className="text-[10px] sm:text-xs text-slate-500 font-medium">/ {stats.total} คน</span>
+                  {stats.checkedIn} <span className="text-[10px] sm:text-xs text-slate-500 font-medium">/ {stats.total} ใบ วันนี้</span>
                 </p>
+                {stats.programs && stats.programs.length > 1 && (
+                  <div className="mt-1 space-y-0.5">
+                    {stats.programs.map((p) => (
+                      <p key={p.programId} className="text-[10px] sm:text-[11px] text-slate-600 font-semibold truncate">
+                        {p.programName}: {p.checkedIn}/{p.total}
+                      </p>
+                    ))}
+                  </div>
+                )}
+                {stats.total === 0 && (
+                  <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium">วันนี้ไม่มีรายการที่ต้องเช็คอิน</p>
+                )}
               </div>
             </div>
             <div className="text-right shrink-0">
@@ -763,68 +839,21 @@ export function StaffScannerView() {
             </button>
           </div>
 
-          {/* Scan Result Feedback Card */}
-          {lastScanned && (
-            <div
-              className={`rounded-2xl p-3.5 sm:p-4 border animate-scale-up shadow-sm transition-all ${lastScanned.status === 'success'
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-950 ring-2 ring-emerald-200'
-                : lastScanned.status === 'duplicate'
-                  ? 'bg-amber-50 border-amber-300 text-amber-950 ring-2 ring-amber-200'
-                  : 'bg-rose-50 border-rose-300 text-rose-950 ring-2 ring-rose-200'
-                }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                  {lastScanned.status === 'success' && <UserCheck className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-600 shrink-0" />}
-                  {lastScanned.status === 'duplicate' && <AlertTriangle className="w-5 h-5 sm:w-6 sm:h-6 text-amber-600 shrink-0" />}
-                  {lastScanned.status === 'invalid' && <XCircle className="w-5 h-5 sm:w-6 sm:h-6 text-rose-600 shrink-0" />}
-                  <div className="min-w-0">
-                    <h4 className="font-extrabold text-sm sm:text-base leading-tight text-slate-900 truncate">{lastScanned.name}</h4>
-                    <p className="text-[11px] sm:text-xs text-slate-600 font-medium truncate">{lastScanned.ticketType}</p>
-                  </div>
-                </div>
-
-                <span
-                  className={`text-[9px] sm:text-[10px] font-black uppercase px-2 sm:px-2.5 py-0.5 rounded-full border shrink-0 whitespace-nowrap ${lastScanned.status === 'success'
-                    ? 'bg-emerald-600 text-white border-emerald-700'
-                    : lastScanned.status === 'duplicate'
-                      ? 'bg-amber-500 text-white border-amber-600'
-                      : 'bg-rose-600 text-white border-rose-700'
-                    }`}
-                >
-                  {lastScanned.status === 'success' && (lang === 'th' ? '✓ สำเร็จ' : 'Success')}
-                  {lastScanned.status === 'duplicate' && (lang === 'th' ? '⚠️ สแกนซ้ำแล้ว' : 'Duplicate')}
-                  {lastScanned.status === 'invalid' && (lang === 'th' ? '✗ ไม่พบข้อมูล' : 'Invalid')}
-                </span>
-              </div>
-
-              {lastScanned.status === 'duplicate' && (
-                <div className="mt-2 text-[11px] text-amber-800 bg-amber-100/70 p-2 rounded-xl border border-amber-200 font-medium">
-                  📌 ข้อมูลถูกบันทึกสำเร็จไปแล้วเมื่อ <strong>{lastScanned.checkInTime}</strong> (ระบบคงเวลาเช็คอินเดิมไว้)
-                </div>
-              )}
-
-              <div className="mt-2.5 pt-2 border-t border-slate-200/80 text-[11px] sm:text-xs flex flex-wrap justify-between items-end text-slate-600 font-semibold gap-2">
-                <div className="min-w-0">
-                  <span className="truncate block">{t.staff.participantName} {lastScanned.name}</span>
-                  {lastScanned.id && (
-                    <span className="inline-flex items-center gap-1 font-mono text-[10px] text-blue-900 bg-blue-100/80 font-black px-2 py-0.5 rounded-md mt-1">
-                      Token / Code: {lastScanned.id}
-                    </span>
-                  )}
-                </div>
-                <span className="shrink-0 whitespace-nowrap text-slate-500 font-medium">
-                  {t.staff.checkInTimeLabel} {lastScanned.checkInTime}
-                </span>
-              </div>
-            </div>
+          {/* ผลการสแกน / ค้นหา */}
+          {lastResult && (
+            <ScanResultCard
+              result={lastResult}
+              lang={lang}
+              busyPassId={busyPassId}
+              onPassAction={handlePassAction}
+            />
           )}
         </div>
 
         {/* Manual Code Search Fallback Input */}
         <form onSubmit={handleManualCheckIn} className="space-y-1.5 pt-2 pb-1">
           <label className="text-[11px] sm:text-xs font-extrabold text-slate-600 block">
-            {lang === 'th' ? 'ค้นหาหรือป้อนเลขสมาชิก / รหัสตั๋วด้วยตนเอง' : t.staff.manualTitle}
+            {lang === 'th' ? 'สแกนไม่ได้: กรอกรหัสบัตร 6 ตัว หรือค้นหาด้วยชื่อ เลขสมาชิก เบอร์โทร' : t.staff.manualTitle}
           </label>
           <div className="flex gap-2">
             <div className="relative flex-1 bg-white border border-slate-200 focus-within:border-[#0026b3] focus-within:ring-2 focus-within:ring-[#0026b3]/20 rounded-2xl flex items-center px-3 sm:px-3.5 shadow-2xs transition min-w-0">
@@ -833,7 +862,9 @@ export function StaffScannerView() {
                 type="text"
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value)}
-                placeholder={lang === 'th' ? '0001, TSRM-2026-0001, หรือเบอร์โทร' : t.staff.manualPlaceholder}
+                placeholder={lang === 'th' ? 'เช่น K7M2QX, สมชาย, 0123, 0812345678' : t.staff.manualPlaceholder}
+                autoCapitalize="characters"
+                autoCorrect="off"
                 className="bg-transparent w-full text-[11px] sm:text-xs text-slate-800 outline-none py-2.5 sm:py-3 placeholder:text-slate-400 font-medium min-w-0"
               />
             </div>
@@ -851,6 +882,144 @@ export function StaffScannerView() {
           </div>
         </form>
       </div>
+    </div>
+  );
+}
+
+/** ผลการสแกน/ค้นหา: ชื่อหลักสูตรของบัตรตัวใหญ่ และรายการบัตรให้เจ้าหน้าที่เลือกเช็คอินหรือยกเลิก */
+function ScanResultCard({
+  result,
+  lang,
+  busyPassId,
+  onPassAction,
+}: {
+  result: ScanResult;
+  lang: string;
+  busyPassId: string | null;
+  onPassAction: (pass: StaffPass, action: 'checkin' | 'undo', personName: string) => void;
+}) {
+  const th = lang === 'th';
+  const tone =
+    result.status === 'success'
+      ? 'bg-emerald-50 border-emerald-300 ring-emerald-200'
+      : result.status === 'invalid'
+        ? 'bg-rose-50 border-rose-300 ring-rose-200'
+        : 'bg-amber-50 border-amber-300 ring-amber-200';
+  const badge = {
+    success: { text: th ? '✓ เช็คอินสำเร็จ' : 'Checked in', cls: 'bg-emerald-600 border-emerald-700' },
+    duplicate: { text: th ? '⚠️ สแกนซ้ำ' : 'Duplicate', cls: 'bg-amber-500 border-amber-600' },
+    select: { text: th ? 'เลือกบัตร' : 'Select pass', cls: 'bg-amber-500 border-amber-600' },
+    invalid: { text: th ? '✗ ใช้ไม่ได้' : 'Invalid', cls: 'bg-rose-600 border-rose-700' },
+  }[result.status];
+
+  const pass = result.pass;
+  const owner = result.person || (pass ? result.candidates?.find((c) => c.passes.some((p) => p.id === pass.id)) : undefined);
+  // รายชื่อให้เลือก: ผลการค้นหา หรือบัตรอื่นของเจ้าของบัตรที่ใช้ไม่ได้ (เช่น ผิดวัน)
+  const people =
+    result.candidates && result.candidates.length > 0
+      ? result.candidates
+      : result.status !== 'success' && result.person
+        ? [result.person]
+        : [];
+
+  return (
+    <div className={`rounded-2xl p-3.5 sm:p-4 border ring-2 animate-scale-up shadow-sm space-y-3 ${tone}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-start gap-2 sm:gap-2.5 min-w-0">
+          {result.status === 'success' && <UserCheck className="w-6 h-6 text-emerald-600 shrink-0" />}
+          {(result.status === 'duplicate' || result.status === 'select') && <AlertTriangle className="w-6 h-6 text-amber-600 shrink-0" />}
+          {result.status === 'invalid' && <XCircle className="w-6 h-6 text-rose-600 shrink-0" />}
+          <div className="min-w-0">
+            {owner && <h4 className="font-extrabold text-base sm:text-lg leading-tight text-slate-900">{owner.name}</h4>}
+            {pass && (
+              <p className="text-sm sm:text-base font-black text-[#0026b3] leading-snug">
+                {pass.programName}
+                <span className="text-slate-600 font-bold"> · {pass.dateLabel}</span>
+              </p>
+            )}
+            <p className="text-xs sm:text-sm text-slate-700 font-semibold mt-0.5">{result.message}</p>
+          </div>
+        </div>
+        <span className={`text-[10px] sm:text-xs font-black px-2.5 py-1 rounded-full border text-white shrink-0 whitespace-nowrap ${badge.cls}`}>
+          {badge.text}
+        </span>
+      </div>
+
+      {pass && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-slate-600 font-semibold">
+          <span className="font-mono text-blue-900 bg-blue-100/80 font-black px-2 py-0.5 rounded-md tracking-wider">{pass.code}</span>
+          {owner?.memberNo && <span>สมาชิก {owner.memberNo}</span>}
+          {pass.status === 'attended' && pass.checkinTime && <span>เวลาเช็คอิน {pass.checkinTime}</span>}
+          {result.status === 'success' && (
+            <button
+              type="button"
+              onClick={() => onPassAction(pass, 'undo', owner?.name || '')}
+              disabled={busyPassId === pass.id}
+              className="text-rose-600 hover:underline font-bold cursor-pointer disabled:opacity-50"
+            >
+              สแกนผิดคน กดยกเลิก
+            </button>
+          )}
+        </div>
+      )}
+
+      {people.length > 0 && (
+        <div className="space-y-2 max-h-[360px] overflow-y-auto">
+          {people.map((person) => (
+            <div key={person.attendanceId} className="bg-white rounded-xl border border-slate-200 p-2.5 space-y-1.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-extrabold text-sm text-slate-900 truncate">{person.name}</span>
+                <span className="text-[10px] text-slate-500 shrink-0">{person.memberNo ? `สมาชิก ${person.memberNo}` : 'บุคคลทั่วไป'}</span>
+              </div>
+              {person.email && <div className="text-[10px] text-slate-400">{person.email}</div>}
+              {person.passes.length === 0 && (
+                <div className="text-[11px] text-rose-600 font-bold">
+                  {person.onlineOnly ? 'ลงทะเบียนแบบออนไลน์ ไม่มีบัตรเข้างาน' : 'ไม่มีบัตรเข้างาน'}
+                </div>
+              )}
+              {person.passes.map((p) => (
+                <div
+                  key={p.id}
+                  className={`flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[11px] sm:text-xs ${
+                    p.isToday ? 'bg-blue-50 border border-blue-200' : 'bg-slate-50 text-slate-400'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className={`font-bold truncate ${p.isToday ? 'text-slate-900' : ''}`}>{p.programName}</div>
+                    <div className="font-medium">
+                      {p.dateLabel} · <span className="font-mono tracking-wider">{p.code}</span>
+                    </div>
+                  </div>
+                  {p.status === 'attended' ? (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-emerald-700 font-bold">✓ {p.checkinTime}</span>
+                      <button
+                        type="button"
+                        onClick={() => onPassAction(p, 'undo', person.name)}
+                        disabled={busyPassId === p.id}
+                        className="text-rose-600 hover:underline font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        ยกเลิก
+                      </button>
+                    </div>
+                  ) : p.isToday ? (
+                    <button
+                      type="button"
+                      onClick={() => onPassAction(p, 'checkin', person.name)}
+                      disabled={busyPassId === p.id}
+                      className="shrink-0 px-3 py-1.5 rounded-lg bg-[#4ade80] hover:bg-[#3ec424] text-[#061d08] font-black cursor-pointer active:scale-95 disabled:opacity-50"
+                    >
+                      {busyPassId === p.id ? '...' : 'เช็คอิน'}
+                    </button>
+                  ) : (
+                    <span className="shrink-0 font-bold">ไม่ใช่วันนี้</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

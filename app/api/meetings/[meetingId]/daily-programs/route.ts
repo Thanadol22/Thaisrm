@@ -59,38 +59,13 @@ export async function GET(
       }
       return p;
     });
-    const todayBangkok = formatBangkokDate();
-
-    // Query daily stats for each date
-    const dailyStats = await prisma.meeting_daily_checkins.groupBy({
-      by: ['checkin_date', 'checkin_status'],
-      where: { meeting_id: meetingId },
-      _count: { id: true },
-    });
-
-    const statsByDate: Record<string, { total: number; attended: number; pending: number }> = {};
-    for (const stat of dailyStats) {
-      const dStr = formatBangkokDate(stat.checkin_date);
-      if (!statsByDate[dStr]) {
-        statsByDate[dStr] = { total: 0, attended: 0, pending: 0 };
-      }
-      const cnt = Number(stat._count.id);
-      statsByDate[dStr].total += cnt;
-      if (stat.checkin_status === 'attended') {
-        statsByDate[dStr].attended += cnt;
-      } else {
-        statsByDate[dStr].pending += cnt;
-      }
-    }
-
     return NextResponse.json({
       success: true,
       data: {
         meetingId,
         meetingName: meeting.meeting_name,
-        today: todayBangkok,
+        today: formatBangkokDate(),
         programs,
-        statsByDate,
       },
     });
   } catch (error: any) {

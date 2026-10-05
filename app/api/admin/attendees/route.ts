@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
-import { isAddOnPayload, parseSlipPayload } from '@/lib/services/registrationAddOnService';
+import {
+  type AttendeeProgram,
+  adminRegistrationTicketCode,
+  buildSlipMatcher,
+  extractAttendanceType,
+  extractAttendeePrograms,
+  filterPrimarySlips,
+} from '@/lib/services/attendeeProgramService';
 import {
   assertSeatsForReactivatedSlip,
   countSlipSeatClaims,
@@ -11,106 +18,6 @@ import {
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
-
-type AttendeeProgram = { id: string; name: string };
-
-type AttendeeMatch = { memberNo?: string | null; email?: string | null; phone?: string | null };
-
-function parseActivities(rawActivities: any): any {
-  if (typeof rawActivities !== 'string') return rawActivities || null;
-  try {
-    return JSON.parse(rawActivities);
-  } catch {
-    return null;
-  }
-}
-
-function isGroupActivities(parsed: any): boolean {
-  return Boolean(
-    parsed &&
-      !Array.isArray(parsed) &&
-      (parsed.isGroup || parsed.type === 'conference_group_registration') &&
-      Array.isArray(parsed.attendees)
-  );
-}
-
-// หา attendee ในสลิปกลุ่มที่ตรงกับ member_no / email / phone
-function findGroupPerson(parsed: any, match: AttendeeMatch): any | null {
-  const cleanNo = match.memberNo ? String(match.memberNo).trim().replace(/^0+/, '') : '';
-  const cleanEmail = match.email?.trim().toLowerCase() || '';
-  const cleanPhone = match.phone?.trim() || '';
-  return (
-    parsed.attendees.find((g: any) => {
-      const gNo = String(g?.memberNo || g?.member_no || '').trim().replace(/^0+/, '');
-      const gEmail = String(g?.email || g?.attendee_email || '').trim().toLowerCase();
-      const gPhone = String(g?.phone || g?.mobile || g?.attendee_phone || '').trim();
-      return (cleanNo && gNo === cleanNo) || (cleanEmail && gEmail === cleanEmail) || (cleanPhone && gPhone === cleanPhone);
-    }) || null
-  );
-}
-
-/**
- * รูปแบบการเข้าร่วม (ออนไซต์ / ออนไลน์) จาก selected_activities ของสลิป
- * ไม่มีข้อมูลถือว่าเป็นออนไซต์ ตามค่าเริ่มต้นของฟอร์มลงทะเบียน
- */
-function extractAttendanceType(rawActivities: any, match: AttendeeMatch): 'onsite' | 'online' {
-  const parsed = parseActivities(rawActivities);
-  if (!parsed) return 'onsite';
-  const isOnline = (v: any) => String(v || '').toLowerCase() === 'online';
-
-  if (Array.isArray(parsed)) return parsed.some((a: any) => isOnline(a?.format)) ? 'online' : 'onsite';
-  if (typeof parsed !== 'object') return 'onsite';
-
-  if (isGroupActivities(parsed)) {
-    const person = findGroupPerson(parsed, match);
-    return person && (isOnline(person.attendanceType) || isOnline(person.format)) ? 'online' : 'onsite';
-  }
-
-  return isOnline(parsed.attendanceType) ||
-    isOnline(parsed.format) ||
-    isOnline(parsed.targetFormat) ||
-    isOnline(parsed.memberPayload?.attendanceType)
-    ? 'online'
-    : 'onsite';
-}
-
-/**
- * ดึงรายการโปรแกรมที่ผู้เข้าร่วมเลือกจาก selected_activities ของสลิป
- * - สลิปรายบุคคล: ใช้ activities ระดับบนสุด
- * - สลิปกลุ่ม: หา attendee ที่ตรงกับ member_no / email / phone แล้วใช้ activities ของคนนั้น
- */
-function extractAttendeePrograms(rawActivities: any, match: AttendeeMatch): AttendeeProgram[] {
-  const parsed = parseActivities(rawActivities);
-  if (!parsed) return [];
-
-  const toPrograms = (list: any[]): AttendeeProgram[] =>
-    list
-      .map((a: any) =>
-        typeof a === 'string'
-          ? { id: a, name: '' }
-          : { id: String(a?.id ?? ''), name: String(a?.name ?? '') }
-      )
-      .filter((p) => p.id || p.name);
-
-  if (Array.isArray(parsed)) return toPrograms(parsed);
-  if (typeof parsed !== 'object') return [];
-
-  if (isGroupActivities(parsed)) {
-    const person = findGroupPerson(parsed, match);
-    if (!person) return [];
-    for (const list of [person.activities, person.selectedActivities, person.selectedProgramIds, person.selectedPrograms]) {
-      if (Array.isArray(list) && list.length > 0) return toPrograms(list);
-    }
-    return [];
-  }
-
-  const list = Array.isArray(parsed.activities)
-    ? parsed.activities
-    : Array.isArray(parsed.selectedActivities)
-      ? parsed.selectedActivities
-      : [];
-  return toPrograms(list);
-}
 
 /**
  * GET /api/admin/attendees
@@ -187,12 +94,7 @@ export async function GET(request: NextRequest) {
           selected_activities: true,
         },
       });
-      // รายการลงทะเบียนเพิ่มเติม / คำขอเปลี่ยนรูปแบบ ไม่ใช่รายการหลักของผู้เข้าร่วม
-      // (อนุมัติแล้วจะรวมเข้ารายการเดิม) — ถ้าไม่กรองออก สลิปที่ใหม่กว่าจะถูกจับคู่แทนและไม่มีรายการกิจกรรม
-      slips = slips.filter((s: any) => {
-        const payload = parseSlipPayload(s.selected_activities);
-        return !isAddOnPayload(payload) && !payload?.isFormatChange && payload?.type !== 'format_change';
-      });
+      slips = filterPrimarySlips(slips);
     }
 
     // Fetch sponsor group members to enrich ticket_code & slip matching
@@ -207,100 +109,7 @@ export async function GET(request: NextRequest) {
       console.warn('Could not query sponsor_group_members:', e);
     }
 
-    // Create a fast lookup map for slips by ticket_code, member_no, email, phone
-    const slipMapByTicketCode = new Map<string, any>();
-    const slipMapByMember = new Map<string, any>();
-    const slipMapByEmail = new Map<string, any>();
-    const slipMapByPhone = new Map<string, any>();
-
-    slips.forEach((s: any) => {
-      if (s.ticket_code && !slipMapByTicketCode.has(s.ticket_code)) {
-        slipMapByTicketCode.set(s.ticket_code, s);
-      }
-
-      const registerMemberKey = (mNo: string) => {
-        if (!mNo) return;
-        const cleanNo = String(mNo).trim();
-        const paddedNo = cleanNo.padStart(4, '0');
-        if (!slipMapByMember.has(`${s.meeting_id}_${cleanNo}`)) {
-          slipMapByMember.set(`${s.meeting_id}_${cleanNo}`, s);
-        }
-        if (!slipMapByMember.has(`${s.meeting_id}_${paddedNo}`)) {
-          slipMapByMember.set(`${s.meeting_id}_${paddedNo}`, s);
-        }
-      };
-
-      const registerEmailKey = (em: string) => {
-        if (!em) return;
-        const cleanEm = em.trim().toLowerCase();
-        if (!slipMapByEmail.has(`${s.meeting_id}_${cleanEm}`)) {
-          slipMapByEmail.set(`${s.meeting_id}_${cleanEm}`, s);
-        }
-      };
-
-      const registerPhoneKey = (ph: string) => {
-        if (!ph) return;
-        const cleanPh = ph.trim();
-        if (!slipMapByPhone.has(`${s.meeting_id}_${cleanPh}`)) {
-          slipMapByPhone.set(`${s.meeting_id}_${cleanPh}`, s);
-        }
-      };
-
-      // 1. Map top-level slip fields
-      if (s.member_no) registerMemberKey(s.member_no);
-      if (s.guest_email) registerEmailKey(s.guest_email);
-      if (s.guest_phone) registerPhoneKey(s.guest_phone);
-
-      // 2. Map all group attendees from selected_activities
-      let actObj = s.selected_activities;
-      if (typeof actObj === 'string') {
-        try {
-          actObj = JSON.parse(actObj);
-        } catch {
-          actObj = null;
-        }
-      }
-
-      if (actObj && typeof actObj === 'object') {
-        const attendees = actObj.attendees || actObj.applicants || [];
-        if (Array.isArray(attendees)) {
-          attendees.forEach((att: any) => {
-            // ผู้ที่ลงเพิ่มซึ่งมีรายการเดิมอยู่แล้ว ใช้รายการเดิมเป็นรายการหลัก (กิจกรรมถูกรวมไว้ที่รายการเดิม)
-            if (att.isAddOn && att.addOnOriginalSlipId) return;
-            if (att.memberNo) registerMemberKey(att.memberNo);
-            if (att.member_no) registerMemberKey(att.member_no);
-            if (att.email) registerEmailKey(att.email);
-            if (att.attendee_email) registerEmailKey(att.attendee_email);
-            if (att.phone) registerPhoneKey(att.phone);
-            if (att.mobile) registerPhoneKey(att.mobile);
-            if (att.attendee_phone) registerPhoneKey(att.attendee_phone);
-          });
-        }
-      }
-    });
-
-    // 3. Map from sponsor_group_members table
-    sponsorGroupMembers.forEach((sgm: any) => {
-      const s = sgm.ticket_code ? slipMapByTicketCode.get(sgm.ticket_code) : null;
-      if (s) {
-        if (sgm.member_no) {
-          const cleanNo = String(sgm.member_no).trim();
-          const paddedNo = cleanNo.padStart(4, '0');
-          if (!slipMapByMember.has(`${s.meeting_id}_${cleanNo}`)) {
-            slipMapByMember.set(`${s.meeting_id}_${cleanNo}`, s);
-          }
-          if (!slipMapByMember.has(`${s.meeting_id}_${paddedNo}`)) {
-            slipMapByMember.set(`${s.meeting_id}_${paddedNo}`, s);
-          }
-        }
-        if (sgm.attendee_email) {
-          const cleanEm = sgm.attendee_email.trim().toLowerCase();
-          if (!slipMapByEmail.has(`${s.meeting_id}_${cleanEm}`)) {
-            slipMapByEmail.set(`${s.meeting_id}_${cleanEm}`, s);
-          }
-        }
-      }
-    });
+    const matchSlip = buildSlipMatcher(slips, sponsorGroupMembers);
 
     // 3. Deduplicate attendances (Filter out ghost non-member records if a member record already exists, or if duplicate non-member rows exist)
     const memberAttendanceKeys = new Set<string>();
@@ -358,35 +167,7 @@ export async function GET(request: NextRequest) {
       const mem = att.members;
 
       // Find matching payment slip
-      let matchingSlip: any = null;
-      if (att.member_no) {
-        const cleanNo = String(att.member_no).trim();
-        const paddedNo = cleanNo.padStart(4, '0');
-        matchingSlip = slipMapByMember.get(`${att.meeting_id}_${cleanNo}`) || slipMapByMember.get(`${att.meeting_id}_${paddedNo}`);
-      }
-      if (!matchingSlip && att.attendee_email) {
-        matchingSlip = slipMapByEmail.get(`${att.meeting_id}_${att.attendee_email.toLowerCase().trim()}`);
-      }
-      if (!matchingSlip && att.attendee_phone) {
-        matchingSlip = slipMapByPhone.get(`${att.meeting_id}_${att.attendee_phone.trim()}`);
-      }
-      if (!matchingSlip && mem?.email) {
-        matchingSlip = slipMapByEmail.get(`${att.meeting_id}_${mem.email.toLowerCase().trim()}`);
-      }
-      if (!matchingSlip && mem?.mobile) {
-        matchingSlip = slipMapByPhone.get(`${att.meeting_id}_${mem.mobile.trim()}`);
-      }
-
-      // If matched via sponsor_group_members
-      if (!matchingSlip) {
-        const matchedSgm = sponsorGroupMembers.find((sg: any) =>
-          (att.member_no && String(sg.member_no).trim() === String(att.member_no).trim()) ||
-          (att.attendee_email && sg.attendee_email?.trim()?.toLowerCase() === att.attendee_email.trim().toLowerCase())
-        );
-        if (matchedSgm?.ticket_code) {
-          matchingSlip = slipMapByTicketCode.get(matchedSgm.ticket_code);
-        }
-      }
+      const matchingSlip: any = matchSlip(att);
 
       const nameTh = isMember ? mem?.fullNameTh || 'สมาชิก' : att.attendee_name || 'ผู้สมัครทั่วไป';
       const nameEn = isMember ? mem?.fullNameEn || '' : '';
@@ -617,7 +398,7 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      const code = `TSRM-REG-${created.attendance_id}`;
+      const code = adminRegistrationTicketCode(created.attendance_id);
 
       // 2. Create payment slip record (ทั้ง paid และ pending)
       if (canCreateSlip) {

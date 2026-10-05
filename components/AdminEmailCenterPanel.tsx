@@ -6,38 +6,20 @@ import { Btn } from '@/components/admin/ui';
 import {
   QrCode,
   Send,
-  Calendar,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
   Users,
-  Search,
-  Filter,
   Eye,
   RefreshCw,
-  Sparkles,
-  SlidersHorizontal,
-  ChevronRight,
-  HelpCircle,
   Server,
-  Check,
   Zap,
-  Globe,
-  Laptop,
   Video,
-  ExternalLink,
   History,
   Building2,
 } from 'lucide-react';
 import { EmailPreviewModal } from '@/components/EmailPreviewModal';
-import { ThaiDatePicker } from '@/components/ThaiDatePicker';
-import { renderAttendeeTicketEmail } from '@/lib/emailTemplates/attendeeQrTemplate';
 import { renderCustomBroadcastEmail } from '@/lib/emailTemplates/customTemplate';
-import { formatThaiDate, DailyProgramInfo, programSupportsFormat } from '@/lib/services/dailyCheckinService';
 
-import { statusLabelTh } from '@/lib/statusLabels';
-import { registrationStatusLabel } from '@/lib/registrationStatus';
 import { OnlineAttendeesPanel } from '@/components/admin/OnlineAttendeesPanel';
+import { EventPassPanel } from '@/components/admin/EventPassPanel';
 import { EmailLogPanel } from '@/components/admin/EmailLogPanel';
 import { SponsorHistoryEmailPanel } from '@/components/admin/SponsorHistoryEmailPanel';
 interface MeetingOption {
@@ -60,21 +42,6 @@ export function AdminEmailCenterPanel({ onShowToast }: AdminEmailCenterPanelProp
 
   // --- Sub-Tab 1: Ticket Dispatch State ---
   const [selectedMeetingId, setSelectedMeetingId] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<string>('Registered');
-  const [extraNote, setExtraNote] = useState<string>('');
-  const [isDailyPassMode, setIsDailyPassMode] = useState<boolean>(true);
-  const [selectedDailyDate, setSelectedDailyDate] = useState<string>('');
-  const [selectedDailyProgramKeys, setSelectedDailyProgramKeys] = useState<string[]>([]);
-  const [dailyPrograms, setDailyPrograms] = useState<DailyProgramInfo[]>([]);
-  const [loadingDailyPrograms, setLoadingDailyPrograms] = useState(false);
-  const [sendingTickets, setSendingTickets] = useState(false);
-  const [ticketSendProgress, setTicketSendProgress] = useState<{
-    total: number;
-    success: number;
-    failed: number;
-    message?: string;
-  } | null>(null);
-
   // --- Sub-Tab 2: Custom Composer State ---
   const [subject, setSubject] = useState('');
   const [content, setContent] = useState('');
@@ -118,182 +85,12 @@ export function AdminEmailCenterPanel({ onShowToast }: AdminEmailCenterPanelProp
     loadMeetings();
   }, []);
 
-  // 1.1 Fetch Daily Programs whenever selectedMeetingId changes
-  useEffect(() => {
-    if (!selectedMeetingId) return;
-    async function loadDailyPrograms() {
-      try {
-        setLoadingDailyPrograms(true);
-        const res = await fetch(`/api/meetings/${selectedMeetingId}/daily-programs`);
-        const json = await res.json();
-        if (json.success && Array.isArray(json.data?.programs)) {
-          const progs: DailyProgramInfo[] = json.data.programs;
-          setDailyPrograms(progs);
-          if (progs.length > 0) {
-            const first = progs[0];
-            setSelectedDailyDate(first.date);
-            const firstKey = first.id || `${first.date}_${first.programName}`;
-            setSelectedDailyProgramKeys([firstKey]);
-          } else {
-            setSelectedDailyProgramKeys([]);
-          }
-        }
-      } catch (err) {
-        console.error('Failed to load daily programs:', err);
-      } finally {
-        setLoadingDailyPrograms(false);
-      }
-    }
-    loadDailyPrograms();
-  }, [selectedMeetingId]);
-
-  // Sorted programs (earliest date first)
-  const sortedDailyPrograms = React.useMemo(() => {
-    return [...dailyPrograms].sort((a, b) => {
-      if (a.date !== b.date) return a.date.localeCompare(b.date);
-      return (a.programName || '').localeCompare(b.programName || '');
-    });
-  }, [dailyPrograms]);
-
-  // Selected Program objects helper (supports multi-selection)
-  const selectedPrograms = React.useMemo(() => {
-    if (sortedDailyPrograms.length === 0) return [];
-    const filtered = sortedDailyPrograms.filter((p) => {
-      const itemKey = p.id || `${p.date}_${p.programName}`;
-      return selectedDailyProgramKeys.includes(itemKey);
-    });
-    return filtered.length > 0 ? filtered : [sortedDailyPrograms[0]];
-  }, [sortedDailyPrograms, selectedDailyProgramKeys]);
-
-  const handleToggleDailyProgram = (itemKey: string) => {
-    setSelectedDailyProgramKeys((prev) => {
-      if (prev.includes(itemKey)) {
-        if (prev.length === 1) return prev; // Keep at least 1 selected
-        return prev.filter((k) => k !== itemKey);
-      } else {
-        return [...prev, itemKey];
-      }
-    });
-  };
-
-  const handleSelectAllDailyPrograms = () => {
-    if (selectedDailyProgramKeys.length === sortedDailyPrograms.length) {
-      const firstKey = sortedDailyPrograms[0]?.id || `${sortedDailyPrograms[0]?.date}_${sortedDailyPrograms[0]?.programName}`;
-      setSelectedDailyProgramKeys(firstKey ? [firstKey] : []);
-    } else {
-      setSelectedDailyProgramKeys(
-        sortedDailyPrograms.map((p) => p.id || `${p.date}_${p.programName}`)
-      );
-    }
-  };
-
-  // แท็บนี้ส่งบัตร QR สำหรับผู้เข้าร่วมแบบออนไซต์เท่านั้น (ผู้เข้าร่วมออนไลน์ส่งลิงก์จากแท็บลิงก์ประชุมออนไลน์)
-  const onsiteAvailable = React.useMemo(
-    () => !isDailyPassMode || selectedPrograms.length === 0 || selectedPrograms.every((p) => programSupportsFormat(p.format, 'onsite')),
-    [isDailyPassMode, selectedPrograms]
-  );
-
   const notify = (msg: string) => {
     if (onShowToast) onShowToast(msg);
     else alert(msg);
   };
 
   // ─── HANDLERS ─────────────────────────────────────────────────────────────
-
-  // 1. Send Meeting Tickets
-  const handleSendTickets = async () => {
-    if (!selectedMeetingId) {
-      notify('กรุณาเลือกการประชุมที่ต้องการส่งบัตร');
-      return;
-    }
-
-    const meeting = meetings.find((m) => m.meeting_id === selectedMeetingId);
-    let modeDesc = 'แบบบัตรทั่วไป';
-    if (isDailyPassMode) {
-      if (selectedPrograms.length === 1) {
-        modeDesc = `แบบ QR รายวัน (วันที่ ${formatThaiDate(selectedPrograms[0].date, true)} - ${selectedPrograms[0].programName})`;
-      } else {
-        modeDesc = `แบบ QR รายวัน (${selectedPrograms.length} รายการ: ${selectedPrograms.map((p) => `${p.programName} [${formatThaiDate(p.date, true)}]`).join(', ')})`;
-      }
-    }
-
-    if (!onsiteAvailable) {
-      notify('รายการที่เลือกไม่ได้จัดแบบออนไซต์ ผู้เข้าร่วมออนไลน์ให้ส่งลิงก์จากแท็บลิงก์ประชุมออนไลน์');
-      return;
-    }
-
-    const formatDesc = ' (เฉพาะผู้ลงทะเบียนแบบออนไซต์)';
-
-    const confirmMsg = `ยืนยันการส่งอีเมล ${modeDesc}${formatDesc} สำหรับงาน "${meeting?.meeting_name || selectedMeetingId}" (กลุ่ม: ${statusFilter === 'all' ? 'ทั้งหมด' : statusLabelTh(statusFilter)})?`;
-    if (!window.confirm(confirmMsg)) return;
-
-    try {
-      setSendingTickets(true);
-      setTicketSendProgress(null);
-
-      const res = await fetch('/api/email/send-tickets', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          meetingId: selectedMeetingId,
-          statusFilter,
-          formatFilter: 'onsite',
-          extraNote,
-          isDailyMode: isDailyPassMode,
-          targetPrograms: isDailyPassMode ? selectedPrograms.map((p) => ({
-            targetDate: p.date,
-            programName: p.programName,
-          })) : undefined,
-          targetDate: selectedPrograms[0]?.date || selectedDailyDate,
-          programName: selectedPrograms[0]?.programName,
-        }),
-      });
-
-      const json = await res.json();
-      if (json.success) {
-        setTicketSendProgress({
-          total: json.data.total,
-          success: json.data.successCount,
-          failed: json.data.failedCount,
-          message: json.message,
-        });
-        notify(json.message || 'ส่งอีเมลสำเร็จเรียบร้อย');
-      } else {
-        notify(`เกิดข้อผิดพลาด: ${json.error || 'ไม่สามารถส่งอีเมลได้'}`);
-      }
-    } catch (err: any) {
-      notify(`เกิดข้อผิดพลาด: ${err?.message || 'Server error'}`);
-    } finally {
-      setSendingTickets(false);
-    }
-  };
-
-  // 2. Preview Ticket Email (Onsite QR)
-  const handlePreviewTicket = () => {
-    const meeting = meetings.find((m) => m.meeting_id === selectedMeetingId);
-    const activeProg = selectedPrograms[0];
-    const targetDateToUse = activeProg?.date || selectedDailyDate;
-    const dateDisplay = isDailyPassMode
-      ? `ประจำวันที่ ${formatThaiDate(targetDateToUse, true) || targetDateToUse} (${activeProg?.programName || 'Main Program'})`
-      : (meeting?.meeting_date ? new Date(meeting.meeting_date).toLocaleDateString('th-TH') : '21 - 22 ตุลาคม 2569');
-
-    const sampleHtml = renderAttendeeTicketEmail({
-      recipientName: 'นายแพทย์สมชาย ตัวอย่างแพทย์ Onsite',
-      meetingName: meeting?.meeting_name || 'การประชุมวิชาการประจำปี TSRM 2026',
-      meetingDate: dateDisplay,
-      location: meeting?.location || 'โรงแรมสยาม เคมปินสกี้ กรุงเทพฯ',
-      ticketCode: isDailyPassMode ? `TSRM-DAY-${selectedMeetingId.substring(0, 6) || '2026'}-0012` : 'TSRM-2026-8899',
-      memberNo: '0123',
-      attendanceStatus: 'Registered',
-      qrCodeUrl: 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=TSRM-PASS:TSRM-DAY-SAMPLE-PASS',
-      extraNote: extraNote || (isDailyPassMode ? `บัตรสำหรับเข้าร่วม: ${activeProg?.programName || 'Main Program'} • QR Code นี้ใช้ได้เฉพาะวันนี้ 1 ครั้งเท่านั้น` : 'กรุณาแสดง QR Code นี้แก่เจ้าหน้าที่ ณ จุดลงทะเบียนหน้างาน'),
-    });
-
-    setPreviewSubject(`[ตัวอย่าง - สำหรับผู้เข้าชม Onsite] บัตรเข้างาน ${meeting?.meeting_name || 'TSRM 2026'}${isDailyPassMode ? ` (${activeProg?.programName || 'Daily Pass'}${selectedPrograms.length > 1 ? ` - 1 จาก ${selectedPrograms.length} รายการที่เลือก` : ''})` : ''}`);
-    setPreviewHtml(sampleHtml);
-
-    setIsPreviewOpen(true);
-  };
 
   // 3. Custom Composer Actions
   const handleInsertPlaceholder = (tag: string) => {
@@ -455,347 +252,14 @@ export function AdminEmailCenterPanel({ onShowToast }: AdminEmailCenterPanelProp
         />
       </AdminPageHeader>
 
-      {/* ─── TAB 1: SEND ATTENDEE QR CODE TICKETS ─── */}
+      {/* ─── TAB 1: บัตรเข้างาน QR รายหลักสูตร ─── */}
       {activeSubTab === 'tickets' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column: Form Controls */}
-          <div className="lg:col-span-2 bg-white rounded-2xl p-5 sm:p-6 shadow-xs border border-slate-200/90 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-blue-50 text-[#0026b3] shrink-0">
-                  <QrCode className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="text-base font-black text-slate-900">ส่งบัตรเข้างาน</h2>
-                  <p className="text-xs text-slate-500">ระบบจะสร้าง QR Code อัตโนมัติและส่งตรงถึงอีเมลผู้เข้าร่วม</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => handlePreviewTicket()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer shadow-2xs"
-                  title="ดูตัวอย่างอีเมลสำหรับผู้เข้าร่วม Onsite (มี QR Code)"
-                >
-                  <Eye className="w-3.5 h-3.5 text-blue-600" />
-                  <span>ตัวอย่าง Onsite</span>
-                </button>
-              </div>
-            </div>
-
-            {/* 1. Meeting Selector */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-[#0026b3]" />
-                <span>งานประชุมวิชาการ</span>
-              </label>
-              <select
-                value={selectedMeetingId}
-                onChange={(e) => setSelectedMeetingId(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3]"
-              >
-                {meetings.map((m) => (
-                  <option key={m.meeting_id} value={m.meeting_id}>
-                    [{m.meeting_id}] {m.meeting_name} ({m.meeting_date ? new Date(m.meeting_date).toLocaleDateString('th-TH') : 'ยังไม่ระบุวัน'})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* 1.5 Mode Selection (Daily Dynamic QR vs General Pass) */}
-            <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
-                  <span className="text-xs font-black text-slate-800">รูปแบบการสร้างและส่ง QR Code:</span>
-                </div>
-                <div className="flex items-center gap-1 bg-slate-200/80 p-1 rounded-xl w-full sm:w-auto">
-                  <button
-                    type="button"
-                    onClick={() => setIsDailyPassMode(true)}
-                    className={`flex-1 sm:flex-none px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-center ${
-                      isDailyPassMode ? 'bg-[#0026b3] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    🎟️ QR Code ประจำวัน
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsDailyPassMode(false)}
-                    className={`flex-1 sm:flex-none px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-center ${
-                      !isDailyPassMode ? 'bg-[#0026b3] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    📄 บัตรทั่วไป
-                  </button>
-                </div>
-              </div>
-
-              {isDailyPassMode && (
-                <div className="pt-2 border-t border-slate-200/60 space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Clock className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                      <label className="text-xs font-bold text-slate-700">
-                        เลือกรายการหลักสูตร / วันที่ที่ต้องการส่ง QR Code:
-                      </label>
-                      <span className="text-[11px] font-black text-[#0026b3] bg-blue-100/90 px-2.5 py-0.5 rounded-full border border-blue-200 shadow-2xs">
-                        เลือกแล้ว {selectedPrograms.length} จาก {sortedDailyPrograms.length} รายการ
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={handleSelectAllDailyPrograms}
-                        className="text-xs font-black text-[#0026b3] hover:text-blue-900 hover:underline cursor-pointer flex items-center gap-1 transition"
-                      >
-                        {selectedDailyProgramKeys.length === sortedDailyPrograms.length ? 'ยกเลิกเลือกทั้งหมด' : 'เลือกทั้งหมด'}
-                      </button>
-                      <span className="text-[11px] text-slate-400 font-medium">
-                        (เรียงตามลำดับวันที่)
-                      </span>
-                    </div>
-                  </div>
-
-                  {loadingDailyPrograms ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 animate-pulse">
-                      {[1, 2].map((n) => (
-                        <div key={n} className="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-2">
-                          <div className="h-4 bg-slate-200 rounded w-1/2"></div>
-                          <div className="h-4 bg-slate-200 rounded w-3/4"></div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : sortedDailyPrograms.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {sortedDailyPrograms.map((prog) => {
-                        const itemKey = prog.id || `${prog.date}_${prog.programName}`;
-                        const isSelected = selectedDailyProgramKeys.includes(itemKey);
-
-                        return (
-                          <button
-                            key={itemKey}
-                            type="button"
-                            onClick={() => handleToggleDailyProgram(itemKey)}
-                            className={`p-3.5 rounded-2xl text-left border transition-all cursor-pointer relative flex flex-col justify-between gap-2.5 group ${
-                              isSelected
-                                ? 'bg-gradient-to-br from-blue-50/90 to-indigo-50/70 border-2 border-[#0026b3] shadow-md shadow-blue-900/10 ring-2 ring-[#0026b3]/20'
-                                : 'bg-white border-slate-200/90 text-slate-700 hover:border-blue-300 hover:bg-slate-50/80 hover:shadow-2xs'
-                            }`}
-                          >
-                            {/* Top row: Date Badge & Type Badge */}
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-800 text-[11px] font-black">
-                                <Calendar className="w-3 h-3 text-[#0026b3]" />
-                                <span>{formatThaiDate(prog.date, true) || prog.date}</span>
-                              </div>
-
-                              <span
-                                className={`text-[10px] px-2 py-0.5 rounded-md font-black border shrink-0 ${
-                                  prog.isMainProgram
-                                    ? 'bg-blue-100/80 text-[#0026b3] border-blue-200'
-                                    : prog.type === 'workshop'
-                                    ? 'bg-purple-100/80 text-purple-800 border-purple-200'
-                                    : 'bg-amber-100/80 text-amber-800 border-amber-200'
-                                }`}
-                              >
-                                {prog.isMainProgram ? '🌟 Main Program' : '🛠️ Workshop / พิเศษ'}
-                              </span>
-                            </div>
-
-                            {/* Middle: Program Name */}
-                            <div className="min-w-0">
-                              <div
-                                className={`text-xs sm:text-sm font-black leading-snug line-clamp-2 transition ${
-                                  isSelected ? 'text-[#0026b3]' : 'text-slate-900 group-hover:text-blue-900'
-                                }`}
-                              >
-                                {prog.programName}
-                              </div>
-                            </div>
-
-                            {/* Bottom: Format / Price & Checkbox indicator */}
-                            <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/50 mt-auto">
-                              <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-bold">
-                                <span>
-                                  {prog.format === 'online' ? '💻 Online' : prog.format === 'onsite' ? '🏢 Onsite' : '🌐 Onsite & Online'}
-                                </span>
-                                {prog.maxSeats && !prog.isMainProgram ? (
-                                  <span
-                                    className={
-                                      typeof prog.remainingSeats === 'number' && prog.remainingSeats <= 0
-                                        ? 'text-rose-600'
-                                        : 'text-slate-400'
-                                    }
-                                  >
-                                    • {typeof prog.usedSeats === 'number' ? `${prog.usedSeats}/${prog.maxSeats}` : prog.maxSeats} ที่นั่ง
-                                    {typeof prog.remainingSeats === 'number' &&
-                                      (prog.remainingSeats > 0 ? ` (เหลือ ${prog.remainingSeats})` : ' (เต็ม)')}
-                                  </span>
-                                ) : typeof prog.usedSeats === 'number' ? (
-                                  <span className="text-slate-400">• ลงทะเบียน {prog.usedSeats} คน</span>
-                                ) : null}
-                              </div>
-
-                              <div className="flex items-center gap-1.5">
-                                {isSelected ? (
-                                  <div className="flex items-center gap-1.5 text-[11px] font-black text-[#0026b3]">
-                                    <div className="w-4 h-4 rounded-md bg-[#0026b3] text-white flex items-center justify-center shadow-2xs">
-                                      <Check className="w-3 h-3 stroke-[3]" />
-                                    </div>
-                                    <span>เลือกแล้ว</span>
-                                  </div>
-                                ) : (
-                                  <div className="w-4 h-4 rounded-md border-2 border-slate-300 group-hover:border-blue-400 transition-colors"></div>
-                                )}
-                              </div>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2 text-center">
-                      <p className="text-xs text-slate-500 font-bold">ไม่พบรายการหลักสูตรย่อยของงานประชุมนี้</p>
-                      <div className="max-w-xs mx-auto text-left">
-                        <ThaiDatePicker
-                          value={selectedDailyDate}
-                          onChange={setSelectedDailyDate}
-                          outputFormat="iso"
-                          placeholder="เลือกวันที่จัดกิจกรรม"
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  <p className="text-[11px] text-slate-500 flex items-center gap-1">
-                    💡 ระบบจะสร้างรหัส Token ประจำวันและบันทึกลงตาราง <code className="bg-slate-200 px-1 py-0.5 rounded text-[10px]">meeting_daily_checkins</code> ทันทีที่ส่ง
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* 2. ส่งเฉพาะผู้เข้าร่วมแบบออนไซต์ */}
-            <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-2xl border text-xs ${onsiteAvailable ? 'bg-slate-50/80 border-slate-200 text-slate-600' : 'bg-amber-50 border-amber-200 text-amber-800'}`}>
-              <span className="flex items-center gap-1.5 font-bold">
-                <Globe className="w-3.5 h-3.5 text-[#0026b3] shrink-0" />
-                {onsiteAvailable
-                  ? 'ส่งบัตร QR Code เฉพาะผู้ลงทะเบียนแบบออนไซต์'
-                  : 'รายการที่เลือกไม่ได้จัดแบบออนไซต์ จึงไม่มีบัตร QR Code ให้ส่ง'}
-              </span>
-              <button
-                type="button"
-                onClick={() => setActiveSubTab('online')}
-                className="flex items-center gap-1 font-black text-[#0026b3] hover:underline cursor-pointer w-fit"
-              >
-                <Video className="w-3.5 h-3.5" />
-                ผู้เข้าร่วมออนไลน์ส่งลิงก์ที่แท็บลิงก์ประชุมออนไลน์
-              </button>
-            </div>
-
-            {/* 3. Status Filter */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <Filter className="w-3.5 h-3.5 text-[#0026b3]" />
-                <span>กรองกลุ่มสถานะผู้เข้าร่วม:</span>
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {[
-                  { id: 'Registered', label: registrationStatusLabel('registered'), desc: 'ผู้ที่ลงทะเบียนในงาน' },
-                  { id: 'all', label: 'ทั้งหมด', desc: 'ทุกสถานะในงาน' },
-                  { id: 'Checked_In', label: 'เช็คอินแล้ว', desc: 'ผู้ที่เช็คอินเข้างานแล้ว' },
-                  { id: 'Non-Member', label: 'บุคคลทั่วไป', desc: 'ผู้เข้าร่วมที่ไม่ใช่สมาชิก' },
-                ].map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() => setStatusFilter(st.id)}
-                    className={`p-3 rounded-xl text-left border transition cursor-pointer ${
-                      statusFilter === st.id
-                        ? 'bg-blue-50 border-[#0026b3] text-[#0026b3] ring-1 ring-[#0026b3]'
-                        : 'bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    <div className="text-xs font-black">{st.label}</div>
-                    <div className="text-[10px] text-slate-400 mt-0.5">{st.desc}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* 4. Extra Note */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-[#0026b3]" />
-                <span>ข้อความเพิ่มเติมถึงผู้เข้าร่วม (ระบุในอีเมล):</span>
-              </label>
-              <textarea
-                value={extraNote}
-                onChange={(e) => setExtraNote(e.target.value)}
-                placeholder="เช่น กรุณาเตรียมบัตรประชาชนหรือหลักฐานแสดงตน ณ จุดลงทะเบียนชั้น 8 อาคารเฉลิมพระบารมี..."
-                rows={3}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3]"
-              />
-            </div>
-
-            {/* Progress Bar & Status */}
-            {ticketSendProgress && (
-              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 animate-fade-in space-y-2">
-                <div className="flex items-center justify-between text-xs font-black text-emerald-800">
-                  <span className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span>ผลการส่งอีเมลล่าสุด</span>
-                  </span>
-                  <span>
-                    สำเร็จ {ticketSendProgress.success} / {ticketSendProgress.total} ท่าน
-                  </span>
-                </div>
-                <div className="w-full bg-emerald-200 rounded-full h-2.5 overflow-hidden">
-                  <div
-                    className="bg-emerald-600 h-2.5 rounded-full transition-all duration-500"
-                    style={{
-                      width: `${(ticketSendProgress.success / (ticketSendProgress.total || 1)) * 100}%`,
-                    }}
-                  />
-                </div>
-                {ticketSendProgress.failed > 0 && (
-                  <p className="text-[11px] text-rose-600 font-bold">
-                    ⚠️ ล้มเหลว {ticketSendProgress.failed} ท่าน (เนื่องจากอีเมลไม่ถูกต้องหรือการเชื่อมต่อ)
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Action Buttons */}
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100">
-              <div className="flex items-center gap-2 text-xs text-slate-500">
-                <Zap className="w-4 h-4 text-amber-500 shrink-0" />
-                <span>ระบบจะทยอยจัดส่งทีละคนเพื่อป้องกันการติด Spam filter</span>
-              </div>
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <Btn variant="primary" icon={Send} loading={sendingTickets} onClick={handleSendTickets} className="w-full sm:w-auto">
-                  {sendingTickets ? 'กำลังส่งอีเมล...' : 'ส่งอีเมล QR Code ทันที'}
-                </Btn>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column: Information */}
-          <div className="space-y-6">
-            {/* Help Card */}
-            <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-xs border border-slate-200/90 space-y-3">
-              <div className="flex items-center gap-2 text-xs font-black text-slate-800">
-                <HelpCircle className="w-4 h-4 text-[#0026b3]" />
-                <span>เกี่ยวกับระบบ QR Code</span>
-              </div>
-              <ul className="text-xs text-slate-600 space-y-2 list-disc pl-4 leading-relaxed">
-                <li>QR Code สร้างขึ้นจากรหัสบัตรเฉพาะรายบุคคล</li>
-                <li>ผู้เข้าร่วมสามารถเปิดแสดงบนมือถือหรือพิมพ์เอกสารเพื่อสแกนหน้างานได้</li>
-                <li>เจ้าหน้าที่สามารถใช้แท็บ <strong>&quot;Staff Scanner&quot;</strong> สแกน QR Code เพื่อเช็คอินเข้างานได้ทันที</li>
-              </ul>
-            </div>
-          </div>
-        </div>
+        <EventPassPanel
+          meetings={meetings}
+          meetingId={selectedMeetingId}
+          onMeetingChange={setSelectedMeetingId}
+          notify={notify}
+        />
       )}
 
       {/* ─── TAB: ONLINE MEETING LINKS ─── */}
@@ -814,7 +278,7 @@ export function AdminEmailCenterPanel({ onShowToast }: AdminEmailCenterPanelProp
 
       {/* ─── TAB 2: CUSTOM EMAIL COMPOSER & BROADCAST ─── */}
       {activeSubTab === 'composer' && (
-        <div className="max-w-4xl">
+        <div>
           <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-xs border border-slate-200/90 space-y-5">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-2.5">
@@ -974,7 +438,7 @@ export function AdminEmailCenterPanel({ onShowToast }: AdminEmailCenterPanelProp
 
       {/* ─── TAB 3: SMTP STATUS & TEST ─── */}
       {activeSubTab === 'smtp' && (
-        <div className="max-w-2xl mx-auto bg-white rounded-2xl p-5 sm:p-6 shadow-xs border border-slate-200/90 space-y-6">
+        <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-xs border border-slate-200/90 space-y-6">
           <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
               <Server className="w-5 h-5" />
