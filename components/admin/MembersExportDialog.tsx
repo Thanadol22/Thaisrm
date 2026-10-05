@@ -70,6 +70,7 @@ export function MembersExportDialog({
   const filters: ExportFilter<Member>[] = [
     {
       id: 'meeting',
+      display: 'dropdown',
       label: 'ลงทะเบียนรอบการประชุม',
       multi: true,
       allLabel: 'ไม่จำกัดรอบ',

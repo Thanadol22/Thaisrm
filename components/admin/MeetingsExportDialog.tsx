@@ -46,6 +46,7 @@ export function MeetingsExportDialog({
   const filters: ExportFilter<MeetingItem>[] = [
     {
       id: 'meeting',
+      display: 'dropdown',
       label: 'รอบการประชุม',
       multi: true,
       allLabel: 'ทุกรอบ',

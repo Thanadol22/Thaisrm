@@ -95,6 +95,7 @@ export function AttendeeExportModal({
   const filters: ExportFilter<AttendeeItem>[] = [
     {
       id: 'meeting',
+      display: 'dropdown',
       label: 'รอบการประชุม',
       multi: true,
       allLabel: 'ทุกรอบ',

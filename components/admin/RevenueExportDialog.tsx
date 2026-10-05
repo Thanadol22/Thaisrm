@@ -77,10 +77,12 @@ export function RevenueExportDialog({ onClose, slips, meetings, initialMeetingId
   const filters: ExportFilter<SlipItem>[] = [
     {
       id: 'meeting',
+      display: 'dropdown',
       label: 'รอบการประชุม',
       multi: true,
       allLabel: 'ทุกรอบ',
-      options: meetings.filter((m) => rows.some((s) => s.meetingId === m.id)).map((m) => ({ value: m.id, label: m.titleTh })),
+      // แสดงทุกรอบ รอบที่ไม่มีบิลจะเป็น 0 และเลือกไม่ได้
+      options: meetings.map((m) => ({ value: m.id, label: m.titleTh })),
       test: (s, v) => s.meetingId === v,
     },
     {

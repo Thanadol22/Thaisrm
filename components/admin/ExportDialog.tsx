@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, FileSpreadsheet, FileText, Check, ChevronDown, RotateCcw, Search, BarChart3 } from 'lucide-react';
 import { Btn } from './ui';
@@ -42,6 +42,8 @@ export interface ExportFilter<T> {
   allLabel?: string;
   /** ตัวเลือก (ส่งเป็นฟังก์ชันได้ เมื่อตัวเลือกขึ้นกับตัวกรองอื่น เช่น โปรแกรมของรอบที่เลือก) */
   options: ExportOption[] | ((sel: ExportSelections) => ExportOption[]);
+  /** แสดงเป็นดรอปดาวน์ (ตัวเลือกเกิน 6 รายการเป็นดรอปดาวน์อัตโนมัติ) */
+  display?: 'chips' | 'dropdown';
   /** ตัวกรองที่ต้องล้างค่าเมื่อเปลี่ยนตัวกรองนี้ */
   resets?: string[];
   /** แถวนี้ตรงกับค่าที่เลือกหรือไม่ (ได้รับค่าที่เลือกของตัวกรองอื่นด้วย สำหรับตัวกรองที่ขึ้นต่อกัน) */
@@ -104,6 +106,104 @@ const TONE_CLASS: Record<string, string> = {
   slate: 'bg-slate-100 text-slate-700',
 };
 
+type DropdownOption = ExportOption & { count: number };
+
+/** ดรอปดาวน์ตัวกรอง: เลือกได้ค่าเดียวหรือหลายค่า พร้อมจำนวนของแต่ละตัวเลือก */
+function FilterDropdown({
+  label,
+  allLabel,
+  allCount,
+  options,
+  values,
+  multi,
+  onPick,
+}: {
+  label: string;
+  allLabel: string;
+  allCount: number;
+  options: DropdownOption[];
+  values: string[];
+  multi?: boolean;
+  onPick: (value: string | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), setOpen(false));
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey, true);
+    };
+  }, [open]);
+
+  const picked = options.filter((o) => values.includes(o.value));
+  const summary =
+    picked.length === 0 ? allLabel : picked.length === 1 ? picked[0].label : `เลือก ${picked.length} รายการ`;
+  const count = picked.length === 0 ? allCount : picked.reduce((t, o) => t + o.count, 0);
+
+  const choose = (value: string | null) => {
+    onPick(value);
+    if (!multi || value === null) setOpen(false);
+  };
+
+  const row = (key: string, text: string, n: number, active: boolean, disabled: boolean, value: string | null) => (
+    <button
+      key={key}
+      type="button"
+      role="option"
+      aria-selected={active}
+      disabled={disabled}
+      onClick={() => choose(value)}
+      className={`w-full flex items-center gap-2.5 px-3 py-2 text-left text-xs font-bold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
+        active ? 'bg-blue-50 text-[#0026b3]' : 'text-slate-700 hover:bg-slate-50'
+      }`}
+    >
+      <span
+        className={`w-4 h-4 shrink-0 flex items-center justify-center border ${multi && value !== null ? 'rounded' : 'rounded-full'} ${
+          active ? 'bg-[#0026b3] border-[#0026b3] text-white' : 'border-slate-300 bg-white'
+        }`}
+      >
+        {active && <Check className="w-3 h-3" />}
+      </span>
+      <span className="flex-1 min-w-0 truncate" title={text}>{text}</span>
+      <span className="shrink-0 tabular-nums text-[11px] text-slate-500">{n.toLocaleString('th-TH')}</span>
+    </button>
+  );
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={label}
+        onClick={() => setOpen((v) => !v)}
+        className={`w-full h-10 flex items-center gap-2 pl-3.5 pr-3 rounded-xl border bg-white text-sm font-bold text-slate-800 transition cursor-pointer ${
+          open ? 'border-[#0026b3] ring-2 ring-[#0026b3]/15' : 'border-slate-200 hover:border-slate-300'
+        }`}
+      >
+        <span className="flex-1 min-w-0 truncate text-left">{summary}</span>
+        <span className="shrink-0 min-w-5 px-1.5 py-px rounded-md text-[10px] font-black tabular-nums bg-slate-100 text-slate-600">
+          {count.toLocaleString('th-TH')}
+        </span>
+        <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div role="listbox" aria-multiselectable={multi} className="absolute z-20 left-0 right-0 mt-1.5 max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl py-1">
+          {row('__all', allLabel, allCount, values.length === 0, false, null)}
+          <div className="my-1 border-t border-slate-100" />
+          {options.map((o) => row(o.value, o.label, o.count, values.includes(o.value), o.count === 0 && !values.includes(o.value), o.value))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const passes = <T,>(row: T, filters: ExportFilter<T>[], sel: ExportSelections, skip?: string) =>
   filters.every((f) => {
     if (f.id === skip) return true;
@@ -151,8 +251,15 @@ export function ExportDialog<T>({
     return () => window.removeEventListener('keydown', onKey);
   }, [busy, onClose]);
 
-  // ซ่อนตัวกรองที่มีตัวเลือกเดียว (เลือกไม่ได้อยู่แล้ว)
-  const filters = useMemo(() => allFilters.filter((f) => optionsOf(f, sel).length > 1), [allFilters, sel]);
+  // ซ่อนตัวกรองที่ไม่มีตัวเลือก และตัวกรองแบบปุ่มที่มีตัวเลือกเดียว (ดรอปดาวน์แสดงไว้ให้เห็นว่าอยู่รอบไหน)
+  const filters = useMemo(
+    () =>
+      allFilters.filter((f) => {
+        const n = optionsOf(f, sel).length;
+        return n > 1 || (n === 1 && f.display === 'dropdown');
+      }),
+    [allFilters, sel]
+  );
   const searchActive = Boolean(useSearch && search?.text.trim());
 
   const base = useMemo(
@@ -316,19 +423,21 @@ export function ExportDialog<T>({
               {scopes.map((sc) => (
                 <div key={sc.id}>
                   <div className="text-xs font-bold text-slate-500 mb-1.5">{sc.label}</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {sc.options.map((o) => (
-                      <button
-                        key={o.value}
-                        type="button"
-                        title={o.label}
-                        disabled={Boolean(busy)}
-                        className={`${chipCls(sc.value === o.value)} max-w-full`}
-                        onClick={() => sc.value !== o.value && sc.onChange(o.value)}
-                      >
-                        <span className="truncate max-w-[260px]">{o.label}</span>
-                      </button>
-                    ))}
+                  <div className="relative">
+                    <select
+                      value={sc.value}
+                      disabled={Boolean(busy)}
+                      onChange={(e) => sc.onChange(e.target.value)}
+                      aria-label={sc.label}
+                      className="w-full h-10 appearance-none pl-3.5 pr-9 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-800 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/15 focus:border-[#0026b3] cursor-pointer"
+                    >
+                      {sc.options.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
               ))}
@@ -339,17 +448,37 @@ export function ExportDialog<T>({
 
               {filters.map((f) => {
                 const values = sel[f.id] || [];
+                const opts = optionsOf(f, sel);
+                const header = (
+                  <div className="text-xs font-bold text-slate-500 mb-1.5">
+                    {f.label}
+                    {f.multi && <span className="font-medium text-slate-400"> · เลือกได้หลายข้อ</span>}
+                  </div>
+                );
+                if (f.display === 'dropdown' || (f.display !== 'chips' && opts.length > 6)) {
+                  return (
+                    <div key={f.id}>
+                      {header}
+                      <FilterDropdown
+                        label={f.label}
+                        allLabel={f.allLabel || 'ทั้งหมด'}
+                        allCount={facets[f.id]?.__all ?? 0}
+                        options={opts.map((o) => ({ ...o, count: facets[f.id]?.[o.value] ?? 0 }))}
+                        values={values}
+                        multi={f.multi}
+                        onPick={(v) => pick(f, v)}
+                      />
+                    </div>
+                  );
+                }
                 return (
                   <div key={f.id}>
-                    <div className="text-xs font-bold text-slate-500 mb-1.5">
-                      {f.label}
-                      {f.multi && <span className="font-medium text-slate-400"> · เลือกได้หลายข้อ</span>}
-                    </div>
+                    {header}
                     <div className="flex flex-wrap gap-1.5">
                       <button type="button" className={chipCls(values.length === 0)} onClick={() => pick(f, null)}>
                         {f.allLabel || 'ทั้งหมด'} {countBadge(facets[f.id]?.__all ?? 0, values.length === 0)}
                       </button>
-                      {optionsOf(f, sel).map((o) => {
+                      {opts.map((o) => {
                         const active = values.includes(o.value);
                         const n = facets[f.id]?.[o.value] ?? 0;
                         return (

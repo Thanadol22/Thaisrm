@@ -383,8 +383,8 @@ function SponsorRegistrationsExport({
 }) {
   const formats = [...new Set(rows.map((r) => r.format).filter(Boolean))];
   const filters: ExportFilter<RegistrationRow>[] = [
-    { id: 'company', label: 'บริษัท', allLabel: 'ทุกบริษัท', options: companies.map((c) => ({ value: c, label: c })), test: (r, v) => r.company === v },
-    { id: 'meeting', label: 'รอบการประชุม', multi: true, allLabel: 'ทุกรอบ', options: meetings.map(([id, name]) => ({ value: id, label: name })), test: (r, v) => r.meetingId === v },
+    { id: 'company', label: 'บริษัท', display: 'dropdown', allLabel: 'ทุกบริษัท', options: companies.map((c) => ({ value: c, label: c })), test: (r, v) => r.company === v },
+    { id: 'meeting', label: 'รอบการประชุม', display: 'dropdown', multi: true, allLabel: 'ทุกรอบ', options: meetings.map(([id, name]) => ({ value: id, label: name })), test: (r, v) => r.meetingId === v },
     { id: 'status', label: 'สถานะบิล', multi: true, allLabel: 'ทุกสถานะ', options: statuses.map(([k, l]) => ({ value: k, label: l })), test: (r, v) => r.billStatus === v },
     { id: 'format', label: 'รูปแบบการเข้าร่วม', allLabel: 'ทุกรูปแบบ', options: formats.map((f) => ({ value: f, label: f })), test: (r, v) => r.format === v },
   ];
