@@ -1,0 +1,547 @@
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { X, FileSpreadsheet, FileText, Check, ChevronDown, RotateCcw, Search, BarChart3 } from 'lucide-react';
+import { Btn } from './ui';
+import {
+  downloadExcel,
+  printPdf,
+  TONE_HEX,
+  type ExportCell,
+  type ExportChart,
+  type ExportStat,
+  type ExportSummaryTable,
+} from '@/lib/export/tableExport';
+
+/* ─── หน้าต่างส่งออกข้อมูลมาตรฐานของทั้งระบบ (Excel / PDF) ───────────────────────
+ * ตัวกรองทุกตัวนับจำนวนตามตัวกรองอื่นที่เลือกอยู่ จึงเห็นได้ทันทีว่าแต่ละตัวเลือกได้กี่รายการ
+ */
+
+/** ค่าที่เลือกของแต่ละตัวกรอง (ว่าง = ทั้งหมด) */
+export type ExportSelections = Record<string, string[]>;
+
+export type ExportOption = { value: string; label: string };
+
+/** ตัวเลือกระดับหน้า (เปลี่ยนแล้วหน้าโหลดข้อมูลชุดใหม่ให้) เช่น รอบการประชุมของหน้าที่โหลดข้อมูลทีละรอบ */
+export interface ExportScope {
+  id: string;
+  label: string;
+  value: string;
+  options: ExportOption[];
+  onChange: (value: string) => void;
+}
+
+const optionsOf = <T,>(f: ExportFilter<T>, sel: ExportSelections) => (typeof f.options === 'function' ? f.options(sel) : f.options);
+
+export interface ExportFilter<T> {
+  id: string;
+  label: string;
+  /** เลือกได้หลายค่าพร้อมกัน */
+  multi?: boolean;
+  allLabel?: string;
+  /** ตัวเลือก (ส่งเป็นฟังก์ชันได้ เมื่อตัวเลือกขึ้นกับตัวกรองอื่น เช่น โปรแกรมของรอบที่เลือก) */
+  options: ExportOption[] | ((sel: ExportSelections) => ExportOption[]);
+  /** ตัวกรองที่ต้องล้างค่าเมื่อเปลี่ยนตัวกรองนี้ */
+  resets?: string[];
+  /** แถวนี้ตรงกับค่าที่เลือกหรือไม่ (ได้รับค่าที่เลือกของตัวกรองอื่นด้วย สำหรับตัวกรองที่ขึ้นต่อกัน) */
+  test: (row: T, value: string, sel: ExportSelections) => boolean;
+}
+
+export interface ExportColumn<T> {
+  key: string;
+  label: string;
+  width: number;
+  align?: 'center' | 'right';
+  wrap?: boolean;
+  numFmt?: string;
+  /** แสดงตั้งแต่เริ่ม (ค่าเริ่มต้น: แสดง) */
+  defaultOn?: boolean;
+  /** บังคับมีเสมอ */
+  locked?: boolean;
+  cell: (row: T, index: number, sel: ExportSelections) => ExportCell;
+}
+
+export interface ExportSort<T> {
+  id: string;
+  label: string;
+  compare?: (a: T, b: T) => number;
+}
+
+export interface ExportDialogProps<T> {
+  onClose: () => void;
+  /** หัวรายงานในไฟล์ เช่น "รายชื่อผู้เข้าร่วมประชุม" */
+  title: string;
+  subtitle?: string;
+  /** null = กำลังโหลด */
+  rows: T[] | null;
+  loadError?: string;
+  rowKey: (row: T, index: number) => string;
+  filters?: ExportFilter<T>[];
+  scopes?: ExportScope[];
+  initial?: ExportSelections;
+  /** คำค้นหาที่ใช้อยู่ในหน้า (เลือกได้ว่าจะใช้ตอนส่งออกหรือไม่) */
+  search?: { text: string; match: (row: T) => boolean };
+  columns: ExportColumn<T>[];
+  sorts?: ExportSort<T>[];
+  stats?: (rows: T[], sel: ExportSelections) => ExportStat[];
+  tables?: (rows: T[], sel: ExportSelections) => ExportSummaryTable[];
+  /** กราฟสรุปที่แนบในไฟล์ได้ */
+  charts?: (rows: T[], sel: ExportSelections) => ExportChart[];
+  fileSlug: string;
+  sheetName: string;
+  /** หน่วยนับ เช่น คน, โครงการ */
+  unit?: string;
+}
+
+const TONE_CLASS: Record<string, string> = {
+  green: 'bg-emerald-50 text-emerald-700',
+  amber: 'bg-amber-50 text-amber-700',
+  red: 'bg-rose-50 text-rose-700',
+  blue: 'bg-blue-50 text-[#0026b3]',
+  violet: 'bg-violet-50 text-violet-700',
+  teal: 'bg-teal-50 text-teal-700',
+  slate: 'bg-slate-100 text-slate-700',
+};
+
+const passes = <T,>(row: T, filters: ExportFilter<T>[], sel: ExportSelections, skip?: string) =>
+  filters.every((f) => {
+    if (f.id === skip) return true;
+    const values = sel[f.id] || [];
+    return values.length === 0 || values.some((v) => f.test(row, v, sel));
+  });
+
+export function ExportDialog<T>({
+  onClose,
+  title,
+  subtitle,
+  rows: sourceRows,
+  loadError,
+  rowKey,
+  filters: allFilters = [],
+  scopes = [],
+  initial = {},
+  search,
+  columns,
+  sorts = [],
+  stats,
+  tables,
+  charts,
+  fileSlug,
+  sheetName,
+  unit = 'รายการ',
+}: ExportDialogProps<T>) {
+  const [withCharts, setWithCharts] = useState(true);
+  const [mounted, setMounted] = useState(false);
+  const [sel, setSel] = useState<ExportSelections>(initial);
+  const [useSearch, setUseSearch] = useState(() => Boolean(search?.text.trim()));
+  const [colKeys, setColKeys] = useState<string[]>(() => columns.filter((c) => c.locked || c.defaultOn !== false).map((c) => c.key));
+  const [sortId, setSortId] = useState(sorts[0]?.id || '');
+  const [showOptions, setShowOptions] = useState(false);
+  const [busy, setBusy] = useState<'excel' | 'pdf' | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [busy, onClose]);
+
+  // ซ่อนตัวกรองที่มีตัวเลือกเดียว (เลือกไม่ได้อยู่แล้ว)
+  const filters = useMemo(() => allFilters.filter((f) => optionsOf(f, sel).length > 1), [allFilters, sel]);
+  const searchActive = Boolean(useSearch && search?.text.trim());
+
+  const base = useMemo(
+    () => (sourceRows || []).filter((r) => !searchActive || search!.match(r)),
+    [sourceRows, searchActive, search]
+  );
+
+  const rows = useMemo(() => {
+    const list = base.filter((r) => passes(r, filters, sel));
+    const sort = sorts.find((s) => s.id === sortId);
+    return sort?.compare ? [...list].sort(sort.compare) : list;
+  }, [base, filters, sel, sorts, sortId]);
+
+  // จำนวนของแต่ละตัวเลือก: แทนค่าตัวกรองนั้นด้วยตัวเลือก แล้วนับตามตัวกรองอื่นที่เลือกอยู่
+  const facets = useMemo(() => {
+    const out: Record<string, Record<string, number>> = {};
+    filters.forEach((f) => {
+      const others = base.filter((r) => passes(r, filters, sel, f.id));
+      out[f.id] = { __all: others.length };
+      optionsOf(f, sel).forEach((o) => {
+        const s2 = { ...sel, [f.id]: [o.value] };
+        out[f.id][o.value] = base.filter((r) => passes(r, filters, s2, f.id) && f.test(r, o.value, s2)).length;
+      });
+    });
+    return out;
+  }, [base, filters, sel]);
+
+  const selectedColumns = columns.filter((c) => colKeys.includes(c.key));
+  const statList = useMemo(() => (stats ? stats(rows, sel) : []), [stats, rows, sel]);
+  const chartTitles = useMemo(() => (charts ? charts(rows, sel).map((c) => c.title) : []), [charts, rows, sel]);
+
+  const filterSummary = () => {
+    const parts = scopes
+      .map((sc) => `${sc.label}: ${sc.options.find((o) => o.value === sc.value)?.label || sc.value}`)
+      .concat(
+        filters.map((f) => {
+          const values = sel[f.id] || [];
+          const text = values.length
+            ? optionsOf(f, sel).filter((o) => values.includes(o.value)).map((o) => o.label).join(', ')
+            : f.allLabel || 'ทั้งหมด';
+          return `${f.label}: ${text}`;
+        })
+      );
+    if (searchActive) parts.push(`คำค้นหา: "${search!.text.trim()}"`);
+    return parts;
+  };
+
+  const buildDoc = () => {
+    const slug = [fileSlug, ...scopes.map((sc) => sc.value), ...filters.flatMap((f) => (sel[f.id]?.length === 1 ? [sel[f.id][0]] : []))]
+      .join('_')
+      .replace(/[^\p{L}\p{N}_-]+/gu, '-')
+      .toLowerCase();
+    return {
+      title,
+      subtitle,
+      filters: filterSummary(),
+      columns: selectedColumns.map(({ label, width, align, wrap, numFmt }) => ({ label, width, align, wrap, numFmt })),
+      rows: rows.map((r, i) => selectedColumns.map((c) => c.cell(r, i, sel))),
+      stats: statList,
+      tables: tables ? tables(rows, sel) : [],
+      charts: charts && withCharts ? charts(rows, sel) : [],
+      fileName: `${slug}_${new Date().toISOString().slice(0, 10)}`,
+      sheetName,
+    };
+  };
+
+  const run = async (kind: 'excel' | 'pdf') => {
+    if (rows.length === 0) return;
+    setBusy(kind);
+    setError('');
+    try {
+      if (kind === 'excel') await downloadExcel(buildDoc());
+      else await printPdf(buildDoc());
+    } catch (err) {
+      console.error('Export failed', err);
+      setError(kind === 'excel' ? 'สร้างไฟล์ Excel ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง' : 'เปิดหน้าพิมพ์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (!mounted) return null;
+
+  const pick = (f: ExportFilter<T>, value: string | null) =>
+    setSel((s) => {
+      const cleared = Object.fromEntries((f.resets || []).map((id) => [id, [] as string[]]));
+      if (value === null) return { ...s, ...cleared, [f.id]: [] };
+      if (!f.multi) return { ...s, ...cleared, [f.id]: [value] };
+      const cur = s[f.id] || [];
+      const next = cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value];
+      // เลือกครบทุกตัวเลือกเท่ากับทั้งหมด
+      return { ...s, ...cleared, [f.id]: next.length === optionsOf(f, s).length ? [] : next };
+    });
+
+  const chipCls = (active: boolean) =>
+    `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
+      active
+        ? 'bg-[#0026b3] border-[#0026b3] text-white shadow-sm'
+        : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+    }`;
+  const countBadge = (n: number, active: boolean) => (
+    <span className={`min-w-5 px-1.5 py-px rounded-md text-[10px] font-black tabular-nums ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}`}>
+      {n}
+    </span>
+  );
+
+  const loading = sourceRows === null && !loadError;
+  const hasSelection = Object.values(sel).some((v) => v.length > 0) || searchActive;
+  const previewCols = selectedColumns.slice(0, 5);
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in"
+      onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
+    >
+      <div className="w-full max-w-4xl max-h-[92vh] flex flex-col bg-white rounded-2xl shadow-2xl overflow-hidden">
+        {/* หัว */}
+        <div className="flex items-start justify-between gap-3 px-5 sm:px-6 py-4 bg-gradient-to-r from-[#0026b3] to-[#1d4ed8] text-white">
+          <div className="min-w-0">
+            <h3 className="text-base sm:text-lg font-black">ส่งออก{title}</h3>
+            {subtitle && <p className="text-xs text-blue-100 mt-0.5 truncate">{subtitle}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={Boolean(busy)}
+            aria-label="ปิด"
+            className="p-1.5 rounded-lg text-blue-100 hover:text-white hover:bg-white/15 cursor-pointer disabled:opacity-50"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {loading ? (
+          <div className="flex-1 py-16 flex flex-col items-center gap-3 text-slate-500">
+            <span className="w-8 h-8 rounded-full border-3 border-[#0026b3] border-t-transparent animate-spin" />
+            <span className="text-sm font-bold">กำลังเตรียมข้อมูล...</span>
+          </div>
+        ) : loadError ? (
+          <div className="flex-1 py-16 text-center text-sm font-bold text-rose-600">{loadError}</div>
+        ) : (
+          <div className="flex-1 overflow-y-auto grid md:grid-cols-[1fr_320px]">
+            {/* เลือกข้อมูล */}
+            <div className="p-5 sm:p-6 space-y-5 md:border-r border-slate-200">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-sm font-black text-slate-800">เลือกข้อมูลที่ต้องการ</h4>
+                {hasSelection && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSel({});
+                      setUseSearch(false);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-[#0026b3] cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" /> เลือกทั้งหมด
+                  </button>
+                )}
+              </div>
+
+              {scopes.map((sc) => (
+                <div key={sc.id}>
+                  <div className="text-xs font-bold text-slate-500 mb-1.5">{sc.label}</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {sc.options.map((o) => (
+                      <button
+                        key={o.value}
+                        type="button"
+                        title={o.label}
+                        disabled={Boolean(busy)}
+                        className={`${chipCls(sc.value === o.value)} max-w-full`}
+                        onClick={() => sc.value !== o.value && sc.onChange(o.value)}
+                      >
+                        <span className="truncate max-w-[260px]">{o.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+
+              {filters.length === 0 && scopes.length === 0 && !search?.text.trim() && (
+                <p className="text-xs text-slate-500">ส่งออกข้อมูลทั้งหมดในหน้านี้</p>
+              )}
+
+              {filters.map((f) => {
+                const values = sel[f.id] || [];
+                return (
+                  <div key={f.id}>
+                    <div className="text-xs font-bold text-slate-500 mb-1.5">
+                      {f.label}
+                      {f.multi && <span className="font-medium text-slate-400"> · เลือกได้หลายข้อ</span>}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button type="button" className={chipCls(values.length === 0)} onClick={() => pick(f, null)}>
+                        {f.allLabel || 'ทั้งหมด'} {countBadge(facets[f.id]?.__all ?? 0, values.length === 0)}
+                      </button>
+                      {optionsOf(f, sel).map((o) => {
+                        const active = values.includes(o.value);
+                        const n = facets[f.id]?.[o.value] ?? 0;
+                        return (
+                          <button
+                            key={o.value}
+                            type="button"
+                            title={o.label}
+                            className={`${chipCls(active)} max-w-full`}
+                            disabled={n === 0 && !active}
+                            onClick={() => pick(f, o.value)}
+                          >
+                            {active && f.multi && <Check className="w-3 h-3 shrink-0" />}
+                            <span className="truncate max-w-[240px]">{o.label}</span> {countBadge(n, active)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {search?.text.trim() && (
+                <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                  <input type="checkbox" checked={useSearch} onChange={(e) => setUseSearch(e.target.checked)} className="w-4 h-4 accent-[#0026b3]" />
+                  <Search className="w-3.5 h-3.5 text-slate-400" />
+                  เฉพาะผลการค้นหา “{search.text.trim()}”
+                </label>
+              )}
+
+              {charts && (
+                <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 cursor-pointer">
+                  <input type="checkbox" checked={withCharts} onChange={(e) => setWithCharts(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#0026b3]" />
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                      <BarChart3 className="w-3.5 h-3.5 text-[#0026b3]" /> แนบกราฟสรุป
+                    </span>
+                    <span className="block text-[11px] text-slate-500 mt-0.5 leading-snug">
+                      {chartTitles.join(' · ')}
+                    </span>
+                  </span>
+                </label>
+              )}
+
+              {/* ตัวเลือกเพิ่มเติม (ซ่อนไว้ก่อน) */}
+              <div className="rounded-xl border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setShowOptions((v) => !v)}
+                  className="w-full flex items-center justify-between gap-2 px-4 py-3 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+                >
+                  <span>
+                    ปรับคอลัมน์{sorts.length > 1 ? 'และการเรียงลำดับ' : ''}
+                    <span className="font-medium text-slate-400"> · {selectedColumns.length} คอลัมน์</span>
+                  </span>
+                  <ChevronDown className={`w-4 h-4 transition ${showOptions ? 'rotate-180' : ''}`} />
+                </button>
+                {showOptions && (
+                  <div className="px-4 pb-4 space-y-4 border-t border-slate-100 pt-3">
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-[11px] font-bold text-slate-500">คอลัมน์ในไฟล์</span>
+                        <div className="flex gap-2 text-[11px] font-bold">
+                          <button type="button" onClick={() => setColKeys(columns.map((c) => c.key))} className="text-slate-500 hover:text-[#0026b3] cursor-pointer">ทั้งหมด</button>
+                          <span className="text-slate-300">·</span>
+                          <button
+                            type="button"
+                            onClick={() => setColKeys(columns.filter((c) => c.locked || c.defaultOn !== false).map((c) => c.key))}
+                            className="text-slate-500 hover:text-[#0026b3] cursor-pointer"
+                          >
+                            ค่าเริ่มต้น
+                          </button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-1.5">
+                        {columns.map((c) => (
+                          <label key={c.key} className={`flex items-center gap-2 text-xs font-semibold ${c.locked ? 'text-slate-400' : 'text-slate-700 cursor-pointer'}`}>
+                            <input
+                              type="checkbox"
+                              checked={colKeys.includes(c.key)}
+                              disabled={c.locked}
+                              onChange={() => setColKeys((k) => (k.includes(c.key) ? k.filter((x) => x !== c.key) : [...k, c.key]))}
+                              className="w-3.5 h-3.5 accent-[#0026b3]"
+                            />
+                            <span className="truncate">{c.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                    {sorts.length > 1 && (
+                      <div>
+                        <div className="text-[11px] font-bold text-slate-500 mb-2">เรียงลำดับ</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {sorts.map((s) => (
+                            <button key={s.id} type="button" className={chipCls(sortId === s.id)} onClick={() => setSortId(s.id)}>
+                              {s.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* สรุปและตัวอย่าง */}
+            <div className="p-5 sm:p-6 space-y-4 bg-slate-50/70">
+              <div className="rounded-xl bg-white border border-slate-200 p-4">
+                <div className="text-[11px] font-bold text-slate-500">จำนวนที่จะส่งออก</div>
+                <div className="mt-1 flex items-baseline gap-1.5">
+                  <span className="text-3xl font-black text-[#0026b3] tabular-nums">{rows.length.toLocaleString('th-TH')}</span>
+                  <span className="text-sm font-bold text-slate-500">
+                    {unit} จาก {(sourceRows || []).length.toLocaleString('th-TH')}
+                  </span>
+                </div>
+                {statList.length > 0 && (
+                  <div className="mt-3 grid grid-cols-2 gap-1.5 text-[11px] font-bold">
+                    {statList.map((s) => (
+                      <div key={s.label} className={`rounded-lg px-2.5 py-1.5 ${TONE_CLASS[s.tone || 'blue']}`}>
+                        <div className="text-sm font-black tabular-nums leading-tight">
+                          {typeof s.value === 'number' ? s.value.toLocaleString('th-TH') : s.value}
+                        </div>
+                        <div className="text-[10px] font-bold leading-snug opacity-90">{s.label}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl bg-white border border-slate-200 overflow-hidden">
+                <div className="px-3 py-2 text-[11px] font-bold text-slate-500 border-b border-slate-100">
+                  ตัวอย่าง {Math.min(5, rows.length)} แถวแรก
+                </div>
+                {rows.length === 0 ? (
+                  <div className="px-3 py-8 text-center text-xs font-semibold text-slate-400">ไม่มีข้อมูลตามที่เลือก</div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-[11px]">
+                      <thead>
+                        <tr className="bg-[#0026b3] text-white">
+                          {previewCols.map((c) => (
+                            <th key={c.key} className="px-2 py-1.5 text-left font-bold whitespace-nowrap">{c.label}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.slice(0, 5).map((r, idx) => (
+                          <tr key={rowKey(r, idx)} className={idx % 2 ? 'bg-slate-50' : ''}>
+                            {previewCols.map((c) => {
+                              const v = c.cell(r, idx, sel);
+                              return (
+                                <td key={c.key} className="px-2 py-1.5 whitespace-nowrap max-w-[150px] truncate text-slate-700">
+                                  {v.tone ? (
+                                    <span className="px-1.5 py-0.5 rounded-full font-bold" style={{ color: `#${TONE_HEX[v.tone][0]}`, background: `#${TONE_HEX[v.tone][1]}` }}>
+                                      {v.text}
+                                    </span>
+                                  ) : (
+                                    v.text
+                                  )}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              <p className="text-[11px] leading-relaxed text-slate-500">
+                กด PDF แล้วเลือกปลายทางเป็น “บันทึกเป็น PDF” ในหน้าพิมพ์
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* ปุ่มส่งออก */}
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-white">
+          <div className="text-xs font-semibold text-rose-600 min-h-4">{error}</div>
+          <div className="flex flex-wrap gap-2 justify-end">
+            <Btn variant="ghost" onClick={onClose} disabled={Boolean(busy)}>ยกเลิก</Btn>
+            <Btn variant="secondary" icon={FileText} onClick={() => run('pdf')} loading={busy === 'pdf'} disabled={rows.length === 0 || Boolean(busy) || loading}>
+              PDF
+            </Btn>
+            <Btn variant="success" icon={FileSpreadsheet} onClick={() => run('excel')} loading={busy === 'excel'} disabled={rows.length === 0 || Boolean(busy) || loading}>
+              Excel
+            </Btn>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}

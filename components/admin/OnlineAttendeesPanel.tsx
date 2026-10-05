@@ -9,7 +9,6 @@ import {
   Copy,
   Eye,
   FileSpreadsheet,
-  FileText,
   FileUp,
   Laptop,
   Pencil,
@@ -26,6 +25,7 @@ import { OnlineLinksImportModal, LinkGridRow } from '@/components/admin/OnlineLi
 import { EmailPreviewModal } from '@/components/EmailPreviewModal';
 import { renderOnlineLinkEmail, renderOnlineReminderEmail } from '@/lib/emailTemplates/onlineMeetingTemplates';
 import { eventHeaderFromMeeting } from '@/lib/emailTemplates/components';
+import { ExportDialog, type ExportColumn } from '@/components/admin/ExportDialog';
 
 interface MeetingOption {
   meeting_id: string;
@@ -63,15 +63,6 @@ interface OnlineAttendeesPanelProps {
   meetingId: string;
   onMeetingChange: (meetingId: string) => void;
   notify: (msg: string) => void;
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }
 
 type SendType = 'reminder' | 'link';
@@ -331,65 +322,48 @@ export function OnlineAttendeesPanel({ meetings, meetingId, onMeetingChange, not
   const withLinkCount = dayAttendees.filter((a) => linkByAttendee.has(a.id)).length;
   const dateLabel = selectedDate ? formatThaiDate(selectedDate) || selectedDate : '';
 
-  const exportHeaders = ['ลำดับ', 'ชื่อ-นามสกุล', 'อีเมล', 'รายการ', 'ลิงก์ประชุม'];
-  const exportRows = () =>
-    filtered.map((a, i) => [
-      i + 1,
-      a.nameTh,
-      a.email,
-      a.programs.map((p) => p.name).join(', '),
-      linkByAttendee.get(a.id)?.link || '',
-    ]);
-  const fileSlug = `online_attendees_${meetingId}_${selectedDate || 'all'}`;
-
-  const handleExportExcel = async () => {
-    if (filtered.length === 0) return notify('ไม่มีรายชื่อสำหรับส่งออก');
-    const XLSX = await import('xlsx');
-    const sheet = XLSX.utils.aoa_to_sheet([exportHeaders, ...exportRows()]);
-    sheet['!cols'] = [{ wch: 8 }, { wch: 32 }, { wch: 34 }, { wch: 50 }, { wch: 60 }];
-    const book = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(book, sheet, 'ผู้ลงทะเบียนออนไลน์');
-    XLSX.writeFile(book, `${fileSlug}.xlsx`);
+  const [isExportOpen, setIsExportOpen] = useState(false);
+  const matchesSearch = (a: OnlineAttendee) => {
+    const q = search.trim().toLowerCase();
+    return (
+      !q ||
+      a.nameTh.toLowerCase().includes(q) ||
+      a.email.toLowerCase().includes(q) ||
+      a.programs.some((p) => p.name.toLowerCase().includes(q))
+    );
   };
+  const dayProgramKey = (dp: DailyProgramInfo) => dp.id || dp.activityId || dp.programName;
+  const attendsProgram = (a: OnlineAttendee, dp: DailyProgramInfo) =>
+    a.programs.length === 0 ? Boolean(dp.isMainProgram || dp.type === 'main') : a.programs.some((ap) => programMatches(ap, dp));
+  const sentText = (at?: string | null) => (at ? new Date(at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
-  const handleExportPdf = () => {
-    if (filtered.length === 0) return notify('ไม่มีรายชื่อสำหรับส่งออก');
-    const bodyRows = exportRows()
-      .map((r) => `<tr><td class="c">${r[0]}</td>${r.slice(1).map((v) => `<td>${escapeHtml(String(v))}</td>`).join('')}</tr>`)
-      .join('');
-    const html = `<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${escapeHtml(fileSlug)}</title>
-<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
-<style>
-  @page { size: A4 landscape; margin: 12mm; }
-  body { font-family: 'Sarabun', sans-serif; font-size: 12px; color: #111; }
-  h1 { font-size: 18px; margin: 0 0 4px; }
-  p { margin: 0 0 12px; color: #555; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { border: 1px solid #999; padding: 5px 8px; text-align: left; vertical-align: top; word-break: break-all; }
-  th { background: #e8edfb; }
-  td.c, th.c { text-align: center; width: 40px; }
-  tr { page-break-inside: avoid; }
-</style></head><body>
-<h1>รายชื่อผู้ลงทะเบียนออนไลน์</h1>
-<p>${escapeHtml(meeting?.meeting_name || meetingId)} · วันที่ ${escapeHtml(dateLabel)} · ทั้งหมด ${filtered.length} คน</p>
-<table><thead><tr><th class="c">${exportHeaders[0]}</th>${exportHeaders.slice(1).map((h) => `<th>${h}</th>`).join('')}</tr></thead>
-<tbody>${bodyRows}</tbody></table></body></html>`;
-
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'position:fixed;top:-10000px;left:-10000px;width:297mm;height:210mm;border:0;opacity:0;';
-    document.body.appendChild(iframe);
-    const doc = iframe.contentWindow?.document;
-    if (!doc) return;
-    doc.open();
-    doc.write(html);
-    doc.close();
-    // รอฟอนต์โหลดก่อนสั่งพิมพ์ (ผู้ใช้เลือก "บันทึกเป็น PDF")
-    setTimeout(() => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-      setTimeout(() => iframe.remove(), 60000);
-    }, 800);
-  };
+  const exportColumns: ExportColumn<OnlineAttendee>[] = [
+    { key: 'no', label: 'ลำดับ', width: 7, align: 'center', locked: true, cell: (_, i) => ({ text: String(i + 1), num: i + 1 }) },
+    { key: 'code', label: 'รหัสสมาชิก', width: 13, defaultOn: false, cell: (a) => ({ text: a.code || '-' }) },
+    { key: 'name', label: 'ชื่อ-นามสกุล', width: 30, locked: true, cell: (a) => ({ text: a.nameTh || '-' }) },
+    { key: 'email', label: 'อีเมล', width: 32, cell: (a) => ({ text: a.email || '-' }) },
+    { key: 'programs', label: 'รายการ', width: 44, wrap: true, cell: (a) => ({ text: programsOnDay(a).join(', ') || '-' }) },
+    { key: 'link', label: 'ลิงก์ประชุม', width: 56, wrap: true, cell: (a) => ({ text: linkByAttendee.get(a.id)?.link || '-' }) },
+    {
+      key: 'reminder',
+      label: 'แจ้งเตือนล่วงหน้า',
+      width: 18,
+      align: 'center',
+      defaultOn: false,
+      cell: (a) => (reminderLog[a.id] ? { text: sentText(reminderLog[a.id]) || 'ส่งแล้ว', tone: 'green' } : { text: 'ยังไม่ส่ง', tone: 'slate' }),
+    },
+    {
+      key: 'linkSent',
+      label: 'ส่งลิงก์',
+      width: 18,
+      align: 'center',
+      cell: (a) => {
+        const l = linkByAttendee.get(a.id);
+        if (!l) return { text: 'ยังไม่มีลิงก์', tone: 'amber' };
+        return l.linkSentAt ? { text: sentText(l.linkSentAt), tone: 'green' } : { text: 'ยังไม่ส่ง', tone: 'slate' };
+      },
+    },
+  ];
 
   const openImport = (rows: LinkGridRow[], replace: boolean) => {
     if (!selectedDate) return notify('กรุณาเลือกวันที่');
@@ -459,21 +433,86 @@ export function OnlineAttendeesPanel({ meetings, meetingId, onMeetingChange, not
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={handleExportExcel}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer"
+              onClick={() => (dayAttendees.length === 0 ? notify('ไม่มีรายชื่อสำหรับส่งออก') : setIsExportOpen(true))}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition cursor-pointer"
             >
-              <FileSpreadsheet className="w-4 h-4" />
-              <span>ส่งออก Excel</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleExportPdf}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-rose-600 text-white hover:bg-rose-700 transition cursor-pointer"
-            >
-              <FileText className="w-4 h-4" />
-              <span>ส่งออก PDF</span>
+              <FileSpreadsheet className="w-4 h-4 text-[#0026b3]" />
+              <span>ส่งออกข้อมูล</span>
             </button>
           </div>
+          {isExportOpen && (
+            <ExportDialog
+              onClose={() => setIsExportOpen(false)}
+              title="รายชื่อผู้ลงทะเบียนออนไลน์"
+              subtitle={[meeting?.meeting_name || meetingId, dateLabel && `วันที่ ${dateLabel}`].filter(Boolean).join(' · ')}
+              rows={loading ? null : dayAttendees}
+              rowKey={(a) => a.id}
+              scopes={[
+                {
+                  id: 'meeting',
+                  label: 'รอบการประชุม',
+                  value: meetingId,
+                  options: meetings.map((m) => ({ value: m.meeting_id, label: m.meeting_name })),
+                  onChange: onMeetingChange,
+                },
+                {
+                  id: 'date',
+                  label: 'วันที่',
+                  value: selectedDate,
+                  options: onlineDates.map((d) => ({ value: d, label: formatThaiDate(d) || d })),
+                  onChange: setSelectedDate,
+                },
+              ]}
+              filters={[
+                {
+                  id: 'program',
+                  label: 'รายการ',
+                  allLabel: 'ทุกรายการ',
+                  options: dayPrograms.map((dp) => ({ value: dayProgramKey(dp), label: dp.programName })),
+                  test: (a, v) => {
+                    const dp = dayPrograms.find((p) => dayProgramKey(p) === v);
+                    return dp ? attendsProgram(a, dp) : false;
+                  },
+                },
+                {
+                  id: 'link',
+                  label: 'ลิงก์ประชุม',
+                  options: [
+                    { value: 'sent', label: 'ส่งลิงก์แล้ว' },
+                    { value: 'unsent', label: 'มีลิงก์ ยังไม่ส่ง' },
+                    { value: 'none', label: 'ยังไม่มีลิงก์' },
+                  ],
+                  test: (a, v) => {
+                    const l = linkByAttendee.get(a.id);
+                    return v === 'none' ? !l : v === 'sent' ? Boolean(l?.linkSentAt) : Boolean(l && !l.linkSentAt);
+                  },
+                },
+              ]}
+              search={{ text: search, match: matchesSearch }}
+              columns={exportColumns}
+              stats={(rows) => [
+                { label: 'มีลิงก์แล้ว', value: rows.filter((a) => linkByAttendee.has(a.id)).length, tone: 'blue' },
+                { label: 'ส่งลิงก์แล้ว', value: rows.filter((a) => linkByAttendee.get(a.id)?.linkSentAt).length, tone: 'green' },
+              ]}
+              charts={(rows) => [
+                ...(dayPrograms.length > 1
+                  ? [{ title: 'ผู้ลงทะเบียนแยกตามรายการ', unit: 'คน', bars: dayPrograms.map((dp) => ({ label: dp.programName, value: rows.filter((a) => attendsProgram(a, dp)).length })) }]
+                  : []),
+                {
+                  title: 'สถานะลิงก์ประชุม',
+                  unit: 'คน',
+                  bars: [
+                    { label: 'ส่งลิงก์แล้ว', value: rows.filter((a) => linkByAttendee.get(a.id)?.linkSentAt).length, tone: 'green' as const },
+                    { label: 'มีลิงก์ ยังไม่ส่ง', value: rows.filter((a) => { const l = linkByAttendee.get(a.id); return Boolean(l && !l.linkSentAt); }).length, tone: 'slate' as const },
+                    { label: 'ยังไม่มีลิงก์', value: rows.filter((a) => !linkByAttendee.has(a.id)).length, tone: 'amber' as const },
+                  ],
+                },
+              ]}
+              fileSlug={`online_attendees_${meetingId}_${selectedDate || 'all'}`}
+              sheetName="ผู้ลงทะเบียนออนไลน์"
+              unit="คน"
+            />
+          )}
         </div>
 
         <div className="flex flex-col md:flex-row gap-3">

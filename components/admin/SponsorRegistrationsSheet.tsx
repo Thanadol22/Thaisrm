@@ -3,8 +3,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2, CalendarDays, FileSpreadsheet, Filter, RotateCw, Users } from 'lucide-react';
 import { Btn, EmptyState, FilterSelect, IconBtn, SearchInput, Toolbar, ToolbarGroup } from '@/components/admin/ui';
+import { ExportDialog, type ExportColumn, type ExportFilter, type ExportSelections } from '@/components/admin/ExportDialog';
+import type { ExportTone } from '@/lib/export/tableExport';
 import { statusLabelTh } from '@/lib/statusLabels';
-import { normalizeRegistrationStatus, registrationStatusBadge, type RegistrationStatusKey } from '@/lib/registrationStatus';
+import { normalizeRegistrationStatus, registrationStatusBadge, REGISTRATION_STATUS, type RegistrationStatusKey, type RegistrationStatusTone } from '@/lib/registrationStatus';
 import { getPricingTone, PRICING_KIND_LABEL_TH, PRICING_TONE_CLASSES, type AttendeePricingKind } from '@/lib/attendeePricingReason';
 
 interface RegistrationRow {
@@ -61,6 +63,7 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
   const [company, setCompany] = useState('all');
   const [meeting, setMeeting] = useState('all');
   const [status, setStatus] = useState('all');
+  const [isExportOpen, setIsExportOpen] = useState(false);
 
   const fetchRows = useCallback(async () => {
     setLoading(true);
@@ -109,17 +112,26 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
     return [...map.entries()];
   }, [rows]);
 
-  const filtered = useMemo(() => {
-    const s = search.trim().toLowerCase();
-    return rows.filter((r) => {
-      if (company !== 'all' && r.company !== company) return false;
-      if (meeting !== 'all' && r.meetingId !== meeting) return false;
-      if (status !== 'all' && r.billStatus !== status) return false;
+  const matchesSearch = useCallback(
+    (r: RegistrationRow) => {
+      const s = search.trim().toLowerCase();
       if (!s) return true;
       return [r.billNo, r.company, r.memberNo, r.name, r.email, r.phone, r.couponCode, r.meetingName]
         .some((v) => v && v.toLowerCase().includes(s));
-    });
-  }, [rows, search, company, meeting, status]);
+    },
+    [search]
+  );
+
+  const filtered = useMemo(
+    () =>
+      rows.filter((r) => {
+        if (company !== 'all' && r.company !== company) return false;
+        if (meeting !== 'all' && r.meetingId !== meeting) return false;
+        if (status !== 'all' && r.billStatus !== status) return false;
+        return matchesSearch(r);
+      }),
+    [rows, company, meeting, status, matchesSearch]
+  );
 
   // จำนวนแถวที่ต่อเนื่องของบิลเดียวกัน สำหรับรวมเซลล์คอลัมน์ระดับบิล
   const spans = useMemo(() => {
@@ -151,37 +163,23 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
     };
   }, [filtered]);
 
-  const handleExport = async () => {
-    const XLSX = await import('xlsx');
-    const data = filtered.map((r) => [
-      r.billNo,
-      fmtDate(r.billDate),
-      r.company,
-      r.meetingName,
-      r.billType,
-      r.couponCode || '',
-      r.billAmount,
-      r.billStatusLabel,
-      r.seq,
-      r.memberNo,
-      r.name,
-      r.email,
-      r.phone,
-      r.isFellow ? `${r.programs} - ราคา fellow` : r.programs,
-      r.format,
-      r.discount,
-      r.netPrice,
-      r.pricingKind ? PRICING_KIND_LABEL_TH[r.pricingKind] : '',
-      r.attendanceStatus ? statusLabelTh(r.attendanceStatus) : '',
-    ]);
-    const sheet = XLSX.utils.aoa_to_sheet([[...BILL_COLS, ...PERSON_COLS], ...data]);
-    const book = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(book, sheet, 'ประวัติลงทะเบียนบริษัท');
-    XLSX.writeFile(book, `sponsor-registrations-${new Date().toISOString().slice(0, 10)}.xlsx`);
-  };
-
   return (
     <div className="space-y-4">
+      {isExportOpen && (
+        <SponsorRegistrationsExport
+          onClose={() => setIsExportOpen(false)}
+          rows={rows}
+          companies={companyOptions}
+          meetings={meetingOptions}
+          statuses={statusOptions}
+          initial={{
+            company: company === 'all' ? [] : [company],
+            meeting: meeting === 'all' ? [] : [meeting],
+            status: status === 'all' ? [] : [status],
+          }}
+          search={{ text: search, match: matchesSearch }}
+        />
+      )}
       <Toolbar>
         <SearchInput
           value={search}
@@ -213,8 +211,8 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
             className="min-w-[150px]"
             options={[{ value: 'all', label: 'ทุกสถานะ' }, ...statusOptions.map(([k, l]) => ({ value: k, label: l }))]}
           />
-          <Btn icon={FileSpreadsheet} variant="secondary" onClick={handleExport} disabled={filtered.length === 0}>
-            ส่งออก Excel
+          <Btn icon={FileSpreadsheet} variant="secondary" onClick={() => setIsExportOpen(true)} disabled={rows.length === 0}>
+            ส่งออกข้อมูล
           </Btn>
           <IconBtn
             icon={RotateCw}
@@ -350,5 +348,133 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
         )}
       </div>
     </div>
+  );
+}
+
+/* ─── ส่งออกประวัติการลงทะเบียนของบริษัท ─────────────────────────────────── */
+
+const REG_TONE: Record<RegistrationStatusTone, ExportTone> = {
+  amber: 'amber',
+  sky: 'blue',
+  emerald: 'green',
+  orange: 'amber',
+  teal: 'teal',
+  rose: 'red',
+  slate: 'slate',
+};
+const regTone = (key?: RegistrationStatusKey | null): ExportTone => REG_TONE[REGISTRATION_STATUS[key || 'pending']?.tone || 'slate'];
+
+function SponsorRegistrationsExport({
+  onClose,
+  rows,
+  companies,
+  meetings,
+  statuses,
+  initial,
+  search,
+}: {
+  onClose: () => void;
+  rows: RegistrationRow[];
+  companies: string[];
+  meetings: [string, string][];
+  statuses: [string, string][];
+  initial: ExportSelections;
+  search: { text: string; match: (r: RegistrationRow) => boolean };
+}) {
+  const formats = [...new Set(rows.map((r) => r.format).filter(Boolean))];
+  const filters: ExportFilter<RegistrationRow>[] = [
+    { id: 'company', label: 'บริษัท', allLabel: 'ทุกบริษัท', options: companies.map((c) => ({ value: c, label: c })), test: (r, v) => r.company === v },
+    { id: 'meeting', label: 'รอบการประชุม', multi: true, allLabel: 'ทุกรอบ', options: meetings.map(([id, name]) => ({ value: id, label: name })), test: (r, v) => r.meetingId === v },
+    { id: 'status', label: 'สถานะบิล', multi: true, allLabel: 'ทุกสถานะ', options: statuses.map(([k, l]) => ({ value: k, label: l })), test: (r, v) => r.billStatus === v },
+    { id: 'format', label: 'รูปแบบการเข้าร่วม', allLabel: 'ทุกรูปแบบ', options: formats.map((f) => ({ value: f, label: f })), test: (r, v) => r.format === v },
+  ];
+
+  const text = (v?: string | null) => ({ text: v || '-' });
+  const money = (n: number) => ({ text: fmtMoney(n || 0), num: n || 0 });
+  const columns: ExportColumn<RegistrationRow>[] = [
+    { key: 'no', label: 'ลำดับ', width: 7, align: 'center', locked: true, cell: (_, i) => ({ text: String(i + 1), num: i + 1 }) },
+    { key: 'billNo', label: 'เลขที่บิล', width: 16, cell: (r) => text(r.billNo) },
+    { key: 'billDate', label: 'วันที่', width: 18, cell: (r) => text(r.billDate ? fmtDate(r.billDate) : '') },
+    { key: 'company', label: 'บริษัท', width: 26, wrap: true, cell: (r) => text(r.company) },
+    { key: 'meeting', label: 'งานประชุม', width: 30, wrap: true, defaultOn: false, cell: (r) => text(r.meetingName) },
+    { key: 'billType', label: 'ประเภท', width: 14, defaultOn: false, cell: (r) => text(r.billType) },
+    { key: 'coupon', label: 'คูปอง', width: 14, defaultOn: false, cell: (r) => text(r.couponCode) },
+    { key: 'billAmount', label: 'ยอดบิล', width: 13, align: 'right', numFmt: '#,##0', defaultOn: false, cell: (r) => money(r.billAmount) },
+    { key: 'billStatus', label: 'สถานะบิล', width: 20, align: 'center', cell: (r) => ({ text: r.billStatusLabel || '-', tone: regTone(r.billRegStatus) }) },
+    { key: 'memberNo', label: 'เลขสมาชิก', width: 12, cell: (r) => text(r.memberNo) },
+    { key: 'name', label: 'ชื่อ-นามสกุล', width: 28, locked: true, cell: (r) => text(r.name) },
+    { key: 'email', label: 'อีเมล', width: 28, cell: (r) => text(r.email) },
+    { key: 'phone', label: 'โทรศัพท์', width: 15, cell: (r) => text(r.phone) },
+    { key: 'programs', label: 'หลักสูตร', width: 40, wrap: true, cell: (r) => text(r.isFellow ? `${r.programs} - ราคา fellow` : r.programs) },
+    { key: 'format', label: 'รูปแบบ', width: 14, align: 'center', cell: (r) => text(r.format) },
+    { key: 'discount', label: 'ส่วนลด', width: 12, align: 'right', numFmt: '#,##0', defaultOn: false, cell: (r) => money(r.discount) },
+    { key: 'netPrice', label: 'ยอดสุทธิ', width: 12, align: 'right', numFmt: '#,##0', cell: (r) => money(r.netPrice) },
+    { key: 'pricing', label: 'เหตุผลของราคา', width: 20, defaultOn: false, cell: (r) => text(r.pricingKind ? PRICING_KIND_LABEL_TH[r.pricingKind] : '') },
+    {
+      key: 'attendance',
+      label: 'สถานะเข้างาน',
+      width: 18,
+      align: 'center',
+      cell: (r) => {
+        if (!r.attendanceStatus) return { text: '-' };
+        const key = normalizeRegistrationStatus(r.attendanceStatus);
+        return { text: statusLabelTh(r.attendanceStatus), tone: key ? regTone(key) : undefined };
+      },
+    },
+  ];
+
+  const stats = (list: RegistrationRow[]) => {
+    const bills = new Set(list.map((r) => r.billNo));
+    return [
+      { label: 'จำนวนบิล', value: bills.size, tone: 'blue' as const },
+      { label: 'บริษัท', value: new Set(list.map((r) => r.company)).size, tone: 'violet' as const },
+      { label: 'ยอดสุทธิ บาท', value: list.reduce((s, r) => s + r.netPrice, 0), tone: 'green' as const },
+      { label: 'ส่วนลดรวม บาท', value: list.reduce((s, r) => s + r.discount, 0), tone: 'amber' as const },
+    ];
+  };
+
+  const tables = (list: RegistrationRow[]) => {
+    const byCompany = new Map<string, { bills: Set<string>; people: number; net: number }>();
+    list.forEach((r) => {
+      const c = byCompany.get(r.company) || { bills: new Set<string>(), people: 0, net: 0 };
+      c.bills.add(r.billNo);
+      c.people += 1;
+      c.net += r.netPrice;
+      byCompany.set(r.company, c);
+    });
+    const data = [...byCompany.entries()].map(([name, c]) => [name, c.bills.size, c.people, c.net]);
+    return [
+      {
+        title: 'แยกตามบริษัท',
+        headers: ['บริษัท', 'จำนวนบิล', 'ผู้เข้าร่วม คน', 'ยอดสุทธิ บาท'],
+        rows: data,
+        total: ['รวม', new Set(list.map((r) => r.billNo)).size, list.length, list.reduce((s, r) => s + r.netPrice, 0)],
+      },
+    ];
+  };
+
+  return (
+    <ExportDialog
+      onClose={onClose}
+      title="ประวัติการลงทะเบียนของบริษัท"
+      rows={rows}
+      rowKey={(r) => r.key}
+      filters={filters}
+      initial={initial}
+      search={search}
+      columns={columns}
+      stats={stats}
+      tables={tables}
+      charts={(list) => {
+        const companies = [...new Set(list.map((r) => r.company))];
+        return [
+          { title: 'ผู้เข้าร่วมแยกตามบริษัท', unit: 'คน', bars: companies.map((c) => ({ label: c, value: list.filter((r) => r.company === c).length })) },
+          { title: 'ยอดสุทธิแยกตามบริษัท', unit: 'บาท', bars: companies.map((c) => ({ label: c, value: list.filter((r) => r.company === c).reduce((t, r) => t + r.netPrice, 0), tone: 'teal' as const })) },
+        ];
+      }}
+      fileSlug="sponsor_registrations"
+      sheetName="ประวัติลงทะเบียนบริษัท"
+      unit="คน"
+    />
   );
 }

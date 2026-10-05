@@ -605,10 +605,10 @@ export function VerifyAttendeesPanel({
 
       {isExportOpen && (
       <AttendeeExportModal
-        isOpen={isExportOpen}
         onClose={() => setIsExportOpen(false)}
-        attendees={roundAttendees}
-        programs={meetingPrograms}
+        attendees={attendees}
+        meetings={meetings}
+        initialMeetingId={activeMeetingId}
         initialFilters={{
           payment: filterPayment === 'all' ? [] : [filterPayment],
           format: filterAttendanceType,
@@ -617,15 +617,9 @@ export function VerifyAttendeesPanel({
         }}
         search={search}
         matchesSearch={matchesSearch}
-        meetingLabel={currentMeeting ? currentMeeting.titleTh : 'รวมทุกรอบการประชุม'}
-        meetingDetail={currentMeeting ? [currentMeeting.date, currentMeeting.location].filter(Boolean).join(' · ') : undefined}
-        fileSlug={`attendees_${activeMeetingId === 'all' ? 'all-rounds' : activeMeetingId.toLowerCase()}`}
         hasProgram={attendeeHasProgram}
-        formatOf={getViewAttendanceType}
-        rowFormat={getRowFormat}
         paymentGroup={getPaymentGroup}
         paymentLabel={paymentGroupLabel}
-        programNames={getAttendeeProgramNames}
       />
       )}
 

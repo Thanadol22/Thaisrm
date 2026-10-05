@@ -5,6 +5,7 @@ import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
 import { Btn, IconBtn, Panel, EmptyState, StatGrid, StatCard, Toolbar, ToolbarGroup, SearchInput, Segmented } from './ui';
 import { AdminTab } from '@/components/AdminNavbar';
 import { MeetingItem } from './types';
+import { MeetingsExportDialog, compareMeetings } from './MeetingsExportDialog';
 import {
   ClipboardList,
   FileSpreadsheet,
@@ -36,70 +37,23 @@ export function MeetingHistoryPanel({
 }: MeetingHistoryPanelProps) {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'ongoing' | 'upcoming' | 'completed'>('all');
+  const [isExportOpen, setIsExportOpen] = useState(false);
 
-  const filteredMeetings = useMemo(() => {
-    return meetings
-      .filter((m) => {
-        const matchText =
-          m.titleTh.toLowerCase().includes(search.toLowerCase()) ||
-          m.location.toLowerCase().includes(search.toLowerCase()) ||
-          m.id.toLowerCase().includes(search.toLowerCase());
-        const matchStatus = filterStatus === 'all' || m.status === filterStatus;
-        return matchText && matchStatus;
-      })
-      .sort((a, b) => {
-        const STATUS_PRIORITY: Record<string, number> = { ongoing: 1, upcoming: 2, completed: 3 };
-        const pA = STATUS_PRIORITY[a.status] || 99;
-        const pB = STATUS_PRIORITY[b.status] || 99;
-        if (pA !== pB) return pA - pB;
-        const numA = parseInt((a.id.match(/\d+/) || ['0'])[0], 10);
-        const numB = parseInt((b.id.match(/\d+/) || ['0'])[0], 10);
-        if (numA !== numB) return numB - numA;
-        return b.id.localeCompare(a.id);
-      });
-  }, [meetings, search, filterStatus]);
+  const matchesSearch = (m: MeetingItem) =>
+    m.titleTh.toLowerCase().includes(search.toLowerCase()) ||
+    m.location.toLowerCase().includes(search.toLowerCase()) ||
+    m.id.toLowerCase().includes(search.toLowerCase());
+
+  // เรียงตามสถานะ แล้วรอบล่าสุดก่อน
+  const sortedMeetings = useMemo(() => [...meetings].sort(compareMeetings), [meetings]);
+
+  const filteredMeetings = useMemo(
+    () => sortedMeetings.filter((m) => matchesSearch(m) && (filterStatus === 'all' || m.status === filterStatus)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sortedMeetings, search, filterStatus]
+  );
 
   const countByStatus = (status: MeetingItem['status']) => meetings.filter((m) => m.status === status).length;
-
-  const handleExportMeetingsExcel = () => {
-    const headers = [
-      'รหัสโครงการ',
-      'ชื่อการประชุม (ไทย)',
-      'ชื่อการประชุม (อังกฤษ)',
-      'รูปแบบ',
-      'วันที่',
-      'เวลา',
-      'สถานที่',
-      'ที่นั่งสูงสุด',
-      'ลงทะเบียน (คน)',
-      'เช็คอิน (คน)',
-      'รายได้ (บาท)',
-      'สถานะ',
-    ];
-    const rows = filteredMeetings.map((m) => [
-      m.id,
-      `"${m.titleTh}"`,
-      `"${m.titleEn}"`,
-      m.type,
-      `"${m.date}"`,
-      `"${m.time}"`,
-      `"${m.location}"`,
-      m.maxSeats,
-      m.registered,
-      m.attended,
-      m.revenue,
-      m.status === 'ongoing' ? 'กำลังจัดงาน' : m.status === 'upcoming' ? 'รอเริ่มงาน' : 'เสร็จสิ้น',
-    ]);
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `meetings_history_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
 
   return (
     <div className="space-y-6 animate-fade-in pb-12">
@@ -108,11 +62,22 @@ export function MeetingHistoryPanel({
         title="ประวัติและการจัดการประชุม"
         description={`ดูสถิติผู้เข้าร่วม อัตราการเช็คอิน และรายได้ของการประชุมแต่ละรอบ (${filteredMeetings.length} โครงการ)`}
         actions={
-          <HeaderButton icon={FileSpreadsheet} onClick={handleExportMeetingsExcel}>
-            Export Excel ({filteredMeetings.length})
+          <HeaderButton icon={FileSpreadsheet} onClick={() => setIsExportOpen(true)}>
+            ส่งออกข้อมูล
           </HeaderButton>
         }
       />
+
+      {isExportOpen && (
+        <MeetingsExportDialog
+          onClose={() => setIsExportOpen(false)}
+          title="ประวัติการประชุม"
+          meetings={sortedMeetings}
+          initialStatus={filterStatus}
+          search={{ text: search, match: matchesSearch }}
+          fileSlug="meetings_history"
+        />
+      )}
 
       <StatGrid>
         <StatCard label="โครงการทั้งหมด" value={meetings.length} unit="โครงการ" icon={ClipboardList} tone="blue" />

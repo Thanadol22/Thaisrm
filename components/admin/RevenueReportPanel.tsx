@@ -5,6 +5,7 @@ import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
 import { Btn, StatGrid, StatCard, Toolbar, ToolbarGroup, SearchInput, Segmented, FilterSelect } from './ui';
 import { MeetingItem, SlipItem, AttendeeItem } from './types';
 import { RevenueAnalyticsDeck, registrationSummary } from './RevenueAnalyticsDeck';
+import { RevenueExportDialog } from './RevenueExportDialog';
 import type { MeetingProgramRevenue } from '@/lib/services/programRevenueService';
 import {
   DollarSign,
@@ -231,42 +232,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
     document.getElementById('revenue-transactions')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const handleExportFinancialExcel = () => {
-    const headers = [
-      'รหัสโครงการ',
-      'ชื่อการประชุม (ไทย)',
-      'ชื่อการประชุม (อังกฤษ)',
-      'รูปแบบ',
-      'วันที่จัดงาน',
-      'จำนวนที่นั่งสูงสุด',
-      'ผู้ลงทะเบียน (คน)',
-      'ผู้เข้าร่วมจริง (คน)',
-      'รายได้รวม (บาท)',
-      'สถานะ',
-    ];
-    const rows = filteredMeetings.map((m) => [
-      m.id,
-      `"${m.titleTh}"`,
-      `"${m.titleEn}"`,
-      m.type,
-      `"${m.date}"`,
-      m.maxSeats,
-      m.registered,
-      m.attended,
-      getMeetingRevenue(m),
-      m.status === 'ongoing' ? 'กำลังจัดงาน' : m.status === 'upcoming' ? 'รอเริ่มงาน' : 'เสร็จสิ้น',
-    ]);
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `financial_revenue_report_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
+  const [isExportOpen, setIsExportOpen] = useState(false);
   return (
     <div className="space-y-6 animate-fade-in pb-12">
       <AdminPageHeader
@@ -275,12 +241,22 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
         description="วิเคราะห์รายได้ ยอดชำระเงิน และสถิติทางการเงินทุกหลักสูตรและรอบการประชุม"
         actions={
           <>
-            <HeaderButton icon={FileSpreadsheet} onClick={handleExportFinancialExcel}>
-              ส่งออกข้อมูล Excel
+            <HeaderButton icon={FileSpreadsheet} onClick={() => setIsExportOpen(true)}>
+              ส่งออกข้อมูล
             </HeaderButton>
           </>
         }
       />
+
+      {isExportOpen && (
+        <RevenueExportDialog
+          onClose={() => setIsExportOpen(false)}
+          slips={slips}
+          meetings={filteredMeetings}
+          initialMeetingId={selectedMeetingId}
+          programRevenue={programRevenue}
+        />
+      )}
 
       {/* ─── 2. ตัวกรองและรอบการประชุม (กำหนดขอบเขตตัวเลขทั้งหน้า) ─── */}
       <Toolbar

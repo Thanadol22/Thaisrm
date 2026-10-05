@@ -17,6 +17,7 @@ import { MemberDetailModal } from '@/components/MemberDetailModal';
 import { MemberFormModal } from '@/components/MemberFormModal';
 import { MemberAvatar } from '@/components/MemberAvatar';
 import { PaginationControls } from '@/components/PaginationControls';
+import { MembersExportDialog } from '@/components/admin/MembersExportDialog';
 import {
   Users,
   ArrowUpDown,
@@ -69,6 +70,7 @@ export function MemberManagementPanel() {
   const [filterJobCategory, setFilterJobCategory] = useState<string>('all');
   const [filterMembershipType, setFilterMembershipType] = useState<string>('all');
   const [filterMembershipStatus, setFilterMembershipStatus] = useState<string>('all');
+  const [isExportOpen, setIsExportOpen] = useState(false);
 
   // Default sorting: รหัสสมาชิก ล่าสุด (มากไปน้อย) (member_no desc)
   const [sortBy, setSortBy] = useState<'member_no' | 'created_at' | 'full_name_th'>('member_no');
@@ -237,57 +239,6 @@ export function MemberManagementPanel() {
     fetchMembers(false);
   };
 
-  // Export to CSV with UTF-8 BOM
-  const handleExportCSV = () => {
-    if (members.length === 0) {
-      showToast('ไม่มีข้อมูลสำหรับส่งออก', 'error');
-      return;
-    }
-
-    const headers = [
-      'รหัสสมาชิก',
-      'ชื่อ-นามสกุล (ไทย)',
-      'ชื่อ-นามสกุล (อังกฤษ)',
-      'ตำแหน่ง / สาขาวิชาชีพ',
-      'ประเภทสมาชิก',
-      'สถานะสมาชิก',
-      'สถานที่ทำงาน',
-      'เบอร์โทรศัพท์',
-      'อีเมล',
-      'LINE ID',
-      'ที่อยู่',
-      'วันที่สมัคร',
-    ];
-
-    const rows = members.map((m) => [
-      `"${m.member_no || m.code || ''}"`,
-      `"${(m.full_name_th || '').replace(/"/g, '""')}"`,
-      `"${(m.full_name_en || '').replace(/"/g, '""')}"`,
-      `"${m.job_category || m.position || ''}"`,
-      `"${m.membership_type === 'Lifelong' ? 'สมาชิกตลอดชีพ' : 'สมาชิกสามัญ'}"`,
-      `"${m.membership_status === 'Active' ? 'ปกติ' : m.membership_status === 'Inactive' ? 'หมดอายุ' : m.membership_status || 'ปกติ'}"`,
-      `"${(m.workplace || '').replace(/"/g, '""')}"`,
-      `"${m.mobile || ''}"`,
-      `"${m.email || ''}"`,
-      `"${m.line_id || ''}"`,
-      `"${(m.address || '').replace(/"/g, '""')}"`,
-      `"${m.created_at ? new Date(m.created_at).toLocaleDateString('th-TH') : ''}"`,
-    ]);
-
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `TSRM_Members_${new Date().toISOString().split('T')[0]}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-
-    showToast('ส่งออกไฟล์ CSV สำเร็จ', 'success');
-  };
-
   // Open Sync Status Modal (4 Consecutive Meetings Rule)
   const handleOpenSyncModal = async () => {
     setIsSyncModalOpen(true);
@@ -446,12 +397,20 @@ export function MemberManagementPanel() {
             >
               ประมวลผล 4 การประชุม
             </HeaderButton>
-            <HeaderButton icon={FileSpreadsheet} onClick={handleExportCSV}>
-              ส่งออก CSV
+            <HeaderButton icon={FileSpreadsheet} onClick={() => setIsExportOpen(true)}>
+              ส่งออกข้อมูล
             </HeaderButton>
           </>
         }
       />
+
+      {isExportOpen && (
+        <MembersExportDialog
+          onClose={() => setIsExportOpen(false)}
+          initialStatus={filterMembershipStatus}
+          initialType={filterMembershipType}
+        />
+      )}
 
       <StatGrid>
         <StatCard

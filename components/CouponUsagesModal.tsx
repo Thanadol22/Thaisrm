@@ -17,6 +17,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { CouponItem } from '@/components/CouponModal';
+import { ExportDialog, type ExportColumn } from '@/components/admin/ExportDialog';
 
 interface UsageRecord {
   id: string;
@@ -49,6 +50,7 @@ export function CouponUsagesModal({
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [usages, setUsages] = useState<UsageRecord[]>([]);
   const [search, setSearch] = useState('');
+  const [isExportOpen, setIsExportOpen] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -115,44 +117,37 @@ export function CouponUsagesModal({
     }
   };
 
-  const filteredUsages = usages.filter((u) => {
+  const matchesSearch = (u: UsageRecord) => {
     if (!search.trim()) return true;
     const term = search.toLowerCase();
-    return (
+    return Boolean(
       u.attendee_name?.toLowerCase().includes(term) ||
       u.attendee_email?.toLowerCase().includes(term) ||
       u.member_no?.toLowerCase().includes(term) ||
       u.ticket_code?.toLowerCase().includes(term) ||
       u.workplace?.toLowerCase().includes(term)
     );
-  });
-
-  const exportCSV = () => {
-    if (usages.length === 0) return;
-    const headers = ['ลำดับ', 'ชื่อ-นามสกุล', 'เลขสมาชิก', 'อีเมล', 'เบอร์โทร', 'หน่วยงาน', 'Ticket Code', 'ส่วนลด (บาท)', 'ยอดชำระจริง (บาท)', 'วันเวลาที่ใช้สิทธิ์'];
-    const rows = usages.map((u, i) => [
-      i + 1,
-      `"${u.attendee_name || ''}"`,
-      `"${u.member_no || 'บุคคลทั่วไป'}"`,
-      `"${u.attendee_email || ''}"`,
-      `"${u.attendee_phone || ''}"`,
-      `"${u.workplace || ''}"`,
-      `"${u.ticket_code || ''}"`,
-      u.discount_applied || 0,
-      u.final_amount || 0,
-      `"${new Date(u.used_at).toLocaleString('th-TH')}"`,
-    ]);
-
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `coupon-usages-${coupon.code}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
   };
+  const filteredUsages = usages.filter(matchesSearch);
+
+  const money = (n: number) => ({ text: (n || 0).toLocaleString('th-TH'), num: n || 0 });
+  const usageColumns: ExportColumn<UsageRecord>[] = [
+    { key: 'no', label: 'ลำดับ', width: 7, align: 'center', locked: true, cell: (_, i) => ({ text: String(i + 1), num: i + 1 }) },
+    { key: 'name', label: 'ชื่อ-นามสกุล', width: 28, locked: true, cell: (u) => ({ text: u.attendee_name || '-' }) },
+    {
+      key: 'memberNo',
+      label: 'เลขสมาชิก',
+      width: 14,
+      cell: (u) => (u.member_no ? { text: u.member_no } : { text: 'บุคคลทั่วไป', tone: 'slate' }),
+    },
+    { key: 'email', label: 'อีเมล', width: 28, cell: (u) => ({ text: u.attendee_email || '-' }) },
+    { key: 'phone', label: 'เบอร์โทร', width: 15, cell: (u) => ({ text: u.attendee_phone || '-' }) },
+    { key: 'workplace', label: 'หน่วยงาน', width: 28, wrap: true, cell: (u) => ({ text: u.workplace || '-' }) },
+    { key: 'ticket', label: 'รหัสการลงทะเบียน', width: 18, cell: (u) => ({ text: u.ticket_code || '-' }) },
+    { key: 'discount', label: 'ส่วนลด บาท', width: 13, align: 'right', numFmt: '#,##0', cell: (u) => money(u.discount_applied) },
+    { key: 'final', label: 'ยอดชำระจริง บาท', width: 15, align: 'right', numFmt: '#,##0', cell: (u) => money(u.final_amount) },
+    { key: 'usedAt', label: 'วันเวลาที่ใช้สิทธิ์', width: 22, cell: (u) => ({ text: new Date(u.used_at).toLocaleString('th-TH') }) },
+  ];
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in overflow-y-auto">
@@ -203,13 +198,49 @@ export function CouponUsagesModal({
 
           <button
             type="button"
-            onClick={exportCSV}
+            onClick={() => setIsExportOpen(true)}
             disabled={usages.length === 0}
             className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5 text-[#0026b3]" />
-            <span>ส่งออก CSV</span>
+            <span>ส่งออกข้อมูล</span>
           </button>
+          {isExportOpen && (
+            <ExportDialog
+              onClose={() => setIsExportOpen(false)}
+              title="ประวัติการใช้สิทธิ์คูปอง"
+              subtitle={[
+                coupon.meetings?.meeting_name || coupon.meeting_id,
+                `คูปอง ${coupon.code}`,
+                coupon.company_name,
+                `ใช้ไปแล้ว ${usages.length} จาก ${coupon.max_uses} สิทธิ์`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              rows={usages}
+              rowKey={(u) => u.id}
+              filters={[
+                {
+                  id: 'member',
+                  label: 'ประเภทผู้ใช้สิทธิ์',
+                  options: [
+                    { value: 'member', label: 'สมาชิก' },
+                    { value: 'guest', label: 'บุคคลทั่วไป' },
+                  ],
+                  test: (u, v) => (v === 'member') === Boolean(u.member_no),
+                },
+              ]}
+              search={{ text: search, match: matchesSearch }}
+              columns={usageColumns}
+              stats={(rows) => [
+                { label: 'ส่วนลดรวม บาท', value: rows.reduce((t, u) => t + (u.discount_applied || 0), 0), tone: 'amber' },
+                { label: 'ยอดชำระรวม บาท', value: rows.reduce((t, u) => t + (u.final_amount || 0), 0), tone: 'green' },
+              ]}
+              fileSlug={`coupon_usages_${coupon.code}`}
+              sheetName="ประวัติใช้คูปอง"
+              unit="คน"
+            />
+          )}
         </div>
 
         {/* Usages Table / List */}
