@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, FileSpreadsheet, FileText, Check, ChevronDown, RotateCcw, Search, BarChart3 } from 'lucide-react';
+import { X, FileSpreadsheet, FileText, Check, ChevronDown, RotateCcw, Search, BarChart3, Eye } from 'lucide-react';
 import { Btn } from './ui';
 import {
   downloadExcel,
@@ -94,6 +94,14 @@ export interface ExportDialogProps<T> {
   sheetName: string;
   /** หน่วยนับ เช่น คน, โครงการ */
   unit?: string;
+  /** ปุ่มเพิ่มเติมที่ทำงานกับรายการที่จะส่งออก (เช่น บันทึกเป็นรอบพิมพ์) คืนข้อความแจ้งผลเมื่อสำเร็จ */
+  action?: {
+    label: string;
+    icon?: React.ElementType;
+    /** ข้อความยืนยันก่อนทำงาน */
+    confirm?: (rows: T[]) => string;
+    run: (rows: T[]) => Promise<string>;
+  };
 }
 
 const TONE_CLASS: Record<string, string> = {
@@ -230,6 +238,7 @@ export function ExportDialog<T>({
   fileSlug,
   sheetName,
   unit = 'รายการ',
+  action,
 }: ExportDialogProps<T>) {
   const [withCharts, setWithCharts] = useState(true);
   const [mounted, setMounted] = useState(false);
@@ -238,18 +247,25 @@ export function ExportDialog<T>({
   const [colKeys, setColKeys] = useState<string[]>(() => columns.filter((c) => c.locked || c.defaultOn !== false).map((c) => c.key));
   const [sortId, setSortId] = useState(sorts[0]?.id || '');
   const [showOptions, setShowOptions] = useState(false);
-  const [busy, setBusy] = useState<'excel' | 'pdf' | null>(null);
+  const [busy, setBusy] = useState<'excel' | 'pdf' | 'action' | null>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [showPreview, setShowPreview] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();
+    // Esc ปิดหน้าพรีวิวก่อน แล้วจึงปิดหน้าต่างส่งออก
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || busy) return;
+      if (showPreview) setShowPreview(false);
+      else onClose();
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [busy, onClose]);
+  }, [busy, onClose, showPreview]);
 
   // ซ่อนตัวกรองที่ไม่มีตัวเลือก และตัวกรองแบบปุ่มที่มีตัวเลือกเดียว (ดรอปดาวน์แสดงไว้ให้เห็นว่าอยู่รอบไหน)
   const filters = useMemo(
@@ -326,10 +342,26 @@ export function ExportDialog<T>({
     };
   };
 
+  const runAction = async () => {
+    if (!action || rows.length === 0) return;
+    if (action.confirm && !window.confirm(action.confirm(rows))) return;
+    setBusy('action');
+    setError('');
+    setNotice('');
+    try {
+      setNotice(await action.run(rows));
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : `${action.label}ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const run = async (kind: 'excel' | 'pdf') => {
     if (rows.length === 0) return;
     setBusy(kind);
     setError('');
+    setNotice('');
     try {
       if (kind === 'excel') await downloadExcel(buildDoc());
       else await printPdf(buildDoc());
@@ -369,8 +401,106 @@ export function ExportDialog<T>({
   const loading = sourceRows === null && !loadError;
   const hasSelection = Object.values(sel).some((v) => v.length > 0) || searchActive;
   const previewCols = selectedColumns.slice(0, 5);
+  const disabledExport = rows.length === 0 || Boolean(busy) || loading;
 
-  return createPortal(
+  const renderCell = (v: ExportCell) =>
+    v.tone ? (
+      <span className="px-1.5 py-0.5 rounded-full font-bold" style={{ color: `#${TONE_HEX[v.tone][0]}`, background: `#${TONE_HEX[v.tone][1]}` }}>
+        {v.text}
+      </span>
+    ) : (
+      v.text
+    );
+
+  const exportButtons = (
+    <>
+      {action && (
+        <Btn variant="secondary" icon={action.icon} onClick={runAction} loading={busy === 'action'} disabled={disabledExport}>
+          {action.label}
+        </Btn>
+      )}
+      <Btn variant="secondary" icon={FileText} onClick={() => run('pdf')} loading={busy === 'pdf'} disabled={disabledExport}>
+        PDF
+      </Btn>
+      <Btn variant="success" icon={FileSpreadsheet} onClick={() => run('excel')} loading={busy === 'excel'} disabled={disabledExport}>
+        Excel
+      </Btn>
+    </>
+  );
+
+  const statusLine = <div className={`text-xs font-semibold min-h-4 ${error ? 'text-rose-600' : 'text-emerald-700'}`}>{error || notice}</div>;
+
+  // หน้าพรีวิว: ทุกแถวและทุกคอลัมน์ที่เลือก ตามลำดับที่จะอยู่ในไฟล์
+  const previewModal = showPreview
+    ? createPortal(
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in"
+          onMouseDown={(e) => e.target === e.currentTarget && !busy && setShowPreview(false)}
+        >
+          <div className="w-full max-w-6xl h-[92vh] flex flex-col bg-white rounded-2xl shadow-2xl overflow-hidden">
+            <div className="flex items-start justify-between gap-3 px-5 sm:px-6 py-4 bg-gradient-to-r from-[#0026b3] to-[#1d4ed8] text-white">
+              <div className="min-w-0">
+                <h3 className="text-base sm:text-lg font-black">พรีวิว{title}</h3>
+                <p className="text-xs text-blue-100 mt-0.5">
+                  {rows.length.toLocaleString('th-TH')} {unit}
+                  {filterSummary().length > 0 && ` · ${filterSummary().join(' · ')}`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPreview(false)}
+                disabled={Boolean(busy)}
+                aria-label="ปิดพรีวิว"
+                className="p-1.5 rounded-lg text-blue-100 hover:text-white hover:bg-white/15 cursor-pointer disabled:opacity-50"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-auto">
+              {rows.length === 0 ? (
+                <div className="px-3 py-16 text-center text-sm font-semibold text-slate-400">ไม่มีข้อมูลตามที่เลือก</div>
+              ) : (
+                <table className="w-full text-xs">
+                  <thead className="sticky top-0 z-10">
+                    <tr className="bg-[#0026b3] text-white">
+                      {selectedColumns.map((c) => (
+                        <th key={c.key} className="px-2.5 py-2 text-left font-bold whitespace-nowrap">{c.label}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r, idx) => (
+                      <tr key={rowKey(r, idx)} className={idx % 2 ? 'bg-slate-50' : 'bg-white'}>
+                        {selectedColumns.map((c) => (
+                          <td
+                            key={c.key}
+                            className={`px-2.5 py-1.5 align-top text-slate-700 ${c.wrap ? 'min-w-[180px]' : 'whitespace-nowrap'} ${
+                              c.align === 'center' ? 'text-center' : c.align === 'right' ? 'text-right tabular-nums' : ''
+                            }`}
+                          >
+                            {renderCell(c.cell(r, idx, sel))}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-white">
+              {statusLine}
+              <div className="flex flex-wrap gap-2 justify-end">
+                <Btn variant="ghost" onClick={() => setShowPreview(false)} disabled={Boolean(busy)}>กลับไปเลือก</Btn>
+                {exportButtons}
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )
+    : null;
+
+  const mainDialog = createPortal(
     <div
       className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in"
       onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
@@ -628,16 +758,9 @@ export function ExportDialog<T>({
                         {rows.slice(0, 5).map((r, idx) => (
                           <tr key={rowKey(r, idx)} className={idx % 2 ? 'bg-slate-50' : ''}>
                             {previewCols.map((c) => {
-                              const v = c.cell(r, idx, sel);
                               return (
                                 <td key={c.key} className="px-2 py-1.5 whitespace-nowrap max-w-[150px] truncate text-slate-700">
-                                  {v.tone ? (
-                                    <span className="px-1.5 py-0.5 rounded-full font-bold" style={{ color: `#${TONE_HEX[v.tone][0]}`, background: `#${TONE_HEX[v.tone][1]}` }}>
-                                      {v.text}
-                                    </span>
-                                  ) : (
-                                    v.text
-                                  )}
+                                  {renderCell(c.cell(r, idx, sel))}
                                 </td>
                               );
                             })}
@@ -658,19 +781,25 @@ export function ExportDialog<T>({
 
         {/* ปุ่มส่งออก */}
         <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-white">
-          <div className="text-xs font-semibold text-rose-600 min-h-4">{error}</div>
+          {statusLine}
           <div className="flex flex-wrap gap-2 justify-end">
             <Btn variant="ghost" onClick={onClose} disabled={Boolean(busy)}>ยกเลิก</Btn>
-            <Btn variant="secondary" icon={FileText} onClick={() => run('pdf')} loading={busy === 'pdf'} disabled={rows.length === 0 || Boolean(busy) || loading}>
-              PDF
+            <Btn variant="secondary" icon={Eye} onClick={() => setShowPreview(true)} disabled={disabledExport}>
+              พรีวิว
             </Btn>
-            <Btn variant="success" icon={FileSpreadsheet} onClick={() => run('excel')} loading={busy === 'excel'} disabled={rows.length === 0 || Boolean(busy) || loading}>
-              Excel
-            </Btn>
+            {exportButtons}
           </div>
         </div>
       </div>
     </div>,
     document.body
+  );
+
+  // หน้าพรีวิวเรนเดอร์ทีหลังจึงอยู่ทับหน้าต่างส่งออก
+  return (
+    <>
+      {mainDialog}
+      {previewModal}
+    </>
   );
 }

@@ -186,6 +186,31 @@ export async function GET(request: NextRequest) {
       }).catch((e: any) => console.warn('Pruning ghost attendances:', e));
     }
 
+    // บัตรที่เจ้าหน้าที่สแกนเช็คอินแล้ว (รายหลักสูตร-วันที่) ใช้ส่งออกรายชื่อผู้เข้าร่วมจริงแยกตามโปรแกรม
+    const scannedPasses = await prisma.meeting_daily_checkins.findMany({
+      where: {
+        attendance_id: { in: cleanAttendances.map((att: any) => att.attendance_id) },
+        checkin_status: 'attended',
+      },
+      select: { attendance_id: true, program_id: true, program_name: true, checkin_date: true, checkin_time: true },
+      orderBy: [{ checkin_date: 'asc' }, { checkin_time: 'asc' }],
+    });
+    const checkinsByAttendance = new Map<string, Array<{ programId: string; programName: string; date: string; time: string }>>();
+    for (const row of scannedPasses) {
+      if (!row.attendance_id) continue;
+      const key = row.attendance_id.toString();
+      const list = checkinsByAttendance.get(key) || [];
+      list.push({
+        programId: row.program_id || 'main',
+        programName: row.program_name || '',
+        date: row.checkin_date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }),
+        time: row.checkin_time
+          ? row.checkin_time.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' }) + ' น.'
+          : '',
+      });
+      checkinsByAttendance.set(key, list);
+    }
+
     // 4. Format attendee items
     const formattedAttendees = cleanAttendances.map((att: any) => {
       const isMember = !!att.members;
@@ -279,6 +304,7 @@ export async function GET(request: NextRequest) {
         paymentStatus,
         checkInStatus: (isCheckedIn ? 'checked_in' : 'not_checked_in') as 'checked_in' | 'not_checked_in',
         checkInTime: checkInTimeFormatted,
+        programCheckins: checkinsByAttendance.get(att.attendance_id.toString()) || [],
       };
     });
 

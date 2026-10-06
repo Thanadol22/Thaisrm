@@ -137,6 +137,8 @@ export interface AttendeeItem {
   paymentStatus: 'paid' | 'pending' | 'rejected' | 'unpaid';
   checkInStatus: 'checked_in' | 'not_checked_in';
   checkInTime?: string;
+  /** บัตรที่เจ้าหน้าที่สแกนเช็คอินแล้ว แยกรายหลักสูตร-วันที่ */
+  programCheckins?: Array<{ programId: string; programName: string; date: string; time: string }>;
   slipId?: string | null;
   slipUrl?: string;
   // แอดมินลงทะเบียนให้ฟรี (ไม่มีค่าใช้จ่าย)
