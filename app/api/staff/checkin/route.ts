@@ -6,6 +6,7 @@ import {
   dateKeyOf,
   formatCheckinTime,
   getTodayPassStats,
+  isDocumentEligiblePass,
   serializePassForStaff,
   thaiDateLabel,
   undoCheckInPass,
@@ -62,6 +63,7 @@ export async function POST(req: NextRequest) {
       status: result.status === 'success' ? 'success' : result.status === 'duplicate' ? 'duplicate' : 'invalid',
       message: messages[result.status],
       pass: passInfo,
+      documentEligible: result.status === 'success' ? await isDocumentEligiblePass(result.pass) : false,
       stats: await getTodayPassStats(meetingId),
     });
   } catch (error: any) {

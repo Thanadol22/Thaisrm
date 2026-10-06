@@ -547,6 +547,27 @@ async function refreshPassEntitlement(pass: PassRow): Promise<PassRow> {
 /** บัตรที่เช็คอินได้ (ไม่ใช่ void) */
 export const isActivePass = (row: { checkin_status: string }) => row.checkin_status !== PASS_STATUS.void;
 
+/**
+ * มีสิทธิ์รับเอกสารการประชุมเมื่อเช็คอิน: สมาชิกสถานะปกติ ที่ลงการประชุมหลักแบบออนไซต์ในวันของบัตรนี้
+ * ตรวจสถานะสมาชิกก่อน (เร็ว) แล้วจึงคำนวณสิทธิ์ล่าสุด — สิทธิ์บัตรมีเฉพาะหลักสูตรที่เข้าร่วมแบบออนไซต์
+ */
+export async function isDocumentEligiblePass(pass: PassRow): Promise<boolean> {
+  if (!pass.program_id || !pass.attendance_id) return false;
+  const att = await prisma.meeting_attendances.findUnique({
+    where: { attendance_id: pass.attendance_id },
+    select: { members: { select: { membership_status: true } } },
+  });
+  if (!att?.members) return false;
+  // ค่าว่างถือเป็นสถานะปกติ (ตรงกับ membershipStatusService)
+  if ((att.members.membership_status || 'Active').trim().toLowerCase() !== 'active') return false;
+
+  const { attendees } = await computeEventAttendees(pass.meeting_id, { onlyAttendanceId: pass.attendance_id });
+  const date = dateKeyOf(pass.checkin_date);
+  return !!attendees[0]?.entitlements.some(
+    (e) => e.programId === pass.program_id && e.date === date && e.programType === 'main'
+  );
+}
+
 const timeLabel = (d: Date) =>
   d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' }) + ' น.';
 

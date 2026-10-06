@@ -6,6 +6,7 @@ import {
   checkInPass,
   formatCheckinTime,
   getTodayPassStats,
+  isDocumentEligiblePass,
   maskEmail,
   normalizePassCode,
   PASS_STATUS,
@@ -74,7 +75,12 @@ export async function POST(req: NextRequest) {
       const base = { success: true, pass: passInfo, person, stats: await getTodayPassStats(meetingId) };
 
       if (result.status === 'success') {
-        return NextResponse.json({ ...base, status: 'success', message: `เช็คอิน ${passInfo.programName} สำเร็จ` });
+        return NextResponse.json({
+          ...base,
+          status: 'success',
+          message: `เช็คอิน ${passInfo.programName} สำเร็จ`,
+          documentEligible: await isDocumentEligiblePass(result.pass),
+        });
       }
       if (result.status === 'duplicate') {
         const time = formatCheckinTime(result.checkinTime) || 'ก่อนหน้านี้';
