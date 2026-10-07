@@ -82,7 +82,8 @@ export function ReceiptManagementPanel({
 
   // Statistics
   const totalAmount = useMemo(() => {
-    return receipts.reduce((sum, r) => sum + r.totalAmount, 0);
+    // ใบเสร็จรายคนในบิลกลุ่มเป็นยอดเดียวกับใบเสร็จบริษัท ไม่นับซ้ำ
+    return receipts.reduce((sum, r) => sum + (r.isGroupAttendee ? 0 : r.totalAmount), 0);
   }, [receipts]);
 
   const companyReceiptsCount = useMemo(() => {
@@ -292,6 +293,11 @@ export function ReceiptManagementPanel({
                         ) : (
                           <span className="shrink-0 text-[10px] px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded font-medium whitespace-nowrap">
                             บุคคล
+                          </span>
+                        )}
+                        {r.isGroupAttendee && (
+                          <span className="shrink-0 text-[10px] px-1.5 py-0.5 bg-violet-50 text-violet-700 rounded font-bold border border-violet-200 whitespace-nowrap">
+                            ในบิลกลุ่ม
                           </span>
                         )}
                       </div>

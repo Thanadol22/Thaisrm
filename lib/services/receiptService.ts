@@ -1,5 +1,5 @@
 import prisma from '@/lib/prisma';
-import { ReceiptData, ReceiptItemLine, ReceiptPaymentState } from '@/types/receipt';
+import { ReceiptData, ReceiptItemLine, ReceiptPaymentState, GROUP_ATTENDEE_RECEIPT_PREFIX, groupAttendeeReceiptKey } from '@/types/receipt';
 import { isUnpaidPayLater } from '@/lib/services/programRevenueService';
 import { generateReceiptNo, DEFAULT_RECEIPT_START_SEQ } from '@/lib/receiptNumber';
 
@@ -95,7 +95,12 @@ function mapRowToReceiptData(row: DbReceiptRow): ReceiptData {
     slipId: row.slip_id || undefined,
     createdAt: row.created_at ? new Date(row.created_at).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
     status: (row.status as any) || 'issued',
+    isGroupAttendee: isGroupAttendeeRow(row),
   };
+}
+
+function isGroupAttendeeRow(row: { attendee_id: string | null }): boolean {
+  return Boolean(row.attendee_id?.startsWith(GROUP_ATTENDEE_RECEIPT_PREFIX));
 }
 
 /**
@@ -138,12 +143,14 @@ export async function syncApprovedSlipsToReceipts(): Promise<void> {
     }
 
     const existingSlipIds = new Set<string>();
+    const existingAttendeeKeys = new Set<string>();
     let maxSeq = DEFAULT_RECEIPT_START_SEQ - 1;
     let maxId = 0;
 
     if (Array.isArray(existingReceipts)) {
       for (const r of existingReceipts) {
-        if (r.slip_id) existingSlipIds.add(r.slip_id);
+        if (isGroupAttendeeRow(r)) existingAttendeeKeys.add(r.attendee_id as string);
+        else if (r.slip_id) existingSlipIds.add(r.slip_id);
         const match = r.receipt_no?.match(/-(\d+)$/);
         if (match) {
           const num = parseInt(match[1], 10);
@@ -154,15 +161,37 @@ export async function syncApprovedSlipsToReceipts(): Promise<void> {
       }
     }
 
-    for (const slip of approvedSlips) {
-      let parsedAct: any = slip.selected_activities;
-      if (typeof parsedAct === 'string') {
-        try {
-          parsedAct = JSON.parse(parsedAct);
-        } catch {
-          parsedAct = null;
-        }
+    const parseActivities = (raw: any) => {
+      if (typeof raw !== 'string') return raw;
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return null;
       }
+    };
+    const groupPeopleOf = (act: any): any[] => {
+      const people = act?.groupPayload?.attendees || act?.groupPayload?.applicants || act?.attendees || act?.applicants;
+      return Array.isArray(people) ? people : [];
+    };
+
+    // ข้อมูลสมาชิกของผู้ลงทะเบียนในบิลกลุ่ม ใช้เป็นชื่อและที่อยู่บนใบเสร็จรายคน
+    const groupMemberNos = new Set<string>();
+    for (const slip of approvedSlips) {
+      groupPeopleOf(parseActivities(slip.selected_activities)).forEach((p) => {
+        if (p?.memberNo) groupMemberNos.add(String(p.memberNo));
+      });
+    }
+    const groupMembers = new Map<string, { full_name_th: string | null; address: string | null; workplace: string | null }>();
+    if (groupMemberNos.size > 0) {
+      const rows = await prisma.$queryRawUnsafe<any[]>(
+        `SELECT member_no, full_name_th, address, workplace FROM members WHERE member_no = ANY($1::text[])`,
+        [...groupMemberNos]
+      );
+      rows.forEach((r) => groupMembers.set(r.member_no, r));
+    }
+
+    for (const slip of approvedSlips) {
+      const parsedAct: any = parseActivities(slip.selected_activities);
 
       const isGroup =
         Boolean(parsedAct?.isGroup) ||
@@ -229,7 +258,7 @@ export async function syncApprovedSlipsToReceipts(): Promise<void> {
         : (settingsMap['receipt_tpl1_purpose'] || 'ได้รับเงินค่าลงทะเบียน ประจำปี 2569');
 
       if (existingSlipIds.has(slip.slip_id)) {
-        const existingRow = existingReceipts.find((r) => r.slip_id === slip.slip_id);
+        const existingRow = existingReceipts.find((r) => r.slip_id === slip.slip_id && !isGroupAttendeeRow(r));
         if (existingRow) {
           let curItems: ReceiptItemLine[] = [];
           if (Array.isArray(existingRow.items)) curItems = existingRow.items;
@@ -295,35 +324,13 @@ export async function syncApprovedSlipsToReceipts(): Promise<void> {
             }
           }
         }
-        continue;
       }
 
-      maxSeq += 1;
-      maxId += 1;
-
       const receiptDate = slip.transfer_date || new Date(slip.created_at || Date.now()).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
-
-      const newReceiptData: ReceiptData = {
-        id: String(maxId),
-        receiptNo: generateReceiptNo(receiptDate, maxSeq),
+      const baseReceipt = {
         receiptDate,
         purposeText,
-        payerType,
-        payerName,
-        payerAddressLine1,
         payerAddressLine2: '',
-        payerPhone: slip.guest_phone || undefined,
-        payerTaxId: payerTaxId || undefined,
-        items: [
-          {
-            id: `item-${maxId}-1`,
-            itemNumber: 1,
-            title: itemTitle,
-            subDetails: subDetails.filter(Boolean),
-            amount: Number(slip.amount) || 0,
-          },
-        ],
-        totalAmount: Number(slip.amount) || 0,
         payerSignerRole: 'ผู้จ่ายเงิน',
         authorizedSignerName: settingsMap['receipt_authorized_signer'] || 'แพทย์หญิงพิมพกา ชวนะเวสน์',
         authorizedSignerRole: settingsMap['receipt_authorized_role'] || 'เหรัญญิก / ผู้รับเงิน',
@@ -337,11 +344,78 @@ export async function syncApprovedSlipsToReceipts(): Promise<void> {
         meetingId: slip.meeting_id || undefined,
         slipId: slip.slip_id,
         createdAt: slip.created_at ? new Date(slip.created_at).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-        status: 'issued',
+        status: 'issued' as const,
       };
 
-      await saveReceipt(newReceiptData);
-      existingSlipIds.add(slip.slip_id);
+      if (!existingSlipIds.has(slip.slip_id)) {
+        maxSeq += 1;
+        maxId += 1;
+        await saveReceipt({
+          ...baseReceipt,
+          id: String(maxId),
+          receiptNo: generateReceiptNo(receiptDate, maxSeq),
+          payerType,
+          payerName,
+          payerAddressLine1,
+          payerPhone: slip.guest_phone || undefined,
+          payerTaxId: payerTaxId || undefined,
+          items: [
+            {
+              id: `item-${maxId}-1`,
+              itemNumber: 1,
+              title: itemTitle,
+              subDetails: subDetails.filter(Boolean),
+              amount: Number(slip.amount) || 0,
+            },
+          ],
+          totalAmount: Number(slip.amount) || 0,
+        });
+        existingSlipIds.add(slip.slip_id);
+      }
+
+      // บิลกลุ่ม: นอกจากใบเสร็จของบริษัท ออกใบเสร็จรายคนในนามผู้ลงทะเบียนด้วย
+      if (!isGroup) continue;
+      const people = groupPeopleOf(parsedAct);
+      const evenShare = people.length > 0 ? Math.round((Number(slip.amount) || 0) / people.length) : 0;
+      for (const [index, person] of people.entries()) {
+        const key = groupAttendeeReceiptKey(slip.slip_id, person, index);
+        if (existingAttendeeKeys.has(key)) continue;
+        // ผู้สมัครสมาชิกแบบกลุ่มไม่มีราคารายคน จึงเฉลี่ยจากยอดบิล
+        const amount = person?.price != null ? Number(person.price) || 0 : evenShare;
+        if (amount <= 0) continue;
+
+        const member = person?.memberNo ? groupMembers.get(String(person.memberNo)) : undefined;
+        const personName = member?.full_name_th || person?.nameTh || person?.fullNameTh || person?.fullName || 'ผู้ลงทะเบียน';
+        const personDetails = isMembership
+          ? [settingsMap['association_name_th'] || 'สมาคมเวชศาสตร์การเจริญพันธุ์ไทย', personName]
+          : [slip.meeting_name, meetingDateStr, meetingLocationStr, personName];
+
+        maxSeq += 1;
+        maxId += 1;
+        await saveReceipt({
+          ...baseReceipt,
+          id: String(maxId),
+          receiptNo: generateReceiptNo(receiptDate, maxSeq),
+          payerType: 'individual',
+          payerName: personName,
+          payerAddressLine1: member?.address || member?.workplace || person?.workplace || '',
+          payerPhone: person?.phone || undefined,
+          items: [
+            {
+              id: `item-${maxId}-1`,
+              itemNumber: 1,
+              title: isMembership
+                ? (settingsMap['receipt_tpl2_title'] || 'ค่าสมัครสมาชิกสมาคมฯ')
+                : (settingsMap['receipt_tpl1_title'] || 'ค่าลงทะเบียนเข้าร่วมประชุมวิชาการ'),
+              subDetails: personDetails.filter(Boolean),
+              amount,
+            },
+          ],
+          totalAmount: amount,
+          attendeeId: key,
+        });
+        existingAttendeeKeys.add(key);
+      }
     }
   } catch (syncErr) {
     console.error('Error syncing approved slips to receipts:', syncErr);
@@ -355,7 +429,7 @@ export async function createReceiptForApprovedSlip(slipId: string): Promise<Rece
   try {
     await syncApprovedSlipsToReceipts();
     const rows = await prisma.$queryRawUnsafe<DbReceiptRow[]>(
-      `SELECT * FROM receipts WHERE slip_id = $1 LIMIT 1`,
+      `SELECT * FROM receipts WHERE slip_id = $1 AND (attendee_id IS NULL OR attendee_id NOT LIKE '${GROUP_ATTENDEE_RECEIPT_PREFIX}%') LIMIT 1`,
       slipId
     );
     if (Array.isArray(rows) && rows.length > 0) {
@@ -404,7 +478,8 @@ async function withPaymentState(receipts: ReceiptData[]): Promise<ReceiptData[]>
     if (s.status === 'approved' || s.status === 'pending') {
       paymentState = isUnpaidPayLater(s) ? 'payLater' : s.status === 'approved' ? 'received' : 'review';
     }
-    return { ...r, paymentState, slipAmount: s.amount };
+    // ใบเสร็จรายคนเป็นส่วนหนึ่งของบิลกลุ่ม ยอดจึงไม่ต้องตรงกับยอดบิล
+    return { ...r, paymentState, slipAmount: r.isGroupAttendee ? undefined : s.amount };
   });
 }
 

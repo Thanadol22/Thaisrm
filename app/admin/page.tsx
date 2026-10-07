@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { AdminNavbar, AdminTab } from '@/components/AdminNavbar';
-import { ReceiptData } from '@/types/receipt';
+import { ReceiptData, groupAttendeeReceiptKey } from '@/types/receipt';
 import { generateReceiptNo, DEFAULT_RECEIPT_START_SEQ } from '@/lib/receiptNumber';
 import { ReceiptManagementPanel } from '@/components/ReceiptManagementPanel';
 import { ReceiptModal } from '@/components/ReceiptModal';
@@ -658,12 +658,22 @@ export default function AdminPage() {
 
   const handlePrintAttendeeReceipt = (attendee: AttendeeItem) => {
     // 1. Check if an existing receipt is linked to this attendee or slip
-    const existing = receipts.find(
+    // ผู้ลงทะเบียนในบิลกลุ่มใช้ใบเสร็จรายคนของตัวเอง ไม่ใช่ใบเสร็จบริษัท
+    const slipId = attendee.slipId;
+    const ownKeys = slipId
+      ? [
+          attendee.memberNo && groupAttendeeReceiptKey(slipId, { memberNo: attendee.memberNo }, 0),
+          attendee.email && groupAttendeeReceiptKey(slipId, { email: attendee.email }, 0),
+        ].filter(Boolean)
+      : [];
+    const ownGroupReceipt = receipts.find((r) => r.isGroupAttendee && ownKeys.includes(r.attendeeId));
+    const existing = ownGroupReceipt || receipts.find(
       (r) =>
-        (r.attendeeId && r.attendeeId === attendee.id) ||
+        !r.isGroupAttendee &&
+        ((r.attendeeId && r.attendeeId === attendee.id) ||
         (attendee.slipId && r.slipId === attendee.slipId) ||
         (attendee.ticketCode && r.items?.some((it) => it.subDetails?.some((sd) => sd.includes(attendee.ticketCode)))) ||
-        (r.meetingId === attendee.meetingId && r.payerName === attendee.nameTh)
+        (r.meetingId === attendee.meetingId && r.payerName === attendee.nameTh))
     );
 
     if (existing) {

@@ -57,6 +57,16 @@ export interface ReceiptData {
   paymentState?: ReceiptPaymentState;
   /** ยอดของบิลที่ผูกไว้ ใช้เตือนเมื่อไม่ตรงกับยอดใบเสร็จ */
   slipAmount?: number;
+  /** ใบเสร็จรายคนของผู้ลงทะเบียนในบิลกลุ่มบริษัท (ยอดเป็นส่วนหนึ่งของใบเสร็จบริษัท) */
+  isGroupAttendee?: boolean;
+}
+
+/** attendee_id ของใบเสร็จรายคนในบิลกลุ่ม: grp:<slip_id>:<เลขสมาชิกหรืออีเมล> */
+export const GROUP_ATTENDEE_RECEIPT_PREFIX = 'grp:';
+
+export function groupAttendeeReceiptKey(slipId: string, person: { memberNo?: unknown; email?: unknown; id?: unknown }, index: number): string {
+  const who = String(person.memberNo || '').trim() || String(person.email || '').trim().toLowerCase() || `row-${person.id ?? index}`;
+  return `${GROUP_ATTENDEE_RECEIPT_PREFIX}${slipId}:${who}`;
 }
 
 /** received = รับเงินแล้ว, payLater = ชำระภายหลังยังไม่แนบสลิป, review = รอตรวจ, rejected = บิลถูกปฏิเสธหรือยกเลิก, none = ไม่ได้ผูกกับบิล */
