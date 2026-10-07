@@ -530,6 +530,19 @@ export function addOnPersonKey(att: any): string {
   return email ? `e:${email}` : '';
 }
 
+/**
+ * ผู้เข้าร่วมในรายการเดิม (o) เป็นคนเดียวกับผู้ลงเพิ่ม (addOn) หรือไม่
+ * สมาชิกอาจอยู่ในรายการเดิมโดยไม่มีเลขสมาชิก (บริษัทกรอกเฉพาะอีเมล) จึงเทียบอีเมลด้วย
+ */
+export function isSameAddOnPerson(addOn: any, o: any): boolean {
+  const memberKey = normalizeMemberNo(addOn?.memberNo || addOn?.member_no);
+  const addOnEmail = String(addOn?.email || '').trim().toLowerCase();
+  const no = normalizeMemberNo(o?.memberNo || o?.member_no);
+  const oEmail = String(o?.email || '').trim().toLowerCase();
+  if (memberKey) return no === memberKey || (!no && !!addOnEmail && oEmail === addOnEmail);
+  return !!addOnEmail && !no && oEmail === addOnEmail;
+}
+
 /** กิจกรรมเดิมที่ติดมากับรายการใหม่ (ไม่คิดเงิน ไม่นับที่นั่งและรายได้ซ้ำ) */
 export function isCarriedOverActivity(activity: any): boolean {
   return Boolean(activity && typeof activity === 'object' && activity.carriedOver === true);
@@ -778,13 +791,7 @@ export async function mergeGroupAddOnAttendees(groupSlipId: string): Promise<num
     const emailKey = memberKey ? '' : String(att.email || '').trim().toLowerCase();
     if (!memberKey && !emailKey) continue;
     const personKey = addOnPersonKey(att);
-    // สมาชิกอาจอยู่ในรายการเดิมโดยไม่มีเลขสมาชิก (บริษัทกรอกเฉพาะอีเมล) จึงเทียบอีเมลด้วย
-    const attEmail = String(att.email || '').trim().toLowerCase();
-    const isSamePerson = (o: any) => {
-      const no = normalizeMemberNo(o?.memberNo || o?.member_no);
-      const oEmail = String(o?.email || '').trim().toLowerCase();
-      return memberKey ? no === memberKey || (!no && !!attEmail && oEmail === attEmail) : !no && oEmail === emailKey;
-    };
+    const isSamePerson = (o: any) => isSameAddOnPerson(att, o);
 
     await prisma.$transaction(async (tx) => {
       const original = await tx.payment_slips.findUnique({ where: { slip_id: att.addOnOriginalSlipId } });
@@ -801,6 +808,8 @@ export async function mergeGroupAddOnAttendees(groupSlipId: string): Promise<num
 
       let nextPayload: any;
       if (Array.isArray(origPayload?.attendees) && (origPayload.isGroup || original.ticket_code?.startsWith('GRP'))) {
+        // คนนี้ถูกนำออกจากรายการเดิมแล้ว: ไม่มีที่ให้รวม รายการลงเพิ่มจึงยังเป็นสิทธิ์ของบิลนี้เอง (ไม่ใส่เครื่องหมายรวมแล้ว)
+        if (!origPayload.attendees.some((o: any) => !o?.isAddOn && isSamePerson(o))) return;
         nextPayload = {
           ...origPayload,
           attendees: origPayload.attendees.map((o: any) => {

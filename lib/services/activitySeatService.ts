@@ -1,5 +1,11 @@
 import prisma from '@/lib/prisma';
-import { addOnPersonKey, isCarriedOverActivity, parseSlipPayload, slipActivityList } from '@/lib/services/registrationAddOnService';
+import {
+  addOnPersonKey,
+  isCarriedOverActivity,
+  isSameAddOnPerson,
+  parseSlipPayload,
+  slipActivityList,
+} from '@/lib/services/registrationAddOnService';
 import { resolveAttendeeActivities } from '@/lib/services/sponsorCouponService';
 
 /**
@@ -89,13 +95,45 @@ function isNonSeatPayload(payload: any): boolean {
 }
 
 /**
+ * เครื่องหมายผู้ลงเพิ่มที่รวมเข้ารายการเดิมแล้ว (`slipId:memberNo` ใน addOnSlipIds ของรายการเดิม)
+ * → ผู้เข้าร่วมของรายการเดิมที่เป็นกลุ่ม (null = รายการเดิมเป็นรายบุคคล)
+ */
+export type MergedAddOnMarkers = Map<string, any[] | null>;
+
+/** รวบรวมเครื่องหมายผู้ลงเพิ่มที่รวมเข้ารายการเดิมแล้ว จากรายการที่ยังถือที่นั่ง */
+export function collectMergedAddOnMarkers(
+  slips: Array<{ ticket_code?: string | null; selected_activities: unknown }>
+): MergedAddOnMarkers {
+  const markers: MergedAddOnMarkers = new Map();
+  for (const slip of slips) {
+    const payload = parseSlipPayload(slip.selected_activities);
+    if (!payload || Array.isArray(payload) || !Array.isArray(payload.addOnSlipIds)) continue;
+    const attendees = isGroupPayload(payload, slip.ticket_code) ? payload.attendees : null;
+    payload.addOnSlipIds.forEach((m: unknown) => markers.set(String(m), attendees));
+  }
+  return markers;
+}
+
+/**
+ * ผู้ลงเพิ่มคนนี้ถูกรวมเข้ารายการเดิมแล้วหรือไม่ (ที่นั่งนับผ่านรายการเดิม)
+ * รายการเดิมที่เป็นกลุ่มต้องยังมีคนนี้อยู่ หากแอดมินนำชื่อออกจากรายการเดิมแล้ว ที่นั่งต้องนับจากรายการลงเพิ่มแทน
+ */
+function isMergedIntoOriginal(slipId: string, att: any, mergedMarkers: MergedAddOnMarkers): boolean {
+  const marker = `${slipId}:${addOnPersonKey(att)}`;
+  if (!mergedMarkers.has(marker)) return false;
+  const originalAttendees = mergedMarkers.get(marker);
+  if (!originalAttendees) return true;
+  return originalAttendees.some((o: any) => !o?.isAddOn && isSameAddOnPerson(att, o));
+}
+
+/**
  * จำนวนที่นั่งที่ payload หนึ่งรายการใช้ ต่อกิจกรรม
- * mergedMarkers: ผู้เข้าร่วมแบบลงเพิ่มในรายการกลุ่มที่รวมเข้ารายการเดิมแล้ว (`slipId:memberNo`) ไม่นับซ้ำ
+ * mergedMarkers: ผู้เข้าร่วมแบบลงเพิ่มในรายการกลุ่มที่รวมเข้ารายการเดิมแล้ว ไม่นับซ้ำ
  */
 export function countSlipSeatClaims(
   slip: { slip_id?: string | null; ticket_code?: string | null; selected_activities: unknown },
   meetingActivities: unknown,
-  mergedMarkers: Set<string> = new Set()
+  mergedMarkers: MergedAddOnMarkers = new Map()
 ): Map<string, number> {
   const counts = new Map<string, number>();
   const limited = seatLimitedActivities(meetingActivities);
@@ -106,10 +144,7 @@ export function countSlipSeatClaims(
 
   if (isGroupPayload(payload, slip.ticket_code)) {
     for (const att of payload.attendees) {
-      if (att?.isAddOn && slip.slip_id) {
-        const marker = `${slip.slip_id}:${addOnPersonKey(att)}`;
-        if (mergedMarkers.has(marker)) continue;
-      }
+      if (att?.isAddOn && slip.slip_id && isMergedIntoOriginal(slip.slip_id, att, mergedMarkers)) continue;
       addPersonClaims(resolveAttendeeActivities(att, meetingActivities), limited, counts);
     }
     return counts;
@@ -154,13 +189,7 @@ export function summarizeSeatUsage(
   if (limited.length === 0) return [];
   const slips = allSlips.filter(holdsSeats);
 
-  const mergedMarkers = new Set<string>();
-  for (const slip of slips) {
-    const payload = parseSlipPayload(slip.selected_activities);
-    if (payload && !Array.isArray(payload) && Array.isArray(payload.addOnSlipIds)) {
-      payload.addOnSlipIds.forEach((m: unknown) => mergedMarkers.add(String(m)));
-    }
-  }
+  const mergedMarkers = collectMergedAddOnMarkers(slips);
 
   const used = new Map<string, number>();
   for (const slip of slips) {
