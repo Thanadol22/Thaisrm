@@ -187,6 +187,8 @@ async function upsertAttendance(tx: Tx, ctx: SlipContext, att: any) {
   const phone = clean(att.phone || att.mobile) || null;
   const workplace = clean(att.workplace) || ctx.companyName || null;
   const memberNo = clean(att.memberNo) || null;
+  // บันทึกรหัสคูปองเฉพาะผู้ที่ได้รับส่วนลดจากคูปองจริง
+  const couponCode = attendeeDiscount(att) > 0 ? ctx.couponCode : null;
 
   if (memberNo) {
     const existing = await tx.meeting_attendances.findFirst({ where: { meeting_id: ctx.meetingId, member_no: memberNo } });
@@ -198,7 +200,7 @@ async function upsertAttendance(tx: Tx, ctx: SlipContext, att: any) {
       attendance_status: 'Registered',
       sponsor_id: ctx.sponsorId || existing?.sponsor_id || null,
       sponsor_company_name: ctx.sponsorName || existing?.sponsor_company_name || null,
-      coupon_code: ctx.couponCode || existing?.coupon_code || null,
+      coupon_code: couponCode || existing?.coupon_code || null,
     };
     const row = existing
       ? await tx.meeting_attendances.update({ where: { attendance_id: existing.attendance_id }, data })
@@ -223,7 +225,7 @@ async function upsertAttendance(tx: Tx, ctx: SlipContext, att: any) {
         workplace,
         ticket_code: ctx.ticketCode,
         attendance_id: row.attendance_id,
-        coupon_code: ctx.couponCode,
+        coupon_code: couponCode,
         discount_amount: attendeeDiscount(att),
         net_price: attendeeNet(att),
         submitted_by_email: ctx.coordinatorEmail,
@@ -249,7 +251,7 @@ async function upsertAttendance(tx: Tx, ctx: SlipContext, att: any) {
     attendance_status: 'Non-Member',
     sponsor_id: ctx.sponsorId || existing?.sponsor_id || null,
     sponsor_company_name: ctx.sponsorName || existing?.sponsor_company_name || null,
-    coupon_code: ctx.couponCode || existing?.coupon_code || null,
+    coupon_code: couponCode || existing?.coupon_code || null,
   };
   if (existing) {
     await tx.meeting_attendances.update({ where: { attendance_id: existing.attendance_id }, data });

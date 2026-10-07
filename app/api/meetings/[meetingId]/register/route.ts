@@ -518,6 +518,8 @@ export async function POST(
             let attMemberNo = att.memberNo ? att.memberNo.trim() : null;
             const attDiscount = Number(att.discountTotal || att.discountAmount || 0);
             const attNet = Number(att.price || att.netPrice || 0);
+            // บันทึกรหัสคูปองเฉพาะผู้ที่ได้รับส่วนลดจากคูปองจริง
+            const attCouponCode = couponCoveredAttendees.includes(att) ? couponCode || null : null;
 
             // If memberNo was not explicitly provided, search in members table by email
             if (!attMemberNo && attEmail) {
@@ -538,13 +540,13 @@ export async function POST(
                   meeting_id, member_no, attendance_status, sponsor_id, sponsor_company_name, coupon_code
                 ) VALUES (
                   ${meetingId}, ${attMemberNo}, 'Registered',
-                  ${effectiveSponsorId}, ${effectiveSponsorName}, ${couponCode || null}
+                  ${effectiveSponsorId}, ${effectiveSponsorName}, ${attCouponCode}
                 ) ON CONFLICT (meeting_id, member_no)
                 DO UPDATE SET 
                   attendance_status = 'Registered',
                   sponsor_id = COALESCE(${effectiveSponsorId}, meeting_attendances.sponsor_id),
                   sponsor_company_name = COALESCE(${effectiveSponsorName}, meeting_attendances.sponsor_company_name),
-                  coupon_code = COALESCE(${couponCode || null}, meeting_attendances.coupon_code)
+                  coupon_code = COALESCE(${attCouponCode}, meeting_attendances.coupon_code)
                 RETURNING attendance_id
               `;
               attendanceId = attResult?.[0]?.attendance_id;
@@ -580,7 +582,7 @@ export async function POST(
                   ) VALUES (
                     ${effectiveSponsorId}, ${meetingId}, ${attMemberNo}, ${attName}, ${attEmail},
                     ${attPhone}, ${attWorkplace}, ${ticketCode}, ${attendanceId || null},
-                    ${couponCode || null}, ${attDiscount}, ${attNet},
+                    ${attCouponCode}, ${attDiscount}, ${attNet},
                     ${effectiveCompanyEmail || groupContact?.coordinatorEmail || null},
                     'confirmed', NOW(), NOW()
                   ) ON CONFLICT (meeting_id, member_no)
@@ -614,7 +616,7 @@ export async function POST(
                     sponsor_company_name: keepFirst
                       ? existingNonMember.sponsor_company_name || effectiveSponsorName
                       : effectiveSponsorName,
-                    coupon_code: keepFirst ? existingNonMember.coupon_code || couponCode : couponCode || null,
+                    coupon_code: keepFirst ? existingNonMember.coupon_code || attCouponCode : attCouponCode,
                   },
                 });
                 attendanceId = existingNonMember.attendance_id;
@@ -626,7 +628,7 @@ export async function POST(
                   ) VALUES (
                     ${meetingId}, NULL, ${attName}, ${attEmail}, ${attPhone}, ${attWorkplace},
                     'Registered',
-                    ${effectiveSponsorId}, ${effectiveSponsorName}, ${couponCode || null}
+                    ${effectiveSponsorId}, ${effectiveSponsorName}, ${attCouponCode}
                   )
                   RETURNING attendance_id
                 `;

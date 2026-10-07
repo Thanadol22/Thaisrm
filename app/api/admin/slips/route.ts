@@ -2060,6 +2060,8 @@ export async function POST(request: NextRequest) {
             const attName = att.nameTh || att.nameEn || att.fullNameTh || att.fullNameEn || 'ผู้เข้าร่วมประชุม';
             const attPhone = att.phone || att.mobile || null;
             const attWorkplace = att.workplace || groupPayload.companyName || null;
+            // บันทึกรหัสคูปองเฉพาะผู้ที่ได้รับส่วนลดจากคูปองจริง
+            const attCouponCode = Number(att.discountTotal ?? att.discountAmount ?? 0) > 0 ? effectiveCouponCode : null;
 
             if (!attMemberNo && attEmail) {
               const foundMem = await prisma.member.findFirst({
@@ -2076,7 +2078,7 @@ export async function POST(request: NextRequest) {
                 INSERT INTO meeting_attendances (
                   meeting_id, member_no, attendee_name, attendee_email, attendee_phone, workplace, attendance_status, sponsor_id, sponsor_company_name, coupon_code
                 ) VALUES (
-                  ${slip.meeting_id}, ${attMemberNo}, ${attName}, ${attEmail}, ${attPhone}, ${attWorkplace}, 'Registered', ${effectiveSponsorId}, ${effectiveSponsorName}, ${effectiveCouponCode}
+                  ${slip.meeting_id}, ${attMemberNo}, ${attName}, ${attEmail}, ${attPhone}, ${attWorkplace}, 'Registered', ${effectiveSponsorId}, ${effectiveSponsorName}, ${attCouponCode}
                 )
                 ON CONFLICT (meeting_id, member_no)
                 DO UPDATE SET
@@ -2087,7 +2089,7 @@ export async function POST(request: NextRequest) {
                   workplace = COALESCE(meeting_attendances.workplace, ${attWorkplace}),
                   sponsor_id = COALESCE(meeting_attendances.sponsor_id, ${effectiveSponsorId}),
                   sponsor_company_name = COALESCE(meeting_attendances.sponsor_company_name, ${effectiveSponsorName}),
-                  coupon_code = COALESCE(meeting_attendances.coupon_code, ${effectiveCouponCode})
+                  coupon_code = COALESCE(meeting_attendances.coupon_code, ${attCouponCode})
               `;
 
               // Clean up any orphaned non-member ghost record
@@ -2119,7 +2121,7 @@ export async function POST(request: NextRequest) {
                     workplace: attWorkplace || existingAtt.workplace,
                     sponsor_id: keepFirst ? existingAtt.sponsor_id || effectiveSponsorId : effectiveSponsorId,
                     sponsor_company_name: keepFirst ? existingAtt.sponsor_company_name || effectiveSponsorName : effectiveSponsorName,
-                    coupon_code: keepFirst ? existingAtt.coupon_code || effectiveCouponCode : effectiveCouponCode,
+                    coupon_code: keepFirst ? existingAtt.coupon_code || attCouponCode : attCouponCode,
                   },
                 });
               } else {
@@ -2134,7 +2136,7 @@ export async function POST(request: NextRequest) {
                     attendance_status: 'Non-Member',
                     sponsor_id: effectiveSponsorId,
                     sponsor_company_name: effectiveSponsorName,
-                    coupon_code: effectiveCouponCode,
+                    coupon_code: attCouponCode,
                   },
                 });
               }
