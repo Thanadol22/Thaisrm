@@ -369,10 +369,6 @@ export function SponsorCouponHistoryModal({
                               <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
                                 🎁 ฟรี 100%
                               </span>
-                            ) : coupon.discount_type === 'percent' ? (
-                              <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-purple-50 text-purple-700 border border-purple-200">
-                                ส่วนลด {coupon.discount_value}%
-                              </span>
                             ) : (
                               <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-amber-50 text-amber-700 border border-amber-200">
                                 ส่วนลด ฿{coupon.discount_value.toLocaleString()}

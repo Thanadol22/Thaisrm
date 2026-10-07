@@ -147,6 +147,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // คูปองมีเฉพาะแบบฟรี และลดเป็นจำนวนเงิน
+    if (!['free', 'fixed'].includes(discount_type)) {
+      return NextResponse.json(
+        { success: false, error: 'ประเภทส่วนลดไม่ถูกต้อง เลือกได้เฉพาะฟรี หรือลดเป็นจำนวนเงิน' },
+        { status: 400 }
+      );
+    }
+
     const cleanCode = code.trim().toUpperCase();
 
     // Check if code already exists

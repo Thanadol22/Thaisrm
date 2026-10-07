@@ -151,10 +151,6 @@ function estimateAttendeeCouponDiscount(att: any, couponRecord: any): number {
   if (!isMember) return 0;
   const type = String(couponRecord?.discount_type || 'free').toLowerCase();
   if (type === 'fixed') return Number(couponRecord?.discount_value) || 0;
-  if (type === 'percent') {
-    const attPrice = Number(att.subtotal || att.price || 0);
-    return Math.round(attPrice * ((Number(couponRecord?.discount_value) || 0) / 100));
-  }
   return attendeeHasMainProgram(att) ? MAIN_PROGRAM_PRICE : 0;
 }
 

@@ -897,10 +897,6 @@ export default function AdminSponsorsPanel({
                                 <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
                                   🎁 ฟรี 100%
                                 </span>
-                              ) : coupon.discount_type === 'percent' ? (
-                                <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-black bg-purple-50 text-purple-700 border border-purple-200 whitespace-nowrap">
-                                  ลด {coupon.discount_value}%
-                                </span>
                               ) : (
                                 <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
                                   ลด ฿{coupon.discount_value.toLocaleString()}

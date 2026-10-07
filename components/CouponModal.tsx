@@ -95,7 +95,7 @@ export function CouponModal({
   const [companyName, setCompanyName] = useState('');
   const [code, setCode] = useState('');
   const [meetingId, setMeetingId] = useState('');
-  const [discountType, setDiscountType] = useState<'free' | 'fixed' | 'percent'>('free');
+  const [discountType, setDiscountType] = useState<'free' | 'fixed'>('free');
   const [discountValue, setDiscountValue] = useState<number>(0);
   const [maxUses, setMaxUses] = useState<number>(1);
   const [expireDate, setExpireDate] = useState<string>('');
@@ -173,7 +173,7 @@ export function CouponModal({
 
         setCode(couponToEdit.code || '');
         setMeetingId(couponToEdit.meeting_id || defaultMeetingId);
-        setDiscountType((couponToEdit.discount_type as any) || 'free');
+        setDiscountType(couponToEdit.discount_type === 'fixed' ? 'fixed' : 'free');
         setDiscountValue(couponToEdit.discount_value || 0);
         setMaxUses(couponToEdit.max_uses || 1);
         setExpireDate(
@@ -701,7 +701,6 @@ export function CouponModal({
               >
                 <option value="free">🎁 ฟรี 100% (โควต้าสปอนเซอร์ฟรี)</option>
                 <option value="fixed">💵 ลดระบุจำนวนเงิน (บาท)</option>
-                <option value="percent">📊 ลดเป็นเปอร์เซ็นต์ (%)</option>
               </select>
             </div>
 
@@ -723,17 +722,17 @@ export function CouponModal({
           {discountType !== 'free' && (
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                {discountType === 'percent' ? 'ส่วนลด (เปอร์เซ็นต์ %)' : 'ส่วนลด (บาท ฿)'}{' '}
+                ส่วนลด (บาท ฿){' '}
                 <span className="text-red-500">*</span>
               </label>
               <input
                 type="number"
                 min="1"
-                max={discountType === 'percent' ? 100 : 999999}
+                max={999999}
                 required
                 value={discountValue}
                 onChange={(e) => setDiscountValue(Number(e.target.value))}
-                placeholder={discountType === 'percent' ? '50 (ลด 50%)' : '1500 (1,500 บาท)'}
+                placeholder="1500 (1,500 บาท)"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 font-bold text-xs focus:border-[#0026b3] focus:outline-none bg-white"
               />
             </div>

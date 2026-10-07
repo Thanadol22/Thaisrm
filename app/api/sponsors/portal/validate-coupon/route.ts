@@ -89,10 +89,6 @@ export async function POST(req: NextRequest) {
       discountAmount = Math.min(basePrice, discountValue);
       netPrice = Math.max(0, basePrice - discountValue);
       discountDescription = `ส่วนลด ${discountValue.toLocaleString()} บาท`;
-    } else if (discountType === 'percent') {
-      discountAmount = Math.round((basePrice * discountValue) / 100);
-      netPrice = Math.max(0, basePrice - discountAmount);
-      discountDescription = `ส่วนลด ${discountValue}%`;
     }
 
     return NextResponse.json({

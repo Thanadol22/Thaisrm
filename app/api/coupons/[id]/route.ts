@@ -221,6 +221,14 @@ export async function PUT(
       remarks,
     } = body;
 
+    // คูปองมีเฉพาะแบบฟรี และลดเป็นจำนวนเงิน
+    if (discount_type !== undefined && discount_type !== null && discount_type !== '' && !['free', 'fixed'].includes(discount_type)) {
+      return NextResponse.json(
+        { success: false, error: 'ประเภทส่วนลดไม่ถูกต้อง เลือกได้เฉพาะฟรี หรือลดเป็นจำนวนเงิน' },
+        { status: 400 }
+      );
+    }
+
     const existing = await (prisma as any).coupons.findUnique({
       where: { id },
     });

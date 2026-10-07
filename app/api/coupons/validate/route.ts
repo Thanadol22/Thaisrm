@@ -138,10 +138,6 @@ export async function POST(request: NextRequest) {
     } else if (coupon.discount_type === 'fixed') {
       discountAmount = Math.min(originalAmount, coupon.discount_value);
       isFullFree = discountAmount >= originalAmount;
-    } else if (coupon.discount_type === 'percent') {
-      const pct = Math.min(100, Math.max(0, coupon.discount_value));
-      discountAmount = Math.round((originalAmount * pct) / 100);
-      isFullFree = pct === 100 || discountAmount >= originalAmount;
     }
 
     const finalAmount = Math.max(0, originalAmount - discountAmount);
