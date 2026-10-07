@@ -670,7 +670,7 @@ export default function AdminPage() {
           attendee.email && groupAttendeeReceiptKey(slipId, { email: attendee.email }, 0),
         ].filter(Boolean)
       : [];
-    const findOwn = (list: ReceiptData[]) => list.find((r) => r.isGroupAttendee && ownKeys.includes(r.attendeeId));
+    const findOwn = (list: ReceiptData[]) => list.find((r) => r.isGroupAttendee && !!r.attendeeId && ownKeys.includes(r.attendeeId));
     let ownGroupReceipt = findOwn(receipts);
     // รายการที่โหลดไว้อาจเก่ากว่าใบเสร็จรายคนที่เพิ่งออก ดึงใหม่ก่อนถอยไปใช้ใบเสร็จบริษัท
     if (!ownGroupReceipt && /^(GRP|MEMGRP)/.test(attendee.ticketCode || '')) {
