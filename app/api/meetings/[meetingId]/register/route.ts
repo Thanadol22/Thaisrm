@@ -42,9 +42,19 @@ import {
   ONLINE_MEMBERS_ONLY_MESSAGE,
   wantsOnlineMain,
 } from '@/lib/services/onlineEligibilityService';
+import { computeMinimumRegistrationTotal } from '@/lib/services/registrationPricingService';
+import { resolveSponsorAccess } from '@/lib/security/sponsorAccess';
+import { generateUniqueTicketCode, newSlipId } from '@/lib/services/ticketCodeService';
 
 // ส่งอีเมล (รวมงานใน after()) ทีละฉบับ — ให้เวลาพอสำหรับกลุ่มใหญ่
 export const maxDuration = 300;
+
+/** สิทธิ์คูปองฟรีถูกใช้ครบระหว่างบันทึก (มีรายการอื่นใช้สิทธิ์ไปก่อน) */
+class CouponQuotaExceededError extends Error {
+  constructor() {
+    super('สิทธิ์คูปองถูกใช้ครบแล้วระหว่างที่ท่านทำรายการ กรุณาตรวจสอบคูปองปัจจุบันของบริษัทแล้วลงทะเบียนใหม่อีกครั้ง');
+  }
+}
 
 export async function POST(
   request: NextRequest,
@@ -368,6 +378,31 @@ export async function POST(
         }
       }
 
+      // ยอดชำระต้องไม่ต่ำกว่ายอดที่คำนวณจากเซิร์ฟเวอร์ (ฟอร์มเฉพาะคำนวณแล้วด้านบน / แอดมินทำรายการแทนได้ตามเดิม)
+      if (!specialFormMeta && !getAdminSessionFromRequest(request)) {
+        const minimumTotal = await computeMinimumRegistrationTotal({
+          meeting,
+          coupon: groupCoupon,
+          attendees: attendees.map((att: any) => ({
+            memberNo: att?.memberNo,
+            attendanceType: att?.attendanceType,
+            activities: resolveAttendeeActivities(att, meeting.activities),
+            isAddOn: Boolean(att?.isAddOn),
+          })),
+        });
+        if (numericAmount < minimumTotal) {
+          console.warn(`[register] group amount ${numericAmount} below server total ${minimumTotal} meeting="${meetingId}"`);
+          return NextResponse.json(
+            {
+              success: false,
+              error: `ยอดชำระไม่ถูกต้อง (ยอดที่ถูกต้อง ฿${minimumTotal.toLocaleString()}) กรุณากลับไปตรวจสอบรายการและลงทะเบียนใหม่อีกครั้ง`,
+              code: 'PRICE_MISMATCH',
+            },
+            { status: 400 }
+          );
+        }
+      }
+
       // นับเป็นการใช้สิทธิ์คูปองเฉพาะผู้ที่ได้รับส่วนลดจริง และลงโปรแกรมที่คูปองครอบคลุม
       // (เช่น คูปองฟรีการประชุมหลัก แต่ลงเฉพาะเวิร์กช็อป จะไม่ตัดโควต้า)
       const couponCoveredAttendees = groupCoupon
@@ -387,9 +422,8 @@ export async function POST(
         if (Array.isArray(att.activities)) att.activities = att.selectedActivities;
       });
 
-      const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-      const ticketCode = `GRP-${new Date().getFullYear()}-${randomSuffix}`;
-      const slipId = `SLIP-GRP-${Date.now().toString(36).toUpperCase()}`;
+      const ticketCode = await generateUniqueTicketCode('GRP');
+      const slipId = newSlipId('SLIP-GRP');
       const registrationStatus = isFreeRegistration ? 'approved' : 'pending';
 
       const groupPayload = {
@@ -405,6 +439,13 @@ export async function POST(
         submittedAt: new Date().toISOString(),
         ...(specialFormMeta || {}),
       };
+
+      // ลงในนามบริษัท (sponsorId) ได้เมื่อมีโทเค็นของบริษัทนั้น / แอดมิน / ฟอร์มเฉพาะที่ตรวจแล้วด้านบน
+      // ไม่มีสิทธิ์: ไม่ใช้ sponsorId ที่ส่งมา แล้วหาบริษัทจากคูปองหรือชื่อบริษัทตามเดิม
+      if (body.sponsorId && !specialFormMeta && !resolveSponsorAccess(request, body.sponsorId).ok) {
+        console.warn(`[register] ignored unverified sponsorId="${body.sponsorId}" meeting="${meetingId}"`);
+        delete body.sponsorId;
+      }
 
       // Resolve Sponsor Record ก่อนเริ่ม Transaction (read-only, ไม่ต้องอยู่ใน tx)
       let sponsorRecord: any = null;
@@ -651,11 +692,21 @@ export async function POST(
         if (couponCode && couponCoveredAttendees.length > 0) {
           const couponRec = await tx.coupons.findFirst({ where: { code: couponCode } });
           if (couponRec) {
-            await tx.$executeRaw`
-              UPDATE coupons 
-              SET used_count = used_count + ${couponCoveredAttendees.length}, updated_at = NOW()
-              WHERE id = ${couponRec.id}
-            `;
+            // คูปองฟรี: ตัดสิทธิ์แบบมีเงื่อนไขในคำสั่งเดียว กันหลายรายการส่งพร้อมกันแล้วใช้เกินจำนวนสิทธิ์
+            const isFreeCoupon = String(couponRec.discount_type).toLowerCase() === 'free';
+            const updated = isFreeCoupon
+              ? await tx.$executeRaw`
+                  UPDATE coupons
+                  SET used_count = used_count + ${couponCoveredAttendees.length}, updated_at = NOW()
+                  WHERE id = ${couponRec.id} AND is_active = true
+                    AND used_count + ${couponCoveredAttendees.length} <= max_uses
+                `
+              : await tx.$executeRaw`
+                  UPDATE coupons
+                  SET used_count = used_count + ${couponCoveredAttendees.length}, updated_at = NOW()
+                  WHERE id = ${couponRec.id}
+                `;
+            if (updated === 0) throw new CouponQuotaExceededError();
             for (const att of couponCoveredAttendees) {
               await tx.$executeRaw`
                 INSERT INTO coupon_usages (
@@ -1111,19 +1162,44 @@ export async function POST(
           discountAppliedAmount = origAmt;
         } else if (couponRecord.discount_type === 'fixed') {
           discountAppliedAmount = Math.min(origAmt, couponRecord.discount_value);
-        } else if (couponRecord.discount_type === 'percent') {
-          const pct = Math.min(100, Math.max(0, couponRecord.discount_value));
-          discountAppliedAmount = Math.round((origAmt * pct) / 100);
         }
       }
     }
 
+    // ยอดชำระต้องไม่ต่ำกว่ายอดที่คำนวณจากเซิร์ฟเวอร์ (รายบุคคลไม่มีคูปอง / แอดมินทำรายการแทนได้ตามเดิม)
+    if (!getAdminSessionFromRequest(request)) {
+      const indivPayload = selectedActivities && typeof selectedActivities === 'object' && !Array.isArray(selectedActivities)
+        ? selectedActivities
+        : null;
+      const minimumTotal = await computeMinimumRegistrationTotal({
+        meeting,
+        attendees: [
+          {
+            memberNo: isMember ? validMemberNo : null,
+            attendanceType: indivPayload?.attendanceType || body.attendanceType || null,
+            activities: slipActivityList(selectedActivities),
+            isAddOn,
+          },
+        ],
+      });
+      if (numericAmount < minimumTotal) {
+        console.warn(`[register] individual amount ${numericAmount} below server total ${minimumTotal} meeting="${meetingId}"`);
+        return NextResponse.json(
+          {
+            success: false,
+            error: `ยอดชำระไม่ถูกต้อง (ยอดที่ถูกต้อง ฿${minimumTotal.toLocaleString()}) กรุณากลับไปตรวจสอบรายการและลงทะเบียนใหม่อีกครั้ง`,
+            code: 'PRICE_MISMATCH',
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     // Generate unique Ticket Code: TSRM-YYYY-XXXX (รายการเพิ่มเติมใช้รหัสเดิมต่อท้ายด้วย -ADD เพื่อไม่ให้ชนกับบัตรเข้างานเดิม)
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
     const ticketCode = isAddOn
       ? `${addOnOriginalSlip.ticket_code || 'TSRM'}-ADD${Date.now().toString(36).slice(-4).toUpperCase()}`
-      : `TSRM-${new Date().getFullYear()}-${randomSuffix}`;
-    const slipId = `SLIP-${Date.now().toString(36).toUpperCase()}`;
+      : await generateUniqueTicketCode('TSRM');
+    const slipId = newSlipId('SLIP');
     // รายการเพิ่มเติมบันทึกเป็น pending เสมอ แล้วรวมเข้ารายการเดิมเมื่ออนุมัติ (กรณีฟรีจะรวมทันทีด้านล่าง)
     const registrationStatus = isFreeRegistration && !isAddOn ? 'approved' : 'pending';
     const attendanceStatus = isFreeRegistration ? 'Registered' : (isMember ? 'Pending_Payment' : 'Non-Member-Pending');
@@ -1412,6 +1488,12 @@ export async function POST(
     if (error instanceof SeatUnavailableError) {
       return NextResponse.json(
         { success: false, error: error.message, code: 'SEATS_UNAVAILABLE', shortages: error.shortages },
+        { status: 409 }
+      );
+    }
+    if (error instanceof CouponQuotaExceededError) {
+      return NextResponse.json(
+        { success: false, error: error.message, code: 'COUPON_QUOTA_EXCEEDED' },
         { status: 409 }
       );
     }

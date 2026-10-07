@@ -458,6 +458,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // ส่งใหม่ได้เฉพาะรายการที่ถูกปฏิเสธ หรือส่งแก้ไขแล้วรอตรวจ (รายการที่อนุมัติ/ยกเลิก/รวมแล้วห้ามแก้ผ่านลิงก์นี้)
+    if (!['rejected', 'pending'].includes(slip.status)) {
+      return NextResponse.json(
+        { success: false, error: 'รายการนี้ดำเนินการเสร็จสิ้นแล้ว ไม่สามารถแก้ไขผ่านลิงก์นี้ได้' },
+        { status: 409 }
+      );
+    }
+
     const finalSlipUrl = slipUrl || slip.slip_url;
     if (!finalSlipUrl || (finalSlipUrl === 'PAY_LATER' && !slipUrl)) {
       return NextResponse.json(
@@ -714,23 +722,9 @@ export async function POST(request: NextRequest) {
         SET attendance_status = 'Pending_Payment'
         WHERE meeting_id = ${slip.meeting_id} AND member_no = ${slip.member_no}
       `;
-
-      // Also optionally update member contact info if provided
-      if (cleanWorkplace || cleanPhone || (cleanEmail && cleanEmail !== slip.members?.email)) {
-        try {
-          await (prisma as any).members.update({
-            where: { member_no: slip.member_no },
-            data: {
-              ...(cleanWorkplace ? { workplace: cleanWorkplace } : {}),
-              ...(cleanPhone ? { mobile: cleanPhone } : {}),
-              ...(position ? { position: position.trim() } : {}),
-              ...(address ? { address: address.trim() } : {}),
-            },
-          });
-        } catch (memberUpdateErr) {
-          console.warn('Could not sync member updates directly:', memberUpdateErr);
-        }
-      }
+      // ไม่แก้ทะเบียนสมาชิกจากหน้าส่งสลิปใหม่: ข้อมูลในรายการลงทะเบียน (เช่น หน่วยงาน) แยกจากทะเบียนสมาชิก
+      // สมาชิกแก้ข้อมูลส่วนตัวได้ที่หน้าแก้ไขข้อมูล (ยืนยันตัวตนด้วยรหัสผ่านชั่วคราว)
+      // (เดิมเรียก prisma.members ซึ่งไม่มีอยู่ จึงไม่เคยแก้ข้อมูลได้จริง)
     } else if (slip.guest_email || cleanEmail) {
       const targetOldEmail = slip.guest_email ? slip.guest_email.trim().toLowerCase() : cleanEmail;
       await prisma.$executeRaw`

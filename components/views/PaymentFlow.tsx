@@ -226,7 +226,6 @@ export function PaymentFlow({
               : (typeof couponData.totalSeats === 'number' ? couponData.totalSeats : 9999));
       }
       let remainingFixedPool = (couponData && couponData.discountType?.toLowerCase() === 'fixed') ? (couponData.discountValue || 0) : 0;
-      const percentVal = (couponData && couponData.discountType?.toLowerCase() === 'percent') ? Math.min(100, Math.max(0, couponData.discountValue || 0)) : 0;
 
       const groupList = attendees.map((att: any, attIndex: number) => {
         const isMem = Boolean(att.isMember) && !att.isExpiredMember && Boolean(att.memberNo?.trim());
@@ -363,22 +362,6 @@ export function PaymentFlow({
               ...a,
               discount: itemDisc,
               netPrice: a.originalPrice - itemDisc,
-              isDiscounted: itemDisc > 0,
-            };
-          });
-        } else if (percentVal > 0) {
-          const applied = Math.round((attendeeOriginalTotal * percentVal) / 100);
-          attendeeDiscount = applied;
-          discountNotice = applied > 0
-            ? (lang === 'th' ? `✅ ได้รับส่วนลดคูปอง ${percentVal}% (-${applied.toLocaleString()} บาท)` : `✅ Coupon Discount ${percentVal}% (-${applied.toLocaleString()} THB)`)
-            : undefined;
-
-          itemizedActs = itemizedActs.map(a => {
-            const itemDisc = Math.round((a.originalPrice * percentVal) / 100);
-            return {
-              ...a,
-              discount: itemDisc,
-              netPrice: Math.max(0, a.originalPrice - itemDisc),
               isDiscounted: itemDisc > 0,
             };
           });
@@ -654,9 +637,14 @@ export function PaymentFlow({
             };
           });
 
+          const sponsorToken: string | undefined = (regData as any)?.sponsorSession?.sessionToken;
           const res = await fetch(`/api/meetings/${meetingId}/register`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              // ยืนยันสิทธิ์บริษัทที่ลงทะเบียนในนาม
+              ...(sponsorToken ? { 'x-session-token': sponsorToken } : {}),
+            },
             body: JSON.stringify({
               isGroup: true,
               isPayLater: Boolean(isPayLater),

@@ -72,7 +72,8 @@ export async function POST(request: NextRequest) {
 
     // ตรวจสอบ folder (whitelist — ป้องกัน path traversal)
     const sanitizedFolder = folderInput.replace(/[^a-zA-Z0-9_-]/g, '');
-    if (!ALLOWED_FOLDERS.has(sanitizedFolder)) {
+    // โฟลเดอร์ตารางกิจกรรม (แสดงบนหน้าเว็บ) อัปโหลดได้เฉพาะแอดมิน
+    if (!ALLOWED_FOLDERS.has(sanitizedFolder) || (sanitizedFolder === 'programs' && !adminSession)) {
       return NextResponse.json(
         { success: false, error: 'ปลายทางการอัปโหลดไม่ถูกต้อง' },
         { status: 400 }

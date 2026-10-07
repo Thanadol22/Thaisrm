@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server';
+import crypto from 'crypto';
 import prisma from '@/lib/prisma';
 import { sendFormatChangeReceivedEmail } from '@/lib/email';
 import { getSystemSettings } from '@/lib/services/settingsService';
@@ -48,6 +49,24 @@ async function findFormatChangeRequester(
   }
 
   return null;
+}
+
+/** ค่าธรรมเนียม กำหนดวัน และนโยบายการเปลี่ยนรูปแบบ จากการตั้งค่างานประชุม (ใช้ร่วมกันทั้งหน้าค้นหาและตอนบันทึกคำขอ) */
+function changeFormatPolicy(meeting: any) {
+  const changeFeeConfig = (meeting?.pricing_tiers as any)?.changeFee;
+  // ค่าเดียวกับที่หน้าเว็บแสดงและผู้ใช้โอนจริง (หน้าเว็บใช้ค่าเริ่มต้น 1,000 บาทเมื่อค่าที่ตั้งเป็น 0 / ไม่ได้ตั้ง)
+  const changeFee: number = (meeting?.change_format_fee ?? (changeFeeConfig?.onsiteMember || 1000)) || 1000;
+  const changeDeadline: string | null = meeting?.change_format_deadline
+    ? new Date(meeting.change_format_deadline).toISOString().slice(0, 10)
+    : changeFeeConfig?.conditionDate || null;
+  const changePolicy: string | null = meeting?.change_format_policy || changeFeeConfig?.policyText || null;
+  let isDeadlinePassed = false;
+  if (changeDeadline) {
+    const deadlineDate = new Date(changeDeadline);
+    deadlineDate.setHours(23, 59, 59, 999);
+    isDeadlinePassed = Date.now() > deadlineDate.getTime();
+  }
+  return { changeFee, changeDeadline, changePolicy, isDeadlinePassed };
 }
 
 /**
@@ -107,51 +126,29 @@ export async function GET(
     }
 
     const effectiveMeetingId = meeting.meeting_id;
-    const meetingAny = meeting as any;
-    const changeFeeConfig = (meetingAny.pricing_tiers as any)?.changeFee;
-    const changeFee = meetingAny.change_format_fee ?? (changeFeeConfig?.onsiteMember || 1000);
-    const changeDeadline = meetingAny.change_format_deadline
-      ? new Date(meetingAny.change_format_deadline).toISOString().slice(0, 10)
-      : changeFeeConfig?.conditionDate || null;
-    const changePolicy = meetingAny.change_format_policy || changeFeeConfig?.policyText || null;
-
-    // Check if deadline has passed
-    let isDeadlinePassed = false;
-    if (changeDeadline) {
-      const deadlineDate = new Date(changeDeadline);
-      deadlineDate.setHours(23, 59, 59, 999);
-      if (new Date().getTime() > deadlineDate.getTime()) {
-        isDeadlinePassed = true;
-      }
-    }
+    const { changeFee, changeDeadline, changePolicy, isDeadlinePassed } = changeFormatPolicy(meeting);
 
     // 2. Lookup existing registration in payment_slips & meeting_attendances
+    // ค้นหาด้วยรหัสที่ระบุตัวตนได้ตรงตัวเท่านั้น (เลขสมาชิก / อีเมล / รหัสการลงทะเบียน)
+    // ไม่ค้นแบบบางส่วนด้วยชื่อหรือเบอร์โทร เพื่อไม่ให้ใช้ไล่ดูข้อมูลผู้ลงทะเบียนคนอื่น
     const cleanQuery = query.trim();
-    const onlyDigits = cleanQuery.replace(/\D/g, '');
-    const numericId = onlyDigits ? parseInt(onlyDigits, 10) : null;
-    const paddedMemberNo = onlyDigits ? onlyDigits.padStart(4, '0') : null;
-
-    // Check if query is like G-2267 or G2267 or contains G-
-    const guestMatch = cleanQuery.match(/g-?(\d+)/i);
-    const guestId = guestMatch ? parseInt(guestMatch[1], 10) : (numericId && numericId < 100000 ? numericId : null);
+    const isEmailQuery = cleanQuery.includes('@');
+    const paddedMemberNo = /^\d{1,4}$/.test(cleanQuery) ? cleanQuery.padStart(4, '0') : null;
 
     let matchingSlips: any[] = await (prisma as any).payment_slips.findMany({
       where: {
         meeting_id: effectiveMeetingId,
         status: { in: ['approved', 'pending'] },
-        OR: [
-          { member_no: cleanQuery },
-          ...(paddedMemberNo ? [{ member_no: paddedMemberNo }] : []),
-          { ticket_code: { contains: cleanQuery, mode: 'insensitive' } },
-          ...(guestId ? [{ ticket_code: { contains: String(guestId), mode: 'insensitive' } }] : []),
-          { guest_name: { contains: cleanQuery, mode: 'insensitive' } },
-          { guest_email: { contains: cleanQuery, mode: 'insensitive' } },
-          { guest_phone: { contains: cleanQuery, mode: 'insensitive' } },
-          { members: { fullNameTh: { contains: cleanQuery, mode: 'insensitive' } } },
-          { members: { fullNameEn: { contains: cleanQuery, mode: 'insensitive' } } },
-          { members: { email: { contains: cleanQuery, mode: 'insensitive' } } },
-          { members: { mobile: { contains: cleanQuery, mode: 'insensitive' } } },
-        ],
+        OR: isEmailQuery
+          ? [
+              { guest_email: { equals: cleanQuery, mode: 'insensitive' } },
+              { members: { email: { equals: cleanQuery, mode: 'insensitive' } } },
+            ]
+          : [
+              { member_no: cleanQuery },
+              ...(paddedMemberNo ? [{ member_no: paddedMemberNo }] : []),
+              { ticket_code: { equals: cleanQuery, mode: 'insensitive' } },
+            ],
       },
       include: {
         members: true,
@@ -176,18 +173,15 @@ export async function GET(
       attendanceRecord = await (prisma as any).meeting_attendances.findFirst({
         where: {
           meeting_id: effectiveMeetingId,
-          OR: [
-            { member_no: cleanQuery },
-            ...(paddedMemberNo ? [{ member_no: paddedMemberNo }] : []),
-            ...(guestId ? [{ attendance_id: BigInt(guestId) }] : []),
-            { attendee_name: { contains: cleanQuery, mode: 'insensitive' } },
-            { attendee_email: { contains: cleanQuery, mode: 'insensitive' } },
-            { attendee_phone: { contains: cleanQuery, mode: 'insensitive' } },
-            { workplace: { contains: cleanQuery, mode: 'insensitive' } },
-            { members: { fullNameTh: { contains: cleanQuery, mode: 'insensitive' } } },
-            { members: { fullNameEn: { contains: cleanQuery, mode: 'insensitive' } } },
-            { members: { email: { contains: cleanQuery, mode: 'insensitive' } } },
-          ],
+          OR: isEmailQuery
+            ? [
+                { attendee_email: { equals: cleanQuery, mode: 'insensitive' } },
+                { members: { email: { equals: cleanQuery, mode: 'insensitive' } } },
+              ]
+            : [
+                { member_no: cleanQuery },
+                ...(paddedMemberNo ? [{ member_no: paddedMemberNo }] : []),
+              ],
         },
         include: {
           members: true,
@@ -321,8 +315,9 @@ export async function GET(
         memberNo: memberNo || null,
         isMember: isMember,
         attendeeName,
-        attendeeEmail,
-        attendeePhone,
+        // ไม่ส่งอีเมล/เบอร์โทรออกไปหน้าเว็บ (ตอนบันทึกคำขอ ระบบใช้ข้อมูลจากฐานข้อมูลเอง)
+        attendeeEmail: '',
+        attendeePhone: '',
         attendeeWorkplace,
         currentFormat,
         registrationStatus: registrationStatus,
@@ -360,15 +355,11 @@ export async function POST(
     const { meetingId } = await params;
     const body = await req.json();
 
+    // ชื่อ/อีเมล/เบอร์/สถานะสมาชิกที่ส่งมาจากหน้าเว็บไม่ถูกใช้ (ตรวจจากฐานข้อมูลเอง)
     const {
       originalSlipId,
       memberNo,
       ticketCode,
-      attendeeName,
-      attendeeEmail,
-      attendeePhone,
-      attendeeWorkplace,
-      isMember,
       originalFormat,
       targetFormat,
       changeFee,
@@ -413,39 +404,69 @@ export async function POST(
       );
     }
 
-    // 2. Check for duplicate pending requests
-    const existingPending = await prisma.payment_slips.findFirst({
+    // ค่าธรรมเนียมและกำหนดวันใช้ตามการตั้งค่างานประชุม (ไม่ใช้ค่าที่ส่งมาจากหน้าเว็บ)
+    const policy = changeFormatPolicy(meeting);
+    if (policy.isDeadlinePassed) {
+      return NextResponse.json(
+        { success: false, error: 'เลยกำหนดวันแจ้งขอเปลี่ยนรูปแบบการเข้าร่วมแล้ว', code: 'DEADLINE_PASSED' },
+        { status: 400 }
+      );
+    }
+
+    // ขอเปลี่ยนรูปแบบได้เฉพาะสมาชิกที่ลงทะเบียนงานนี้แล้ว (ตรวจจากฐานข้อมูล เกณฑ์เดียวกับหน้าค้นหา)
+    const cleanMemberNo = String(memberNo || '').trim();
+    const registeredMember = cleanMemberNo
+      ? await prisma.member.findFirst({
+          where: { OR: [{ member_no: cleanMemberNo }, { member_no: cleanMemberNo.padStart(4, '0') }] },
+          select: { member_no: true },
+        })
+      : null;
+    if (!registeredMember || !(await getMemberRegistrationSummary(meetingId, registeredMember.member_no)).registered) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'ขออภัย การแจ้งขอเปลี่ยนรูปแบบการเข้าร่วมสงวนสิทธิ์เฉพาะสมาชิกสมาคมฯ ที่ลงทะเบียนงานนี้แล้วเท่านั้น',
+          code: 'MEMBER_ONLY',
+        },
+        { status: 403 }
+      );
+    }
+
+    // 2. Check for duplicate pending requests (ดูทุกรายการที่รอตรวจ ไม่ใช่เฉพาะรายการแรก)
+    const pendingSlips = await prisma.payment_slips.findMany({
       where: {
         meeting_id: meetingId,
         status: 'pending',
         OR: [
-          ...(memberNo ? [{ member_no: memberNo }] : []),
+          { member_no: registeredMember.member_no },
           ...(ticketCode ? [{ ticket_code: ticketCode }] : []),
-          ...(attendeeEmail ? [{ guest_email: attendeeEmail }] : []),
         ],
       },
+      select: { selected_activities: true },
     });
-
-    if (existingPending) {
-      let act: any = existingPending.selected_activities;
+    const hasPendingChange = pendingSlips.some((s) => {
+      let act: any = s.selected_activities;
       if (typeof act === 'string') {
         try { act = JSON.parse(act); } catch {}
       }
-      if (act?.isFormatChange) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: 'ท่านมีรายการแจ้งขอเปลี่ยนรูปแบบที่กำลังรอแอดมินตรวจสอบอยู่แล้ว ไม่สามารถส่งซ้ำได้',
-          },
-          { status: 400 }
-        );
-      }
+      return Boolean(act?.isFormatChange);
+    });
+    if (hasPendingChange) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'ท่านมีรายการแจ้งขอเปลี่ยนรูปแบบที่กำลังรอแอดมินตรวจสอบอยู่แล้ว ไม่สามารถส่งซ้ำได้',
+        },
+        { status: 400 }
+      );
     }
 
     // 3. Generate unique Slip ID for this change request
-    const changeSlipId = `SLIP-CHG-${Date.now().toString(36).toUpperCase()}`;
-    const meetingAny = meeting as any;
-    const feeAmount = typeof changeFee === 'number' ? changeFee : (meetingAny.change_format_fee || 1000);
+    const changeSlipId = `SLIP-CHG-${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const feeAmount = policy.changeFee;
+    if (typeof changeFee === 'number' && changeFee !== feeAmount) {
+      console.warn(`[change-format] client fee ${changeFee} ignored, using meeting fee ${feeAmount} meeting="${meetingId}"`);
+    }
 
     const changePayload = {
       isFormatChange: true,
@@ -462,12 +483,13 @@ export async function POST(
       data: {
         slip_id: changeSlipId,
         meeting_id: meetingId,
-        member_no: memberNo || null,
-        guest_name: !isMember ? (attendeeName || null) : null,
-        guest_email: !isMember ? (attendeeEmail || null) : null,
-        guest_phone: !isMember ? (attendeePhone || null) : null,
-        guest_workplace: !isMember ? (attendeeWorkplace || null) : null,
-        is_member: !!isMember,
+        // ผู้ขอเป็นสมาชิกที่ตรวจแล้วเสมอ: ข้อมูลติดต่อดูจากทะเบียนสมาชิก ไม่บันทึกค่าที่ส่งมาจากหน้าเว็บ
+        member_no: registeredMember.member_no,
+        guest_name: null,
+        guest_email: null,
+        guest_phone: null,
+        guest_workplace: null,
+        is_member: true,
         ticket_code: ticketCode || null,
         amount: feeAmount,
         bank: bank || 'Kasikorn (KBANK)',
@@ -484,7 +506,7 @@ export async function POST(
 
     // แจ้งรับคำขอกลับไปยังผู้ขอ — endpoint นี้ไม่มีการยืนยันตัวตน จึงส่งเฉพาะเมื่อพบการลงทะเบียนเดิมของงานนี้
     // และใช้อีเมล/ชื่อ/รหัสจากฐานข้อมูลเท่านั้น (ไม่ใช้ค่าจากคำขอ กันการใช้ระบบส่งอีเมลไปหาผู้อื่น)
-    const notifyTarget = await findFormatChangeRequester(meetingId, memberNo, originalSlipId, changeSlipId);
+    const notifyTarget = await findFormatChangeRequester(meetingId, registeredMember.member_no, originalSlipId, changeSlipId);
     if (notifyTarget) {
       after(() =>
         sendFormatChangeReceivedEmail({

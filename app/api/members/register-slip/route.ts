@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
 import { CreateMemberInput } from '@/types/member';
+import { generateUniqueTicketCode, newSlipId } from '@/lib/services/ticketCodeService';
 
 export async function POST(request: NextRequest) {
   try {
@@ -147,9 +148,8 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-      const ticketCode = `MEMGRP-${new Date().getFullYear()}-${randomSuffix}`;
-      const slipId = `SLIP-MEMGRP-${Date.now().toString(36).toUpperCase()}`;
+      const ticketCode = await generateUniqueTicketCode('MEMGRP');
+      const slipId = newSlipId('SLIP-MEMGRP');
 
       const groupPayload = {
         isGroup: true,
@@ -302,9 +302,8 @@ export async function POST(request: NextRequest) {
     }
 
     // 4. Generate Slip ID และ Ticket Code สำหรับอ้างอิง
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    const ticketCode = `MEM-${new Date().getFullYear()}-${randomSuffix}`;
-    const slipId = `SLIP-MEM-${Date.now().toString(36).toUpperCase()}`;
+    const ticketCode = await generateUniqueTicketCode('MEM');
+    const slipId = newSlipId('SLIP-MEM');
 
     // 5. บันทึกลงตาราง payment_slips (status = pending, member_no = null)
     const activitiesPayload = {

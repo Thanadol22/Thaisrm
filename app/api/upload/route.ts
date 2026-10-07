@@ -20,6 +20,9 @@ const ALLOWED_CONTENT_TYPES = [
   'application/pdf',
 ];
 
+// โฟลเดอร์ที่ผู้ใช้ทั่วไปอัปโหลดได้ (สลิป รูปโปรไฟล์ เอกสารสมัครสมาชิก)
+const PUBLIC_UPLOAD_FOLDERS = new Set(['slips', 'avatars', 'documents']);
+
 export async function POST(request: NextRequest): Promise<NextResponse> {
   // ─── Rate Limiting (สูงสุด 30 คำขอ / 1 นาที ต่อ IP) ──────────────────────
   const clientIp = getClientIp(request);
@@ -63,9 +66,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           throw new Error('ขนาดไฟล์เกินกำหนด (สูงสุด 10 MB)');
         }
 
+        // อัปโหลดได้เฉพาะโฟลเดอร์ที่ระบบใช้ / โฟลเดอร์ตารางกิจกรรม (แสดงบนหน้าเว็บ) เฉพาะแอดมิน
+        const folder = pathname.split('/')[0];
+        if (!PUBLIC_UPLOAD_FOLDERS.has(folder) && !(folder === 'programs' && adminSession)) {
+          throw new Error('ปลายทางการอัปโหลดไม่ถูกต้อง');
+        }
+        if (pathname.includes('..')) {
+          throw new Error('ปลายทางการอัปโหลดไม่ถูกต้อง');
+        }
+
         return {
           allowedContentTypes: ALLOWED_CONTENT_TYPES,
           maximumSizeInBytes: MAX_FILE_SIZE_BYTES,
+          // ต่อท้ายชื่อไฟล์ด้วยค่าสุ่ม: ลิงก์สลิป/เอกสารเดาไม่ได้จากเวลาและชื่อไฟล์
+          addRandomSuffix: true,
           tokenPayload: JSON.stringify({
             uploadedAt: new Date().toISOString(),
             uploadedBy: uploaderIdentifier,
