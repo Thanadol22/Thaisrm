@@ -52,7 +52,15 @@ export interface ReceiptData {
   slipId?: string;
   createdAt: string;
   status: 'issued' | 'draft' | 'cancelled';
+
+  /** สถานะการชำระเงินของบิลที่ผูกไว้ (คำนวณตอนโหลด ไม่ได้เก็บในตาราง) */
+  paymentState?: ReceiptPaymentState;
+  /** ยอดของบิลที่ผูกไว้ ใช้เตือนเมื่อไม่ตรงกับยอดใบเสร็จ */
+  slipAmount?: number;
 }
+
+/** received = รับเงินแล้ว, payLater = ชำระภายหลังยังไม่แนบสลิป, review = รอตรวจ, rejected = บิลถูกปฏิเสธหรือยกเลิก, none = ไม่ได้ผูกกับบิล */
+export type ReceiptPaymentState = 'received' | 'payLater' | 'review' | 'rejected' | 'none';
 
 export const DEFAULT_ASSOCIATION_INFO = {
   nameTh: 'สมาคมเวชศาสตร์การเจริญพันธุ์ไทย',

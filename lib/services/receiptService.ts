@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma';
-import { ReceiptData, ReceiptItemLine } from '@/types/receipt';
+import { ReceiptData, ReceiptItemLine, ReceiptPaymentState } from '@/types/receipt';
+import { isUnpaidPayLater } from '@/lib/services/programRevenueService';
 import { generateReceiptNo, DEFAULT_RECEIPT_START_SEQ } from '@/lib/receiptNumber';
 
 interface DbReceiptRow {
@@ -379,11 +380,32 @@ export async function getAllReceipts(): Promise<ReceiptData[]> {
       `SELECT * FROM receipts ORDER BY created_at DESC`
     );
     if (!Array.isArray(rows)) return [];
-    return rows.map(mapRowToReceiptData);
+    return withPaymentState(rows.map(mapRowToReceiptData));
   } catch (error) {
     console.error('Error in getAllReceipts:', error);
     return [];
   }
+}
+
+/** เติมสถานะการชำระเงินจากบิลที่ผูกไว้ ใช้เกณฑ์ชำระภายหลังเดียวกับหน้าตรวจสอบการชำระเงิน */
+async function withPaymentState(receipts: ReceiptData[]): Promise<ReceiptData[]> {
+  const slipIds = [...new Set(receipts.map((r) => r.slipId).filter((v): v is string => Boolean(v)))];
+  const slips = slipIds.length
+    ? await prisma.payment_slips.findMany({
+        where: { slip_id: { in: slipIds } },
+        select: { slip_id: true, status: true, amount: true, slip_url: true, bank: true },
+      })
+    : [];
+  const bySlipId = new Map(slips.map((s) => [s.slip_id, s]));
+  return receipts.map((r) => {
+    const s = r.slipId ? bySlipId.get(r.slipId) : undefined;
+    if (!s) return { ...r, paymentState: 'none' };
+    let paymentState: ReceiptPaymentState = 'rejected';
+    if (s.status === 'approved' || s.status === 'pending') {
+      paymentState = isUnpaidPayLater(s) ? 'payLater' : s.status === 'approved' ? 'received' : 'review';
+    }
+    return { ...r, paymentState, slipAmount: s.amount };
+  });
 }
 
 /**

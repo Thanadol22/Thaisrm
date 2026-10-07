@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { AdminPageHeader, HeaderButton, HeaderStat, HeaderStats } from '@/components/admin/AdminPageHeader';
 import { Btn, IconBtn, EmptyState, Toolbar, ToolbarGroup, SearchInput, Segmented, FilterSelect } from '@/components/admin/ui';
-import { ReceiptData } from '@/types/receipt';
+import { ReceiptData, ReceiptPaymentState } from '@/types/receipt';
 import { ReceiptModal } from '@/components/ReceiptModal';
 import { ReceiptFormModal } from '@/components/ReceiptFormModal';
 import { printReceipt } from '@/lib/printReceipt';
@@ -23,7 +23,22 @@ import {
   TrendingUp,
   FileSpreadsheet,
   CheckCircle2,
+  Wallet,
 } from 'lucide-react';
+
+const PAYMENT_STATE: Record<ReceiptPaymentState, { label: string; cls: string; dot: string }> = {
+  received: { label: 'รับเงินแล้ว', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200', dot: 'bg-emerald-500' },
+  payLater: { label: 'ชำระภายหลัง ยังไม่ได้รับเงิน', cls: 'bg-rose-50 text-rose-700 border-rose-200', dot: 'bg-rose-500' },
+  review: { label: 'แนบสลิปแล้ว รอตรวจ', cls: 'bg-amber-50 text-amber-800 border-amber-200', dot: 'bg-amber-500' },
+  rejected: { label: 'บิลถูกปฏิเสธหรือยกเลิก', cls: 'bg-slate-100 text-slate-600 border-slate-300', dot: 'bg-slate-400' },
+  none: { label: 'ไม่ได้ผูกกับบิล', cls: 'bg-slate-50 text-slate-500 border-slate-200', dot: 'bg-slate-300' },
+};
+
+const RECEIPT_STATUS_LABEL: Record<ReceiptData['status'], string> = {
+  issued: 'ออกใบเสร็จแล้ว',
+  draft: 'ฉบับร่าง',
+  cancelled: 'ยกเลิกแล้ว',
+};
 
 interface ReceiptManagementPanelProps {
   receipts: ReceiptData[];
@@ -47,6 +62,7 @@ export function ReceiptManagementPanel({
   const [search, setSearch] = useState('');
   const [filterMeetingId, setFilterMeetingId] = useState('all');
   const [filterType, setFilterType] = useState<'all' | 'company' | 'individual'>('all');
+  const [filterPayment, setFilterPayment] = useState<'all' | ReceiptPaymentState>('all');
 
   // Pagination state (Default 5 items per page)
   const [currentPage, setCurrentPage] = useState(1);
@@ -62,7 +78,7 @@ export function ReceiptManagementPanel({
   // Reset to page 1 on filter/search change
   React.useEffect(() => {
     setCurrentPage(1);
-  }, [search, filterMeetingId, filterType]);
+  }, [search, filterMeetingId, filterType, filterPayment]);
 
   // Statistics
   const totalAmount = useMemo(() => {
@@ -77,11 +93,18 @@ export function ReceiptManagementPanel({
     return receipts.filter((r) => r.payerType === 'individual').length;
   }, [receipts]);
 
+  const paymentCounts = useMemo(() => {
+    const counts: Record<ReceiptPaymentState, number> = { received: 0, payLater: 0, review: 0, rejected: 0, none: 0 };
+    receipts.forEach((r) => counts[r.paymentState || 'none']++);
+    return counts;
+  }, [receipts]);
+
   // Filtered receipts
   const filteredReceipts = useMemo(() => {
     return receipts.filter((r) => {
       const matchMeeting = filterMeetingId === 'all' || r.meetingId === filterMeetingId;
       const matchType = filterType === 'all' || r.payerType === filterType;
+      const matchPayment = filterPayment === 'all' || (r.paymentState || 'none') === filterPayment;
       const q = search.toLowerCase().trim();
       const matchSearch =
         !q ||
@@ -91,9 +114,9 @@ export function ReceiptManagementPanel({
         (r.payerPhone && r.payerPhone.includes(q)) ||
         r.items.some((item) => item.title.toLowerCase().includes(q));
 
-      return matchMeeting && matchType && matchSearch;
+      return matchMeeting && matchType && matchPayment && matchSearch;
     });
-  }, [receipts, filterMeetingId, filterType, search]);
+  }, [receipts, filterMeetingId, filterType, filterPayment, search]);
 
   // Paginated receipts (5 items per page)
   const paginatedReceipts = useMemo(() => {
@@ -191,6 +214,19 @@ export function ReceiptManagementPanel({
             ]}
           />
           <FilterSelect
+            label="สถานะการชำระเงิน"
+            icon={Wallet}
+            value={filterPayment}
+            onChange={(v) => setFilterPayment(v as 'all' | ReceiptPaymentState)}
+            className="max-w-[260px]"
+            options={[
+              { value: 'all', label: 'ทุกสถานะการชำระเงิน' },
+              ...(Object.keys(PAYMENT_STATE) as ReceiptPaymentState[])
+                .filter((k) => paymentCounts[k] > 0 || k === filterPayment)
+                .map((k) => ({ value: k, label: `${PAYMENT_STATE[k].label} (${paymentCounts[k]})` })),
+            ]}
+          />
+          <FilterSelect
             label="การประชุม"
             icon={Calendar}
             value={filterMeetingId}
@@ -285,10 +321,21 @@ export function ReceiptManagementPanel({
                       <div className="font-bold font-mono text-slate-900 text-sm">
                         ฿{r.totalAmount.toLocaleString('th-TH')}
                       </div>
-                      <div className="inline-flex items-center gap-1.5 text-[10px] text-emerald-800 font-bold bg-[#4ade80]/20 px-2.5 py-0.5 rounded-full border border-[#4ade80]/40 mt-1 whitespace-nowrap">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80] shrink-0"></span>
-                        <span>ออกใบเสร็จแล้ว</span>
-                      </div>
+                      {(() => {
+                        const ps = PAYMENT_STATE[r.paymentState || 'none'];
+                        return (
+                          <div className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full border mt-1 whitespace-nowrap ${ps.cls}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${ps.dot}`}></span>
+                            <span>{ps.label}</span>
+                          </div>
+                        );
+                      })()}
+                      {typeof r.slipAmount === 'number' && r.slipAmount !== r.totalAmount && (
+                        <div className="text-[10px] font-bold text-amber-700 mt-1">ยอดบิล ฿{r.slipAmount.toLocaleString('th-TH')}</div>
+                      )}
+                      {r.status !== 'issued' && (
+                        <div className="text-[10px] text-slate-500 mt-0.5">{RECEIPT_STATUS_LABEL[r.status] || r.status}</div>
+                      )}
                     </td>
 
                     <td className="py-4 px-4 min-w-[150px] whitespace-nowrap">
