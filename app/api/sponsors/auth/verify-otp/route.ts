@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import crypto from 'crypto';
+import { consumeOtp, OTP_TOO_MANY_ATTEMPTS_MESSAGE } from '@/lib/security/otpCode';
 import { ensureActiveSponsorCoupon, SPONSOR_TEST_COUPON_CODE } from '@/lib/services/sponsorCouponService';
+import { createOtpSessionToken } from '@/lib/security/otpSessionAuth';
+import { SPONSOR_SESSION_MAX_AGE_SECONDS } from '@/lib/security/sponsorAccess';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -30,59 +32,18 @@ export async function POST(req: NextRequest) {
 
     const prismaAny = prisma as any;
 
-    // Hash OTP เพื่อเปรียบเทียบกับค่าที่เก็บในฐานข้อมูล (CRITICAL #3)
-    const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
-
-    // ค้นหา OTP ที่ยังไม่ถูกใช้ และยังไม่หมดอายุ
-    // รองรับทั้ง hashed (ใหม่) และ plaintext (backward compat สำหรับ OTP เก่าที่ยังมีอยู่ใน DB)
-    let otpRecord: any = null;
-
-    if (prismaAny.sponsor_otp_codes) {
-      otpRecord = await prismaAny.sponsor_otp_codes.findFirst({
-        where: {
-          email: { equals: email, mode: 'insensitive' },
-          OR: [
-            { otp_code: otpHash },  // hashed (ระบบใหม่)
-            { otp_code: otp },      // plaintext (backward compat)
-          ],
-          is_used: false,
-          expires_at: { gte: new Date() },
-        },
-        orderBy: { created_at: 'desc' },
-      });
-    } else {
-      const rows: any[] = await prisma.$queryRaw`
-        SELECT * FROM sponsor_otp_codes
-        WHERE LOWER(email) = LOWER(${email})
-          AND (otp_code = ${otpHash} OR otp_code = ${otp})
-          AND is_used = false
-          AND expires_at >= NOW()
-        ORDER BY created_at DESC
-        LIMIT 1
-      `;
-      otpRecord = rows[0] || null;
-    }
-
-    if (!otpRecord) {
+    // ตรวจรหัส (ใช้ได้ครั้งเดียว / กรอกผิดเกินกำหนดต้องรอแล้วขอรหัสใหม่)
+    const otpCheck = await consumeOtp(email, otp);
+    if (!otpCheck.ok) {
       return NextResponse.json(
         {
           success: false,
-          message: 'รหัสชั่วคราว (OTP) ไม่ถูกต้อง หรือหมดอายุแล้ว กรุณาขอรหัสใหม่',
+          message: otpCheck.reason === 'too_many_attempts'
+            ? OTP_TOO_MANY_ATTEMPTS_MESSAGE
+            : 'รหัสชั่วคราว (OTP) ไม่ถูกต้อง หรือหมดอายุแล้ว กรุณาขอรหัสใหม่',
         },
-        { status: 400 }
+        { status: otpCheck.reason === 'too_many_attempts' ? 429 : 400 }
       );
-    }
-
-    // Mark OTP as used ทันที (one-time use)
-    if (prismaAny.sponsor_otp_codes) {
-      await prismaAny.sponsor_otp_codes.update({
-        where: { id: otpRecord.id },
-        data: { is_used: true },
-      });
-    } else {
-      await prisma.$executeRaw`
-        UPDATE sponsor_otp_codes SET is_used = true WHERE id = ${otpRecord.id}
-      `;
     }
 
     // ดึงข้อมูลบริษัทสปอนเซอร์
@@ -178,6 +139,13 @@ export async function POST(req: NextRequest) {
       contactName: sponsor.contact_name,
       verifiedAt: new Date().toISOString(),
       couponCode,
+      // โทเค็นยืนยันสิทธิ์บริษัท ส่งกลับมาทุกครั้งที่เรียก API ในนามบริษัท
+      sessionToken: createOtpSessionToken({
+        email,
+        userType: 'sponsor',
+        sponsorId: sponsor.id,
+        maxAgeSeconds: SPONSOR_SESSION_MAX_AGE_SECONDS,
+      }),
     };
 
     return NextResponse.json({

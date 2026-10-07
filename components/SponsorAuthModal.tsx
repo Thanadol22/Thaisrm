@@ -25,6 +25,8 @@ export interface SponsorSessionData {
   verifiedAt: string;
   /** คูปองปัจจุบันของบริษัท (ได้หลังยืนยันรหัสผ่านชั่วคราว) สำหรับกรอกในฟอร์มอัตโนมัติ */
   couponCode?: string;
+  /** โทเค็นยืนยันสิทธิ์บริษัท (ส่งใน header x-session-token เมื่อเรียก API ในนามบริษัท) */
+  sessionToken?: string;
   meetings: Array<{
     meeting_id: string;
     meeting_name: string;

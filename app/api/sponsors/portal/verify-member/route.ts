@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { describeRegistrationSources, getMemberRegistrationSummary } from '@/lib/services/registrationAddOnService';
+import { resolveSponsorAccess, SPONSOR_SESSION_EXPIRED_MESSAGE } from '@/lib/security/sponsorAccess';
 
 // ฟังก์ชันช่วย normalize ชื่อเพื่อเปรียบเทียบ (ตัดคำนำหน้าส่วนหัว, ช่องว่าง, อักขระพิเศษ)
 function normalizeName(name: string): string {
@@ -21,30 +22,21 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
 
     // ─── Sponsor Identity Verification ────────────────────────────────────
-    // ผู้เรียก API นี้ต้องส่ง sponsorId + contactEmail ที่ตรงกับที่ผ่าน OTP มาแล้ว
+    // ต้องมีโทเค็นที่ได้หลังยืนยันรหัสผ่านชั่วคราวของบริษัทนี้ (หรือแอดมินทำรายการแทน)
     const sponsorId = (body.sponsorId || '').toString().trim();
-    const contactEmail = (body.contactEmail || '').trim().toLowerCase();
+    const access = resolveSponsorAccess(req, sponsorId, body.sessionToken);
+    const sponsor = access.ok
+      ? await prisma.sponsors.findFirst({
+          where: { id: sponsorId, is_active: true },
+          select: { id: true, name: true, contact_email: true },
+        })
+      : null;
 
-    if (!sponsorId || !contactEmail) {
+    // ตัวแทนบริษัท: อีเมลในโทเค็นต้องยังเป็นอีเมลตัวแทนปัจจุบันของบริษัท
+    const tokenEmail = access.ok && !access.isAdmin ? access.session.email : null;
+    if (!sponsor || (tokenEmail !== null && tokenEmail !== sponsor.contact_email.trim().toLowerCase())) {
       return NextResponse.json(
-        { success: false, valid: false, message: 'Unauthorized: กรุณาเข้าสู่ระบบด้วย OTP ก่อนใช้งาน' },
-        { status: 401 }
-      );
-    }
-
-    // ตรวจสอบว่า sponsorId + contactEmail ตรงกันในฐานข้อมูล
-    const sponsor = await (prisma as any).sponsors.findFirst({
-      where: {
-        id: sponsorId,
-        contact_email: { equals: contactEmail, mode: 'insensitive' },
-        is_active: true,
-      },
-      select: { id: true, name: true },
-    });
-
-    if (!sponsor) {
-      return NextResponse.json(
-        { success: false, valid: false, message: 'Unauthorized: ข้อมูลบริษัทไม่ถูกต้อง หรือสิทธิ์หมดอายุ' },
+        { success: false, valid: false, message: SPONSOR_SESSION_EXPIRED_MESSAGE },
         { status: 401 }
       );
     }

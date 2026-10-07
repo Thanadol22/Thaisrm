@@ -18,7 +18,10 @@ export interface OtpSessionPayload {
  * Secret used for HMAC signing
  */
 function getSigningSecret(): string {
-  return process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || 'tsrm-otp-session-secret-salt-2026';
+  // ไม่มีค่าสำรองในโค้ด: หากไม่ได้ตั้ง AUTH_SECRET ผู้อื่นจะปลอมโทเค็นได้จากค่าที่เปิดเผยในซอร์สโค้ด
+  const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
+  if (!secret) throw new Error('AUTH_SECRET environment variable is not configured.');
+  return secret;
 }
 
 /**
@@ -47,6 +50,8 @@ export function createOtpSessionToken(params: {
   member_no?: string;
   sponsorId?: string;
   formId?: string;
+  /** อายุโทเค็น (วินาที) ค่าเริ่มต้น 20 นาที */
+  maxAgeSeconds?: number;
 }): string {
   const now = Math.floor(Date.now() / 1000);
   const payload: OtpSessionPayload = {
@@ -56,7 +61,7 @@ export function createOtpSessionToken(params: {
     sponsorId: params.sponsorId,
     ...(params.formId ? { formId: params.formId } : {}),
     issuedAt: now,
-    expiresAt: now + OTP_SESSION_MAX_AGE_SECONDS,
+    expiresAt: now + (params.maxAgeSeconds ?? OTP_SESSION_MAX_AGE_SECONDS),
   };
 
   const payloadBase64 = Buffer.from(JSON.stringify(payload)).toString('base64url');

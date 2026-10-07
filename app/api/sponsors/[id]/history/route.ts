@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSponsorRegistrationRows, sponsorMemberHistory } from '@/lib/services/sponsorRegistrationService';
+import { resolveSponsorAccess, SPONSOR_SESSION_EXPIRED_MESSAGE } from '@/lib/security/sponsorAccess';
 
 // GET /api/sponsors/[id]/history - ดึงประวัติสมาชิกทั้งหมดที่บริษัทนี้เคยส่งลงทะเบียน
 // รวมทั้งบิลลงทะเบียนกลุ่ม (ไม่มีใน sponsor_group_members) และรายการที่ลงผ่านโควต้าบริษัท
@@ -10,6 +11,11 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
+
+    // แอดมิน หรือตัวแทนของบริษัทนี้ที่ยืนยันตัวตนแล้วเท่านั้น
+    if (!resolveSponsorAccess(req, id).ok) {
+      return NextResponse.json({ success: false, message: SPONSOR_SESSION_EXPIRED_MESSAGE }, { status: 401 });
+    }
 
     const sponsor = await prisma.sponsors.findUnique({
       where: { id },

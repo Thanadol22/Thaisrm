@@ -1,14 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { ensureActiveSponsorCoupon } from '@/lib/services/sponsorCouponService';
+import { resolveSponsorAccess, SPONSOR_SESSION_EXPIRED_MESSAGE } from '@/lib/security/sponsorAccess';
 
 // GET /api/sponsors/[id]/current-coupon - คูปองที่ใช้งานได้ปัจจุบันของบริษัท (ออกรหัสใหม่หากรหัสเดิมถูกใช้แล้ว)
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params;
+    // แอดมิน หรือตัวแทนของบริษัทนี้ที่ยืนยันตัวตนแล้วเท่านั้น
+    if (!resolveSponsorAccess(req, id).ok) {
+      return NextResponse.json({ success: false, message: SPONSOR_SESSION_EXPIRED_MESSAGE }, { status: 401 });
+    }
     const sponsor = await prisma.sponsors.findUnique({
       where: { id },
       select: { id: true, name: true, is_active: true },

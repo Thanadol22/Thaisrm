@@ -39,6 +39,7 @@ interface SponsorSession {
   contactEmail: string;
   contactName?: string;
   verifiedAt: string;
+  sessionToken?: string;
 }
 
 interface MeetingQuotaInfo {
@@ -283,10 +284,12 @@ export default function SponsorGroupRegisterPage() {
   // ----------------------------------------------------
   // Load History of Registered Members
   // ----------------------------------------------------
-  const fetchSponsorHistory = useCallback(async (sponsorId: string) => {
+  const fetchSponsorHistory = useCallback(async (sponsorId: string, sessionToken?: string) => {
     setHistoryLoading(true);
     try {
-      const res = await fetch(`/api/sponsors/${sponsorId}/history`);
+      const res = await fetch(`/api/sponsors/${sponsorId}/history`, {
+        headers: sessionToken ? { 'x-session-token': sessionToken } : undefined,
+      });
       const data = await res.json();
       if (res.ok && data.success) {
         setHistoryList(data.history || []);
@@ -300,7 +303,7 @@ export default function SponsorGroupRegisterPage() {
 
   useEffect(() => {
     if (currentStep === 'portal' && session?.sponsorId) {
-      fetchSponsorHistory(session.sponsorId);
+      fetchSponsorHistory(session.sponsorId, session.sessionToken);
     }
   }, [currentStep, session, fetchSponsorHistory]);
 
@@ -375,7 +378,10 @@ export default function SponsorGroupRegisterPage() {
     try {
       const res = await fetch('/api/sponsors/portal/verify-member', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.sessionToken ? { 'x-session-token': session.sessionToken } : {}),
+        },
         body: JSON.stringify({
           memberNo: row.memberNo,
           name: row.fullName,
@@ -515,6 +521,14 @@ export default function SponsorGroupRegisterPage() {
       return;
     }
 
+    // กำหนดจำนวนที่นั่งไว้: แจ้งก่อนส่งเมื่อรายชื่อเกินที่นั่งคงเหลือ (เซิร์ฟเวอร์ตรวจซ้ำอีกครั้ง)
+    if (selectedMeeting && selectedMeeting.quota_seats > 0 && memberRows.length > selectedMeeting.remaining_seats) {
+      alert(
+        `ที่นั่งของบริษัทสำหรับงานนี้เหลือ ${selectedMeeting.remaining_seats} ที่นั่ง แต่มีรายชื่อ ${memberRows.length} ท่าน กรุณาลดจำนวนรายชื่อ หรือติดต่อเจ้าหน้าที่สมาคมฯ`
+      );
+      return;
+    }
+
     setSubmitting(true);
     setSubmitResult(null);
 
@@ -535,7 +549,10 @@ export default function SponsorGroupRegisterPage() {
 
       const res = await fetch('/api/sponsors/portal/submit-group', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session.sessionToken ? { 'x-session-token': session.sessionToken } : {}),
+        },
         body: JSON.stringify(payload),
       });
 
@@ -558,7 +575,7 @@ export default function SponsorGroupRegisterPage() {
       });
 
       // รีเฟรชประวัติและโควต้า
-      fetchSponsorHistory(session.sponsorId);
+      fetchSponsorHistory(session.sponsorId, session.sessionToken);
 
       // อัปเดตโควต้าใน State
       setMeetings((prev) =>
@@ -967,14 +984,22 @@ export default function SponsorGroupRegisterPage() {
                     </span>
                     <Ticket className="w-4 h-4 text-blue-400" />
                   </div>
-                  <div className="mt-3 flex items-baseline gap-2">
-                    <span className="text-4xl font-black text-white">
-                      {selectedMeeting ? selectedMeeting.remaining_seats : 0}
-                    </span>
-                    <span className="text-sm text-slate-400 font-semibold">
-                      / {selectedMeeting ? selectedMeeting.quota_seats : 0} ที่นั่งคงเหลือ
-                    </span>
-                  </div>
+                  {selectedMeeting && selectedMeeting.quota_seats > 0 ? (
+                    <div className="mt-3 flex items-baseline gap-2">
+                      <span className="text-4xl font-black text-white">
+                        {selectedMeeting.remaining_seats}
+                      </span>
+                      <span className="text-sm text-slate-400 font-semibold">
+                        / {selectedMeeting.quota_seats} ที่นั่งคงเหลือ
+                      </span>
+                    </div>
+                  ) : (
+                    // ไม่ได้กำหนดจำนวนที่นั่ง: บันทึกรายชื่อได้ตามจริง
+                    <div className="mt-3">
+                      <span className="text-xl font-black text-white">ไม่ได้กำหนดจำนวนที่นั่ง</span>
+                      <p className="text-xs text-slate-400 font-semibold mt-1">บันทึกรายชื่อได้ตามจำนวนจริง</p>
+                    </div>
+                  )}
                   <div className="w-full bg-slate-800 rounded-full h-2 mt-3 overflow-hidden">
                     <div
                       className="bg-blue-500 h-2 rounded-full transition-all duration-500"
@@ -1306,7 +1331,7 @@ export default function SponsorGroupRegisterPage() {
               </div>
 
               <button
-                onClick={() => session?.sponsorId && fetchSponsorHistory(session.sponsorId)}
+                onClick={() => session?.sponsorId && fetchSponsorHistory(session.sponsorId, session.sessionToken)}
                 disabled={historyLoading}
                 className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer w-fit"
               >

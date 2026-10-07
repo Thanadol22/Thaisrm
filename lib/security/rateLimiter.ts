@@ -45,26 +45,26 @@ if (typeof setInterval !== 'undefined') {
   }, 300000); // 5 minutes
 }
 
+const firstIp = (value: string | null) => (value ? value.split(',')[0].trim() : '');
+
 /**
  * ดึง Client IP Address จาก Request Headers
+ * - ใช้เฉพาะ header ที่ Vercel เขียนทับเอง (ผู้ใช้ปลอมค่ามาไม่ได้)
+ * - cf-connecting-ip ใช้เฉพาะเมื่อระบบอยู่หลัง Cloudflare จริง (TRUST_CF_CONNECTING_IP=true)
+ *   มิฉะนั้นผู้ใช้ส่ง header นี้มาเองเพื่อเปลี่ยน IP และหลบการจำกัดจำนวนคำขอได้
  */
 export function getClientIp(req: NextRequest): string {
-  // Cloudflare, AWS, Nginx, Vercel standard proxy headers
-  const cfIp = req.headers.get('cf-connecting-ip');
-  if (cfIp) return cfIp.trim();
-
-  const xRealIp = req.headers.get('x-real-ip');
-  if (xRealIp) return xRealIp.trim();
-
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) {
-    const parts = forwarded.split(',');
-    if (parts.length > 0 && parts[0].trim() !== '') {
-      return parts[0].trim();
-    }
+  if (process.env.TRUST_CF_CONNECTING_IP === 'true') {
+    const cfIp = firstIp(req.headers.get('cf-connecting-ip'));
+    if (cfIp) return cfIp;
   }
 
-  return '127.0.0.1'; // Fallback for local development
+  return (
+    firstIp(req.headers.get('x-vercel-forwarded-for')) ||
+    firstIp(req.headers.get('x-real-ip')) ||
+    firstIp(req.headers.get('x-forwarded-for')) ||
+    'unknown'
+  );
 }
 
 /**

@@ -772,7 +772,10 @@ export function LoginView({
         if (sponsorSession?.sponsorId && sponsorSession?.contactEmail) {
           const res = await fetch('/api/sponsors/portal/verify-member', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              ...(sponsorSession.sessionToken ? { 'x-session-token': sponsorSession.sessionToken } : {}),
+            },
             body: JSON.stringify({
               memberNo: memNo,
               meetingId: activeMeeting?.meeting_id,

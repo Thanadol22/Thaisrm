@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { getSponsorRegistrationRows, sponsorMemberHistory } from '@/lib/services/sponsorRegistrationService';
 
 // GET /api/sponsors/[id] - ดึงข้อมูลบริษัทสปอนเซอร์รายบริษัท
@@ -7,6 +8,10 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // จัดการข้อมูลบริษัทได้เฉพาะแอดมิน
+  if (!getAdminSessionFromRequest(req)) {
+    return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+  }
   try {
     const { id } = await params;
     const prismaAny = prisma as any;
@@ -108,6 +113,9 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!getAdminSessionFromRequest(req)) {
+    return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+  }
   try {
     const { id } = await params;
     const body = await req.json();
@@ -248,6 +256,9 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!getAdminSessionFromRequest(req)) {
+    return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+  }
   try {
     const { id } = await params;
     const prismaAny = prisma as any;

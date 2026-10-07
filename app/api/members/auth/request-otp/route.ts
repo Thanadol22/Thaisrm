@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { sendMemberOtpEmail } from '@/lib/email';
-import crypto from 'crypto';
 import { getClientIp, checkRateLimitAsync } from '@/lib/security/rateLimiter';
+import { issueOtp } from '@/lib/security/otpCode';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -84,50 +84,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // สร้าง OTP 6 หลัก
-    const plainOtp = Math.floor(100000 + Math.random() * 900000).toString();
-    // Hash OTP ก่อนเก็บใน DB (SHA-256)
-    const otpHash = crypto.createHash('sha256').update(plainOtp).digest('hex');
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 นาที
-
-    // ลบ OTP เก่าของสมาชิกนี้ที่ยังไม่ได้ใช้ (cleanup)
-    const prismaAny = prisma as any;
-    if (prismaAny.member_otp_codes) {
-      await prismaAny.member_otp_codes.deleteMany({
-        where: {
-          member_no: member.member_no,
-          is_used: false,
-        },
-      });
-      // บันทึก OTP (เก็บ hash ไม่เก็บ plaintext)
-      await prismaAny.member_otp_codes.create({
-        data: {
-          member_no: member.member_no,
-          otp_hash: otpHash,
-          expires_at: expiresAt,
-          is_used: false,
-          ip_address: ip,
-        },
-      });
-    } else {
-      // Fallback: ใช้ sponsor_otp_codes table โดย prefix email ด้วย member: เพื่อแยกประเภท
-      await prisma.$executeRaw`
-        DELETE FROM sponsor_otp_codes
-        WHERE email = ${'member:' + member.member_no}
-          AND is_used = false
-      `;
-      await prisma.$executeRaw`
-        INSERT INTO sponsor_otp_codes (id, email, otp_code, expires_at, is_used, created_at)
-        VALUES (
-          gen_random_uuid()::text,
-          ${'member:' + member.member_no},
-          ${plainOtp},
-          ${expiresAt},
-          false,
-          NOW()
-        )
-      `;
-    }
+    // สร้าง OTP 6 หลัก เก็บเฉพาะค่าแฮชในตาราง sponsor_otp_codes (แยกด้วย prefix member:)
+    const plainOtp = await issueOtp(`member:${member.member_no}`);
 
     // ส่งอีเมล OTP (plaintext — ไม่ใช่ hash)
     try {

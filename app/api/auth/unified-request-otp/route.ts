@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import crypto from 'crypto';
 import prisma from '@/lib/prisma';
+import { issueOtp } from '@/lib/security/otpCode';
 import { sendMemberOtpEmail, sendSponsorOtpEmail } from '@/lib/email';
 
 export async function POST(req: NextRequest) {
@@ -61,46 +61,8 @@ export async function POST(req: NextRequest) {
     // กำหนดประเภทผู้ใช้งาน (สมาชิกบุคคล หรือ ตัวแทนบริษัท)
     const userType = member ? 'member' : 'sponsor';
 
-    // สุ่มรหัส OTP 6 หลัก
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 นาที
-    const hashedOtp = crypto.createHash('sha256').update(otpCode).digest('hex');
-
-    // ลบรหัส OTP เก่าที่ยังไม่ได้ใช้ของอีเมลนี้
-    try {
-      if (prismaAny.sponsor_otp_codes) {
-        await prismaAny.sponsor_otp_codes.deleteMany({
-          where: {
-            email: { equals: email, mode: 'insensitive' },
-            is_used: false,
-          },
-        });
-      } else {
-        await prisma.$executeRaw`
-          DELETE FROM sponsor_otp_codes
-          WHERE LOWER(email) = LOWER(${email}) AND is_used = false
-        `;
-      }
-    } catch (cleanErr) {
-      console.warn('[UnifiedRequestOTP] Cleanup old OTPs warning:', cleanErr);
-    }
-
-    // บันทึกรหัส OTP 6 หลักลงในตาราง sponsor_otp_codes (ขนาด VARCHAR(10))
-    if (prismaAny.sponsor_otp_codes) {
-      await prismaAny.sponsor_otp_codes.create({
-        data: {
-          email,
-          otp_code: otpCode,
-          expires_at: expiresAt,
-          is_used: false,
-        },
-      });
-    } else {
-      await prisma.$executeRaw`
-        INSERT INTO sponsor_otp_codes (id, email, otp_code, expires_at, is_used, created_at)
-        VALUES (gen_random_uuid()::text, ${email}, ${otpCode}, ${expiresAt}, false, NOW())
-      `;
-    }
+    // สุ่มรหัส OTP 6 หลัก และเก็บเฉพาะค่าแฮช (ยกเลิกรหัสเดิมที่ยังไม่ใช้)
+    const otpCode = await issueOtp(email);
 
     // ส่งอีเมล OTP ตามประเภทผู้ใช้งาน
     let emailResult: any = null;

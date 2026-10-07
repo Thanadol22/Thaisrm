@@ -13,13 +13,8 @@ export function middleware(req: NextRequest) {
     const ip = getClientIp(req);
     const method = req.method;
 
-    // ข้าม Rate Limit สำหรับ Local Development หรือ Localhost เพื่อไม่ให้บล็อกการทำงานในเครื่อง
-    if (
-      process.env.NODE_ENV === 'development' ||
-      ip === '127.0.0.1' ||
-      ip === '::1' ||
-      ip === 'localhost'
-    ) {
+    // ข้าม Rate Limit เฉพาะตอนพัฒนาในเครื่อง (ไม่ยกเว้นตาม IP เพราะค่า IP จาก header อาจถูกปลอม)
+    if (process.env.NODE_ENV === 'development') {
       return NextResponse.next();
     }
 

@@ -32,7 +32,24 @@ export async function POST(req: NextRequest) {
 
     // ตรวจสอบความถูกต้องของสิทธิ์การเข้าใช้งาน
     const session = extractOtpSessionFromRequest(req, sessionToken);
-    if (!session || session.email !== contactEmail.trim().toLowerCase() || session.userType !== 'sponsor') {
+    if (
+      !session ||
+      session.email !== contactEmail.trim().toLowerCase() ||
+      session.userType !== 'sponsor' ||
+      (session.sponsorId && session.sponsorId !== sponsorId)
+    ) {
+      return NextResponse.json(
+        { success: false, message: 'สิทธิ์การเข้าใช้งานหมดอายุหรือไม่ถูกต้อง กรุณายืนยันตัวตนด้วยรหัส OTP ใหม่อีกครั้ง' },
+        { status: 401 }
+      );
+    }
+
+    // บริษัทของผู้ใช้ (ตามอีเมลที่ยืนยันแล้ว) ใช้จำกัดว่าแก้ได้เฉพาะรายการของบริษัทตัวเอง
+    const ownSponsor = await prisma.sponsors.findFirst({
+      where: { id: sponsorId, contact_email: { equals: session.email, mode: 'insensitive' }, is_active: true },
+      select: { id: true, name: true, contact_email: true },
+    });
+    if (!ownSponsor) {
       return NextResponse.json(
         { success: false, message: 'สิทธิ์การเข้าใช้งานหมดอายุหรือไม่ถูกต้อง กรุณายืนยันตัวตนด้วยรหัส OTP ใหม่อีกครั้ง' },
         { status: 401 }
@@ -42,16 +59,35 @@ export async function POST(req: NextRequest) {
     const prismaAny = prisma as any;
     let targetRecord: any = null;
 
-    // 1. ค้นหารายการเดิมตาม targetSlipId หรือ targetTicketCode
+    // 1. ค้นหารายการเดิมตาม targetSlipId หรือ targetTicketCode เฉพาะรายการของบริษัทนี้
+    //    (เกณฑ์เดียวกับรายการที่แสดงในพอร์ทัลบริษัท)
     if (targetSlipId || targetTicketCode) {
       targetRecord = await prisma.payment_slips.findFirst({
         where: {
-          OR: [
-            ...(targetSlipId ? [{ slip_id: targetSlipId }] : []),
-            ...(targetTicketCode ? [{ ticket_code: targetTicketCode }] : []),
+          AND: [
+            {
+              OR: [
+                ...(targetSlipId ? [{ slip_id: targetSlipId }] : []),
+                ...(targetTicketCode ? [{ ticket_code: targetTicketCode }] : []),
+              ],
+            },
+            {
+              OR: [
+                { guest_email: { equals: session.email, mode: 'insensitive' } },
+                { guest_email: { equals: ownSponsor.contact_email, mode: 'insensitive' } },
+                { guest_workplace: { equals: ownSponsor.name, mode: 'insensitive' } },
+                { selected_activities: { path: ['sponsorId'], equals: ownSponsor.id } },
+              ],
+            },
           ],
         },
       });
+      if (!targetRecord) {
+        return NextResponse.json(
+          { success: false, message: 'ไม่พบรายการชำระเงินนี้ในบัญชีของบริษัท' },
+          { status: 404 }
+        );
+      }
     }
 
     // รายการที่แอดมินยกเลิกและคืนสิทธิ์แล้ว ส่งสลิปเพิ่มไม่ได้ (ต้องลงทะเบียนใหม่)

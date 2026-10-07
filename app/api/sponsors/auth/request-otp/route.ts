@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { sendSponsorOtpEmail } from '@/lib/email';
 import { ensureActiveSponsorCoupon, SPONSOR_TEST_COUPON_CODE } from '@/lib/services/sponsorCouponService';
-import crypto from 'crypto';
+import { issueOtp } from '@/lib/security/otpCode';
 
 
 export async function POST(req: NextRequest) {
@@ -45,35 +45,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // สุ่ม OTP 6 หลัก (ไม่มี master pass hardcode)
-    const plainOtp = Math.floor(100000 + Math.random() * 900000).toString();
-    // Hash OTP ก่อนเก็บใน DB (CRITICAL #3)
-    const otpHash = crypto.createHash('sha256').update(plainOtp).digest('hex');
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 นาที
-
-    // บันทึกรหัส OTP (ขนาด 6 หลัก) ลงในตาราง sponsor_otp_codes
-    if (prismaAny.sponsor_otp_codes) {
-      // ลบ OTP เก่าของ email นี้ก่อน (cleanup)
-      await prismaAny.sponsor_otp_codes.deleteMany({
-        where: { email, is_used: false },
-      });
-      await prismaAny.sponsor_otp_codes.create({
-        data: {
-          email,
-          otp_code: plainOtp,
-          expires_at: expiresAt,
-          is_used: false,
-        },
-      });
-    } else {
-      await prisma.$executeRaw`
-        DELETE FROM sponsor_otp_codes WHERE email = ${email} AND is_used = false
-      `;
-      await prisma.$executeRaw`
-        INSERT INTO sponsor_otp_codes (id, email, otp_code, expires_at, is_used, created_at)
-        VALUES (gen_random_uuid()::text, ${email}, ${plainOtp}, ${expiresAt}, false, NOW())
-      `;
-    }
+    // สุ่ม OTP 6 หลัก และเก็บเฉพาะค่าแฮช (ยกเลิกรหัสเดิมที่ยังไม่ใช้)
+    const plainOtp = await issueOtp(email);
 
     // 2. ดึงคูปองปัจจุบันของบริษัท (1 คูปอง / 1 ครั้ง: รหัสที่ถูกใช้แล้วจะถูกปิดและออกรหัสใหม่ตามสิทธิ์คงเหลือ)
     const couponInfo = await ensureActiveSponsorCoupon({ id: sponsor.id, name: sponsor.name });

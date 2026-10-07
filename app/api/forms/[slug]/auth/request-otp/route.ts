@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import crypto from 'crypto';
-import prisma from '@/lib/prisma';
 import { sendSponsorOtpEmail } from '@/lib/email';
+import { issueOtp } from '@/lib/security/otpCode';
 import { findAllowedSponsorByEmail, getSpecialFormBySlug, isSpecialFormOpen } from '@/lib/services/specialFormService';
 
 export const dynamic = 'force-dynamic';
@@ -28,12 +27,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     const sponsor = await findAllowedSponsorByEmail(form.id, email);
     if (!sponsor) return NextResponse.json({ success: false, message: NOT_ALLOWED }, { status: 403 });
 
-    const plainOtp = crypto.randomInt(100000, 1000000).toString();
-    const otpHash = crypto.createHash('sha256').update(plainOtp).digest('hex');
-    await prisma.sponsor_otp_codes.deleteMany({ where: { email, is_used: false } });
-    await prisma.sponsor_otp_codes.create({
-      data: { email, otp_code: otpHash, expires_at: new Date(Date.now() + 10 * 60 * 1000), is_used: false },
-    });
+    // เก็บเฉพาะค่าแฮชที่พอดีคอลัมน์ otp_code (เดิมเก็บ SHA-256 ยาว 64 ตัว ซึ่งบันทึกไม่ได้)
+    const plainOtp = await issueOtp(email);
 
     try {
       await sendSponsorOtpEmail(email, {

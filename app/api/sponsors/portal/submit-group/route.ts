@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { isCouponApplicableToActivities, retireUsedSponsorCoupon } from '@/lib/services/sponsorCouponService';
 import crypto from 'crypto';
+import { resolveSponsorAccess, SPONSOR_SESSION_EXPIRED_MESSAGE } from '@/lib/security/sponsorAccess';
 import { sendAttendeeTicketEmail, sendAttendeeSponsoredRegistrationEmail, sendRegistrationApprovedEmail } from '@/lib/email';
 
 // ส่งอีเมล (รวมงานใน after()) ทีละฉบับ — ให้เวลาพอสำหรับกลุ่มใหญ่
@@ -37,31 +38,22 @@ export async function POST(req: NextRequest) {
     }
 
     // ─── Sponsor Identity Verification ────────────────────────────────────
-    // ต้องส่ง submittedByEmail ที่ตรงกับ contact_email ของบริษัทในฐานข้อมูลเสมอ
-    if (!submittedByEmail || typeof submittedByEmail !== 'string') {
+    // ต้องมีโทเค็นที่ได้หลังยืนยันรหัสผ่านชั่วคราวของบริษัทนี้ (หรือแอดมินทำรายการแทน)
+    const access = resolveSponsorAccess(req, sponsorId, body.sessionToken);
+    const sponsor = access.ok
+      ? await (prisma as any).sponsors.findFirst({ where: { id: sponsorId, is_active: true } })
+      : null;
+
+    // ตัวแทนบริษัท: อีเมลในโทเค็นต้องยังเป็นอีเมลตัวแทนปัจจุบันของบริษัท
+    const tokenEmail = access.ok && !access.isAdmin ? access.session.email : null;
+    if (!sponsor || (tokenEmail !== null && tokenEmail !== String(sponsor.contact_email || '').trim().toLowerCase())) {
       return NextResponse.json(
-        { success: false, message: 'Unauthorized: กรุณาระบุอีเมลตัวแทนบริษัท' },
+        { success: false, message: SPONSOR_SESSION_EXPIRED_MESSAGE },
         { status: 401 }
       );
     }
 
-    const cleanEmail = submittedByEmail.trim().toLowerCase();
-
-    // 1. ตรวจสอบข้อมูล Sponsor + ยืนยันว่า email ตรงกัน
-    const sponsor = await (prisma as any).sponsors.findFirst({
-      where: {
-        id: sponsorId,
-        contact_email: { equals: cleanEmail, mode: 'insensitive' },
-        is_active: true,
-      },
-    });
-
-    if (!sponsor) {
-      return NextResponse.json(
-        { success: false, message: 'Unauthorized: อีเมลไม่ตรงกับข้อมูลบริษัท หรือบัญชีถูกระงับ' },
-        { status: 401 }
-      );
-    }
+    const cleanEmail = String(tokenEmail || submittedByEmail || sponsor.contact_email || '').trim().toLowerCase();
     // ──────────────────────────────────────────────────────────────────────
 
 
@@ -89,10 +81,23 @@ export async function POST(req: NextRequest) {
     const requestedCount = members.length;
     let isUsingQuota = false;
 
-    if (quota) {
+    // พอร์ทัลนี้ใช้บันทึกรายชื่อกรณีพิเศษที่ชำระเงิน/ตรวจสอบสิทธิ์มาจากภายนอกแล้ว
+    // - แอดมินกำหนดจำนวนที่นั่งไว้ (มากกว่า 0): ส่งได้ไม่เกินที่นั่งคงเหลือ
+    // - ไม่ได้กำหนดจำนวนที่นั่ง: บันทึกรายชื่อได้ตามจริง ไม่จำกัดจำนวน
+    if (quota && quota.quota_seats > 0) {
       const remainingQuota = Math.max(0, quota.quota_seats - quota.used_seats);
       if (remainingQuota >= requestedCount) {
         isUsingQuota = true;
+      } else if (!(access.ok && access.isAdmin)) {
+        // ส่งเกินที่นั่งคงเหลือไม่ได้ (แอดมินทำรายการแทนได้ตามเดิม)
+        return NextResponse.json(
+          {
+            success: false,
+            message: `โควต้าของบริษัทสำหรับงานนี้เหลือ ${remainingQuota} ที่นั่ง แต่ส่งรายชื่อมา ${requestedCount} ท่าน กรุณาลดจำนวนรายชื่อ หรือติดต่อเจ้าหน้าที่สมาคมฯ`,
+            code: 'QUOTA_EXCEEDED',
+          },
+          { status: 400 }
+        );
       }
     }
 

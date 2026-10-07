@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import crypto from 'crypto';
 import prisma from '@/lib/prisma';
 import { createOtpSessionToken } from '@/lib/security/otpSessionAuth';
+import { consumeOtp, OTP_TOO_MANY_ATTEMPTS_MESSAGE } from '@/lib/security/otpCode';
 import {
   buildSpecialFormMeeting,
   findAllowedSponsorByEmail,
@@ -29,23 +29,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       return NextResponse.json({ success: false, message: 'ฟอร์มนี้ปิดรับลงทะเบียนแล้ว' }, { status: 403 });
     }
 
-    const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
-    const record = await prisma.sponsor_otp_codes.findFirst({
-      where: {
-        email: { equals: email, mode: 'insensitive' },
-        otp_code: otpHash,
-        is_used: false,
-        expires_at: { gte: new Date() },
-      },
-      orderBy: { created_at: 'desc' },
-    });
-    if (!record) {
+    const otpCheck = await consumeOtp(email, otp);
+    if (!otpCheck.ok) {
       return NextResponse.json(
-        { success: false, message: 'รหัสผ่านชั่วคราวไม่ถูกต้องหรือหมดอายุแล้ว กรุณาขอรหัสใหม่' },
-        { status: 400 }
+        {
+          success: false,
+          message: otpCheck.reason === 'too_many_attempts'
+            ? OTP_TOO_MANY_ATTEMPTS_MESSAGE
+            : 'รหัสผ่านชั่วคราวไม่ถูกต้องหรือหมดอายุแล้ว กรุณาขอรหัสใหม่',
+        },
+        { status: otpCheck.reason === 'too_many_attempts' ? 429 : 400 }
       );
     }
-    await prisma.sponsor_otp_codes.update({ where: { id: record.id }, data: { is_used: true } });
 
     const sponsor = await findAllowedSponsorByEmail(form.id, email);
     if (!sponsor) {
@@ -77,6 +72,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
         contactName: sponsor.contact_name || undefined,
         verifiedAt: new Date().toISOString(),
         meetings: [],
+        sessionToken,
       },
       form: {
         id: form.id,
