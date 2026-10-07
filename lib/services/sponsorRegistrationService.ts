@@ -301,6 +301,23 @@ export function rowsForSponsor(
   });
 }
 
+/** รายชื่อผู้ที่บริษัทนี้ส่งลงทะเบียนประชุม (ไม่นับบิลที่ถูกปฏิเสธ/บิลสมัครสมาชิก และนับคนซ้ำในงานประชุมเดียวกันครั้งเดียว)
+ * ใช้แทนการนับจาก sponsor_group_members ซึ่งไม่มีรายการที่ลงผ่านแบบฟอร์มลงทะเบียนกลุ่ม */
+export function sponsorMemberHistory(
+  rows: SponsorRegistrationRow[],
+  sponsor: { id: string; name: string; contact_email: string }
+): SponsorRegistrationRow[] {
+  const seen = new Set<string>();
+  return rowsForSponsor(rows, sponsor).filter((r) => {
+    if (r.billStatus === 'rejected' || r.billType === 'สมัครสมาชิก') return false;
+    const person = cleanNo(r.memberNo) ? `m:${cleanNo(r.memberNo)}` : r.email ? `e:${r.email}` : `k:${r.key}`;
+    const key = `${r.meetingId}|${person}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export interface SponsorBillSummary {
   billNo: string;
   billDate: Date;

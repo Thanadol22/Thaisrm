@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
+import { getSponsorRegistrationRows, sponsorMemberHistory } from '@/lib/services/sponsorRegistrationService';
 
 // GET /api/sponsors - ดึงรายชื่อบริษัททั้งหมด พร้อมข้อมูลโควต้าและสถิติการลงทะเบียน
 export async function GET(req: NextRequest) {
@@ -145,6 +146,13 @@ export async function GET(req: NextRequest) {
         );
       }
     }
+
+    // นับจากบิลลงทะเบียนกลุ่มและรายการโควต้า (sponsor_group_members ไม่มีรายการที่ลงผ่านแบบฟอร์มกลุ่ม)
+    const registrationRows = await getSponsorRegistrationRows();
+    data = data.map((d) => ({
+      ...d,
+      total_registered_members: sponsorMemberHistory(registrationRows, d).length,
+    }));
 
     return NextResponse.json({
       success: true,

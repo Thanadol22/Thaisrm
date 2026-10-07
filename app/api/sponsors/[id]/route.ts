@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { getSponsorRegistrationRows, sponsorMemberHistory } from '@/lib/services/sponsorRegistrationService';
 
 // GET /api/sponsors/[id] - ดึงข้อมูลบริษัทสปอนเซอร์รายบริษัท
 export async function GET(
@@ -75,7 +76,7 @@ export async function GET(
       (sum: number, q: any) => sum + (q.used_seats || 0),
       0
     );
-    const totalRegisteredMembers = (sponsor.group_members || []).length;
+    const totalRegisteredMembers = sponsorMemberHistory(await getSponsorRegistrationRows(), sponsor).length;
 
     return NextResponse.json({
       success: true,
