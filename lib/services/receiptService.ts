@@ -430,7 +430,7 @@ export async function syncApprovedSlipsToReceipts(): Promise<void> {
 
         maxSeq += 1;
         maxId += 1;
-        await saveReceipt({
+        const saved = await saveReceipt({
           ...baseReceipt,
           id: String(maxId),
           receiptNo: generateReceiptNo(receiptDate, maxSeq),
@@ -442,6 +442,12 @@ export async function syncApprovedSlipsToReceipts(): Promise<void> {
           totalAmount: amount,
           attendeeId: key,
         });
+        if (!saved.success) {
+          // ไม่ให้เลขที่ใบเสร็จข้ามเมื่อบันทึกไม่สำเร็จ
+          maxSeq -= 1;
+          maxId -= 1;
+          console.error(`Failed to issue group attendee receipt ${key}:`, saved.error);
+        }
       }
 
       // ผู้ที่ถูกนำออกจากบิลหรือยอดกลายเป็น 0 ยกเลิกใบเสร็จรายคน (เก็บเลขที่ไว้ ไม่ลบ)

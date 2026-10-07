@@ -66,7 +66,18 @@ export const GROUP_ATTENDEE_RECEIPT_PREFIX = 'grp:';
 
 export function groupAttendeeReceiptKey(slipId: string, person: { memberNo?: unknown; email?: unknown; id?: unknown }, index: number): string {
   const who = String(person.memberNo || '').trim() || String(person.email || '').trim().toLowerCase() || `row-${person.id ?? index}`;
-  return `${GROUP_ATTENDEE_RECEIPT_PREFIX}${slipId}:${who}`;
+  const key = `${GROUP_ATTENDEE_RECEIPT_PREFIX}${slipId}:${who}`;
+  // attendee_id เป็น VARCHAR(50) อีเมลยาวจึงย่อเป็นค่าแฮช
+  return key.length <= 50 ? key : `${GROUP_ATTENDEE_RECEIPT_PREFIX}${slipId}:h${fnv1a(who)}`;
+}
+
+function fnv1a(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(36);
 }
 
 /** received = รับเงินแล้ว, payLater = ชำระภายหลังยังไม่แนบสลิป, review = รอตรวจ, rejected = บิลถูกปฏิเสธหรือยกเลิก, none = ไม่ได้ผูกกับบิล */

@@ -375,16 +375,18 @@ export default function AdminPage() {
   }, []);
 
   // ─── 4.5 Fetch Receipts from DB ───
-  const fetchReceipts = useCallback(async () => {
+  const fetchReceipts = useCallback(async (): Promise<ReceiptData[] | null> => {
     try {
       const res = await fetch('/api/admin/receipts');
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
         setReceipts(json.data);
+        return json.data;
       }
     } catch (err) {
       console.error('Failed to fetch receipts from DB:', err);
     }
+    return null;
   }, []);
 
   useEffect(() => {
@@ -656,7 +658,7 @@ export default function AdminPage() {
     }
   };
 
-  const handlePrintAttendeeReceipt = (attendee: AttendeeItem) => {
+  const handlePrintAttendeeReceipt = async (attendee: AttendeeItem) => {
     // 1. Check if an existing receipt is linked to this attendee or slip
     // ผู้ลงทะเบียนในบิลกลุ่มใช้ใบเสร็จรายคนของตัวเอง ไม่ใช่ใบเสร็จบริษัท
     const slipId = attendee.slipId;
@@ -666,7 +668,13 @@ export default function AdminPage() {
           attendee.email && groupAttendeeReceiptKey(slipId, { email: attendee.email }, 0),
         ].filter(Boolean)
       : [];
-    const ownGroupReceipt = receipts.find((r) => r.isGroupAttendee && ownKeys.includes(r.attendeeId));
+    const findOwn = (list: ReceiptData[]) => list.find((r) => r.isGroupAttendee && ownKeys.includes(r.attendeeId));
+    let ownGroupReceipt = findOwn(receipts);
+    // รายการที่โหลดไว้อาจเก่ากว่าใบเสร็จรายคนที่เพิ่งออก ดึงใหม่ก่อนถอยไปใช้ใบเสร็จบริษัท
+    if (!ownGroupReceipt && /^(GRP|MEMGRP)/.test(attendee.ticketCode || '')) {
+      const fresh = await fetchReceipts();
+      if (fresh) ownGroupReceipt = findOwn(fresh);
+    }
     const existing = ownGroupReceipt || receipts.find(
       (r) =>
         !r.isGroupAttendee &&
