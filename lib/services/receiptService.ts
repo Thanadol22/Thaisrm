@@ -143,13 +143,13 @@ export async function syncApprovedSlipsToReceipts(): Promise<void> {
     }
 
     const existingSlipIds = new Set<string>();
-    const existingAttendeeKeys = new Set<string>();
+    const existingAttendeeRows = new Map<string, DbReceiptRow>();
     let maxSeq = DEFAULT_RECEIPT_START_SEQ - 1;
     let maxId = 0;
 
     if (Array.isArray(existingReceipts)) {
       for (const r of existingReceipts) {
-        if (isGroupAttendeeRow(r)) existingAttendeeKeys.add(r.attendee_id as string);
+        if (isGroupAttendeeRow(r)) existingAttendeeRows.set(r.attendee_id as string, r);
         else if (r.slip_id) existingSlipIds.add(r.slip_id);
         const match = r.receipt_no?.match(/-(\d+)$/);
         if (match) {
@@ -377,18 +377,56 @@ export async function syncApprovedSlipsToReceipts(): Promise<void> {
       if (!isGroup) continue;
       const people = groupPeopleOf(parsedAct);
       const evenShare = people.length > 0 ? Math.round((Number(slip.amount) || 0) / people.length) : 0;
+      const activeKeys = new Set<string>();
       for (const [index, person] of people.entries()) {
         const key = groupAttendeeReceiptKey(slip.slip_id, person, index);
-        if (existingAttendeeKeys.has(key)) continue;
         // ผู้สมัครสมาชิกแบบกลุ่มไม่มีราคารายคน จึงเฉลี่ยจากยอดบิล
         const amount = person?.price != null ? Number(person.price) || 0 : evenShare;
-        if (amount <= 0) continue;
+        if (amount <= 0 || activeKeys.has(key)) continue;
+        activeKeys.add(key);
 
         const member = person?.memberNo ? groupMembers.get(String(person.memberNo)) : undefined;
         const personName = member?.full_name_th || person?.nameTh || person?.fullNameTh || person?.fullName || 'ผู้ลงทะเบียน';
         const personDetails = isMembership
           ? [settingsMap['association_name_th'] || 'สมาคมเวชศาสตร์การเจริญพันธุ์ไทย', personName]
           : [slip.meeting_name, meetingDateStr, meetingLocationStr, personName];
+        const title = isMembership
+          ? (settingsMap['receipt_tpl2_title'] || 'ค่าสมัครสมาชิกสมาคมฯ')
+          : (settingsMap['receipt_tpl1_title'] || 'ค่าลงทะเบียนเข้าร่วมประชุมวิชาการ');
+        const address = member?.address || member?.workplace || person?.workplace || '';
+        const phone = person?.phone || null;
+
+        const existing = existingAttendeeRows.get(key);
+        if (existing) {
+          // อัปเดตตามข้อมูลล่าสุดในบิลอัตโนมัติ เลขที่และวันที่ใบเสร็จคงเดิม
+          const curItems: any[] = Array.isArray(existing.items) ? existing.items : [];
+          const itemId = curItems[0]?.id || `item-${existing.id}-1`;
+          const items = [{ id: itemId, itemNumber: 1, title, subDetails: personDetails.filter(Boolean), amount }];
+          const unchanged =
+            existing.status === 'issued' &&
+            existing.payer_name === personName &&
+            (existing.payer_address_line1 || '') === address &&
+            (existing.payer_phone || null) === phone &&
+            existing.purpose_text === purposeText &&
+            Number(existing.total_amount) === amount &&
+            curItems.length === 1 &&
+            curItems[0]?.title === title &&
+            Number(curItems[0]?.amount) === amount &&
+            (curItems[0]?.subDetails || []).join('\n') === items[0].subDetails.join('\n');
+          if (!unchanged) {
+            await prisma.$executeRawUnsafe(
+              `UPDATE receipts SET payer_name = $1, payer_address_line1 = $2, payer_phone = $3, purpose_text = $4, items = $5::jsonb, total_amount = $6, status = 'issued', updated_at = NOW() WHERE id = $7`,
+              personName,
+              address || null,
+              phone,
+              purposeText,
+              JSON.stringify(items),
+              amount,
+              existing.id
+            );
+          }
+          continue;
+        }
 
         maxSeq += 1;
         maxId += 1;
@@ -398,23 +436,18 @@ export async function syncApprovedSlipsToReceipts(): Promise<void> {
           receiptNo: generateReceiptNo(receiptDate, maxSeq),
           payerType: 'individual',
           payerName: personName,
-          payerAddressLine1: member?.address || member?.workplace || person?.workplace || '',
-          payerPhone: person?.phone || undefined,
-          items: [
-            {
-              id: `item-${maxId}-1`,
-              itemNumber: 1,
-              title: isMembership
-                ? (settingsMap['receipt_tpl2_title'] || 'ค่าสมัครสมาชิกสมาคมฯ')
-                : (settingsMap['receipt_tpl1_title'] || 'ค่าลงทะเบียนเข้าร่วมประชุมวิชาการ'),
-              subDetails: personDetails.filter(Boolean),
-              amount,
-            },
-          ],
+          payerAddressLine1: address,
+          payerPhone: phone || undefined,
+          items: [{ id: `item-${maxId}-1`, itemNumber: 1, title, subDetails: personDetails.filter(Boolean), amount }],
           totalAmount: amount,
           attendeeId: key,
         });
-        existingAttendeeKeys.add(key);
+      }
+
+      // ผู้ที่ถูกนำออกจากบิลหรือยอดกลายเป็น 0 ยกเลิกใบเสร็จรายคน (เก็บเลขที่ไว้ ไม่ลบ)
+      for (const [key, row] of existingAttendeeRows) {
+        if (row.slip_id !== slip.slip_id || activeKeys.has(key) || row.status === 'cancelled') continue;
+        await prisma.$executeRawUnsafe(`UPDATE receipts SET status = 'cancelled', updated_at = NOW() WHERE id = $1`, row.id);
       }
     }
   } catch (syncErr) {
