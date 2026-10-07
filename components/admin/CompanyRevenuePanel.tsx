@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Banknote, Building2, CalendarDays, CheckCircle2, Clock, Receipt, RotateCw } from 'lucide-react';
+import { Banknote, Building2, CalendarDays, CheckCircle2, Clock, Layers, Receipt, RotateCw } from 'lucide-react';
 import { AdminPageHeader, HeaderButton } from '@/components/admin/AdminPageHeader';
-import { EmptyState, FilterSelect, StatCard, StatGrid, Toolbar, ToolbarGroup, SearchInput } from '@/components/admin/ui';
-import type { CompanyRevenue, CompanyRevenueItem } from '@/lib/services/companyRevenueService';
+import { EmptyState, FilterSelect, Segmented, StatCard, StatGrid, Toolbar, ToolbarGroup, SearchInput } from '@/components/admin/ui';
+import type { CompanyBill, CompanyRevenue, CompanyRevenueItem } from '@/lib/services/companyRevenueService';
 
 type Money = { received: number; payLater: number; review: number; total: number };
 
@@ -24,7 +24,24 @@ interface CompanyRow extends Money {
   people: number;
   meetingCount: number;
   items: ItemRow[];
+  billRows: BillRow[];
+  quotaPeople: number;
 }
+
+interface BillRow extends CompanyBill {
+  meetingName: string;
+}
+
+type ViewMode = 'bill' | 'program';
+
+const BILL_STATE: Record<CompanyBill['state'], { label: string; cls: string }> = {
+  received: { label: 'รับเงินแล้ว', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  payLater: { label: 'ชำระภายหลัง', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+  review: { label: 'รอตรวจ', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+};
+
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Bangkok' });
 
 const KIND_LABEL: Record<CompanyRevenueItem['kind'], string> = {
   main: 'Main Program',
@@ -71,6 +88,7 @@ export function CompanyRevenuePanel() {
   const [meetingId, setMeetingId] = useState('all');
   const [companyId, setCompanyId] = useState('all');
   const [search, setSearch] = useState('');
+  const [view, setView] = useState<ViewMode>('bill');
 
   const load = async () => {
     try {
@@ -103,12 +121,16 @@ export function CompanyRevenuePanel() {
       .filter((c) => (companyId === 'all' || c.id === companyId) && (!q || c.name.toLowerCase().includes(q)))
       .map((c) => {
         const meetings = c.meetings.filter((m) => meetingId === 'all' || m.meetingId === meetingId);
-        const row: CompanyRow = { id: c.id, name: c.name, tier: c.tier, bills: 0, people: 0, meetingCount: meetings.length, items: [], ...zero() };
+        const row: CompanyRow = {
+          id: c.id, name: c.name, tier: c.tier, bills: 0, people: 0, meetingCount: meetings.length, items: [], billRows: [], quotaPeople: 0, ...zero(),
+        };
         meetings.forEach((m) => {
           row.bills += m.bills;
           row.people += m.people;
           add(row, m);
           m.items.forEach((i) => row.items.push({ ...i, key: `${m.meetingId}_${i.key}`, meetingName: m.meetingName }));
+          (m.billList || []).forEach((b) => row.billRows.push({ ...b, meetingName: m.meetingName }));
+          row.quotaPeople += m.items.find((i) => i.kind === 'quota')?.people || 0;
         });
         return row;
       })
@@ -166,6 +188,14 @@ export function CompanyRevenuePanel() {
             className="w-full sm:w-64"
             options={[{ value: 'all', label: 'ทุกบริษัท' }, ...data.map((c) => ({ value: c.id, label: c.name }))]}
           />
+          <Segmented<ViewMode>
+            value={view}
+            onChange={setView}
+            options={[
+              { id: 'bill', label: 'ตามบิล', icon: Receipt },
+              { id: 'program', label: 'ตามหลักสูตร', icon: Layers },
+            ]}
+          />
         </ToolbarGroup>
       </Toolbar>
 
@@ -179,7 +209,7 @@ export function CompanyRevenuePanel() {
             <table className="w-full min-w-[820px] text-left text-xs sm:text-sm">
               <thead className="bg-slate-50 border-b border-slate-200">
                 <tr>
-                  <th className={th}>บริษัท / รายการที่ลงทะเบียน</th>
+                  <th className={th}>{view === 'bill' ? 'บริษัท / บิล' : 'บริษัท / รายการที่ลงทะเบียน'}</th>
                   <th className={`${th} text-center`}>ผู้ลงทะเบียน</th>
                   <th className={`${th} text-right`}>รับเงินแล้ว</th>
                   <th className={`${th} text-right`}>ชำระภายหลัง</th>
@@ -206,7 +236,39 @@ export function CompanyRevenuePanel() {
                     <td className="py-3 px-3 text-right"><MoneyCell value={r.review} tone="review" /></td>
                     <td className="py-3 px-3 text-right"><MoneyCell value={r.total} tone="total" /></td>
                   </tr>
-                  {r.items.map((i) => (
+                  {view === 'bill' && r.billRows.map((b) => (
+                    <tr key={b.slipId} className="hover:bg-blue-50/30">
+                      <td className="py-2.5 px-3 pl-9">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-[11px] font-bold text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded">
+                            {b.ticketCode || b.slipId.slice(0, 8)}
+                          </span>
+                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${BILL_STATE[b.state].cls}`}>{BILL_STATE[b.state].label}</span>
+                          <span className="text-[11px] text-slate-400">{shortDate(b.createdAt)}</span>
+                        </div>
+                        {b.lines.length > 0 && (
+                          <div className="text-[11px] text-slate-500 mt-1">{b.lines.map((l) => `${l.name} ${l.people} คน`).join(' · ')}</div>
+                        )}
+                        {showMeetingName && <div className="text-[11px] text-slate-400 mt-0.5">{b.meetingName}</div>}
+                      </td>
+                      <td className="py-2.5 px-3 text-center text-slate-600 tabular-nums">{b.people} คน</td>
+                      <td className="py-2.5 px-3 text-right"><MoneyCell value={b.state === 'received' ? b.amount : 0} tone="received" /></td>
+                      <td className="py-2.5 px-3 text-right"><MoneyCell value={b.state === 'payLater' ? b.amount : 0} tone="payLater" /></td>
+                      <td className="py-2.5 px-3 text-right"><MoneyCell value={b.state === 'review' ? b.amount : 0} tone="review" /></td>
+                      <td className="py-2.5 px-3 text-right text-slate-700 tabular-nums">{b.amount ? baht(b.amount) : '-'}</td>
+                    </tr>
+                  ))}
+                  {view === 'bill' && r.quotaPeople > 0 && (
+                    <tr>
+                      <td className="py-2 px-3 pl-9">
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${KIND_TONE.quota}`}>{KIND_LABEL.quota}</span>
+                        <span className="font-semibold text-slate-800 ml-2">ใช้โควต้าบริษัท ไม่มีบิล</span>
+                      </td>
+                      <td className="py-2 px-3 text-center text-slate-600 tabular-nums">{r.quotaPeople} คน</td>
+                      <td colSpan={4} className="py-2 px-3 text-right text-slate-300">-</td>
+                    </tr>
+                  )}
+                  {view === 'program' && r.items.map((i) => (
                     <tr key={i.key} className="hover:bg-blue-50/30">
                       <td className="py-2 px-3 pl-9">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -239,7 +301,9 @@ export function CompanyRevenuePanel() {
         )}
       </div>
       <p className="text-[11px] text-slate-500">
-        บิลกลุ่มที่ไม่ได้บันทึกราคารายคน ระบบแบ่งยอดบิลจริงลงแต่ละรายการตามสัดส่วนราคาตั้ง ยอดรวมของบริษัทตรงกับยอดบิลทุกบาท
+        {view === 'bill'
+          ? 'แสดงยอดเต็มของแต่ละบิล ตรงกับหน้าตรวจสอบการชำระเงิน จำนวนคนของบริษัทนับคนไม่ซ้ำ คนเดียวลงหลายหลักสูตรนับครั้งเดียว'
+          : 'บิลกลุ่มที่ไม่ได้บันทึกราคารายคน ระบบแบ่งยอดบิลจริงลงแต่ละหลักสูตรตามสัดส่วนราคาตั้ง ยอดในแต่ละหลักสูตรจึงอาจไม่ตรงกับบิลใดบิลหนึ่ง แต่ยอดรวมของบริษัทตรงกับยอดบิลทุกบาท'}
       </p>
     </div>
   );

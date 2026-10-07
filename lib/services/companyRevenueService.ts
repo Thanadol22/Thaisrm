@@ -1,5 +1,5 @@
 import prisma from '@/lib/prisma';
-import { aggregateMeetingSlips, buildGroupAddOnIndex, ProgramRevenueKind, SlipRow } from '@/lib/services/programRevenueService';
+import { aggregateMeetingSlips, buildGroupAddOnIndex, isUnpaidPayLater, ProgramRevenueKind, SlipRow } from '@/lib/services/programRevenueService';
 import { getSponsorRegistrationRows, groupPeople } from '@/lib/services/sponsorRegistrationService';
 
 // ยอดรวมของแต่ละบริษัทแยกตามรอบประชุมและรายการที่ลงทะเบียน
@@ -19,10 +19,24 @@ export interface CompanyRevenueItem {
   total: number;
 }
 
+/** บิลหนึ่งใบของบริษัท ยอดเท่ากับยอดในหน้าตรวจสอบการชำระเงินทุกบาท */
+export interface CompanyBill {
+  slipId: string;
+  ticketCode: string | null;
+  createdAt: string;
+  /** received = รับเงินแล้ว, payLater = ชำระภายหลังยังไม่แนบสลิป, review = รอตรวจ */
+  state: 'received' | 'payLater' | 'review';
+  amount: number;
+  people: number;
+  /** รายการในบิล เช่น Main Program 4 คน, Workshop 3 คน */
+  lines: { name: string; kind: ProgramRevenueKind; people: number }[];
+}
+
 export interface CompanyMeetingRevenue {
   meetingId: string;
   meetingName: string;
   items: CompanyRevenueItem[];
+  billList: CompanyBill[];
   bills: number;
   people: number;
   received: number;
@@ -73,6 +87,7 @@ export async function getCompanyRevenue(): Promise<CompanyRevenue[]> {
       select: {
         slip_id: true, meeting_id: true, amount: true, status: true, is_member: true,
         selected_activities: true, slip_url: true, bank: true, guest_workplace: true, guest_email: true,
+        ticket_code: true, created_at: true,
       },
     }),
     getSponsorRegistrationRows(),
@@ -82,7 +97,8 @@ export async function getCompanyRevenue(): Promise<CompanyRevenue[]> {
   const byEmail = new Map(sponsors.filter((sp) => sp.contact_email).map((sp) => [lower(sp.contact_email), sp]));
   const meetingById = new Map(meetings.map((m) => [m.meeting_id, m]));
 
-  const companies = new Map<string, { id: string; name: string; tier: string | null; slips: Map<string, SlipRow[]>; quota: Map<string, number> }>();
+  type Slip = (typeof slips)[number];
+  const companies = new Map<string, { id: string; name: string; tier: string | null; slips: Map<string, Slip[]>; quota: Map<string, number> }>();
   const companyFor = (sp: { id: string; name: string; tier: string } | undefined, fallbackName: string) => {
     const id = sp ? sp.id : `name:${fallbackName}`;
     let c = companies.get(id);
@@ -146,15 +162,27 @@ export async function getCompanyRevenue(): Promise<CompanyRevenue[]> {
       // ผู้ที่ลงเพิ่มต่อจากรายการเดิมในบิลของบริษัทเดียวกัน นับแล้วที่บิลเดิม
       const meetingSlips = c.slips.get(meetingId) || [];
       const slipIds = new Set(meetingSlips.map((s) => s.slip_id));
-      const people =
-        meetingSlips.reduce((acc, s) => {
-          const list = groupPeople(parse(s.selected_activities));
-          return acc + list.filter((a: any) => !(a?.isAddOn && slipIds.has(a.addOnOriginalSlipId))).length;
-        }, 0) + quotaPeople;
+      const peopleOf = (s: Slip) =>
+        groupPeople(parse(s.selected_activities)).filter((a: any) => !(a?.isAddOn && slipIds.has(a.addOnOriginalSlipId))).length;
+      const people = meetingSlips.reduce((acc, s) => acc + peopleOf(s), 0) + quotaPeople;
+      const billList: CompanyBill[] = meetingSlips
+        .map((s) => ({
+          slipId: s.slip_id,
+          ticketCode: s.ticket_code,
+          createdAt: s.created_at.toISOString(),
+          state: isUnpaidPayLater(s) ? 'payLater' : s.status === 'approved' ? 'received' : 'review',
+          amount: Number(s.amount) || 0,
+          people: peopleOf(s),
+          lines: aggregateMeetingSlips(m, [s], addOnIndex)
+            .rows.filter((r) => r.approvedPeople + r.pendingPeople > 0)
+            .map((r) => ({ name: r.name, kind: r.kind, people: r.approvedPeople + r.pendingPeople })),
+        }) satisfies CompanyBill)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       list.push({
         meetingId,
         meetingName: m.meeting_name,
         items,
+        billList,
         bills: agg.approvedBills + agg.pendingBills,
         people,
         received: sum('received'),

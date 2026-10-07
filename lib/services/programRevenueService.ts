@@ -49,7 +49,7 @@ const EXTRA_ROWS: Record<Exclude<ProgramRevenueKind, 'main' | 'workshop'>, strin
 const NO_SLIP_URLS = new Set(['PAY_LATER', 'pay_later_pending', '/placeholder-slip.png', 'GROUP_REGISTRATION', 'GROUP_MEMBERSHIP']);
 
 /** บิลชำระภายหลังที่ยังไม่แนบสลิป (เกณฑ์เดียวกับหน้าบริษัทและหน้าตรวจสอบการชำระเงิน) */
-function isUnpaidPayLater(s: { slip_url: string | null; bank: string | null; amount: number }): boolean {
+export function isUnpaidPayLater(s: { slip_url: string | null; bank: string | null; amount: number }): boolean {
   const url = s.slip_url || '';
   const hasActualSlip = Boolean(url) && !NO_SLIP_URLS.has(url) && !url.startsWith('TEMP_');
   const isPayLater =
