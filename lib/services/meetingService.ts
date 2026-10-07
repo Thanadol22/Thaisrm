@@ -402,6 +402,14 @@ export async function getMeetings(params: GetMeetingsParams = {}) {
   };
 }
 
+/** ตัดรหัสเจ้าหน้าที่ (staff_code) ออกก่อนส่งข้อมูลงานประชุมให้หน้าเว็บที่ไม่ใช่แอดมิน */
+export function toPublicMeeting<T>(meeting: T): T {
+  if (!meeting || typeof meeting !== 'object') return meeting;
+  const { staff_code: _staffCode, ...rest } = meeting as T & { staff_code?: unknown };
+  void _staffCode;
+  return rest as T;
+}
+
 /* ─── READ (Single by ID) ──────────────────────────────────────────── */
 
 export async function getMeetingById(meetingId: string) {

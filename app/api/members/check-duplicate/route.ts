@@ -32,7 +32,8 @@ export async function POST(req: NextRequest) {
             isDuplicate: true,
             field: 'email',
             email: targetEmail,
-            message: `อีเมล ${targetEmail} (${existingMember.fullNameTh || 'สมาชิก'}) มีอยู่ในระบบแล้ว (รหัสสมาชิก: ${existingMember.member_no})`,
+            // ไม่ระบุชื่อ/เลขสมาชิกของเจ้าของข้อมูล (กันการใช้ตรวจว่าข้อมูลนี้เป็นของใคร)
+            message: `อีเมล ${targetEmail} มีอยู่ในระบบสมาชิกแล้ว หากเป็นอีเมลของท่าน กรุณาติดต่อเจ้าหน้าที่สมาคมฯ`,
           });
         }
 
@@ -94,7 +95,7 @@ export async function POST(req: NextRequest) {
             isDuplicate: true,
             field: 'idLast4',
             idLast4: targetIdLast4,
-            message: `เลข 4 หลักท้ายบัตรประชาชน ${targetIdLast4} (${existingMemberWithId.fullNameTh || 'สมาชิก'}) มีอยู่ในระบบแล้ว (รหัสสมาชิก: ${existingMemberWithId.member_no})`,
+            message: `เลข 4 หลักท้ายบัตรประชาชน ${targetIdLast4} มีอยู่ในระบบสมาชิกแล้ว หากท่านเคยเป็นสมาชิก กรุณาติดต่อเจ้าหน้าที่สมาคมฯ`,
           });
         }
       }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getMemberByCodeOrNo } from '@/lib/services/memberService';
 import { evaluateMemberAttendanceStatus } from '@/lib/services/membershipStatusService';
 import { ApiResponse } from '@/types/member';
+import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -15,7 +16,7 @@ interface RouteContext {
  * ตรวจสอบข้อมูลสมาชิกสำหรับสแกน QR Code หรือค้นหาด้วยเลขรหัส code / membership_no
  */
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: RouteContext
 ) {
   try {
@@ -37,6 +38,26 @@ export async function GET(
           error: 'ไม่พบข้อมูลสมาชิกในระบบ TSRM',
         },
         { status: 404 }
+      );
+    }
+
+    // หน้าลงทะเบียนสาธารณะได้เฉพาะข้อมูลที่ใช้กรอกฟอร์ม (ที่อยู่ เบอร์ เลขบัตร เอกสาร ส่งให้เฉพาะแอดมิน)
+    if (!getAdminSessionFromRequest(req)) {
+      return NextResponse.json(
+        {
+          success: true,
+          data: {
+            member_no: member.member_no,
+            full_name_th: member.full_name_th,
+            full_name_en: member.full_name_en,
+            email: member.email,
+            workplace: member.workplace,
+            position: member.position,
+            job_category: member.job_category,
+            membership_status: member.membership_status,
+          },
+        },
+        { status: 200 }
       );
     }
 

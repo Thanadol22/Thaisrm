@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getMeetingById,
+  toPublicMeeting,
   updateMeeting,
   deleteMeeting,
   UpdateMeetingInput,
@@ -12,7 +13,7 @@ import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
  * ดึงข้อมูลการประชุมรายการเดียวตาม meeting_id
  */
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ meetingId: string }> }
 ) {
   try {
@@ -26,7 +27,9 @@ export async function GET(
       );
     }
 
-    return NextResponse.json({ success: true, data: meeting }, { status: 200 });
+    // รหัสเจ้าหน้าที่ส่งให้เฉพาะแอดมิน
+    const data = getAdminSessionFromRequest(req) ? meeting : toPublicMeeting(meeting);
+    return NextResponse.json({ success: true, data }, { status: 200 });
   } catch (err: unknown) {
     console.error('API /api/meetings/[id] GET error:', err);
     return NextResponse.json(

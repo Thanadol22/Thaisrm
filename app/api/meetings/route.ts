@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   createMeeting,
   getMeetings,
+  toPublicMeeting,
   CreateMeetingInput,
 } from '@/lib/services/meetingService';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
@@ -52,8 +53,9 @@ export async function GET(req: NextRequest) {
     if (action === 'latest' || action === 'active') {
       const { getLatestActiveMeeting } = await import('@/lib/services/meetingService');
       const meeting = await getLatestActiveMeeting();
+      // หน้าเว็บสาธารณะใช้ข้อมูลชุดนี้ จึงต้องตัดรหัสเจ้าหน้าที่ออก
       const data = meeting
-        ? withSeatUsage(meeting, await getActivitySeatUsage(meeting.meeting_id, { meetingActivities: meeting.activities }))
+        ? toPublicMeeting(withSeatUsage(meeting, await getActivitySeatUsage(meeting.meeting_id, { meetingActivities: meeting.activities })))
         : meeting;
       return NextResponse.json(
         { success: true, data },

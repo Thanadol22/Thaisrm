@@ -65,6 +65,9 @@ function parseField(raw: unknown, transform?: (val: string) => string): FieldDat
   }
 }
 
+/** คำค้นสั้นกว่านี้ไม่ค้นหา (กันการดึงรายชื่อสมาชิกจำนวนมากด้วยอักษรตัวเดียว) */
+const MIN_QUERY_LENGTH = 2;
+
 /**
  * แปลง Row จากฐานข้อมูลเป็น DTO สำหรับ Frontend
  */
@@ -117,6 +120,7 @@ function formatMemberRow(m: RawMemberResult, latestMeetingId: string) {
   const workplaceData = parseField(m.workplace, (val) =>
     val.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim()
   );
+  // แสดงอีเมลเต็ม: ให้สมาชิกที่จำอีเมลที่ลงทะเบียนไว้ไม่ได้ ตรวจสอบได้เอง
   const emailData = parseField(m.email);
   const positionData = parseField(m.position);
   const nameThData = parseField(m.full_name_th);
@@ -172,8 +176,8 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const rawQ = (searchParams.get('q') || '').trim();
 
-    // หากไม่มีคำค้นหา ให้คืนค่าผลลัพธ์ว่างทันที
-    if (!rawQ) {
+    // หากไม่มีคำค้นหา หรือสั้นเกินไป ให้คืนค่าผลลัพธ์ว่างทันที
+    if (!rawQ || rawQ.replace(/[%_\s]/g, '').length < MIN_QUERY_LENGTH) {
       return NextResponse.json(
         { success: true, data: [] },
         { headers: { 'Cache-Control': 'public, max-age=15, stale-while-revalidate=30' } }

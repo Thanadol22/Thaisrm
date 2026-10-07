@@ -44,6 +44,7 @@ next-env.d.ts
 # data dumps & reports
 *.csv
 /db/neon_export_data.sql
+/db/neon_full_sync.sql
 export.sql
 
 # user uploads
