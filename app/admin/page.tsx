@@ -662,9 +662,11 @@ export default function AdminPage() {
     // 1. Check if an existing receipt is linked to this attendee or slip
     // ผู้ลงทะเบียนในบิลกลุ่มใช้ใบเสร็จรายคนของตัวเอง ไม่ใช่ใบเสร็จบริษัท
     const slipId = attendee.slipId;
+    // รายการผู้เข้าประชุมเก็บเลขสมาชิกไว้ที่ code (บุคคลทั่วไปขึ้นต้น G-)
+    const memberNo = attendee.memberNo || (attendee.code && !attendee.code.startsWith('G-') ? attendee.code : '');
     const ownKeys = slipId
       ? [
-          attendee.memberNo && groupAttendeeReceiptKey(slipId, { memberNo: attendee.memberNo }, 0),
+          memberNo && groupAttendeeReceiptKey(slipId, { memberNo }, 0),
           attendee.email && groupAttendeeReceiptKey(slipId, { email: attendee.email }, 0),
         ].filter(Boolean)
       : [];
