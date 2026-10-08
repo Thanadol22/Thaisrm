@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
-import { EmptyState, Panel, Toolbar } from '@/components/admin/ui';
+import { EmptyState, Panel } from '@/components/admin/ui';
 import { PaginationControls } from '@/components/PaginationControls';
 import { registrationStatusBadge, registrationStatusLabel } from '@/lib/registrationStatus';
 import { statusLabelTh } from '@/lib/statusLabels';
@@ -370,11 +370,16 @@ export function RegistrationHistoryPanel() {
         description="ค้นด้วยเลขสมาชิกหรือชื่อ-นามสกุล เพื่อดูว่าแต่ละรอบการประชุมลงทะเบียนอะไรไว้ ผ่านช่องทางใด และสถานะเป็นอย่างไร"
       />
 
-      <Toolbar>
-        <div ref={boxRef} className="relative flex-1 min-w-0 lg:max-w-xl">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+      <div className="bg-gradient-to-br from-white to-blue-50/60 border border-blue-100 rounded-2xl shadow-sm p-4 sm:p-6">
+        <label htmlFor="registration-history-search" className="block text-sm font-bold text-slate-800 mb-1">
+          ค้นหาบุคคล
+        </label>
+        <p className="text-xs text-slate-500 mb-3">พิมพ์อย่างน้อยบางส่วนของเลขสมาชิกหรือชื่อ แล้วเลือกจากรายการที่แสดง</p>
+        <div ref={boxRef} className="relative w-full max-w-3xl">
+          <Search className="w-5 h-5 text-[#0026b3] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             ref={inputRef}
+            id="registration-history-search"
             type="text"
             value={query}
             onChange={(e) => handleQueryChange(e.target.value)}
@@ -387,10 +392,10 @@ export function RegistrationHistoryPanel() {
             aria-controls="registration-history-results"
             aria-expanded={dropdownOpen}
             aria-autocomplete="list"
-            className="w-full h-10 pl-10 pr-9 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] transition"
+            className="w-full h-14 pl-12 pr-12 text-base bg-white border-2 border-[#0026b3]/25 rounded-2xl text-slate-900 placeholder:text-slate-400 shadow-sm hover:border-[#0026b3]/45 focus:outline-none focus:ring-4 focus:ring-[#0026b3]/15 focus:border-[#0026b3] transition"
           />
           {searching ? (
-            <Loader2 className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 animate-spin" />
+            <Loader2 className="w-5 h-5 text-[#0026b3] absolute right-4 top-1/2 -translate-y-1/2 animate-spin" />
           ) : (
             query && (
               <button
@@ -400,14 +405,14 @@ export function RegistrationHistoryPanel() {
                   inputRef.current?.focus();
                 }}
                 aria-label="ล้างคำค้นหา"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             )
           )}
         </div>
-      </Toolbar>
+      </div>
 
       {/* เปิดได้หลังผู้ใช้พิมพ์เท่านั้น จึงไม่ถูกเรนเดอร์ฝั่งเซิร์ฟเวอร์ */}
       {dropdownOpen &&

@@ -284,8 +284,8 @@ export function ReceiptManagementPanel({
                     </td>
 
                     <td className="py-4 px-4 min-w-[200px]">
-                      <div className="flex items-start gap-1.5">
-                        <span className="font-bold text-slate-800 line-clamp-2 break-words">{r.payerName}</span>
+                      <p className="font-bold text-slate-800 line-clamp-2 break-words">{r.payerName}</p>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
                         {r.payerType === 'company' ? (
                           <span className="shrink-0 text-[10px] px-1.5 py-0.5 bg-blue-50 text-[#0026b3] rounded font-bold border border-blue-200 whitespace-nowrap">
                             นิติบุคคล
