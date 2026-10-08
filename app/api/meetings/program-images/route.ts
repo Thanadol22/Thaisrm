@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/meetings/program-images?meetingId=...
- * สาธารณะ: รูปตารางกิจกรรมของการประชุม สำหรับหน้าลงทะเบียน (เรียงตามวันแล้ว)
+ * สาธารณะ: รูปตารางกิจกรรมของการประชุม สำหรับหน้าลงทะเบียน (เรียงตามลำดับที่แอดมินจัดไว้แล้ว)
  */
 export async function GET(req: NextRequest) {
   const meetingId = new URL(req.url).searchParams.get('meetingId');

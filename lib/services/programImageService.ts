@@ -19,10 +19,12 @@ export interface ProgramImageInput {
   workshopNo: number | null;
   topic: string;
   imageUrl: string;
-  sortOrder: number;
+  /** ไม่ระบุ = คงลำดับเดิม (แก้ไข) หรือต่อท้ายรายการ (เพิ่มใหม่) */
+  sortOrder?: number;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_SORT_ORDER = 999;
 
 export function toDbDate(dateStr: string): Date {
   return new Date(`${dateStr}T00:00:00.000Z`);
@@ -50,14 +52,39 @@ export function serializeProgramImage(row: {
   };
 }
 
-/** เรียงตามวัน → โปรแกรมหลักก่อนเวิร์กช็อป → หมายเลขเวิร์กช็อป → ลำดับที่กำหนดเอง */
+/** เรียงตามลำดับที่แอดมินลากจัดไว้ → (ลำดับเท่ากัน) วัน → หมายเลขเวิร์กช็อป → ลำดับที่เพิ่ม */
 export function compareProgramImages(a: ProgramImageDTO, b: ProgramImageDTO): number {
   return (
+    a.sortOrder - b.sortOrder ||
     a.date.localeCompare(b.date) ||
     (a.workshopNo ?? 0) - (b.workshopNo ?? 0) ||
-    a.sortOrder - b.sortOrder ||
     Number(a.id) - Number(b.id)
   );
+}
+
+/** ลำดับถัดไปสำหรับรูปที่เพิ่มใหม่ ให้ต่อท้ายรายการเดิม */
+export async function nextProgramImageSortOrder(meetingId: string): Promise<number> {
+  const { _max } = await prisma.meeting_program_images.aggregate({
+    where: { meeting_id: meetingId },
+    _max: { sort_order: true },
+  });
+  return Math.min(MAX_SORT_ORDER, (_max.sort_order ?? 0) + 1);
+}
+
+/** บันทึกลำดับใหม่ตามรายการ id ที่ส่งมา (ต้องครบทุกรูปของการประชุม) คืนข้อความผิดพลาดถ้าไม่ผ่าน */
+export async function reorderProgramImages(meetingId: string, ids: string[]): Promise<string | null> {
+  if (ids.length > MAX_SORT_ORDER || !ids.every((id) => /^\d{1,18}$/.test(id))) return 'ลำดับรูปไม่ถูกต้อง';
+  const rows = await prisma.meeting_program_images.findMany({ where: { meeting_id: meetingId }, select: { id: true } });
+  const existing = new Set(rows.map((r) => r.id.toString()));
+  if (new Set(ids).size !== ids.length || ids.length !== existing.size || !ids.every((id) => existing.has(id))) {
+    return 'รายการรูปไม่ตรงกับข้อมูลล่าสุด กรุณาโหลดหน้าใหม่';
+  }
+  await prisma.$transaction(
+    ids.map((id, idx) =>
+      prisma.meeting_program_images.update({ where: { id: BigInt(id) }, data: { sort_order: idx + 1 } })
+    )
+  );
+  return null;
 }
 
 export async function listProgramImages(meetingId: string): Promise<ProgramImageDTO[]> {
@@ -101,9 +128,9 @@ export function parseProgramImageInput(body: Record<string, unknown>): { data?: 
     return { error: 'กรุณาอัปโหลดรูปตารางกิจกรรม' };
   }
 
-  const sortOrder = body.sortOrder === undefined || body.sortOrder === '' ? 0 : Number(body.sortOrder);
-  if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 999) {
-    return { error: 'ลำดับต้องเป็นตัวเลข 0–999' };
+  const sortOrder = body.sortOrder === undefined || body.sortOrder === '' ? undefined : Number(body.sortOrder);
+  if (sortOrder !== undefined && (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > MAX_SORT_ORDER)) {
+    return { error: `ลำดับต้องเป็นตัวเลข 0–${MAX_SORT_ORDER}` };
   }
 
   return { data: { programDate, kind, workshopNo, topic, imageUrl, sortOrder } };
@@ -116,6 +143,6 @@ export function toDbData(input: ProgramImageInput) {
     workshop_no: input.workshopNo,
     topic: input.topic,
     image_url: input.imageUrl,
-    sort_order: input.sortOrder,
+    ...(input.sortOrder !== undefined && { sort_order: input.sortOrder }),
   };
 }

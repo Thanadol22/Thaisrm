@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import {
   listProgramImages,
+  nextProgramImageSortOrder,
   parseProgramImageInput,
   serializeProgramImage,
   toDbData,
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/admin/program-images?meetingId=...
- * รายการรูปตารางกิจกรรมของการประชุม (เรียงตามวันแล้ว)
+ * รายการรูปตารางกิจกรรมของการประชุม (เรียงตามลำดับที่จัดไว้แล้ว)
  */
 export async function GET(req: NextRequest) {
   if (!getAdminSessionFromRequest(req)) {
@@ -53,7 +54,11 @@ export async function POST(req: NextRequest) {
     if (!data) return NextResponse.json({ success: false, error }, { status: 400 });
 
     const row = await prisma.meeting_program_images.create({
-      data: { meeting_id: meetingId, ...toDbData(data) },
+      data: {
+        meeting_id: meetingId,
+        ...toDbData(data),
+        sort_order: data.sortOrder ?? (await nextProgramImageSortOrder(meetingId)),
+      },
     });
     return NextResponse.json({ success: true, data: serializeProgramImage(row) }, { status: 201 });
   } catch (error) {

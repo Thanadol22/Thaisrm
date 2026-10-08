@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ImagePlus, Images, Pencil, Plus, Save, Trash2, Upload, X } from 'lucide-react';
+import { CalendarDays, GripVertical, ImagePlus, Images, Pencil, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import { Btn, Field, inputCls } from '@/components/admin/ui';
 import { ThaiDatePicker } from '@/components/ThaiDatePicker';
 import { uploadImageToStorage } from '@/lib/blobUpload';
@@ -21,7 +21,6 @@ interface FormState {
   kind: 'main' | 'workshop';
   workshopNo: string;
   topic: string;
-  sortOrder: string;
   imageUrl: string;
 }
 
@@ -31,7 +30,6 @@ const EMPTY_FORM: FormState = {
   kind: 'main',
   workshopNo: '',
   topic: '',
-  sortOrder: '0',
   imageUrl: '',
 };
 
@@ -54,6 +52,9 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
   const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [reordering, setReordering] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadImages = useCallback(async (id: string) => {
@@ -118,7 +119,6 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
       kind: img.kind,
       workshopNo: img.workshopNo ? String(img.workshopNo) : '',
       topic: img.topic,
-      sortOrder: String(img.sortOrder),
       imageUrl: img.src,
     });
     setFile(null);
@@ -153,7 +153,6 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
         kind: form.kind,
         workshopNo: form.kind === 'workshop' ? Number(form.workshopNo) : null,
         topic: form.topic,
-        sortOrder: Number(form.sortOrder || 0),
         imageUrl,
       };
       const res = await fetch(form.id ? `/api/admin/program-images/${form.id}` : '/api/admin/program-images', {
@@ -191,6 +190,39 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
     }
   };
 
+  // ลากการ์ดไปวางบนการ์ดอื่นเพื่อย้ายไปตำแหน่งนั้น แล้วบันทึกลำดับทันที
+  const handleDrop = async (targetId: string) => {
+    const sourceId = dragId;
+    setDragId(null);
+    setDragOverId(null);
+    if (!sourceId || sourceId === targetId || !meetingId) return;
+    const from = images.findIndex((i) => i.id === sourceId);
+    const to = images.findIndex((i) => i.id === targetId);
+    if (from < 0 || to < 0) return;
+    const prev = images;
+    const next = [...images];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    setImages(next);
+    setReordering(true);
+    try {
+      const res = await fetch('/api/admin/program-images/reorder', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ meetingId, ids: next.map((i) => i.id) }),
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error);
+      setImages(json.data);
+      onShowToast?.('บันทึกลำดับรูปตารางกิจกรรมเรียบร้อยแล้ว');
+    } catch (err) {
+      setImages(prev);
+      onShowToast?.(err instanceof Error && err.message ? err.message : 'บันทึกลำดับรูปไม่สำเร็จ');
+    } finally {
+      setReordering(false);
+    }
+  };
+
   const formPreview = previewUrl || form?.imageUrl || null;
 
   return (
@@ -202,7 +234,7 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
       }}
     >
       <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end">
-        <Field label="การประชุม" hint="รูปที่เพิ่มจะแสดงในหน้าลงทะเบียนของการประชุมนี้ เรียงตามวันอัตโนมัติ">
+        <Field label="การประชุม" hint="รูปที่เพิ่มจะแสดงในหน้าลงทะเบียนของการประชุมนี้ ลากการ์ดด้านล่างเพื่อเปลี่ยนลำดับ">
           <select value={meetingId} onChange={(e) => changeMeeting(e.target.value)} className={inputCls}>
             {meetings.length === 0 && <option value="">กำลังโหลด...</option>}
             {meetings.map((m) => (
@@ -313,17 +345,6 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
                 />
               </Field>
 
-              <Field label="ลำดับเพิ่มเติม" hint="ใช้เมื่อมีหลายรูปในวันและประเภทเดียวกัน ตัวเลขน้อยแสดงก่อน">
-                <input
-                  type="number"
-                  min={0}
-                  max={999}
-                  value={form.sortOrder}
-                  onChange={(e) => setForm((f) => (f ? { ...f, sortOrder: e.target.value } : f))}
-                  className={inputCls}
-                />
-              </Field>
-
               <div className="sm:col-span-2 flex justify-end gap-2 pt-1">
                 <Btn onClick={closeForm} disabled={saving}>
                   ยกเลิก
@@ -356,48 +377,88 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
-          {images.map((img, idx) => (
-            <div
-              key={img.id}
-              className={`rounded-2xl border bg-white overflow-hidden shadow-2xs flex flex-col ${
-                form?.id === img.id ? 'border-[#0026b3] ring-2 ring-[#0026b3]/20' : 'border-slate-200'
-              }`}
-            >
-              <div className="relative aspect-[1240/1754] bg-slate-100">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img.src} alt={img.topic || programKindLabel(img, 'th')} className="absolute inset-0 w-full h-full object-cover object-top" />
-                <span className="absolute top-2 left-2 w-7 h-7 rounded-full bg-[#0026b3] text-white text-xs font-black flex items-center justify-center shadow">
-                  {idx + 1}
-                </span>
+        <div className="space-y-2">
+          {images.length > 1 && (
+            <p className="text-xs font-bold text-slate-500 flex items-center gap-1">
+              <GripVertical className="w-3.5 h-3.5 shrink-0" />
+              {reordering ? 'กำลังบันทึกลำดับ...' : 'ลากการ์ดไปวางที่ตำแหน่งที่ต้องการเพื่อเปลี่ยนลำดับการแสดงผล'}
+            </p>
+          )}
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
+            {images.map((img, idx) => (
+              <div
+                key={img.id}
+                draggable={!reordering && images.length > 1}
+                onDragStart={(e) => {
+                  setDragId(img.id);
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', img.id);
+                }}
+                onDragOver={(e) => {
+                  if (!dragId) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOverId !== img.id) setDragOverId(img.id);
+                }}
+                onDragLeave={() => setDragOverId((id) => (id === img.id ? null : id))}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleDrop(img.id);
+                }}
+                onDragEnd={() => {
+                  setDragId(null);
+                  setDragOverId(null);
+                }}
+                className={`rounded-2xl border bg-white overflow-hidden shadow-2xs flex flex-col transition ${
+                  images.length > 1 && !reordering ? 'cursor-grab active:cursor-grabbing' : ''
+                } ${dragId === img.id ? 'opacity-40' : ''} ${
+                  dragOverId === img.id && dragId !== img.id
+                    ? 'border-[#0026b3] ring-2 ring-[#0026b3]/40 border-dashed'
+                    : form?.id === img.id
+                      ? 'border-[#0026b3] ring-2 ring-[#0026b3]/20'
+                      : 'border-slate-200'
+                }`}
+              >
+                <div className="relative aspect-[1240/1754] bg-slate-100">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={img.src} draggable={false} alt={img.topic || programKindLabel(img, 'th')} className="absolute inset-0 w-full h-full object-cover object-top" />
+                  <span className="absolute top-2 left-2 w-7 h-7 rounded-full bg-[#0026b3] text-white text-xs font-black flex items-center justify-center shadow">
+                    {idx + 1}
+                  </span>
+                  {images.length > 1 && (
+                    <span className="absolute top-2 right-2 w-7 h-7 rounded-lg bg-white/90 text-slate-500 flex items-center justify-center shadow">
+                      <GripVertical className="w-4 h-4" />
+                    </span>
+                  )}
+                </div>
+                <div className="p-3 space-y-1 flex-1">
+                  <p className="text-xs font-bold text-slate-500 flex items-center gap-1">
+                    <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+                    {formatProgramDate(img.date, 'th')}
+                  </p>
+                  <p className="text-sm font-extrabold text-[#0026b3]">{programKindLabel(img, 'th')}</p>
+                  {img.topic && <p className="text-xs text-slate-700 line-clamp-2">{img.topic}</p>}
+                </div>
+                <div className="grid grid-cols-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(img)}
+                    className="flex items-center justify-center gap-1 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" /> แก้ไข
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(img)}
+                    disabled={deletingId === img.id}
+                    className="flex items-center justify-center gap-1 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 border-l border-slate-100 cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> {deletingId === img.id ? 'กำลังลบ...' : 'ลบ'}
+                  </button>
+                </div>
               </div>
-              <div className="p-3 space-y-1 flex-1">
-                <p className="text-xs font-bold text-slate-500 flex items-center gap-1">
-                  <CalendarDays className="w-3.5 h-3.5 shrink-0" />
-                  {formatProgramDate(img.date, 'th')}
-                </p>
-                <p className="text-sm font-extrabold text-[#0026b3]">{programKindLabel(img, 'th')}</p>
-                {img.topic && <p className="text-xs text-slate-700 line-clamp-2">{img.topic}</p>}
-              </div>
-              <div className="grid grid-cols-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => openEdit(img)}
-                  className="flex items-center justify-center gap-1 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  <Pencil className="w-3.5 h-3.5" /> แก้ไข
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(img)}
-                  disabled={deletingId === img.id}
-                  className="flex items-center justify-center gap-1 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 border-l border-slate-100 cursor-pointer disabled:opacity-50"
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> {deletingId === img.id ? 'กำลังลบ...' : 'ลบ'}
-                </button>
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
     </div>
