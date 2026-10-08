@@ -315,6 +315,21 @@ function saveBlob(blob: Blob, fileName: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** วันเวลาที่ทำรายการเข้ามา (เวลาไทย) จาก payment_slips.created_at */
+const formatSlipCreatedAt = (iso: string | undefined, lang: string) => {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d.toLocaleString(lang === 'th' ? 'th-TH' : 'en-GB', {
+    timeZone: 'Asia/Bangkok',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
 export const isPdfSlipUrl = (url?: string | null) => {
   if (!url) return false;
   if (url.startsWith('data:application/pdf')) return true;
@@ -1344,7 +1359,7 @@ export function AdminSlipsView() {
                   className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 cursor-pointer hover:border-[#0026b3] transition shadow-2xs relative group"
                   title="คลิกเพื่อดูรูปสลิปขนาดใหญ่"
                 >
-                  {slip.slipUrl && slip.slipUrl !== 'PAY_LATER' && slip.slipUrl !== 'pay_later_pending' && slip.slipUrl !== '/placeholder-slip.png' ? (
+                  {isDownloadableSlipUrl(slip.slipUrl) ? (
                     isPdfSlipUrl(slip.slipUrl) ? (
                       <div className="flex flex-col items-center justify-center w-full h-full bg-rose-50 text-rose-600">
                         <FileText className="w-5 h-5" />
@@ -1367,6 +1382,11 @@ export function AdminSlipsView() {
                     <div className="flex flex-col items-center justify-center p-1 text-center bg-amber-50 text-amber-700 w-full h-full">
                       <Clock className="w-4 h-4 text-amber-500 mb-0.5" />
                       <span className="text-[8px] font-bold leading-tight">ชำระภายหลัง</span>
+                    </div>
+                  ) : slip.slipUrl?.startsWith('SPONSORED:') ? (
+                    <div className="flex flex-col items-center justify-center p-1 text-center bg-emerald-50 text-emerald-700 w-full h-full">
+                      <Receipt className="w-4 h-4 text-emerald-500 mb-0.5" />
+                      <span className="text-[8px] font-bold leading-tight">{lang === 'th' ? 'ไม่มีสลิป' : 'No slip'}</span>
                     </div>
                   ) : (
                     <Receipt className="w-5 h-5 text-slate-400" />
@@ -1642,7 +1662,7 @@ export function AdminSlipsView() {
                   })()}
 
                   <p className="flex flex-wrap gap-x-2 text-[11px] text-slate-400 font-normal">
-                    <span>{lang === 'th' ? 'วันที่โอน' : 'Transfer'}: {slip.transferDate || '-'} {slip.transferTime || ''}</span>
+                    <span>{lang === 'th' ? 'วันที่ทำรายการ' : 'Submitted'}: {formatSlipCreatedAt(slip.createdAt, lang)}</span>
                     <span className="text-slate-300">|</span>
                     <span className="break-all">Ref: {slip.refNo}</span>
                   </p>
@@ -1934,7 +1954,7 @@ export function AdminSlipsView() {
                   </div>
                 )}
                 {/* Slip Viewport - Compact Display */}
-                {selectedSlip.slipUrl && selectedSlip.slipUrl !== 'PAY_LATER' && selectedSlip.slipUrl !== 'pay_later_pending' && selectedSlip.slipUrl !== '/placeholder-slip.png' ? (
+                {isDownloadableSlipUrl(selectedSlip.slipUrl) ? (
                   <div className="bg-slate-950 rounded-2xl p-2.5 flex flex-col items-center justify-center border border-slate-800/80">
                     {isPdfSlipUrl(selectedSlip.slipUrl) ? (
                       <iframe
