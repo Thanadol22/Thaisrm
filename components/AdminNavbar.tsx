@@ -22,10 +22,11 @@ import {
   Mail,
   Ticket,
   FileStack,
-  Building2
+  Building2,
+  History
 } from 'lucide-react';
 
-export type AdminTab = 'dashboard' | 'forms' | 'revenue-report' | 'company-revenue' | 'members' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'receipts' | 'emails' | 'settings';
+export type AdminTab = 'dashboard' | 'forms' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'receipts' | 'emails' | 'settings';
 
 interface AdminNavbarProps {
   activeTab: AdminTab;
@@ -77,6 +78,7 @@ export const navGroups: { title: string; items: NavItem[] }[] = [
     title: 'สมาชิกและบริษัท',
     items: [
       { id: 'members', labelTh: 'จัดการสมาชิก', labelEn: 'Member Management', icon: Users, badgeKey: 'members' },
+      { id: 'registration-history', labelTh: 'ค้นหาประวัติการลงทะเบียน', labelEn: 'Registration History', icon: History },
       { id: 'sponsors', labelTh: 'จัดการข้อมูลบริษัทและคูปอง', labelEn: 'Companies & Coupons', icon: Ticket, badgeKey: 'coupons' },
     ],
   },

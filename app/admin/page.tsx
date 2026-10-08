@@ -33,6 +33,7 @@ import { CompanyRevenuePanel } from '@/components/admin/CompanyRevenuePanel';
 import { AddMeetingPanel } from '@/components/admin/AddMeetingPanel';
 import { MeetingHistoryPanel } from '@/components/admin/MeetingHistoryPanel';
 import { VerifyAttendeesPanel } from '@/components/admin/VerifyAttendeesPanel';
+import { RegistrationHistoryPanel } from '@/components/admin/RegistrationHistoryPanel';
 
 export type { MeetingItem, SlipItem, AttendeeItem, MeetingPricingTiers };
 export { DEFAULT_PRICING_TIERS };
@@ -50,6 +51,7 @@ const VALID_ADMIN_TABS: AdminTab[] = [
   'revenue-report',
   'company-revenue',
   'members',
+  'registration-history',
   'add-meeting',
   'meeting-history',
   'sponsors',
@@ -815,6 +817,8 @@ export default function AdminPage() {
         return <FormsHubPanel onNavigateTab={handleNavigateTab} onShowToast={showGlobalToast} meetings={meetings} />;
       case 'members':
         return <MemberManagementPanel />;
+      case 'registration-history':
+        return <RegistrationHistoryPanel />;
       case 'revenue-report':
         return (
           <RevenueReportPanel
