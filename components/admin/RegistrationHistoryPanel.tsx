@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Building2,
   CalendarDays,
+  Check,
   CheckCircle2,
   Clock,
   History,
@@ -14,9 +16,11 @@ import {
   Ticket,
   UserRound,
   Users,
+  X,
 } from 'lucide-react';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
-import { EmptyState, Panel, SearchInput, Toolbar } from '@/components/admin/ui';
+import { EmptyState, Panel, Toolbar } from '@/components/admin/ui';
+import { PaginationControls } from '@/components/PaginationControls';
 import { registrationStatusBadge, registrationStatusLabel } from '@/lib/registrationStatus';
 import { statusLabelTh } from '@/lib/statusLabels';
 import type {
@@ -172,22 +176,37 @@ function MeetingCard({ meeting }: { meeting: HistoryMeeting }) {
   );
 }
 
+const PAGE_SIZE_OPTIONS = [5, 10, 20];
+
+type DropdownPos = { left: number; width: number; top: number; maxHeight: number };
+
 export function RegistrationHistoryPanel() {
   const [query, setQuery] = useState('');
   const [people, setPeople] = useState<HistoryPerson[] | null>(null);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [pos, setPos] = useState<DropdownPos | null>(null);
   const [selected, setSelected] = useState<HistoryPerson | null>(null);
   const [history, setHistory] = useState<HistoryMeeting[] | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [searchError, setSearchError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
   const searchSeq = useRef(0);
   const historySeq = useRef(0);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   const openPerson = async (p: HistoryPerson) => {
     const seq = ++historySeq.current;
+    setDropdownOpen(false);
     setSelected(p);
     setHistory(null);
+    setPage(1);
     setLoadingHistory(true);
     setError(null);
     try {
@@ -208,11 +227,15 @@ export function RegistrationHistoryPanel() {
 
   const handleQueryChange = (value: string) => {
     setQuery(value);
+    setActiveIdx(0);
     if (!value.trim()) {
       searchSeq.current++;
       setPeople(null);
       setSearching(false);
       setSearchError(null);
+      setDropdownOpen(false);
+    } else {
+      setDropdownOpen(true);
     }
   };
 
@@ -230,8 +253,6 @@ export function RegistrationHistoryPanel() {
         if (!json.success) throw new Error(json.error);
         setSearchError(null);
         setPeople(json.people);
-        // พบคนเดียว เปิดประวัติให้ทันที
-        if (json.people.length === 1) openPerson(json.people[0]);
       } catch {
         if (seq === searchSeq.current) {
           setPeople([]);
@@ -244,6 +265,104 @@ export function RegistrationHistoryPanel() {
     return () => clearTimeout(timer);
   }, [query]);
 
+  // วางรายการผลค้นหาใต้ช่องค้นหา (ผ่าน portal เพื่อไม่ให้ถูกส่วนอื่นของหน้าบัง)
+  const place = () => {
+    const r = boxRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const top = r.bottom + 6;
+    setPos({ left: r.left, width: r.width, top, maxHeight: Math.max(160, Math.min(420, window.innerHeight - top - 12)) });
+  };
+
+  useLayoutEffect(() => {
+    if (dropdownOpen) place();
+  }, [dropdownOpen]);
+
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!popRef.current?.contains(t) && !boxRef.current?.contains(t)) setDropdownOpen(false);
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [dropdownOpen]);
+
+  useEffect(() => {
+    if (dropdownOpen) listRef.current?.querySelector<HTMLElement>(`[data-idx="${activeIdx}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [activeIdx, dropdownOpen]);
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    const list = people || [];
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!dropdownOpen) setDropdownOpen(true);
+      setActiveIdx((i) => Math.min(list.length - 1, i + 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIdx((i) => Math.max(0, i - 1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (list[activeIdx]) openPerson(list[activeIdx]);
+    } else if (e.key === 'Escape') {
+      setDropdownOpen(false);
+    }
+  };
+
+  const totalPages = history ? Math.max(1, Math.ceil(history.length / pageSize)) : 1;
+  const currentPage = Math.min(page, totalPages);
+  const pagedHistory = history?.slice((currentPage - 1) * pageSize, currentPage * pageSize) || [];
+
+  const renderDropdownBody = () => {
+    if (searchError) return <div className="px-4 py-3 text-xs text-rose-700">{searchError}</div>;
+    if (!people) {
+      return (
+        <div className="flex items-center gap-2 px-4 py-3 text-xs text-slate-500">
+          <Loader2 className="w-4 h-4 animate-spin" />
+          กำลังค้นหา...
+        </div>
+      );
+    }
+    if (people.length === 0) {
+      return <div className="px-4 py-3 text-xs text-slate-500">{searching ? 'กำลังค้นหา...' : 'ไม่พบบุคคลที่ตรงกับคำค้น'}</div>;
+    }
+    return (
+      <ul ref={listRef} id="registration-history-results" role="listbox" className="overflow-y-auto py-1 min-h-0">
+        {people.map((p, i) => {
+          const isSel = selected?.key === p.key;
+          return (
+            <li
+              key={p.key}
+              data-idx={i}
+              role="option"
+              aria-selected={isSel}
+              onMouseEnter={() => setActiveIdx(i)}
+              onClick={() => openPerson(p)}
+              className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer ${i === activeIdx ? 'bg-blue-50' : ''}`}
+            >
+              <span className="w-14 shrink-0 text-xs font-black tabular-nums text-[#0026b3]">{p.memberNo || '-'}</span>
+              <span className="flex-1 min-w-0">
+                <span className={`block text-sm truncate ${isSel ? 'font-black text-[#0026b3]' : 'font-bold text-slate-900'}`}>
+                  {p.nameTh}
+                  {p.nameEn && <span className="ml-2 font-medium text-slate-500">{p.nameEn}</span>}
+                </span>
+                <span className="block text-[11px] text-slate-500 truncate">
+                  {[p.memberNo ? null : 'บุคคลทั่วไป', p.email, p.workplace].filter(Boolean).join(' · ') || '-'}
+                </span>
+              </span>
+              {isSel && <Check className="w-4 h-4 shrink-0 text-[#0026b3]" />}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
+
   return (
     <div className="space-y-5">
       <AdminPageHeader
@@ -252,100 +371,128 @@ export function RegistrationHistoryPanel() {
       />
 
       <Toolbar>
-        <SearchInput value={query} onChange={handleQueryChange} placeholder="เลขสมาชิก หรือ ชื่อ-นามสกุล" className="lg:max-w-xl" />
-        {searching && (
-          <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            กำลังค้นหา...
-          </span>
-        )}
-      </Toolbar>
-
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] gap-5 items-start">
-        <Panel title="ผลการค้นหา" icon={Search} padded={false}>
-          {people === null ? (
-            <EmptyState icon={Search} title="พิมพ์เลขสมาชิกหรือชื่อเพื่อค้นหา" />
-          ) : searchError ? (
-            <EmptyState icon={Search} title={searchError} />
-          ) : people.length === 0 && !searching ? (
-            <EmptyState icon={UserRound} title="ไม่พบบุคคลที่ตรงกับคำค้น" />
+        <div ref={boxRef} className="relative flex-1 min-w-0 lg:max-w-xl">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            ref={inputRef}
+            type="text"
+            value={query}
+            onChange={(e) => handleQueryChange(e.target.value)}
+            onFocus={() => {
+              if (query.trim()) setDropdownOpen(true);
+            }}
+            onKeyDown={onKeyDown}
+            placeholder="เลขสมาชิก หรือ ชื่อ-นามสกุล"
+            role="combobox"
+            aria-controls="registration-history-results"
+            aria-expanded={dropdownOpen}
+            aria-autocomplete="list"
+            className="w-full h-10 pl-10 pr-9 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] transition"
+          />
+          {searching ? (
+            <Loader2 className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 animate-spin" />
           ) : (
-            <ul className="divide-y divide-slate-100 max-h-[70vh] overflow-y-auto">
-              {people.map((p) => {
-                const active = selected?.key === p.key;
-                return (
-                  <li key={p.key}>
-                    <button
-                      type="button"
-                      onClick={() => openPerson(p)}
-                      className={`w-full text-left px-4 py-3 transition cursor-pointer ${active ? 'bg-blue-50' : 'hover:bg-slate-50'}`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={`text-sm font-bold truncate ${active ? 'text-[#0026b3]' : 'text-slate-900'}`}>{p.nameTh}</span>
-                        <span className="text-[11px] font-black text-slate-500 shrink-0 tabular-nums">
-                          {p.memberNo || 'บุคคลทั่วไป'}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-slate-500 truncate mt-0.5">{p.email || p.workplace || '-'}</div>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Panel>
-
-        <div className="space-y-4 min-w-0">
-          {!selected ? (
-            <Panel>
-              <EmptyState icon={History} title="เลือกบุคคลเพื่อดูประวัติการลงทะเบียน" />
-            </Panel>
-          ) : (
-            <>
-              <Panel icon={UserRound} title={selected.nameTh} description={selected.nameEn || undefined}>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700">
-                  <div className="flex items-center gap-2">
-                    <Ticket className="w-4 h-4 text-slate-400" />
-                    {selected.memberNo ? `เลขสมาชิก ${selected.memberNo}` : 'บุคคลทั่วไป'}
-                    {selected.membershipStatus && <span className="text-slate-500">· {statusLabelTh(selected.membershipStatus)}</span>}
-                  </div>
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Mail className="w-4 h-4 text-slate-400 shrink-0" />
-                    <span className="truncate">{selected.email || '-'}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Phone className="w-4 h-4 text-slate-400" />
-                    {selected.phone || '-'}
-                  </div>
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
-                    <span className="truncate">{selected.workplace || '-'}</span>
-                  </div>
-                </div>
-              </Panel>
-
-              {loadingHistory ? (
-                <Panel>
-                  <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    กำลังโหลดประวัติ...
-                  </div>
-                </Panel>
-              ) : error ? (
-                <Panel>
-                  <EmptyState icon={History} title={error} />
-                </Panel>
-              ) : history && history.length === 0 ? (
-                <Panel>
-                  <EmptyState icon={History} title="ยังไม่เคยลงทะเบียนการประชุม" />
-                </Panel>
-              ) : (
-                history?.map((m) => <MeetingCard key={m.meetingId} meeting={m} />)
-              )}
-            </>
+            query && (
+              <button
+                type="button"
+                onClick={() => {
+                  handleQueryChange('');
+                  inputRef.current?.focus();
+                }}
+                aria-label="ล้างคำค้นหา"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )
           )}
         </div>
-      </div>
+      </Toolbar>
+
+      {/* เปิดได้หลังผู้ใช้พิมพ์เท่านั้น จึงไม่ถูกเรนเดอร์ฝั่งเซิร์ฟเวอร์ */}
+      {dropdownOpen &&
+        pos &&
+        createPortal(
+          <div
+            ref={popRef}
+            style={{ position: 'fixed', left: pos.left, width: pos.width, top: pos.top, maxHeight: pos.maxHeight }}
+            className="z-[9999] flex flex-col bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden"
+          >
+            {people && people.length > 0 && (
+              <div className="px-4 py-2 border-b border-slate-100 text-[11px] font-bold text-slate-500 shrink-0">
+                พบ {people.length} คน
+              </div>
+            )}
+            {renderDropdownBody()}
+          </div>,
+          document.body
+        )}
+
+      {!selected ? (
+        <Panel>
+          <EmptyState icon={History} title="ค้นหาแล้วเลือกบุคคลเพื่อดูประวัติการลงทะเบียน" />
+        </Panel>
+      ) : (
+        <>
+          <Panel icon={UserRound} title={selected.nameTh} description={selected.nameEn || undefined}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 text-xs text-slate-700">
+              <div className="flex items-center gap-2">
+                <Ticket className="w-4 h-4 text-slate-400" />
+                {selected.memberNo ? `เลขสมาชิก ${selected.memberNo}` : 'บุคคลทั่วไป'}
+                {selected.membershipStatus && <span className="text-slate-500">· {statusLabelTh(selected.membershipStatus)}</span>}
+              </div>
+              <div className="flex items-center gap-2 min-w-0">
+                <Mail className="w-4 h-4 text-slate-400 shrink-0" />
+                <span className="truncate">{selected.email || '-'}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Phone className="w-4 h-4 text-slate-400" />
+                {selected.phone || '-'}
+              </div>
+              <div className="flex items-center gap-2 min-w-0">
+                <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
+                <span className="truncate" title={selected.workplace}>
+                  {selected.workplace || '-'}
+                </span>
+              </div>
+            </div>
+          </Panel>
+
+          {loadingHistory ? (
+            <Panel>
+              <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                กำลังโหลดประวัติ...
+              </div>
+            </Panel>
+          ) : error ? (
+            <Panel>
+              <EmptyState icon={History} title={error} />
+            </Panel>
+          ) : history && history.length === 0 ? (
+            <Panel>
+              <EmptyState icon={History} title="ยังไม่เคยลงทะเบียนการประชุม" />
+            </Panel>
+          ) : (
+            history && (
+              <div className="space-y-4">
+                {pagedHistory.map((m) => (
+                  <MeetingCard key={m.meetingId} meeting={m} />
+                ))}
+                <PaginationControls
+                  currentPage={currentPage}
+                  totalItems={history.length}
+                  pageSize={pageSize}
+                  onPageChange={setPage}
+                  onPageSizeChange={setPageSize}
+                  pageSizeOptions={PAGE_SIZE_OPTIONS}
+                  itemLabel="รอบการประชุม"
+                />
+              </div>
+            )
+          )}
+        </>
+      )}
     </div>
   );
 }
