@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server';
+import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
 import crypto from 'crypto';
 import { 
@@ -1545,7 +1546,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
   try {
-    const body = await request.json();
+    const body = cleanNameFields(await request.json());
     const { slipId, action, notes, reviewer, rejectType } = body;
 
     if (!slipId || !action || !['approve', 'reject', 'reset', 'cancel'].includes(action)) {

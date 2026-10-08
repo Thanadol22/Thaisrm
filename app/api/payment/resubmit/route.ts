@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
 import { assertSeatsForReactivatedSlip, SeatUnavailableError } from '@/lib/services/activitySeatService';
 
@@ -416,7 +417,7 @@ export async function GET(request: NextRequest) {
 // POST: Resubmit edited details and/or new slip
 export async function POST(request: NextRequest) {
   try {
-    const body: any = await request.json();
+    const body: any = cleanNameFields(await request.json());
     const {
       token,
       slipUrl,

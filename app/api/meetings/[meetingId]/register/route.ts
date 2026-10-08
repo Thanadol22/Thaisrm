@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server';
+import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
 import { sendRegistrationApprovedEmail, sendAttendeeSponsoredRegistrationEmail } from '@/lib/email';
@@ -62,7 +63,7 @@ export async function POST(
 ) {
   try {
     const { meetingId } = await params;
-    const body = await request.json();
+    const body = cleanNameFields(await request.json());
 
     const {
       isGroup,

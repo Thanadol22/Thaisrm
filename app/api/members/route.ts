@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cleanNameFields } from '@/lib/personName';
 import { createMember, getMembers } from '@/lib/services/memberService';
 import { validateCreateMember } from '@/lib/validators/memberValidator';
 import { CreateMemberInput, ApiResponse } from '@/types/member';
@@ -82,7 +83,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
   try {
-    const body: CreateMemberInput = await req.json();
+    const body: CreateMemberInput = cleanNameFields(await req.json());
 
     // ตรวจสอบความถูกต้องของข้อมูล (Validation & Verification)
     const validation = await validateCreateMember(body, { checkDuplicates: true });

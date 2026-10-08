@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
 import crypto from 'crypto';
 import { getClientIp, checkRateLimitAsync } from '@/lib/security/rateLimiter';
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
+    const body = cleanNameFields(await req.json());
     const {
       member_no,
       email,

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
 import { isCouponApplicableToActivities, retireUsedSponsorCoupon } from '@/lib/services/sponsorCouponService';
 import crypto from 'crypto';
@@ -18,7 +19,7 @@ interface MemberEntry {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const body = cleanNameFields(await req.json());
     const {
       sponsorId,
       meetingId,

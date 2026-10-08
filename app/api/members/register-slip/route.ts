@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
 import { CreateMemberInput } from '@/types/member';
@@ -6,7 +7,7 @@ import { generateUniqueTicketCode, newSlipId } from '@/lib/services/ticketCodeSe
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
+    const body = cleanNameFields(await request.json());
     const {
       isGroup,
       companyName,

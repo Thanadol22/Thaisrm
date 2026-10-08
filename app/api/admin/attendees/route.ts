@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import {
@@ -348,7 +349,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
   try {
-    const body = await request.json();
+    const body = cleanNameFields(await request.json());
     const {
       meetingId,
       nameTh,
@@ -596,7 +597,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
   try {
-    const body = await request.json();
+    const body = cleanNameFields(await request.json());
     const { attendanceId, action, paymentStatus, rejectionReason, slipId: requestedSlipId } = body;
 
     if (!attendanceId) {
