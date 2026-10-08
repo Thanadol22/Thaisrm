@@ -7,6 +7,7 @@ import { LoginView, SpecialFormContext } from '@/components/views/LoginView';
 import { TsrmLogo } from '@/components/TsrmLogo';
 import type { SponsorSessionData } from '@/components/SponsorAuthModal';
 import { statusLabelTh } from '@/lib/statusLabels';
+import { clearSponsorActivity, isSponsorActivityFresh, markSponsorActivity } from '@/lib/sponsorSessionActivity';
 
 interface FormInfo {
   title: string;
@@ -38,17 +39,25 @@ interface RegistrationRow {
 const SESSION_TTL_MS = 19 * 60 * 1000;
 const storageKey = (slug: string) => `special_form_session:${slug}`;
 
-function readSession(slug: string): StoredSession | null {
+// ไม่มีการใช้งานเกิน 5 นาที (นับต่อเนื่องกับหน้าสรุปชำระเงิน) ต้องยืนยันตัวตนใหม่ แม้ token ยังไม่หมดอายุ
+function readSession(slug: string): { session: StoredSession | null; expired: boolean } {
   try {
     const raw = sessionStorage.getItem(storageKey(slug));
-    if (!raw) return null;
+    if (!raw) return { session: null, expired: false };
     const parsed = JSON.parse(raw) as StoredSession;
-    if (!parsed?.token || Date.now() - parsed.savedAt > SESSION_TTL_MS) return null;
-    return parsed;
+    if (!parsed?.token || Date.now() - parsed.savedAt > SESSION_TTL_MS || !isSponsorActivityFresh()) {
+      sessionStorage.removeItem(storageKey(slug));
+      clearSponsorActivity();
+      return { session: null, expired: true };
+    }
+    return { session: parsed, expired: false };
   } catch {
-    return null;
+    return { session: null, expired: false };
   }
 }
+
+const SESSION_EXPIRED_NOTICE =
+  'เซสชันของบริษัทหมดอายุเนื่องจากไม่มีการใช้งานเกิน 5 นาที กรุณายืนยันตัวตนด้วยรหัสผ่านชั่วคราวอีกครั้ง ข้อมูลผู้ลงทะเบียนที่กรอกไว้ยังอยู่';
 
 export default function SpecialFormPage() {
   const params = useParams<{ slug: string }>();
@@ -62,6 +71,7 @@ export default function SpecialFormPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [expiredNotice, setExpiredNotice] = useState(false);
   const [session, setSession] = useState<StoredSession | null>(null);
   const [tab, setTab] = useState<'register' | 'history'>('register');
   const [history, setHistory] = useState<RegistrationRow[] | null>(null);
@@ -73,9 +83,11 @@ export default function SpecialFormPage() {
       .then((d) => (d.success ? setInfo(d.data) : setInfoError(d.message || 'ไม่พบฟอร์มนี้')))
       .catch(() => setInfoError('โหลดข้อมูลฟอร์มไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'));
     const saved = readSession(slug);
-    if (saved) {
-      setSession(saved);
+    if (saved.session) {
+      setSession(saved.session);
       setStep('portal');
+    } else if (saved.expired) {
+      setExpiredNotice(true);
     }
   }, [slug]);
 
@@ -83,12 +95,39 @@ export default function SpecialFormPage() {
     try {
       sessionStorage.removeItem(storageKey(slug));
     } catch {}
+    clearSponsorActivity();
     setSession(null);
     setOtp('');
     setHistory(null);
     setTab('register');
     setStep('email');
   }, [slug]);
+
+  // ระหว่างอยู่ในฟอร์ม (รวมแท็บประวัติ): นับการไม่ใช้งาน 5 นาที ครบแล้วออกจากระบบ
+  useEffect(() => {
+    if (!session) return;
+    let lastMark = 0;
+    const onActivity = () => {
+      const now = Date.now();
+      if (now - lastMark < 1000) return;
+      lastMark = now;
+      markSponsorActivity(now);
+    };
+    const check = () => {
+      if (isSponsorActivityFresh()) return;
+      endSession();
+      setExpiredNotice(true);
+    };
+    const events = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click'];
+    events.forEach((evt) => window.addEventListener(evt, onActivity, { passive: true }));
+    document.addEventListener('visibilitychange', check);
+    const interval = setInterval(check, 1000);
+    return () => {
+      events.forEach((evt) => window.removeEventListener(evt, onActivity));
+      document.removeEventListener('visibilitychange', check);
+      clearInterval(interval);
+    };
+  }, [session, endSession]);
 
   const requestOtp = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -140,6 +179,8 @@ export default function SpecialFormPage() {
       try {
         sessionStorage.setItem(storageKey(slug), JSON.stringify(next));
       } catch {}
+      markSponsorActivity();
+      setExpiredNotice(false);
       setSession(next);
       setStep('portal');
     } catch {
@@ -248,6 +289,7 @@ export default function SpecialFormPage() {
 
             {step === 'email' ? (
               <form onSubmit={requestOtp} className="space-y-3">
+                {expiredNotice && <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">{SESSION_EXPIRED_NOTICE}</p>}
                 <label className="block text-xs font-bold text-slate-700">อีเมลตัวแทนบริษัท</label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />

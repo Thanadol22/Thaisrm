@@ -3,6 +3,12 @@
 import React, { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { PaymentFlow, RegistrationPaymentData } from '@/components/views/PaymentFlow';
+import {
+  clearSponsorActivity,
+  getSponsorLastActivity,
+  isSponsorActivityFresh,
+  markSponsorActivity,
+} from '@/lib/sponsorSessionActivity';
 
 function PaymentContent() {
   const router = useRouter();
@@ -43,8 +49,59 @@ function PaymentContent() {
 
   // ลงทะเบียนผ่านฟอร์มเฉพาะ: ย้อนกลับ/ปิดหน้าสำเร็จแล้วกลับไปที่ลิงก์ฟอร์มเดิม
   const specialFormSlug: string | undefined = (regData as any)?.specialForm?.slug;
+  const backToFormPath = paymentType !== 'registration'
+    ? '/signup'
+    : specialFormSlug
+      ? `/forms/${specialFormSlug}?restore=1`
+      : '/login?tab=conference&restore=1';
+
+  // ส่งรายการสำเร็จแล้ว: หยุดนับเวลา session บริษัท
+  const [submitted, setSubmitted] = useState(false);
+  const hasSponsorSession = paymentType === 'registration' && !!(regData as { sponsorSession?: unknown } | null)?.sponsorSession;
+
+  // ตัวแทนบริษัท: นับการไม่ใช้งาน 5 นาทีต่อเนื่องจากหน้าลงทะเบียน ครบเวลาแล้วกลับไปหน้าลงทะเบียน
+  // (หน้าลงทะเบียนจะแจ้งหมดเวลาและให้ยืนยันตัวตนใหม่ โดยเก็บรายชื่อที่กรอกไว้)
+  React.useEffect(() => {
+    if (!hasSponsorSession || submitted) return;
+
+    let terminated = false;
+    const expire = () => {
+      if (terminated) return;
+      terminated = true;
+      clearSponsorActivity();
+      router.push(backToFormPath);
+    };
+    const check = () => {
+      if (!terminated && !isSponsorActivityFresh()) expire();
+    };
+    check();
+    if (terminated) return;
+
+    let lastMark = getSponsorLastActivity() ?? 0;
+    const onActivity = () => {
+      if (terminated) return;
+      const now = Date.now();
+      if (now - lastMark < 1000) return;
+      lastMark = now;
+      markSponsorActivity(now);
+    };
+
+    const events = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click'];
+    events.forEach((evt) => window.addEventListener(evt, onActivity, { passive: true }));
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
+    const interval = setInterval(check, 1000);
+    return () => {
+      events.forEach((evt) => window.removeEventListener(evt, onActivity));
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+      clearInterval(interval);
+    };
+  }, [hasSponsorSession, submitted, backToFormPath, router]);
 
   const handleSubmitted = () => {
+    setSubmitted(true);
+    if (hasSponsorSession) clearSponsorActivity();
     // Clean up draft localStorage
     try {
       if (paymentType === 'registration') {
@@ -64,15 +121,7 @@ function PaymentContent() {
           paymentType={paymentType}
           regData={regData}
           membershipRegData={membershipRegData}
-          onNavigateBack={() =>
-            router.push(
-              paymentType !== 'registration'
-                ? '/signup'
-                : specialFormSlug
-                  ? `/forms/${specialFormSlug}?restore=1`
-                  : '/login?tab=conference&restore=1'
-            )
-          }
+          onNavigateBack={() => router.push(backToFormPath)}
           onSubmitted={handleSubmitted}
           onSuccessClose={() => router.push(specialFormSlug ? `/forms/${specialFormSlug}` : '/login')}
           onMissingMembershipData={() => router.push('/signup')}

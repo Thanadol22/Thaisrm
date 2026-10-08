@@ -83,6 +83,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: false,
         valid: false,
+        notFound: true,
         message: `ไม่พบข้อมูลสมาชิกหมายเลข ${memberNoInput} ในระบบ`,
       });
     }

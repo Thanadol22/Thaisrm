@@ -4,6 +4,13 @@ import { registrationStatusLabel } from '@/lib/registrationStatus';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  SPONSOR_INACTIVITY_SECONDS,
+  clearSponsorActivity,
+  getSponsorLastActivity,
+  isSponsorActivityFresh,
+  markSponsorActivity,
+} from '@/lib/sponsorSessionActivity';
+import {
   Shield,
   Ticket,
   UserPlus,
@@ -443,7 +450,23 @@ export function LoginView({
     setCouponSuccessMsg('');
   };
 
+  // เซิร์ฟเวอร์ปฏิเสธ session บริษัท (หมดอายุ / ไม่ตรงกับบริษัท): ล้าง session แล้วให้ยืนยันตัวตนใหม่ โดยเก็บรายชื่อที่กรอกไว้
+  const handleSponsorSessionRejected = () => {
+    clearSponsorActivity();
+    if (specialForm) {
+      specialForm.onSessionEnd();
+      return;
+    }
+    setSponsorSession(null);
+    setCouponState(null);
+    setCouponCodeInput('');
+    setCouponError('');
+    setCouponSuccessMsg('');
+    setSponsorAuthModalOpen(true);
+  };
+
   const handleSponsorLogout = () => {
+    if (!isAdminMode) clearSponsorActivity();
     if (specialForm) {
       try {
         localStorage.removeItem('conference_registration');
@@ -556,14 +579,26 @@ export function LoginView({
                     }]);
                   }
 
-                  if (savedDraft.couponData) {
+                  // session บริษัทกู้คืนได้เฉพาะเมื่อยังไม่ครบ 5 นาทีนับจากที่ใช้งานล่าสุด (นับต่อเนื่องจากหน้าสรุปชำระเงิน)
+                  // ฟอร์มเฉพาะใช้ session จากหน้าฟอร์ม (ตรวจเวลาเดียวกันก่อนแสดงฟอร์มแล้ว)
+                  const sponsorExpired = !!savedDraft.sponsorSession && !specialForm && !isSponsorActivityFresh();
+                  if (savedDraft.couponData && !sponsorExpired) {
                     setCouponState(savedDraft.couponData);
                     setCouponCodeInput(savedDraft.couponData.code || '');
                   }
-                  if (savedDraft.sponsorSession) {
-                    lastSponsorActivityRef.current = Date.now();
-                    setSponsorSecondsRemaining(300);
-                    setSponsorSession(savedDraft.sponsorSession);
+                  if (savedDraft.sponsorSession && !specialForm) {
+                    if (sponsorExpired) {
+                      clearSponsorActivity();
+                      setSponsorAuthModalOpen(true);
+                      alert(
+                        lang === 'th'
+                          ? 'เซสชันของบริษัทหมดอายุเนื่องจากไม่มีการใช้งานเกิน 5 นาที กรุณายืนยันตัวตนด้วยรหัสผ่านชั่วคราวอีกครั้ง ข้อมูลผู้ลงทะเบียนที่กรอกไว้ยังอยู่'
+                          : 'The company session expired after 5 minutes of inactivity. Please verify again with a new OTP. Your attendee details are kept.'
+                      );
+                    } else {
+                      // ตัวนับ 5 นาทีนับต่อจากเวลาที่ใช้งานล่าสุด (ดู effect ตรวจการไม่ใช้งาน)
+                      setSponsorSession(savedDraft.sponsorSession);
+                    }
                   }
 
                   // Clean URL query flag
@@ -785,14 +820,18 @@ export function LoginView({
               allowAddOn: true,
             }),
           });
-          data = await res.json();
+          // สิทธิ์บริษัทหมดอายุ / ระบบขัดข้อง ต้องแยกจาก "ไม่พบเลขสมาชิก" เพื่อไม่ให้ผู้กรอกเข้าใจผิด
+          data = res.status === 401
+            ? { sessionExpired: true }
+            : await res.json().catch(() => ({ checkFailed: true }));
+          if (!res.ok && !data.sessionExpired) data = { ...data, checkFailed: true };
         } else {
           // ลงทะเบียนรายบุคคล (ไม่มี sponsor session) → ใช้ endpoint ตรวจสอบสมาชิกสาธารณะ
           const res = await fetch(`/api/members/verify/${encodeURIComponent(memNo)}`);
-          const result = await res.json();
+          const result = await res.json().catch(() => null);
           const m = result?.success ? result.data : null;
           if (!m) {
-            data = { valid: false };
+            data = res.status === 404 ? { valid: false, notFound: true } : { valid: false, checkFailed: true, message: result?.error };
           } else {
             const status = (m.membership_status || '').toString();
             const member = {
@@ -917,6 +956,28 @@ export function LoginView({
               verifiedMember: null,
             };
           }));
+        } else if (data.sessionExpired) {
+          updateCurrentAttendee('memberCheckStatus', 'invalid');
+          updateCurrentAttendee('verifiedMember', null);
+          updateCurrentAttendee(
+            'memberCheckMessage',
+            isAdminMode
+              ? (lang === 'th' ? '⚠️ สิทธิ์ผู้ดูแลระบบหมดอายุ กรุณาเข้าสู่ระบบใหม่' : '⚠️ Admin session expired. Please sign in again.')
+              : (lang === 'th'
+                ? '⚠️ สิทธิ์การเข้าใช้งานของบริษัทหมดอายุ กรุณายืนยันตัวตนด้วยรหัสผ่านชั่วคราวอีกครั้ง ระบบจะตรวจเลขสมาชิกให้ใหม่'
+                : '⚠️ Company session expired. Please verify again with a new OTP and the member number will be re-checked.')
+          );
+          if (!isAdminMode) handleSponsorSessionRejected();
+        } else if (!data.notFound) {
+          // ระบบตรวจสอบไม่สำเร็จ (ส่งคำขอถี่เกิน / ขัดข้อง / อินเทอร์เน็ตหลุด): ไม่ล้างข้อมูลที่กรอกไว้
+          updateCurrentAttendee('memberCheckStatus', 'invalid');
+          updateCurrentAttendee('verifiedMember', null);
+          updateCurrentAttendee(
+            'memberCheckMessage',
+            lang === 'th'
+              ? `⚠️ ตรวจสอบเลขสมาชิกไม่สำเร็จ${data.message || data.error ? `: ${data.message || data.error}` : ''} กรุณาลองใหม่อีกครั้ง`
+              : '⚠️ Could not verify the member number. Please try again.'
+          );
         } else {
           setAttendees(prev => prev.map((att, idx) => {
             if (idx !== activeAttendeeIdx) return att;
@@ -937,26 +998,18 @@ export function LoginView({
           }));
         }
       } catch (err) {
-        setAttendees(prev => prev.map((att, idx) => {
-          if (idx !== activeAttendeeIdx) return att;
-          return {
-            ...att,
-            nameTh: '',
-            nameEn: '',
-            email: '',
-            position: '',
-            positionOther: '',
-            workplace: '',
-            memberCheckStatus: 'invalid',
-            memberCheckMessage: lang === 'th' ? 'เกิดข้อผิดพลาดในการตรวจสอบ' : 'Verification error',
-            verifiedMember: null,
-          };
-        }));
+        // เชื่อมต่อไม่สำเร็จ: ไม่ล้างข้อมูลที่กรอกไว้ ให้ลองใหม่
+        updateCurrentAttendee('memberCheckStatus', 'invalid');
+        updateCurrentAttendee('verifiedMember', null);
+        updateCurrentAttendee(
+          'memberCheckMessage',
+          lang === 'th' ? '⚠️ เชื่อมต่อระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง' : '⚠️ Connection failed. Please try again.'
+        );
       }
     }, 450);
 
     return () => clearTimeout(timer);
-  }, [currentAttendee?.memberNo, activeAttendeeIdx, activeMeeting?.meeting_id, sponsorSession?.sponsorId]);
+  }, [currentAttendee?.memberNo, activeAttendeeIdx, activeMeeting?.meeting_id, sponsorSession?.sponsorId, sponsorSession?.sessionToken]);
 
   // ผู้ที่ไม่ได้ตรวจสอบผ่านเลขสมาชิก (บุคคลทั่วไปจากอีเมล / สมาชิกหมดอายุจากเลขสมาชิก):
   // ตรวจว่าลงทะเบียนไว้แล้วหรือยัง จากบริษัทใดหรือช่องทางใดก็ได้ แล้วล็อกกิจกรรมที่ลงไว้ ให้เลือกได้เฉพาะกิจกรรมเพิ่ม
@@ -1175,16 +1228,18 @@ export function LoginView({
     // แอดมินทำรายการแทนบริษัท ไม่ใช้การตัดเซสชันอัตโนมัติ 5 นาที
     if (!sponsorSession || isAdminMode) return;
 
-    // Reset last activity timestamp immediately on session start / restore
-    lastSponsorActivityRef.current = Date.now();
-    setSponsorSecondsRemaining(300);
+    // นับต่อจากเวลาที่ใช้งานล่าสุดของรอบนี้ (กลับจากหน้าสรุปชำระเงิน) ถ้าไม่มีถือเป็นการเข้าสู่ระบบใหม่
+    const startedAt = isSponsorActivityFresh() ? getSponsorLastActivity()! : Date.now();
+    lastSponsorActivityRef.current = startedAt;
+    markSponsorActivity(startedAt);
+    setSponsorSecondsRemaining(Math.max(0, SPONSOR_INACTIVITY_SECONDS - Math.floor((Date.now() - startedAt) / 1000)));
 
     let isTerminated = false;
 
     const checkAndSyncTime = () => {
       if (isTerminated) return;
       const elapsed = Math.floor((Date.now() - lastSponsorActivityRef.current) / 1000);
-      const remaining = Math.max(0, 300 - elapsed);
+      const remaining = Math.max(0, SPONSOR_INACTIVITY_SECONDS - elapsed);
       setSponsorSecondsRemaining(remaining);
 
       if (remaining <= 0) {
@@ -1206,7 +1261,8 @@ export function LoginView({
       // Throttle updating state to avoid continuous re-rendering on mousemove
       if (now - lastResetCall > 1000) {
         lastResetCall = now;
-        setSponsorSecondsRemaining(300);
+        markSponsorActivity(now);
+        setSponsorSecondsRemaining(SPONSOR_INACTIVITY_SECONDS);
       }
     };
 
@@ -1231,6 +1287,17 @@ export function LoginView({
 
     if (!activeMeeting) {
       alert(lang === 'th' ? 'ไม่มีรอบการประชุมที่เปิดรับลงทะเบียน' : 'No active conference available for registration');
+      return;
+    }
+
+    // ลงทะเบียนแบบกลุ่มต้องมี session บริษัทที่ยังไม่หมดอายุ (เช่น หมดเวลา 5 นาทีหลังกลับมาจากหน้าสรุปชำระเงิน)
+    if (regMode === 'group' && !sponsorSession && !isAdminMode) {
+      setSponsorAuthModalOpen(true);
+      alert(
+        lang === 'th'
+          ? 'กรุณายืนยันตัวตนบริษัทด้วยรหัสผ่านชั่วคราวก่อนดำเนินการต่อ ข้อมูลผู้ลงทะเบียนที่กรอกไว้ยังอยู่'
+          : 'Please verify your company with an OTP before continuing. Your attendee details are kept.'
+      );
       return;
     }
 
@@ -1776,6 +1843,8 @@ export function LoginView({
         localStorage.setItem('conference_registration', JSON.stringify(groupPayload));
       }
 
+      // หน้าสรุปชำระเงินนับ 5 นาทีต่อจากตรงนี้
+      if (sponsorSession && !isAdminMode) markSponsorActivity();
       router.push('/payment?type=registration');
     } catch (err) {
       console.error('Submit conference error:', err);
