@@ -82,6 +82,58 @@ const STATUS_ORDER: Record<CompareStatus, number> = { added: 0, kept: 1, removed
 
 const thaiCollator = new Intl.Collator('th', { sensitivity: 'base', numeric: true });
 
+/** ตัวเลือกแบบรายการแนวตั้ง (เลือกได้ค่าเดียว) พร้อมจำนวนคน */
+function OptionList<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: T;
+  onChange: (v: T) => void;
+  options: { id: T; label: string; count: number }[];
+}) {
+  return (
+    <div role="radiogroup" aria-label={label}>
+      <div className="text-xs font-bold text-slate-500 mb-1.5">{label}</div>
+      <div className="rounded-xl border border-slate-200 overflow-hidden divide-y divide-slate-100">
+        {options.map((o) => {
+          const active = o.id === value;
+          return (
+            <button
+              key={o.id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onChange(o.id)}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 text-left text-sm font-bold transition cursor-pointer ${
+                active ? 'bg-blue-50 text-[#0026b3]' : 'bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <span
+                className={`w-4 h-4 shrink-0 rounded-full border flex items-center justify-center ${
+                  active ? 'border-[#0026b3]' : 'border-slate-300'
+                }`}
+              >
+                {active && <span className="w-2 h-2 rounded-full bg-[#0026b3]" />}
+              </span>
+              <span className="flex-1 min-w-0 truncate">{o.label}</span>
+              <span
+                className={`min-w-6 px-1.5 py-px rounded-md text-[11px] font-black tabular-nums text-center ${
+                  active ? 'bg-[#0026b3] text-white' : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                {o.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export interface ExportHistoryPanelProps {
   attendees: AttendeeItem[];
   meetings: MeetingItem[];
@@ -392,33 +444,27 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
         <div className="grid lg:grid-cols-[280px_1fr] gap-5 items-start">
           {/* รายการ */}
           <Panel title="เลือกรายการที่ส่งออก" icon={ListChecks} padded={false}>
-            <div className="p-4 space-y-3 border-b border-slate-100">
-              <div>
-                <div className="text-xs font-bold text-slate-500 mb-1.5">ประเภทผู้เข้าร่วม</div>
-                <Segmented
-                  value={memberSel}
-                  onChange={setMemberSel}
-                  className="w-full"
-                  options={[
-                    { id: 'all', label: 'ทั้งหมด', count: memberCount('all') },
-                    { id: 'member', label: MEMBER_TEXT.member, count: memberCount('member') },
-                    { id: 'non_member', label: MEMBER_TEXT.non_member, count: memberCount('non_member') },
-                  ]}
-                />
-              </div>
-              <div>
-                <div className="text-xs font-bold text-slate-500 mb-1.5">รูปแบบการเข้าร่วม</div>
-                <Segmented
-                  value={formatSel}
-                  onChange={setFormatSel}
-                  className="w-full"
-                  options={[
-                    { id: 'all', label: 'ทั้งหมด', count: formatCount('all') },
-                    { id: 'onsite', label: FORMAT_TEXT.onsite, count: formatCount('onsite') },
-                    { id: 'online', label: FORMAT_TEXT.online, count: formatCount('online') },
-                  ]}
-                />
-              </div>
+            <div className="p-4 space-y-4 border-b border-slate-100">
+              <OptionList
+                label="ประเภทผู้เข้าร่วม"
+                value={memberSel}
+                onChange={setMemberSel}
+                options={[
+                  { id: 'all', label: 'ทั้งหมด', count: memberCount('all') },
+                  { id: 'member', label: MEMBER_TEXT.member, count: memberCount('member') },
+                  { id: 'non_member', label: MEMBER_TEXT.non_member, count: memberCount('non_member') },
+                ]}
+              />
+              <OptionList
+                label="รูปแบบการเข้าร่วม"
+                value={formatSel}
+                onChange={setFormatSel}
+                options={[
+                  { id: 'all', label: 'ทั้งหมด', count: formatCount('all') },
+                  { id: 'onsite', label: FORMAT_TEXT.onsite, count: formatCount('onsite') },
+                  { id: 'online', label: FORMAT_TEXT.online, count: formatCount('online') },
+                ]}
+              />
             </div>
             <div className="px-4 pt-3 pb-1 text-xs font-bold text-slate-500">โปรแกรม</div>
             <ul className="divide-y divide-slate-100">
