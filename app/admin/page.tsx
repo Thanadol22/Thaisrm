@@ -13,7 +13,7 @@ import { AdminSlipsView } from '@/components/views/AdminSlipsView';
 import { AdminLoginView } from '@/components/views/AdminLoginView';
 import { AdminCouponsPanel } from '@/components/AdminCouponsPanel';
 import { AdminSettingsPanel } from '@/components/AdminSettingsPanel';
-import { AdminEmailCenterPanel } from '@/components/AdminEmailCenterPanel';
+import { AdminEmailCenterPanel, type EmailSubTab } from '@/components/AdminEmailCenterPanel';
 import AdminSponsorsPanel from '@/components/AdminSponsorsPanel';
 import { TsrmLogo } from '@/components/TsrmLogo';
 import { SystemSettings, DEFAULT_SYSTEM_SETTINGS } from '@/lib/services/settingsService';
@@ -35,6 +35,8 @@ import { MeetingHistoryPanel } from '@/components/admin/MeetingHistoryPanel';
 import { VerifyAttendeesPanel } from '@/components/admin/VerifyAttendeesPanel';
 import { ExportHistoryPanel } from '@/components/admin/ExportHistoryPanel';
 import { RegistrationHistoryPanel } from '@/components/admin/RegistrationHistoryPanel';
+import { ToolsHubPanel, ToolHintBanner } from '@/components/admin/ToolsHubPanel';
+import type { AdminTool } from '@/components/admin/adminToolsCatalog';
 
 export type { MeetingItem, SlipItem, AttendeeItem, MeetingPricingTiers };
 export { DEFAULT_PRICING_TIERS };
@@ -48,6 +50,7 @@ const INITIAL_RECEIPTS: ReceiptData[] = [];
 
 const VALID_ADMIN_TABS: AdminTab[] = [
   'dashboard',
+  'tools',
   'forms',
   'revenue-report',
   'company-revenue',
@@ -66,7 +69,7 @@ const VALID_ADMIN_TABS: AdminTab[] = [
 ];
 
 export default function AdminPage() {
-  const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
+  const [activeTab, setActiveTab] = useState<AdminTab>('tools');
   const [selectedAttendeeMeetingId, setSelectedAttendeeMeetingId] = useState<string>('default');
   const [selectedRevenueMeetingId, setSelectedRevenueMeetingId] = useState<string>('all');
   const [meetings, setMeetings] = useState<MeetingItem[]>(INITIAL_MEETINGS);
@@ -75,10 +78,14 @@ export default function AdminPage() {
   const [receipts, setReceipts] = useState<ReceiptData[]>(INITIAL_RECEIPTS);
   const [membersCount, setMembersCount] = useState<number>(0);
   const [systemSettings, setSystemSettings] = useState<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
+  /** เครื่องมือที่เลือกจากกล่องเครื่องมือ ใช้เปิดคำสั่งและแสดงคำแนะนำในหน้าปลายทาง */
+  const [activeTool, setActiveTool] = useState<AdminTool | null>(null);
+  const [showToolHint, setShowToolHint] = useState(false);
 
   const handleTabChange = useCallback((tab: AdminTab, meetingId?: string, replace = false) => {
     if (!VALID_ADMIN_TABS.includes(tab)) return;
     setActiveTab(tab);
+    setActiveTool(null);
     if (meetingId) {
       if (tab === 'verify-attendees') {
         setSelectedAttendeeMeetingId(meetingId);
@@ -111,17 +118,21 @@ export default function AdminPage() {
     handleTabChange(tab, meetingId);
   };
 
+  const handleOpenTool = (tool: AdminTool) => {
+    handleTabChange(tool.tab);
+    setActiveTool(tool);
+    setShowToolHint(Boolean(tool.hint));
+    window.scrollTo({ top: 0 });
+  };
+
   // Restore tab on mount & handle browser Back/Forward (popstate)
   useEffect(() => {
     try {
       const searchParams = new URLSearchParams(window.location.search);
       const tabParam = searchParams.get('tab') as AdminTab | null;
       const meetingIdParam = searchParams.get('meetingId');
-      const savedTab = localStorage.getItem('admin_active_tab') as AdminTab | null;
-
-      const targetTab = (tabParam && VALID_ADMIN_TABS.includes(tabParam))
-        ? tabParam
-        : (savedTab && VALID_ADMIN_TABS.includes(savedTab) ? savedTab : 'dashboard');
+      // เปิดหน้าผู้ดูแลโดยไม่ระบุแท็บ จะเริ่มที่กล่องเครื่องมือเสมอ
+      const targetTab = (tabParam && VALID_ADMIN_TABS.includes(tabParam)) ? tabParam : 'tools';
 
       setActiveTab(targetTab);
       if (meetingIdParam) {
@@ -150,6 +161,7 @@ export default function AdminPage() {
         const tabParam = searchParams.get('tab') as AdminTab | null;
         if (tabParam && VALID_ADMIN_TABS.includes(tabParam)) {
           setActiveTab(tabParam);
+          setActiveTool(null);
           const meetingIdParam = searchParams.get('meetingId');
           if (meetingIdParam) {
             if (tabParam === 'verify-attendees') setSelectedAttendeeMeetingId(meetingIdParam);
@@ -802,6 +814,9 @@ export default function AdminPage() {
     setTimeout(() => setGlobalToastMessage(null), 4000);
   };
 
+  const toolAction = activeTool?.tab === activeTab ? activeTool.action : undefined;
+  const toolSubTab = activeTool?.tab === activeTab ? activeTool.subTab : undefined;
+
   const renderActivePanel = () => {
     switch (activeTab) {
       case 'dashboard':
@@ -815,10 +830,12 @@ export default function AdminPage() {
             onShowToast={showGlobalToast}
           />
         );
+      case 'tools':
+        return <ToolsHubPanel onOpenTool={handleOpenTool} pendingSlipsCount={pendingSlipsCount} />;
       case 'forms':
         return <FormsHubPanel onNavigateTab={handleNavigateTab} onShowToast={showGlobalToast} meetings={meetings} />;
       case 'members':
-        return <MemberManagementPanel />;
+        return <MemberManagementPanel initialAction={toolAction} />;
       case 'registration-history':
         return <RegistrationHistoryPanel />;
       case 'revenue-report':
@@ -839,6 +856,7 @@ export default function AdminPage() {
             meetings={meetings}
             onSaveReceipt={handleSaveReceipt}
             onDeleteReceipt={handleDeleteReceipt}
+            initialAction={toolAction}
           />
         );
       case 'add-meeting':
@@ -851,10 +869,16 @@ export default function AdminPage() {
             onUpdateStatus={handleUpdateMeetingStatus}
             onDeleteMeeting={handleDeleteMeeting}
             onEditMeeting={handleEditMeeting}
+            initialAction={toolAction}
           />
         );
       case 'verify-slip':
-        return <AdminSlipsView />;
+        return (
+          <AdminSlipsView
+            initialStatusFilter={toolSubTab === 'pending' ? 'pending' : 'all'}
+            initialCategoryFilter={toolSubTab === 'corporate' ? 'corporate' : toolSubTab === 'individual' ? 'individual' : 'all'}
+          />
+        );
       case 'verify-attendees':
         return (
           <VerifyAttendeesPanel
@@ -865,6 +889,7 @@ export default function AdminPage() {
             onPrintReceipt={handlePrintAttendeeReceipt}
             onAddAttendee={handleAddAttendee}
             onUpdatePaymentStatus={handleUpdatePaymentStatus}
+            initialAction={toolAction}
           />
         );
       case 'export-history':
@@ -874,7 +899,12 @@ export default function AdminPage() {
         return (
           <AdminSponsorsPanel
             meetings={meetings}
-            initialTab={activeTab === 'coupons' ? 'coupons' : 'sponsors'}
+            initialTab={
+              toolSubTab === 'coupons' || toolSubTab === 'sponsors' || toolSubTab === 'history'
+                ? toolSubTab
+                : activeTab === 'coupons' ? 'coupons' : 'sponsors'
+            }
+            initialAction={toolAction}
             onNotification={(msg: string) => {
               setGlobalToastMessage(msg);
               setTimeout(() => setGlobalToastMessage(null), 4000);
@@ -884,6 +914,7 @@ export default function AdminPage() {
       case 'emails':
         return (
           <AdminEmailCenterPanel
+            initialSubTab={toolSubTab as EmailSubTab | undefined}
             onShowToast={(msg) => {
               setGlobalToastMessage(msg);
               setTimeout(() => setGlobalToastMessage(null), 4000);
@@ -893,6 +924,7 @@ export default function AdminPage() {
       case 'settings':
         return (
           <AdminSettingsPanel
+            initialSection={toolSubTab}
             onShowToast={(msg) => {
               setGlobalToastMessage(msg);
               setTimeout(() => setGlobalToastMessage(null), 4000);
@@ -949,6 +981,14 @@ export default function AdminPage() {
       {/* Main Content Area */}
       <main className="lg:pl-72 min-h-screen transition-all duration-300">
         <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-7xl mx-auto">
+          {activeTool?.hint && showToolHint && activeTool.tab === activeTab && (
+            <ToolHintBanner
+              title={activeTool.title}
+              hint={activeTool.hint}
+              onBack={() => handleTabChange('tools')}
+              onClose={() => setShowToolHint(false)}
+            />
+          )}
           {renderActivePanel()}
         </div>
       </main>

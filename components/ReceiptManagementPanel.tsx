@@ -51,6 +51,8 @@ interface ReceiptManagementPanelProps {
   }>;
   onSaveReceipt: (receipt: ReceiptData) => void;
   onDeleteReceipt: (id: string) => void;
+  /** คำสั่งที่เลือกมาจากกล่องเครื่องมือ: create */
+  initialAction?: string;
 }
 
 export function ReceiptManagementPanel({
@@ -58,6 +60,7 @@ export function ReceiptManagementPanel({
   meetings,
   onSaveReceipt,
   onDeleteReceipt,
+  initialAction,
 }: ReceiptManagementPanelProps) {
   const [search, setSearch] = useState('');
   const [filterMeetingId, setFilterMeetingId] = useState('all');
@@ -73,7 +76,7 @@ export function ReceiptManagementPanel({
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
   const [editReceipt, setEditReceipt] = useState<ReceiptData | null>(null);
-  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(initialAction === 'create');
 
   // Reset to page 1 on filter/search change
   React.useEffect(() => {

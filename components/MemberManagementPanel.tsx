@@ -51,7 +51,8 @@ import {
 } from 'lucide-react';
 
 import { statusLabelTh } from '@/lib/statusLabels';
-export function MemberManagementPanel() {
+/** initialAction: คำสั่งที่เลือกมาจากกล่องเครื่องมือ (create | export) */
+export function MemberManagementPanel({ initialAction }: { initialAction?: string } = {}) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -70,7 +71,7 @@ export function MemberManagementPanel() {
   const [filterJobCategory, setFilterJobCategory] = useState<string>('all');
   const [filterMembershipType, setFilterMembershipType] = useState<string>('all');
   const [filterMembershipStatus, setFilterMembershipStatus] = useState<string>('all');
-  const [isExportOpen, setIsExportOpen] = useState(false);
+  const [isExportOpen, setIsExportOpen] = useState(initialAction === 'export');
 
   // Default sorting: รหัสสมาชิก ล่าสุด (มากไปน้อย) (member_no desc)
   const [sortBy, setSortBy] = useState<'member_no' | 'created_at' | 'full_name_th'>('member_no');
@@ -89,7 +90,7 @@ export function MemberManagementPanel() {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
 
   const [formMember, setFormMember] = useState<Member | null>(null);
-  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(initialAction === 'create');
 
   const [deletingMember, setDeletingMember] = useState<Member | null>(null);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);

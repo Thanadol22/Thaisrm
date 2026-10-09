@@ -93,12 +93,15 @@ interface MeetingOption {
 interface AdminSponsorsPanelProps {
   meetings?: MeetingOption[];
   initialTab?: 'sponsors' | 'coupons' | 'history';
+  /** คำสั่งที่เลือกมาจากกล่องเครื่องมือ: create-coupon | create-sponsor | company-member */
+  initialAction?: string;
   onNotification?: (msg: string) => void;
 }
 
 export default function AdminSponsorsPanel({
   meetings: propsMeetings = [],
   initialTab = 'coupons',
+  initialAction,
   onNotification,
 }: AdminSponsorsPanelProps) {
   // ─── Sub-Tab State: 'coupons' | 'sponsors' | 'history' ───
@@ -122,7 +125,7 @@ export default function AdminSponsorsPanel({
   const [couponPageSize, setCouponPageSize] = useState(10);
 
   // Coupon Modals
-  const [couponModalOpen, setCouponModalOpen] = useState(false);
+  const [couponModalOpen, setCouponModalOpen] = useState(initialAction === 'create-coupon');
   const [couponToEdit, setCouponToEdit] = useState<CouponItem | null>(null);
   const [couponPrefilledCompany, setCouponPrefilledCompany] = useState<string>('');
   const [couponUsagesModalOpen, setCouponUsagesModalOpen] = useState(false);
@@ -134,8 +137,8 @@ export default function AdminSponsorsPanel({
   const [historyList, setHistoryList] = useState<any[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
-  const [addSponsorOpen, setAddSponsorOpen] = useState(false);
-  const [companyMemberOpen, setCompanyMemberOpen] = useState(false);
+  const [addSponsorOpen, setAddSponsorOpen] = useState(initialAction === 'create-sponsor');
+  const [companyMemberOpen, setCompanyMemberOpen] = useState(initialAction === 'company-member');
   const [newSponsorForm, setNewSponsorForm] = useState({
     name: '',
     tier: 'Silver' as 'Platinum' | 'Gold' | 'Silver',

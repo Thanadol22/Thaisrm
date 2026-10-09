@@ -24,10 +24,11 @@ import {
   FileStack,
   Building2,
   History,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Wrench
 } from 'lucide-react';
 
-export type AdminTab = 'dashboard' | 'forms' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'export-history' | 'receipts' | 'emails' | 'settings';
+export type AdminTab = 'dashboard' | 'tools' | 'forms' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'export-history' | 'receipts' | 'emails' | 'settings';
 
 interface AdminNavbarProps {
   activeTab: AdminTab;
@@ -54,6 +55,7 @@ export const navGroups: { title: string; items: NavItem[] }[] = [
   {
     title: 'ภาพรวม',
     items: [
+      { id: 'tools', labelTh: 'กล่องเครื่องมือ', labelEn: 'Toolbox', icon: Wrench },
       { id: 'dashboard', labelTh: 'ภาพรวมแดชบอร์ด', labelEn: 'Overview Dashboard', icon: LayoutDashboard },
       { id: 'forms', labelTh: 'ฟอร์มลงทะเบียน', labelEn: 'Registration Forms', icon: FileStack },
     ],

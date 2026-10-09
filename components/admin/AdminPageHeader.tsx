@@ -120,13 +120,16 @@ export function HeaderTabs<T extends string>({
   options,
   value,
   onChange,
+  gridClassName,
 }: {
   options: { id: T; label: React.ReactNode; count?: number; icon?: React.ElementType }[];
   value: T;
   onChange: (id: T) => void;
+  /** จัดแท็บเป็นตารางปุ่มกว้างเท่ากัน เช่น "grid-cols-2 sm:grid-cols-4" */
+  gridClassName?: string;
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className={gridClassName ? `grid gap-2 ${gridClassName}` : 'flex flex-wrap gap-2'}>
       {options.map((opt) => {
         const active = opt.id === value;
         const Icon = opt.icon;
@@ -135,7 +138,7 @@ export function HeaderTabs<T extends string>({
             key={opt.id}
             type="button"
             onClick={() => onChange(opt.id)}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${gridClassName ? 'justify-center w-full min-w-0' : ''} ${
               active
                 ? 'bg-white text-[#0026b3] shadow-md'
                 : 'bg-white/10 text-blue-50 border border-white/15 hover:bg-white/20'

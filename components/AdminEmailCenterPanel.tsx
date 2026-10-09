@@ -31,12 +31,14 @@ interface MeetingOption {
 
 interface AdminEmailCenterPanelProps {
   onShowToast?: (message: string) => void;
+  /** แท็บย่อยที่เลือกมาจากกล่องเครื่องมือ */
+  initialSubTab?: EmailSubTab;
 }
 
-type EmailSubTab = 'tickets' | 'online' | 'sponsors' | 'composer' | 'logs' | 'smtp';
+export type EmailSubTab = 'tickets' | 'online' | 'sponsors' | 'composer' | 'logs' | 'smtp';
 
-export function AdminEmailCenterPanel({ onShowToast }: AdminEmailCenterPanelProps) {
-  const [activeSubTab, setActiveSubTab] = useState<EmailSubTab>('tickets');
+export function AdminEmailCenterPanel({ onShowToast, initialSubTab }: AdminEmailCenterPanelProps) {
+  const [activeSubTab, setActiveSubTab] = useState<EmailSubTab>(initialSubTab || 'tickets');
   const [meetings, setMeetings] = useState<MeetingOption[]>([]);
   const [loadingMeetings, setLoadingMeetings] = useState(false);
 

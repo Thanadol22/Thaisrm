@@ -26,6 +26,8 @@ export interface MeetingHistoryPanelProps {
   onUpdateStatus?: (id: string, status: 'upcoming' | 'ongoing' | 'completed') => void;
   onDeleteMeeting?: (id: string) => void;
   onEditMeeting?: (meeting: MeetingItem) => void;
+  /** คำสั่งที่เลือกมาจากกล่องเครื่องมือ: export */
+  initialAction?: string;
 }
 
 export function MeetingHistoryPanel({
@@ -34,10 +36,11 @@ export function MeetingHistoryPanel({
   onUpdateStatus,
   onDeleteMeeting,
   onEditMeeting,
+  initialAction,
 }: MeetingHistoryPanelProps) {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'ongoing' | 'upcoming' | 'completed'>('all');
-  const [isExportOpen, setIsExportOpen] = useState(false);
+  const [isExportOpen, setIsExportOpen] = useState(initialAction === 'export');
 
   const matchesSearch = (m: MeetingItem) =>
     m.titleTh.toLowerCase().includes(search.toLowerCase()) ||

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ArrowRight, Check, ChevronRight, Copy, ExternalLink, FileStack, LayoutGrid, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Check, ChevronRight, Copy, ExternalLink, FileStack, LayoutGrid, ShieldCheck, Wrench } from 'lucide-react';
 import { AdminTab, navGroups } from '@/components/AdminNavbar';
 import { ADMIN_FORMS, FORM_AUDIENCES } from './adminFormsCatalog';
 import { useFormActions } from './FormsHubPanel';
@@ -121,10 +121,20 @@ export function DashboardShortcuts({
 
       {/* เมนูจัดการแยกตามประเภท */}
       <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-        <h3 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
-          <LayoutGrid className="w-5 h-5 text-[#0026b3]" />
-          เมนูจัดการแยกตามประเภท
-        </h3>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <h3 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+            <LayoutGrid className="w-5 h-5 text-[#0026b3]" />
+            เมนูจัดการแยกตามประเภท
+          </h3>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('tools')}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0026b3] hover:bg-[#001c8c] text-white text-xs sm:text-sm font-bold cursor-pointer"
+          >
+            <Wrench className="w-4 h-4" />
+            เปิดกล่องเครื่องมือ เพิ่ม แก้ไข ลบ
+          </button>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {manageGroups.map((group) => (
             <div key={group.title} className="rounded-xl border border-slate-100 bg-slate-50/50 p-3 space-y-1.5">

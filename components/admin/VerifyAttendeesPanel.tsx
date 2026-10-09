@@ -55,6 +55,8 @@ export interface VerifyAttendeesPanelProps {
     paymentStatus: 'paid' | 'pending' | 'rejected',
     rejectionReason?: string
   ) => Promise<void>;
+  /** คำสั่งที่เลือกมาจากกล่องเครื่องมือ: add | export */
+  initialAction?: string;
 }
 
 export function VerifyAttendeesPanel({
@@ -65,6 +67,7 @@ export function VerifyAttendeesPanel({
   onAddAttendee,
   onPrintReceipt,
   onUpdatePaymentStatus,
+  initialAction,
 }: VerifyAttendeesPanelProps) {
   // Find current ongoing meeting (or first upcoming, or fallback to first meeting)
   const currentOngoingMeeting = useMemo(() => defaultMeetingOf(meetings), [meetings]);
@@ -92,7 +95,7 @@ export function VerifyAttendeesPanel({
   const [filterProgram, setFilterProgram] = useState<string>('all');
   const [filterAttendanceType, setFilterAttendanceType] = useState<'all' | 'onsite' | 'online'>('all');
   const [selectedAttendee, setSelectedAttendee] = useState<AttendeeItem | null>(null);
-  const [isExportOpen, setIsExportOpen] = useState(false);
+  const [isExportOpen, setIsExportOpen] = useState(initialAction === 'export');
 
   // Status Edit Modal State
   const [editingStatusAttendee, setEditingStatusAttendee] = useState<AttendeeItem | null>(null);
@@ -105,7 +108,7 @@ export function VerifyAttendeesPanel({
   const [pageSize, setPageSize] = useState<number>(5);
 
   // Registration modal state
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(initialAction === 'add');
   const [adminRegData, setAdminRegData] = useState({
     memberNo: '',
     isFellow: false,

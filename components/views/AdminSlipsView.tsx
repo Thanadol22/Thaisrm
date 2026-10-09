@@ -500,14 +500,21 @@ export function parseSlipActivities(raw?: SlipActivityItem[] | string | any, fal
   return [];
 }
 
-export function AdminSlipsView() {
+type SlipStatusFilter = 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled' | 'pay_later';
+
+type SlipCategoryFilter = 'all' | 'individual' | 'corporate' | 'corporate_pay_later';
+
+export function AdminSlipsView({
+  initialStatusFilter = 'all',
+  initialCategoryFilter = 'all',
+}: { initialStatusFilter?: SlipStatusFilter; initialCategoryFilter?: SlipCategoryFilter } = {}) {
   const { lang } = useLanguage();
   const [mounted, setMounted] = useState(false);
   const [slips, setSlips] = useState<SlipRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected' | 'cancelled' | 'pay_later'>('all');
-  const [categoryFilter, setCategoryFilter] = useState<'all' | 'individual' | 'corporate' | 'corporate_pay_later'>('all');
+  const [statusFilter, setStatusFilter] = useState<SlipStatusFilter>(initialStatusFilter);
+  const [categoryFilter, setCategoryFilter] = useState<SlipCategoryFilter>(initialCategoryFilter);
   const [meetingFilter, setMeetingFilter] = useState('all');
   const [selectedSlip, setSelectedSlip] = useState<SlipRecord | null>(null);
   const [viewingApplicant, setViewingApplicant] = useState<any | null>(null);

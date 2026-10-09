@@ -30,9 +30,11 @@ import { ProgramImagesManager } from '@/components/admin/ProgramImagesManager';
 
 interface AdminSettingsPanelProps {
   onShowToast?: (message: string) => void;
+  /** หมวดที่เลือกมาจากกล่องเครื่องมือ เช่น settings-bank */
+  initialSection?: string;
 }
 
-export function AdminSettingsPanel({ onShowToast }: AdminSettingsPanelProps) {
+export function AdminSettingsPanel({ onShowToast, initialSection }: AdminSettingsPanelProps) {
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -250,6 +252,15 @@ export function AdminSettingsPanel({ onShowToast }: AdminSettingsPanelProps) {
       };
     }
   };
+
+  // เลื่อนไปยังหมวดที่เลือกมาจากกล่องเครื่องมือ เมื่อโหลดข้อมูลเสร็จ
+  useEffect(() => {
+    if (loading || !initialSection) return;
+    const timer = setTimeout(() => {
+      document.getElementById(initialSection)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [loading, initialSection]);
 
   const previewReceiptData = useMemo(() => {
     return getPreviewReceiptData(selectedPreviewTemplate);
