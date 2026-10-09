@@ -22,12 +22,14 @@ import {
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { EmptyState, Panel } from '@/components/admin/ui';
 import { PaginationControls } from '@/components/PaginationControls';
+import { formatLabel } from '@/lib/services/attendanceFormatService';
 import { registrationStatusBadge, registrationStatusLabel } from '@/lib/registrationStatus';
 import { statusLabelTh } from '@/lib/statusLabels';
 import type {
   HistoryAttendance,
   HistoryMeeting,
   HistoryPerson,
+  HistoryProgram,
   HistoryTransaction,
 } from '@/lib/services/registrationHistoryService';
 
@@ -67,13 +69,14 @@ function StatusBadge({ status, raw }: { status: HistoryTransaction['status']; ra
   );
 }
 
-function ProgramChips({ programs }: { programs: { id: string; name: string }[] }) {
+function ProgramChips({ programs }: { programs: HistoryProgram[] }) {
   if (programs.length === 0) return <span className="text-xs text-slate-500">การประชุมหลัก</span>;
   return (
     <div className="flex flex-wrap gap-1.5">
       {programs.map((p) => (
         <span key={p.id || p.name} className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-100 text-[11px] font-semibold text-[#0026b3]">
           {p.name || p.id}
+          {p.format && <span className="font-medium text-slate-500"> · {formatLabel(p.format, 'th')}</span>}
         </span>
       ))}
     </div>

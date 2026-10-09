@@ -12,6 +12,7 @@ import {
   isGroupActivities,
   parseActivities,
 } from '@/lib/services/attendeeProgramService';
+import { type AttendanceFormat, programFormatOf } from '@/lib/services/attendanceFormatService';
 import { buildRegistrationIndex } from '@/lib/services/eventPassService';
 import { isAddOnPayload, isSeparateFromPriorPayload } from '@/lib/services/registrationAddOnService';
 import {
@@ -38,6 +39,9 @@ export type HistoryPerson = {
   meetingCount: number;
 };
 
+/** หลักสูตรพร้อมรูปแบบที่ใช้เข้าร่วมหลักสูตรนั้น (null = ไม่มีรายการลงทะเบียนให้ดูรูปแบบ) */
+export type HistoryProgram = AttendeeProgram & { format: AttendanceFormat | null };
+
 export type HistoryTransaction = {
   slipId: string;
   kind: 'registration' | 'add_on' | 'separate' | 'format_change';
@@ -48,7 +52,7 @@ export type HistoryTransaction = {
   groupSize: number;
   submittedBy: string;
   companyName: string;
-  programs: AttendeeProgram[];
+  programs: HistoryProgram[];
   format: 'onsite' | 'online';
   ticketCode: string;
   createdAt: string;
@@ -60,7 +64,7 @@ export type HistoryAttendance = {
   status: RegistrationStatusKey;
   /** null = ไม่มีรายการลงทะเบียนให้ดูรูปแบบ (เช่น ข้อมูลการเข้าร่วมที่นำเข้าย้อนหลัง) */
   format: 'onsite' | 'online' | null;
-  programs: AttendeeProgram[];
+  programs: HistoryProgram[];
   channel: 'self' | 'group' | 'sponsor' | 'admin' | 'none';
   companyName: string;
   couponCode: string;
@@ -363,9 +367,17 @@ export async function getRegistrationHistory(ref: PersonRef): Promise<HistoryMee
   return meetings
     .map((m): HistoryMeeting => {
       // ชื่อหลักสูตรที่สลิปเก็บไว้แค่รหัส เติมชื่อจากรายการหลักสูตรของงาน
+      // และหารูปแบบของแต่ละหลักสูตร (เวิร์กช็อปที่เปิดรูปแบบเดียวไม่ตามรูปแบบที่เลือก)
       const defs = (Array.isArray(m.activities) ? m.activities : []) as Array<{ id?: unknown; name?: unknown } | null>;
-      const named = (list: AttendeeProgram[]) =>
-        list.map((p) => ({ id: p.id, name: p.name || String(defs.find((d) => String(d?.id) === p.id)?.name || p.id) }));
+      const named = (list: AttendeeProgram[], format: AttendanceFormat | null): HistoryProgram[] =>
+        list.map((p) => {
+          const def = defs.find((d) => String(d?.id) === p.id);
+          return {
+            id: p.id,
+            name: p.name || String(def?.name || p.id),
+            format: format ? programFormatOf(def || { id: p.id }, format) : null,
+          };
+        });
 
       const meetingSlips = slips.filter((s) => s.meeting_id === m.meeting_id);
       const att = attendances.find((a) => a.meeting_id === m.meeting_id) || null;
@@ -380,6 +392,7 @@ export async function getRegistrationHistory(ref: PersonRef): Promise<HistoryMee
             if (!programs.some((p) => (prog.id && p.id === prog.id) || (!!prog.name && p.name === prog.name))) programs.push(prog);
           }
         }
+        const attFormat = slip ? extractAttendanceType(slip.selected_activities, attMatch) : null;
         const sponsorRow = sponsorRows.find((r) => r.meeting_id === m.meeting_id);
         const isAdminAdded = slip?.ticket_code === adminRegistrationTicketCode(att.attendance_id);
         const channel: HistoryAttendance['channel'] =
@@ -396,8 +409,8 @@ export async function getRegistrationHistory(ref: PersonRef): Promise<HistoryMee
         attendance = {
           attendanceId: att.attendance_id.toString(),
           status: deriveRegistrationStatus({ slipStatus: slip?.status, attendanceStatus: att.attendance_status }),
-          format: slip ? extractAttendanceType(slip.selected_activities, attMatch) : null,
-          programs: named(programs),
+          format: attFormat,
+          programs: named(programs, attFormat),
           channel,
           companyName: att.sponsor_company_name || sponsorRow?.sponsor?.name || '',
           couponCode: att.coupon_code || sponsorRow?.coupon_code || '',
@@ -419,6 +432,7 @@ export async function getRegistrationHistory(ref: PersonRef): Promise<HistoryMee
       const transactions = meetingSlips.map((s): HistoryTransaction => {
         const parsed = parseActivities(s.selected_activities);
         const isGroup = isGroupActivities(parsed);
+        const format = extractAttendanceType(s.selected_activities, match);
         return {
           slipId: s.slip_id,
           kind: slipKind(s.selected_activities),
@@ -429,8 +443,8 @@ export async function getRegistrationHistory(ref: PersonRef): Promise<HistoryMee
           groupSize: isGroup ? parsed.attendees.length : 1,
           submittedBy: isGroup ? normalizeName(s.guest_name) : '',
           companyName: (s.ticket_code && sponsorRows.find((r) => r.ticket_code === s.ticket_code)?.sponsor?.name) || '',
-          programs: named(extractAttendeePrograms(s.selected_activities, match)),
-          format: extractAttendanceType(s.selected_activities, match),
+          programs: named(extractAttendeePrograms(s.selected_activities, match), format),
+          format,
           ticketCode: s.ticket_code || '',
           createdAt: fmtDateTime(s.created_at),
           rejectionReason: s.rejection_reason || '',
