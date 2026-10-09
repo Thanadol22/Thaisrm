@@ -51,7 +51,7 @@ export function ReceiptFormModal({
 }: ReceiptFormModalProps) {
   const [mounted, setMounted] = useState(false);
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
-  const [selectedTemplate, setSelectedTemplate] = useState<1 | 2 | 3 | 4>(3);
+  const [selectedTemplate, setSelectedTemplate] = useState<1 | 2 | 3 | 4>(4);
   const [nameError, setNameError] = useState<string | null>(null);
   const [subDetailsText, setSubDetailsText] = useState<string>('');
   const [showCustomBahtText, setShowCustomBahtText] = useState(false);
@@ -139,7 +139,6 @@ export function ReceiptFormModal({
                 preparedByName: json.data.receipt_prepared_by || prev.preparedByName,
                 preparedByRole: json.data.receipt_prepared_role || prev.preparedByRole,
               }));
-              applyTemplate(3, json.data, '');
             }
           }
         })
@@ -168,11 +167,6 @@ export function ReceiptFormModal({
         }
       });
       const nextSeqNo = generateReceiptNo(new Date(), maxSeq + 1);
-      const defaultSubDetails = [
-        'ด้านเทคโนโลยีช่วยการเจริญพันธุ์ทางการแพทย์',
-        'จัดขึ้นวันที่ 20-21-22 ตุลาคม  2569',
-        'โรงแรมแกรนด์ เซนเตอร์ พอยต์ ลุมพินี กรุงเทพฯ',
-      ];
 
       setFormData({
         id: String(Date.now()),
@@ -182,10 +176,10 @@ export function ReceiptFormModal({
           month: 'long',
           year: 'numeric',
         }),
-        purposeText: 'ได้รับเงินสนับสนุน ประจำปี 2569',
-        payerType: 'company',
+        purposeText: '',
+        payerType: 'individual',
         payerName: '',
-        branchName: 'สำนักงานแห่งใหญ่',
+        branchName: '',
         payerAddressLine1: '',
         payerAddressLine2: '',
         payerPhone: '',
@@ -203,20 +197,21 @@ export function ReceiptFormModal({
           {
             id: `item-${Date.now()}`,
             itemNumber: 1,
-            title: 'ค่าสนับสนุนการประชุมวิชาการ และการประชุมใหญ่สามัญประจำปี 2569',
-            subDetails: defaultSubDetails,
-            amount: 50000,
+            title: '',
+            subDetails: [],
+            amount: 0,
           },
         ],
-        totalAmount: 50000,
+        totalAmount: 0,
         payerSignerName: '',
         payerSignerRole: 'ผู้จ่ายเงิน',
         createdAt: new Date().toISOString().split('T')[0],
         status: 'issued',
       });
-      setSelectedTemplate(3);
+      // ใบเสร็จใหม่เริ่มที่แบบกำหนดเอง ให้กรอกข้อมูลเองทั้งหมด
+      setSelectedTemplate(4);
       setNameError(null);
-      setSubDetailsText(defaultSubDetails.join('\n'));
+      setSubDetailsText('');
       setShowCustomBahtText(false);
     }
   }, [initialData, isOpen, receipts, settings]);
