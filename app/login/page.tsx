@@ -46,6 +46,15 @@ function LoginContent() {
     };
   }, [meetingId]);
 
+  // ลิงก์ /login?program=1 (เช่น จาก QR code) เปิดหน้าต่างตารางกิจกรรมทันทีเมื่อโหลดรูปเสร็จ
+  const openProgramParam = searchParams.get('program') === '1';
+  const programAutoOpened = useRef(false);
+  useEffect(() => {
+    if (!openProgramParam || programAutoOpened.current || programImages.length === 0) return;
+    programAutoOpened.current = true;
+    setIsProgramOpen(true);
+  }, [openProgramParam, programImages]);
+
   const scrollToForm = useCallback(() => {
     formRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
   }, [reduceMotion]);
