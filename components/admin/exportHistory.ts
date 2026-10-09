@@ -132,6 +132,44 @@ export function programShortName(programs: ExportProgram[], prog: ExportProgram)
   return index >= 0 ? `WS${index + 1}` : prog.name;
 }
 
+/** รายการที่นับรอบแยกกัน = รอบการประชุม + โปรแกรม (หลายโปรแกรมได้) + ประเภทผู้เข้าร่วม + รูปแบบ */
+export interface SelectedList {
+  meeting: MeetingItem;
+  key: string;
+  label: string;
+  /** ว่าง = ทุกโปรแกรม */
+  progs: ExportProgram[];
+  member: 'all' | MemberGroup;
+  format: 'all' | Format;
+}
+
+/** รายการจากตัวกรองที่เลือกในหน้าต่างส่งออก (ต้องเลือกรอบการประชุมเดียว) — เลือกครบทุกตัวเลือก = ทั้งหมด */
+export function listFromSelection(meetings: MeetingItem[], sel: Record<string, string[]>): SelectedList | null {
+  const meeting = sel.meeting?.length === 1 ? meetings.find((m) => m.id === sel.meeting[0]) : undefined;
+  if (!meeting) return null;
+  const progs = programsOf(meeting).filter((p) => sel.program?.includes(p.id));
+  const m = sel.memberGroup?.length === 1 ? sel.memberGroup[0] : undefined;
+  const f = sel.format?.length === 1 ? sel.format[0] : undefined;
+  const parts: ListParts = {
+    program: programPartFor(progs.map((p) => p.id)),
+    member: m === 'member' || m === 'non_member' ? m : 'all',
+    format: f === 'onsite' || f === 'online' ? f : 'all',
+  };
+  const programLabel = progs.length ? progs.map((p) => p.name).join(' + ') : ALL_LIST_LABEL;
+  return { meeting, key: listKeyFor(parts), label: listLabelFor(programLabel, parts), progs, member: parts.member, format: parts.format };
+}
+
+/** ค่าที่เลือกในหน้าต่างส่งออกของรายการที่บันทึกไว้ (ใช้กดเลือกรายการที่เคยส่งออก) */
+export function selectionForList(meetingId: string, key: string): Record<string, string[]> {
+  const parts = parseListKey(key);
+  return {
+    meeting: [meetingId],
+    program: programIdsOf(parts.program),
+    memberGroup: parts.member === 'all' ? [] : [parts.member],
+    format: parts.format === 'all' ? [] : [parts.format],
+  };
+}
+
 /** ผู้ที่ไม่มีข้อมูลโปรแกรมในสลิป ถือว่าลงทะเบียนเฉพาะการประชุมหลัก */
 export const attendeeHasProgram = (a: AttendeeItem, prog: { id: string; name: string; type?: string }) => {
   if (!a.programs || a.programs.length === 0) return prog.type === 'main' || prog.id === 'main';

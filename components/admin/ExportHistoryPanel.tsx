@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, FileSpreadsheet, FileText, GitCompareArrows, History, ListChecks, Trash2 } from 'lucide-react';
-import { AdminPageHeader, HeaderButton, HeaderStat, HeaderStats } from './AdminPageHeader';
-import { Btn, ContextBar, EmptyState, FilterSelect, Panel, SearchInput, Segmented } from './ui';
+import { FileSpreadsheet, FileText, GitCompareArrows, History, Trash2 } from 'lucide-react';
+import { AdminPageHeader, HeaderStat, HeaderStats } from './AdminPageHeader';
+import { Btn, EmptyState, Panel } from './ui';
 import { AttendeeExportModal } from './AttendeeExportModal';
+import type { ExportSelections } from './ExportDialog';
 import { downloadExcel, printPdf, type ExportCell, type ExportTone } from '@/lib/export/tableExport';
 import { programFormatOf } from '@/lib/services/attendanceFormatService';
 import type { AttendeeItem, MeetingItem } from './types';
@@ -18,37 +19,27 @@ import {
   deletePrintBatch,
   exportFileName,
   fetchPrintBatches,
-  listKeyFor,
+  listFromSelection,
   listKeyOf,
-  listLabelFor,
   memberGroupOf,
-  parseListKey,
   paymentGroupLabel,
-  programIdsOf,
-  programPartFor,
   paymentGroupOf,
   printDateText,
   printDateTimeText,
   programShortName,
   programsOf,
+  selectionForList,
   type ExportProgram,
   type Format,
   type MemberGroup,
   type PrintBatchInfo,
   type PrintBatchMap,
+  type SelectedList,
 } from './exportHistory';
 
-/* ─── เมนูส่งออกรายชื่อ: ส่งออก เก็บประวัติแยกตามรายการ (ทุกโปรแกรม / Main / WS) และเทียบรายชื่อแต่ละรอบ ─── */
-
-/** รายการที่นับรอบแยกกัน = โปรแกรม (เลือกได้หลายโปรแกรม) + ประเภทผู้เข้าร่วม + รูปแบบ */
-interface ExportList {
-  key: string;
-  label: string;
-  /** ว่าง = ทุกโปรแกรม */
-  progs: ExportProgram[];
-  member: 'all' | MemberGroup;
-  format: 'all' | Format;
-}
+/* ─── เมนูส่งออกรายชื่อ: ใช้ตัวกรองชุดเดียวกับหน้าต่างส่งออก แสดงในหน้า
+ * ตัวกรอง (รอบการประชุม โปรแกรม ประเภทผู้เข้าร่วม รูปแบบ) กำหนดรายการที่นับรอบแยกกัน
+ * ด้านล่างแสดงรอบที่ส่งออกของรายการนั้น และเทียบรายชื่อแต่ละรอบ ─── */
 
 type CompareStatus = 'added' | 'kept' | 'removed';
 /** รายชื่อที่ดู: ผู้ลงทะเบียนปัจจุบัน หรือรอบที่บันทึกไว้ */
@@ -74,79 +65,9 @@ const ROW_FORMAT_TEXT: Record<RowFormat, string> = { ...FORMAT_TEXT, mixed: 'อ
 
 const STATUS_TEXT: Record<CompareStatus, string> = { added: 'รายชื่อใหม่', kept: 'รายชื่อเดิม', removed: 'ไม่อยู่ในรายชื่อแล้ว' };
 const STATUS_TONE: Record<CompareStatus, ExportTone | undefined> = { added: 'green', kept: undefined, removed: 'red' };
-const STATUS_ROW: Record<CompareStatus, string> = { added: 'bg-emerald-50', kept: 'bg-white', removed: 'bg-rose-50' };
-const STATUS_PILL: Record<CompareStatus, string> = {
-  added: 'bg-emerald-100 text-emerald-800',
-  kept: 'bg-slate-100 text-slate-600',
-  removed: 'bg-rose-100 text-rose-700',
-};
 const STATUS_ORDER: Record<CompareStatus, number> = { added: 0, kept: 1, removed: 2 };
 
 const thaiCollator = new Intl.Collator('th', { sensitivity: 'base', numeric: true });
-
-/** ตัวเลือกแบบรายการแนวตั้ง เลือกได้หลายข้อ (ไม่เลือก หรือเลือกครบทุกข้อ = ทั้งหมด) พร้อมจำนวนคน */
-function CheckList<T extends string>({
-  label,
-  allLabel,
-  allCount,
-  values,
-  onChange,
-  options,
-}: {
-  label: string;
-  allLabel: string;
-  allCount: number;
-  values: T[];
-  onChange: (v: T[]) => void;
-  options: { id: T; label: string; count: number }[];
-}) {
-  const toggle = (id: T) => {
-    const next = values.includes(id) ? values.filter((v) => v !== id) : [...values, id];
-    onChange(next.length === options.length ? [] : next);
-  };
-  const row = (key: string, text: string, count: number, active: boolean, onClick: () => void, round: boolean) => (
-    <button
-      key={key}
-      type="button"
-      role="checkbox"
-      aria-checked={active}
-      onClick={onClick}
-      className={`w-full flex items-center gap-2.5 px-3 py-2 text-left text-sm font-bold transition cursor-pointer ${
-        active ? 'bg-blue-50 text-[#0026b3]' : 'bg-white text-slate-700 hover:bg-slate-50'
-      }`}
-    >
-      <span
-        className={`w-4 h-4 shrink-0 border flex items-center justify-center ${round ? 'rounded-full' : 'rounded'} ${
-          active ? 'bg-[#0026b3] border-[#0026b3] text-white' : 'border-slate-300 bg-white'
-        }`}
-      >
-        {active && <Check className="w-3 h-3" />}
-      </span>
-      <span className="flex-1 min-w-0 truncate" title={text}>
-        {text}
-      </span>
-      <span
-        className={`min-w-6 px-1.5 py-px rounded-md text-[11px] font-black tabular-nums text-center ${
-          active ? 'bg-[#0026b3] text-white' : 'bg-slate-100 text-slate-600'
-        }`}
-      >
-        {count}
-      </span>
-    </button>
-  );
-  return (
-    <div role="group" aria-label={label}>
-      <div className="text-xs font-bold text-slate-500 mb-1.5">
-        {label}
-        <span className="font-medium text-slate-400"> · เลือกได้หลายข้อ</span>
-      </div>
-      <div className="rounded-xl border border-slate-200 overflow-hidden divide-y divide-slate-100">
-        {row('__all', allLabel, allCount, values.length === 0, () => onChange([]), true)}
-        {options.map((o) => row(o.id, o.label, o.count, values.includes(o.id), () => toggle(o.id), false))}
-      </div>
-    </div>
-  );
-}
 
 export interface ExportHistoryPanelProps {
   attendees: AttendeeItem[];
@@ -156,16 +77,10 @@ export interface ExportHistoryPanelProps {
 export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelProps) {
   const [batches, setBatches] = useState<PrintBatchMap | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [pickedMeetingId, setPickedMeetingId] = useState('');
-  // โปรแกรม ประเภทผู้เข้าร่วม และรูปแบบที่เลือกส่งออก (รวมกันเป็นรายการ นับรอบแยกกัน) — ว่าง = ทั้งหมด
-  const [programSel, setProgramSel] = useState<string[]>([]);
-  const [memberSel, setMemberSel] = useState<MemberGroup[]>([]);
-  const [formatSel, setFormatSel] = useState<Format[]>([]);
+  // ค่าที่เลือกในตัวกรองส่งออก (ยังไม่เลือก = รอบการประชุมที่กำลังจัด)
+  const [pickedSel, setPickedSel] = useState<ExportSelections | null>(null);
   // ค่าที่เลือกในส่วนเทียบรายชื่อ (ผูกกับรายการ เปลี่ยนรายการแล้วกลับไปค่าเริ่มต้น)
   const [compareSel, setCompareSel] = useState<{ listKey: string; target: Target; base: Base } | null>(null);
-  const [view, setView] = useState<'all' | CompareStatus>('all');
-  const [search, setSearch] = useState('');
-  const [exportOpen, setExportOpen] = useState(false);
   const [deleting, setDeleting] = useState('');
   const [busy, setBusy] = useState<'excel' | 'pdf' | null>(null);
   const [error, setError] = useState('');
@@ -188,25 +103,20 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
     };
   }, []);
 
-  const meeting = meetings.find((m) => m.id === pickedMeetingId) || defaultMeetingOf(meetings);
-  const meetingId = meeting?.id || '';
-  const meetingBatches = useMemo(() => (batches && meetingId ? batches[meetingId] || [] : []), [batches, meetingId]);
-
-  const meetingPrograms = useMemo(() => programsOf(meeting), [meeting]);
-  const listFor = (programIds: string[], members: MemberGroup[], formats: Format[]): ExportList => {
-    const progs = meetingPrograms.filter((p) => programIds.includes(p.id));
-    const member: 'all' | MemberGroup = members.length === 1 ? members[0] : 'all';
-    const format: 'all' | Format = formats.length === 1 ? formats[0] : 'all';
-    const parts = { program: programPartFor(progs.map((p) => p.id)), member, format };
-    const programLabel = progs.length ? progs.map((p) => p.name).join(' + ') : ALL_LIST_LABEL;
-    return { key: listKeyFor(parts), label: listLabelFor(programLabel, parts), progs, member, format };
+  const defaultMeeting = defaultMeetingOf(meetings);
+  const exportSel: ExportSelections = pickedSel ?? { meeting: defaultMeeting ? [defaultMeeting.id] : [] };
+  const changeExportSel = (next: ExportSelections) => {
+    setPickedSel(next);
   };
-  const list = listFor(programSel, memberSel, formatSel);
 
-  const meetingAttendees = useMemo(
-    () => (meeting ? attendees.filter((a) => a.meetingId === meeting.id || a.meetingTitle === meeting.titleTh) : []),
-    [attendees, meeting]
-  );
+  // รายการจากตัวกรอง (ต้องเลือกรอบการประชุมเดียว) — ใช้ค่าว่างระหว่างยังไม่เลือก เพื่อให้โค้ดด้านล่างทำงานได้เสมอ
+  const selected: SelectedList | null = listFromSelection(meetings, exportSel);
+  const meeting = selected?.meeting;
+  const meetingId = meeting?.id || '';
+  const list = selected || { key: '', label: '', progs: [] as ExportProgram[], member: 'all' as const, format: 'all' as const };
+  const meetingPrograms = programsOf(meeting);
+  const meetingBatches = batches && meetingId ? batches[meetingId] || [] : [];
+  const meetingAttendees = meeting ? attendees.filter((a) => a.meetingId === meeting.id || a.meetingTitle === meeting.titleTh) : [];
   /** รูปแบบการเข้าร่วมเป็นของการประชุมหลัก — โปรแกรมที่เปิดรูปแบบเดียวใช้รูปแบบของโปรแกรมนั้น */
   const formatOf = (a: AttendeeItem, prog?: ExportProgram): Format => {
     const base: Format = a.attendanceType === 'online' ? 'online' : 'onsite';
@@ -219,24 +129,21 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
     return formats.size === 1 ? [...formats][0] : formatOf(a);
   };
   /** ผู้ลงทะเบียนปัจจุบันของรายการ (ไม่นับที่ไม่ผ่านการตรวจสอบ) */
-  const currentOf = (l: ExportList) =>
-    meetingAttendees.filter(
-      (a) =>
-        paymentGroupOf(a) !== 'rejected' &&
-        (l.progs.length === 0 || l.progs.some((p) => attendeeHasProgram(a, p))) &&
-        (l.member === 'all' || memberGroupOf(a) === l.member) &&
-        (l.format === 'all' ||
-          (l.progs.length
-            ? l.progs.some((p) => attendeeHasProgram(a, p) && formatOf(a, p) === l.format)
-            : formatOf(a) === l.format))
-    );
+  const current = meetingAttendees.filter(
+    (a) =>
+      paymentGroupOf(a) !== 'rejected' &&
+      (list.progs.length === 0 || list.progs.some((p) => attendeeHasProgram(a, p))) &&
+      (list.member === 'all' || memberGroupOf(a) === list.member) &&
+      (list.format === 'all' ||
+        (list.progs.length
+          ? list.progs.some((p) => attendeeHasProgram(a, p) && formatOf(a, p) === list.format)
+          : formatOf(a) === list.format))
+  );
   const roundsOf = (key: string) => meetingBatches.filter((b) => listKeyOf(b) === key).sort((x, y) => x.no - y.no);
-
   const rounds = roundsOf(list.key);
-  const current = currentOf(list);
   const byId = useMemo(() => new Map(attendees.map((a) => [a.id, a])), [attendees]);
 
-  // ค่าเริ่มต้นของการเทียบ: รอบล่าสุดเทียบกับรอบก่อนหน้า (ยังไม่มีรอบ = ผู้ลงทะเบียนปัจจุบัน)
+  // เทียบระหว่างรอบ: ค่าเริ่มต้นรอบล่าสุดเทียบกับรอบก่อนหน้า
   const latest = rounds[rounds.length - 1];
   const sel =
     compareSel && compareSel.listKey === list.key
@@ -277,29 +184,14 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
 
   const counts = { added: 0, kept: 0, removed: 0 };
   compareRows.forEach((r) => counts[r.status]++);
-  const q = search.trim().toLowerCase();
-  const shownRows = compareRows.filter(
-    (r) => (view === 'all' || r.status === view) && (!q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q))
-  );
-  // จำนวนผู้ลงทะเบียนปัจจุบันของแต่ละตัวเลือก (ตามตัวเลือกของหัวข้ออื่นที่เลือกอยู่)
-  const programCount = (ids: string[]) => currentOf(listFor(ids, memberSel, formatSel)).length;
-  const memberCount = (v: MemberGroup[]) => currentOf(listFor(programSel, v, formatSel)).length;
-  const formatCount = (v: Format[]) => currentOf(listFor(programSel, memberSel, v)).length;
   const exportedInList = new Set(rounds.flatMap((b) => b.attendanceIds));
   const pendingCount = rounds.length ? current.filter((a) => !exportedInList.has(a.id)).length : 0;
 
-  /** รายการที่เคยส่งออกในรอบการประชุมนี้ (กดเพื่อเลือกตัวเลือกของรายการนั้น) */
+  /** รายการที่เคยส่งออกในรอบการประชุมนี้ (กดเพื่อเลือกตัวกรองของรายการนั้น) */
   const savedLists = [...new Set(meetingBatches.map(listKeyOf))].map((key) => {
     const r = roundsOf(key);
     return { key, label: r[r.length - 1]?.listLabel || key, count: r.length, last: r[r.length - 1] };
   });
-  const pickList = (key: string) => {
-    const parts = parseListKey(key);
-    setProgramSel(programIdsOf(parts.program).filter((id) => meetingPrograms.some((p) => p.id === id)));
-    setMemberSel(parts.member === 'all' ? [] : [parts.member]);
-    setFormatSel(parts.format === 'all' ? [] : [parts.format]);
-    setView('all');
-  };
 
   const targetLabel = targetRound ? `${list.label} รอบที่ ${targetRound.no}` : `${list.label} ผู้ลงทะเบียนปัจจุบัน`;
 
@@ -404,173 +296,49 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
   const roundSelectCls =
     'w-full h-10 appearance-none pl-3.5 pr-9 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-bold text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] cursor-pointer';
 
-  return (
-    <div className="space-y-6 animate-fade-in pb-12">
-      <AdminPageHeader
-        tab="export-history"
-        description="ส่งออกรายชื่อผู้เข้าร่วมเป็น Excel หรือ PDF ระบบเก็บประวัติแยกตามรายการ และเทียบรายชื่อใหม่กับรายชื่อเดิมของแต่ละรอบ"
-        actions={
-          <HeaderButton variant="primary" icon={FileSpreadsheet} onClick={() => setExportOpen(true)} disabled={!meeting}>
-            ส่งออกรายชื่อ
-          </HeaderButton>
-        }
-      >
-        <HeaderStats>
-          <HeaderStat label="รายการที่เคยส่งออก" value={listsWithRounds} hint="รายการ" />
-          <HeaderStat label="รอบที่บันทึกไว้" value={meetingBatches.length} hint="รอบ" />
-          <HeaderStat label="ส่งออกล่าสุด" value={lastExport ? printDateText(lastExport.printedAt) : '-'} hint={lastExport?.listLabel} />
-          <HeaderStat label="ผู้ลงทะเบียนรอบนี้" value={meetingAttendees.length} hint="คน" />
-        </HeaderStats>
-      </AdminPageHeader>
-
-      {exportOpen && meeting && (
-        <AttendeeExportModal
-          onClose={() => {
-            setExportOpen(false);
-            load();
-          }}
-          attendees={attendees}
-          meetings={meetings}
-          initialMeetingId={meeting.id}
-          initialFilters={{
-            payment: [],
-            format: list.format,
-            program: 'all',
-            programs: list.progs.map((p) => p.id),
-            checkIn: 'all',
-            memberGroup: list.member,
-          }}
-          search=""
-          matchesSearch={() => true}
-          hasProgram={attendeeHasProgram}
-          paymentGroup={paymentGroupOf}
-          paymentLabel={paymentGroupLabel}
-          onHistoryChange={setBatches}
-        />
-      )}
-
-      <ContextBar icon={CalendarDays} label={meeting ? meeting.titleTh : 'ยังไม่มีรอบการประชุม'} description="เลือกรอบการประชุมที่ต้องการดูประวัติการส่งออก">
-        <FilterSelect
-          value={meetingId}
-          onChange={(v) => {
-            setPickedMeetingId(v);
-            setProgramSel([]);
-            setView('all');
-          }}
-          options={meetings.map((m) => ({ value: m.id, label: m.titleTh }))}
-          icon={CalendarDays}
-          label="รอบการประชุม"
-        />
-      </ContextBar>
-
-      {loadError ? (
-        <Panel>
-          <EmptyState icon={History} title={loadError} action={<Btn onClick={load}>ลองใหม่</Btn>} />
-        </Panel>
-      ) : !batches ? (
-        <Panel>
-          <div className="py-12 flex flex-col items-center gap-3 text-slate-500">
-            <span className="w-8 h-8 rounded-full border-3 border-[#0026b3] border-t-transparent animate-spin" />
-            <span className="text-sm font-bold">กำลังโหลดประวัติการส่งออก...</span>
-          </div>
-        </Panel>
-      ) : !meeting ? (
-        <Panel>
-          <EmptyState icon={CalendarDays} title="ยังไม่มีรอบการประชุม" />
-        </Panel>
-      ) : (
-        <div className="grid lg:grid-cols-[280px_1fr] gap-5 items-start">
-          {/* รายการ */}
-          <Panel title="เลือกรายการที่ส่งออก" icon={ListChecks}>
-            <div className="space-y-4">
-              <CheckList
-                label="1. โปรแกรม"
-                allLabel={ALL_LIST_LABEL}
-                allCount={programCount([])}
-                values={programSel}
-                onChange={(v) => {
-                  setProgramSel(v);
-                  setView('all');
-                }}
-                options={meetingPrograms.map((p) => ({ id: p.id, label: p.name, count: programCount([p.id]) }))}
-              />
-              <CheckList
-                label="2. ประเภทผู้เข้าร่วม"
-                allLabel="ทั้งหมด"
-                allCount={memberCount([])}
-                values={memberSel}
-                onChange={(v) => {
-                  setMemberSel(v);
-                  setView('all');
-                }}
-                options={[
-                  { id: 'member', label: MEMBER_TEXT.member, count: memberCount(['member']) },
-                  { id: 'non_member', label: MEMBER_TEXT.non_member, count: memberCount(['non_member']) },
-                ]}
-              />
-              <CheckList
-                label="3. รูปแบบการเข้าร่วม"
-                allLabel="ทั้งหมด"
-                allCount={formatCount([])}
-                values={formatSel}
-                onChange={(v) => {
-                  setFormatSel(v);
-                  setView('all');
-                }}
-                options={[
-                  { id: 'onsite', label: FORMAT_TEXT.onsite, count: formatCount(['onsite']) },
-                  { id: 'online', label: FORMAT_TEXT.online, count: formatCount(['online']) },
-                ]}
-              />
-
-              {savedLists.length > 0 && (
-                <div>
-                  <div className="text-xs font-bold text-slate-500 mb-1.5">รายการที่เคยส่งออก</div>
-                  <div className="space-y-1">
-                    {savedLists.map((l) => {
-                      const active = l.key === list.key;
-                      return (
-                        <button
-                          key={l.key}
-                          type="button"
-                          onClick={() => pickList(l.key)}
-                          className={`w-full text-left px-3 py-2 rounded-lg border transition cursor-pointer ${
-                            active ? 'border-[#0026b3] bg-blue-50/70' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                          }`}
-                        >
-                          <div className={`text-xs font-extrabold truncate ${active ? 'text-[#0026b3]' : 'text-slate-800'}`} title={l.label}>
-                            {l.label}
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            {l.count} รอบ{l.last ? ` · ล่าสุด ${printDateText(l.last.printedAt)}` : ''}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          </Panel>
-
-          <div className="space-y-5 min-w-0">
+  // ประวัติและการเทียบ แสดงในคอลัมน์หลักใต้ตัวอย่างข้อมูล
+  const historySection =
+    loadError || !batches ? null : !selected ? (
+      <Panel>
+        <EmptyState icon={History} title="เลือกรอบการประชุมเดียว" description="เพื่อดูรอบที่ส่งออกและเทียบรายชื่อของรายการที่เลือก" />
+      </Panel>
+    ) : (
+      <>
             {/* รอบที่บันทึกไว้ */}
             <Panel
               title={`รอบที่ส่งออก · ${list.label}`}
               description={`ผู้ลงทะเบียนปัจจุบัน ${current.length} คน${pendingCount ? ` · ยังไม่เคยส่งออก ${pendingCount} คน` : ''} · ไม่นับสถานะ${paymentGroupLabel('rejected')}`}
               icon={History}
               padded={false}
-              actions={
-                <Btn variant="primary" icon={FileSpreadsheet} onClick={() => setExportOpen(true)}>
-                  ส่งออกรอบที่ {rounds.reduce((m, b) => Math.max(m, b.no), 0) + 1}
-                </Btn>
-              }
             >
+              {savedLists.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 px-4 sm:px-5 py-3 border-b border-slate-100 bg-slate-50/60">
+                  <span className="text-[11px] font-bold text-slate-500 mr-1">รายการที่เคยส่งออก</span>
+                  {savedLists.map((l) => {
+                    const active = l.key === list.key;
+                    return (
+                      <button
+                        key={l.key}
+                        type="button"
+                        title={l.last ? `ล่าสุด ${printDateText(l.last.printedAt)}` : undefined}
+                        onClick={() => changeExportSel({ ...exportSel, ...selectionForList(meetingId, l.key) })}
+                        className={`px-2 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer ${
+                          active
+                            ? 'bg-[#0026b3] border-[#0026b3] text-white'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-[#0026b3] hover:text-[#0026b3]'
+                        }`}
+                      >
+                        {l.label} · {l.count} รอบ
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               {rounds.length === 0 ? (
                 <EmptyState
                   icon={History}
                   title="ยังไม่เคยส่งออกรายการนี้"
-                  description="กดส่งออกรายชื่อ แล้วกด Excel หรือ PDF ระบบจะบันทึกเป็นรอบที่ 1 ให้อัตโนมัติ"
+                  description="กด Excel หรือ PDF ด้านบน ระบบจะบันทึกเป็นรอบที่ 1 ให้อัตโนมัติ"
                 />
               ) : (
                 <div className="overflow-x-auto">
@@ -610,18 +378,16 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
                             </td>
                             <td className="px-4 py-2.5">
                               <div className="flex items-center justify-end gap-1">
-                                <Btn
-                                  size="sm"
-                                  variant={viewing ? 'soft' : 'ghost'}
-                                  icon={GitCompareArrows}
-                                  onClick={() => {
-                                    const prev = rounds[rounds.indexOf(b) - 1];
-                                    setSel({ target: b.no, base: prev ? prev.no : 'none' });
-                                    setView('all');
-                                  }}
-                                >
-                                  ดูรายชื่อ
-                                </Btn>
+                                {d && (
+                                  <Btn
+                                    size="sm"
+                                    variant={viewing ? 'soft' : 'ghost'}
+                                    icon={GitCompareArrows}
+                                    onClick={() => setSel({ target: b.no, base: rounds[rounds.indexOf(b) - 1].no })}
+                                  >
+                                    เทียบรอบก่อน
+                                  </Btn>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => removeRound(b)}
@@ -646,138 +412,129 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
               )}
             </Panel>
 
-            {/* เทียบรายชื่อ */}
+
+            {/* เทียบรายชื่อระหว่างรอบ */}
             <Panel
-              title="เทียบรายชื่อ"
-              description="แถวสีเขียวคือรายชื่อใหม่ แถวสีแดงคือรายชื่อที่มีในรอบที่เทียบแต่ไม่อยู่ในรายชื่อนี้แล้ว"
+              title="เทียบรายชื่อระหว่างรอบ"
+              description="เลือกสองรอบที่ส่งออก แล้วดาวน์โหลดไฟล์เทียบ: แถวสีเขียวคือรายชื่อใหม่ แถวสีแดงคือรายชื่อที่หายไปจากรอบก่อน"
               icon={GitCompareArrows}
               padded={false}
               actions={
-                <>
-                  <Btn icon={FileText} onClick={() => download('pdf')} loading={busy === 'pdf'} disabled={Boolean(busy) || compareRows.length === 0}>
-                    PDF
-                  </Btn>
-                  <Btn variant="success" icon={FileSpreadsheet} onClick={() => download('excel')} loading={busy === 'excel'} disabled={Boolean(busy) || compareRows.length === 0}>
-                    Excel
-                  </Btn>
-                </>
+                rounds.length > 1 ? (
+                  <>
+                    <Btn icon={FileText} onClick={() => download('pdf')} loading={busy === 'pdf'} disabled={Boolean(busy) || !baseRound}>
+                      PDF
+                    </Btn>
+                    <Btn variant="success" icon={FileSpreadsheet} onClick={() => download('excel')} loading={busy === 'excel'} disabled={Boolean(busy) || !baseRound}>
+                      Excel
+                    </Btn>
+                  </>
+                ) : undefined
               }
             >
-              <div className="p-4 sm:p-5 space-y-4 border-b border-slate-100">
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <label className="block">
-                    <span className="block text-xs font-bold text-slate-500 mb-1.5">รายชื่อ</span>
-                    <select
-                      value={String(targetRound ? targetRound.no : 'current')}
-                      onChange={(e) => {
-                        const v = e.target.value === 'current' ? 'current' : Number(e.target.value);
-                        const prev = typeof v === 'number' ? rounds[rounds.findIndex((b) => b.no === v) - 1] : latest;
-                        setSel({ target: v, base: prev ? prev.no : 'none' });
-                      }}
-                      className={roundSelectCls}
-                    >
-                      <option value="current">ผู้ลงทะเบียนปัจจุบัน · {current.length} คน</option>
-                      {[...rounds].reverse().map((b) => (
-                        <option key={b.no} value={b.no}>
-                          รอบที่ {b.no} · {printDateText(b.printedAt)} · {b.attendanceIds.length} คน
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block">
-                    <span className="block text-xs font-bold text-slate-500 mb-1.5">เทียบกับ</span>
-                    <select
-                      value={String(baseRound ? baseRound.no : 'none')}
-                      onChange={(e) => setSel({ base: e.target.value === 'none' ? 'none' : Number(e.target.value) })}
-                      className={roundSelectCls}
-                    >
-                      <option value="none">ไม่เทียบ</option>
-                      {[...rounds]
-                        .reverse()
-                        .filter((b) => b !== targetRound)
-                        .map((b) => (
+              {rounds.length < 2 ? (
+                <EmptyState
+                  icon={GitCompareArrows}
+                  title="ต้องมีอย่างน้อย 2 รอบจึงจะเทียบได้"
+                  description={rounds.length ? 'ส่งออกรายการนี้อีกครั้งเพื่อเทียบกับรอบที่ 1' : 'ยังไม่เคยส่งออกรายการนี้'}
+                />
+              ) : (
+                <div className="p-4 sm:p-5 space-y-4">
+                  <div className="grid sm:grid-cols-[1fr_auto_1fr] items-end gap-3">
+                    <label className="block">
+                      <span className="block text-xs font-bold text-slate-500 mb-1.5">รอบที่</span>
+                      <select
+                        value={String(targetRound?.no ?? '')}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          const prev = rounds[rounds.findIndex((b) => b.no === v) - 1] || rounds.find((b) => b.no !== v);
+                          setSel({ target: v, base: prev ? prev.no : 'none' });
+                        }}
+                        className={roundSelectCls}
+                      >
+                        {[...rounds].reverse().map((b) => (
                           <option key={b.no} value={b.no}>
                             รอบที่ {b.no} · {printDateText(b.printedAt)} · {b.attendanceIds.length} คน
                           </option>
                         ))}
-                    </select>
-                  </label>
-                </div>
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                  {baseRound ? (
-                    <Segmented
-                      value={view}
-                      onChange={setView}
-                      options={[
-                        { id: 'all', label: 'ทั้งหมด', count: compareRows.length },
-                        { id: 'added', label: 'รายชื่อใหม่', count: counts.added },
-                        { id: 'kept', label: 'รายชื่อเดิม', count: counts.kept },
-                        { id: 'removed', label: 'ไม่อยู่แล้ว', count: counts.removed },
-                      ]}
-                    />
-                  ) : (
-                    <span className="text-xs font-bold text-slate-500">{compareRows.length} คน</span>
+                      </select>
+                    </label>
+                    <span className="hidden sm:block pb-2.5 text-xs font-bold text-slate-400">เทียบกับ</span>
+                    <label className="block">
+                      <span className="block text-xs font-bold text-slate-500 mb-1.5 sm:invisible">เทียบกับรอบที่</span>
+                      <select
+                        value={String(baseRound?.no ?? '')}
+                        onChange={(e) => setSel({ base: Number(e.target.value) })}
+                        className={roundSelectCls}
+                      >
+                        {[...rounds]
+                          .reverse()
+                          .filter((b) => b !== targetRound)
+                          .map((b) => (
+                            <option key={b.no} value={b.no}>
+                              รอบที่ {b.no} · {printDateText(b.printedAt)} · {b.attendanceIds.length} คน
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  </div>
+                  {baseRound && (
+                    <div className="flex flex-wrap gap-2 text-xs font-bold">
+                      <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700">รายชื่อใหม่ {counts.added} คน</span>
+                      <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">รายชื่อเดิม {counts.kept} คน</span>
+                      <span className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700">หายไปจากรอบที่ {baseRound.no} {counts.removed} คน</span>
+                    </div>
                   )}
-                  <SearchInput value={search} onChange={setSearch} placeholder="ค้นหาชื่อหรือรหัสสมาชิก" className="sm:ml-auto sm:w-64" />
-                </div>
-                <p className="text-[11px] text-slate-500 break-all">
-                  ชื่อไฟล์: <span className="font-semibold text-slate-700">{compareFileName}</span>
-                </p>
-                {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
-              </div>
-
-              {shownRows.length === 0 ? (
-                <EmptyState icon={ListChecks} title="ไม่มีรายชื่อตามที่เลือก" />
-              ) : (
-                <div className="overflow-x-auto max-h-[560px] overflow-y-auto">
-                  <table className="w-full text-xs sm:text-sm">
-                    <thead className="sticky top-0 z-10">
-                      <tr className="bg-[#0026b3] text-white text-[11px] font-bold">
-                        <th className="px-3 py-2.5 text-center w-12">ลำดับ</th>
-                        <th className="px-3 py-2.5 text-left">รหัสสมาชิก</th>
-                        <th className="px-3 py-2.5 text-left">ชื่อ-นามสกุล</th>
-                        <th className="px-3 py-2.5 text-left">สถานที่ทำงาน</th>
-                        <th className="px-3 py-2.5 text-center">ประเภท</th>
-                        <th className="px-3 py-2.5 text-center">รูปแบบ</th>
-                        {baseRound && <th className="px-3 py-2.5 text-center">เทียบรอบที่ {baseRound.no}</th>}
-                        <th className="px-3 py-2.5 text-left">สถานะปัจจุบัน</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {shownRows.map((r, i) => (
-                        <tr key={`${r.status}-${r.id}`} className={`border-b border-slate-100 ${baseRound ? STATUS_ROW[r.status] : ''}`}>
-                          <td className="px-3 py-2 text-center text-slate-500 tabular-nums">{i + 1}</td>
-                          <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{r.code}</td>
-                          <td className="px-3 py-2 font-bold text-slate-800 whitespace-nowrap">{r.name}</td>
-                          <td className="px-3 py-2 text-slate-600 min-w-[180px]">{r.workplace || '-'}</td>
-                          <td className="px-3 py-2 text-center text-slate-600 whitespace-nowrap">{r.memberGroup ? MEMBER_TEXT[r.memberGroup] : '-'}</td>
-                          <td className="px-3 py-2 text-center whitespace-nowrap">
-                            {r.format ? (
-                              <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${r.format === 'online' ? 'bg-violet-50 text-violet-700' : r.format === 'mixed' ? 'bg-teal-50 text-teal-700' : 'bg-blue-50 text-[#0026b3]'}`}>
-                                {ROW_FORMAT_TEXT[r.format]}
-                              </span>
-                            ) : (
-                              '-'
-                            )}
-                          </td>
-                          {baseRound && (
-                            <td className="px-3 py-2 text-center">
-                              <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${STATUS_PILL[r.status]}`}>
-                                {STATUS_TEXT[r.status]}
-                              </span>
-                            </td>
-                          )}
-                          <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{r.note}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <p className="text-[11px] text-slate-500 break-all">
+                    ชื่อไฟล์: <span className="font-semibold text-slate-700">{compareFileName}</span>
+                  </p>
+                  {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
                 </div>
               )}
             </Panel>
-          </div>
-        </div>
+      </>
+    );
+
+  return (
+    <div className="space-y-6 animate-fade-in pb-12">
+      <AdminPageHeader
+        tab="export-history"
+        description="เลือกตัวกรองแล้วส่งออกเป็น Excel หรือ PDF ระบบเก็บประวัติแยกตามรายการ และเทียบรายชื่อใหม่กับรายชื่อเดิมของแต่ละรอบ"
+      >
+        <HeaderStats>
+          <HeaderStat label="รายการที่เคยส่งออก" value={listsWithRounds} hint="รายการ" />
+          <HeaderStat label="รอบที่บันทึกไว้" value={meetingBatches.length} hint="รอบ" />
+          <HeaderStat label="ส่งออกล่าสุด" value={lastExport ? printDateText(lastExport.printedAt) : '-'} hint={lastExport?.listLabel} />
+          <HeaderStat label="ผู้ลงทะเบียนรอบนี้" value={meetingAttendees.length} hint="คน" />
+        </HeaderStats>
+      </AdminPageHeader>
+
+      {loadError && (
+        <Panel>
+          <EmptyState icon={History} title={loadError} description="ยังส่งออกได้ แต่บันทึกประวัติและเทียบรายชื่อไม่ได้" action={<Btn onClick={load}>ลองใหม่</Btn>} />
+        </Panel>
       )}
+
+      {/* ตัวกรองและปุ่มส่งออก (ชุดเดียวกับหน้าต่างส่งออก) */}
+      <AttendeeExportModal
+        inline
+        onClose={() => undefined}
+        attendees={attendees}
+        meetings={meetings}
+        initialMeetingId={defaultMeeting?.id || 'all'}
+        initialFilters={{ payment: [], format: 'all', program: 'all', checkIn: 'all' }}
+        search=""
+        matchesSearch={() => true}
+        hasProgram={attendeeHasProgram}
+        paymentGroup={paymentGroupOf}
+        paymentLabel={paymentGroupLabel}
+        selection={exportSel}
+        onSelectionChange={changeExportSel}
+        batches={loadError ? undefined : batches}
+        onHistoryChange={setBatches}
+        after={historySection}
+      />
+
     </div>
   );
 }

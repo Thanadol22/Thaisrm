@@ -108,6 +108,15 @@ export interface ExportDialogProps<T> {
   panel?: (ctx: { rows: T[]; sel: ExportSelections; busy: boolean }) => React.ReactNode;
   /** ทำงานหลังส่งออกสำเร็จ (เช่น บันทึกประวัติการส่งออก) คืนข้อความแจ้งผล */
   onExported?: (kind: 'excel' | 'pdf', rows: T[], sel: ExportSelections) => Promise<string | void>;
+  /** แสดงในหน้า (ไม่เป็นป๊อปอัป) เช่น เมนูส่งออกรายชื่อ */
+  inline?: boolean;
+  /** แสดงในหน้า: จัดตัวกรองเป็นกลุ่มตามขั้นตอน (ตัวกรองที่ไม่อยู่ในกลุ่มไปอยู่ "ตัวกรองอื่น") */
+  groups?: { title: string; description?: string; ids: string[] }[];
+  /** แสดงในหน้า: เนื้อหาต่อท้ายคอลัมน์หลัก ใต้ตัวอย่างข้อมูล */
+  after?: React.ReactNode;
+  /** ค่าที่เลือก (ควบคุมจากภายนอก) */
+  selection?: ExportSelections;
+  onSelectionChange?: (sel: ExportSelections) => void;
 }
 
 const TONE_CLASS: Record<string, string> = {
@@ -249,10 +258,22 @@ export function ExportDialog<T>({
   notes,
   panel,
   onExported,
+  inline = false,
+  groups = [],
+  after,
+  selection,
+  onSelectionChange,
 }: ExportDialogProps<T>) {
   const [withCharts, setWithCharts] = useState(true);
   const [mounted, setMounted] = useState(false);
-  const [sel, setSel] = useState<ExportSelections>(initial);
+  const [ownSel, setOwnSel] = useState<ExportSelections>(initial);
+  // ส่ง selection มา = หน้าที่ใช้เป็นผู้เก็บค่าที่เลือก (ใช้ค่าเดียวกับส่วนอื่นของหน้าได้)
+  const sel = selection ?? ownSel;
+  const setSel = (next: ExportSelections | ((s: ExportSelections) => ExportSelections)) => {
+    const value = typeof next === 'function' ? next(sel) : next;
+    if (!selection) setOwnSel(value);
+    onSelectionChange?.(value);
+  };
   const [useSearch, setUseSearch] = useState(() => Boolean(search?.text.trim()));
   const columnsOf = (s: ExportSelections) => (typeof columnsProp === 'function' ? columnsProp(s) : columnsProp);
   const columns = columnsOf(sel);
@@ -275,11 +296,11 @@ export function ExportDialog<T>({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || busy) return;
       if (showPreview) setShowPreview(false);
-      else onClose();
+      else if (!inline) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [busy, onClose, showPreview]);
+  }, [busy, onClose, showPreview, inline]);
 
   // ซ่อนตัวกรองที่ไม่มีตัวเลือก และตัวกรองแบบปุ่มที่มีตัวเลือกเดียว (ดรอปดาวน์แสดงไว้ให้เห็นว่าอยู่รอบไหน)
   const filters = useMemo(
@@ -517,309 +538,491 @@ export function ExportDialog<T>({
       )
     : null;
 
-  const mainDialog = createPortal(
-    <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in"
-      onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
-    >
-      <div className="w-full max-w-4xl max-h-[92vh] flex flex-col bg-white rounded-2xl shadow-2xl overflow-hidden">
-        {/* หัว */}
-        <div className="flex items-start justify-between gap-3 px-5 sm:px-6 py-4 bg-gradient-to-r from-[#0026b3] to-[#1d4ed8] text-white">
-          <div className="min-w-0">
-            <h3 className="text-base sm:text-lg font-black">ส่งออก{title}</h3>
-            {subtitle && <p className="text-xs text-blue-100 mt-0.5 truncate">{subtitle}</p>}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={Boolean(busy)}
-            aria-label="ปิด"
-            className="p-1.5 rounded-lg text-blue-100 hover:text-white hover:bg-white/15 cursor-pointer disabled:opacity-50"
-          >
-            <X className="w-5 h-5" />
-          </button>
+  const resetSelection = () => {
+    setSel({});
+    setUseSearch(false);
+  };
+
+  /** ตัวกรองหนึ่งตัว: ปุ่มตัวเลือก หรือดรอปดาวน์เมื่อตัวเลือกเยอะ */
+  const isDropdown = (f: ExportFilter<T>) => f.display === 'dropdown' || (f.display !== 'chips' && optionsOf(f, sel).length > 6);
+  const renderFilter = (f: ExportFilter<T>, className = '') => {
+    const values = sel[f.id] || [];
+    const opts = optionsOf(f, sel);
+    const header = (
+      <div className="text-xs font-bold text-slate-500 mb-1.5">
+        {f.label}
+        {f.multi && <span className="font-medium text-slate-400"> · เลือกได้หลายข้อ</span>}
+      </div>
+    );
+    if (isDropdown(f)) {
+      return (
+        <div key={f.id} className={className}>
+          {header}
+          <FilterDropdown
+            label={f.label}
+            allLabel={f.allLabel || 'ทั้งหมด'}
+            allCount={facets[f.id]?.__all ?? 0}
+            options={opts.map((o) => ({ ...o, count: facets[f.id]?.[o.value] ?? 0 }))}
+            values={values}
+            multi={f.multi}
+            onPick={(v) => pick(f, v)}
+          />
         </div>
+      );
+    }
+    return (
+      <div key={f.id} className={className}>
+        {header}
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" className={chipCls(values.length === 0)} onClick={() => pick(f, null)}>
+            {f.allLabel || 'ทั้งหมด'} {countBadge(facets[f.id]?.__all ?? 0, values.length === 0)}
+          </button>
+          {opts.map((o) => {
+            const active = values.includes(o.value);
+            const n = facets[f.id]?.[o.value] ?? 0;
+            return (
+              <button
+                key={o.value}
+                type="button"
+                title={o.label}
+                className={`${chipCls(active)} max-w-full`}
+                disabled={n === 0 && !active}
+                onClick={() => pick(f, o.value)}
+              >
+                {active && f.multi && <Check className="w-3 h-3 shrink-0" />}
+                <span className="truncate max-w-[240px]">{o.label}</span> {countBadge(n, active)}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
 
-        {loading ? (
-          <div className="flex-1 py-16 flex flex-col items-center gap-3 text-slate-500">
-            <span className="w-8 h-8 rounded-full border-3 border-[#0026b3] border-t-transparent animate-spin" />
-            <span className="text-sm font-bold">กำลังเตรียมข้อมูล...</span>
-          </div>
-        ) : loadError ? (
-          <div className="flex-1 py-16 text-center text-sm font-bold text-rose-600">{loadError}</div>
-        ) : (
-          <div className="flex-1 overflow-y-auto grid md:grid-cols-[1fr_320px]">
-            {/* เลือกข้อมูล */}
-            <div className="p-5 sm:p-6 space-y-5 md:border-r border-slate-200">
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="text-sm font-black text-slate-800">เลือกข้อมูลที่ต้องการ</h4>
-                {hasSelection && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSel({});
-                      setUseSearch(false);
-                    }}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-[#0026b3] cursor-pointer"
-                  >
-                    <RotateCcw className="w-3 h-3" /> เลือกทั้งหมด
-                  </button>
-                )}
-              </div>
+  const scopeBlocks = scopes.map((sc) => (
+    <div key={sc.id}>
+      <div className="text-xs font-bold text-slate-500 mb-1.5">{sc.label}</div>
+      <div className="relative">
+        <select
+          value={sc.value}
+          disabled={Boolean(busy)}
+          onChange={(e) => sc.onChange(e.target.value)}
+          aria-label={sc.label}
+          className="w-full h-10 appearance-none pl-3.5 pr-9 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-800 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/15 focus:border-[#0026b3] cursor-pointer"
+        >
+          {sc.options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+      </div>
+    </div>
+  ));
 
-              {scopes.map((sc) => (
-                <div key={sc.id}>
-                  <div className="text-xs font-bold text-slate-500 mb-1.5">{sc.label}</div>
-                  <div className="relative">
-                    <select
-                      value={sc.value}
-                      disabled={Boolean(busy)}
-                      onChange={(e) => sc.onChange(e.target.value)}
-                      aria-label={sc.label}
-                      className="w-full h-10 appearance-none pl-3.5 pr-9 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-800 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/15 focus:border-[#0026b3] cursor-pointer"
-                    >
-                      {sc.options.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
-                </div>
-              ))}
+  const searchToggle = search?.text.trim() ? (
+    <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+      <input type="checkbox" checked={useSearch} onChange={(e) => setUseSearch(e.target.checked)} className="w-4 h-4 accent-[#0026b3]" />
+      <Search className="w-3.5 h-3.5 text-slate-400" />
+      เฉพาะผลการค้นหา “{search.text.trim()}”
+    </label>
+  ) : null;
 
-              {filters.length === 0 && scopes.length === 0 && !search?.text.trim() && (
-                <p className="text-xs text-slate-500">ส่งออกข้อมูลทั้งหมดในหน้านี้</p>
-              )}
+  const chartsToggle = charts ? (
+    <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 cursor-pointer">
+      <input type="checkbox" checked={withCharts} onChange={(e) => setWithCharts(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#0026b3]" />
+      <span className="min-w-0">
+        <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+          <BarChart3 className="w-3.5 h-3.5 text-[#0026b3]" /> แนบกราฟสรุป
+        </span>
+        <span className="block text-[11px] text-slate-500 mt-0.5 leading-snug">{chartTitles.join(' · ')}</span>
+      </span>
+    </label>
+  ) : null;
 
-              {filters.map((f) => {
-                const values = sel[f.id] || [];
-                const opts = optionsOf(f, sel);
-                const header = (
-                  <div className="text-xs font-bold text-slate-500 mb-1.5">
-                    {f.label}
-                    {f.multi && <span className="font-medium text-slate-400"> · เลือกได้หลายข้อ</span>}
-                  </div>
-                );
-                if (f.display === 'dropdown' || (f.display !== 'chips' && opts.length > 6)) {
-                  return (
-                    <div key={f.id}>
-                      {header}
-                      <FilterDropdown
-                        label={f.label}
-                        allLabel={f.allLabel || 'ทั้งหมด'}
-                        allCount={facets[f.id]?.__all ?? 0}
-                        options={opts.map((o) => ({ ...o, count: facets[f.id]?.[o.value] ?? 0 }))}
-                        values={values}
-                        multi={f.multi}
-                        onPick={(v) => pick(f, v)}
-                      />
-                    </div>
-                  );
-                }
-                return (
-                  <div key={f.id}>
-                    {header}
-                    <div className="flex flex-wrap gap-1.5">
-                      <button type="button" className={chipCls(values.length === 0)} onClick={() => pick(f, null)}>
-                        {f.allLabel || 'ทั้งหมด'} {countBadge(facets[f.id]?.__all ?? 0, values.length === 0)}
-                      </button>
-                      {opts.map((o) => {
-                        const active = values.includes(o.value);
-                        const n = facets[f.id]?.[o.value] ?? 0;
-                        return (
-                          <button
-                            key={o.value}
-                            type="button"
-                            title={o.label}
-                            className={`${chipCls(active)} max-w-full`}
-                            disabled={n === 0 && !active}
-                            onClick={() => pick(f, o.value)}
-                          >
-                            {active && f.multi && <Check className="w-3 h-3 shrink-0" />}
-                            <span className="truncate max-w-[240px]">{o.label}</span> {countBadge(n, active)}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-
-              {search?.text.trim() && (
-                <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-                  <input type="checkbox" checked={useSearch} onChange={(e) => setUseSearch(e.target.checked)} className="w-4 h-4 accent-[#0026b3]" />
-                  <Search className="w-3.5 h-3.5 text-slate-400" />
-                  เฉพาะผลการค้นหา “{search.text.trim()}”
-                </label>
-              )}
-
-              {panel?.({ rows, sel, busy: Boolean(busy) })}
-
-              {charts && (
-                <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 cursor-pointer">
-                  <input type="checkbox" checked={withCharts} onChange={(e) => setWithCharts(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#0026b3]" />
-                  <span className="min-w-0">
-                    <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                      <BarChart3 className="w-3.5 h-3.5 text-[#0026b3]" /> แนบกราฟสรุป
-                    </span>
-                    <span className="block text-[11px] text-slate-500 mt-0.5 leading-snug">
-                      {chartTitles.join(' · ')}
-                    </span>
-                  </span>
-                </label>
-              )}
-
-              {/* ตัวเลือกเพิ่มเติม (ซ่อนไว้ก่อน) */}
-              <div className="rounded-xl border border-slate-200">
+  /* ตัวเลือกเพิ่มเติม (ซ่อนไว้ก่อน) */
+  const columnOptions = (
+    <div className="rounded-xl border border-slate-200">
+      <button
+        type="button"
+        onClick={() => setShowOptions((v) => !v)}
+        className="w-full flex items-center justify-between gap-2 px-4 py-3 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+      >
+        <span className="text-left">
+          ปรับคอลัมน์{sorts.length > 1 ? 'และการเรียงลำดับ' : ''}
+          <span className="font-medium text-slate-400"> · {selectedColumns.length} คอลัมน์</span>
+        </span>
+        <ChevronDown className={`w-4 h-4 transition ${showOptions ? 'rotate-180' : ''}`} />
+      </button>
+      {showOptions && (
+        <div className="px-4 pb-4 space-y-4 border-t border-slate-100 pt-3">
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-bold text-slate-500">คอลัมน์ในไฟล์</span>
+              <div className="flex gap-2 text-[11px] font-bold">
+                <button type="button" onClick={() => setColKeys(columns.map((c) => c.key))} className="text-slate-500 hover:text-[#0026b3] cursor-pointer">ทั้งหมด</button>
+                <span className="text-slate-300">·</span>
                 <button
                   type="button"
-                  onClick={() => setShowOptions((v) => !v)}
-                  className="w-full flex items-center justify-between gap-2 px-4 py-3 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+                  onClick={() => setColKeys(columns.filter((c) => c.locked || c.defaultOn !== false).map((c) => c.key))}
+                  className="text-slate-500 hover:text-[#0026b3] cursor-pointer"
                 >
-                  <span>
-                    ปรับคอลัมน์{sorts.length > 1 ? 'และการเรียงลำดับ' : ''}
-                    <span className="font-medium text-slate-400"> · {selectedColumns.length} คอลัมน์</span>
-                  </span>
-                  <ChevronDown className={`w-4 h-4 transition ${showOptions ? 'rotate-180' : ''}`} />
+                  ค่าเริ่มต้น
                 </button>
-                {showOptions && (
-                  <div className="px-4 pb-4 space-y-4 border-t border-slate-100 pt-3">
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-[11px] font-bold text-slate-500">คอลัมน์ในไฟล์</span>
-                        <div className="flex gap-2 text-[11px] font-bold">
-                          <button type="button" onClick={() => setColKeys(columns.map((c) => c.key))} className="text-slate-500 hover:text-[#0026b3] cursor-pointer">ทั้งหมด</button>
-                          <span className="text-slate-300">·</span>
-                          <button
-                            type="button"
-                            onClick={() => setColKeys(columns.filter((c) => c.locked || c.defaultOn !== false).map((c) => c.key))}
-                            className="text-slate-500 hover:text-[#0026b3] cursor-pointer"
-                          >
-                            ค่าเริ่มต้น
-                          </button>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-1.5">
-                        {columns.filter((c) => !c.auto).map((c) => (
-                          <label key={c.key} className={`flex items-center gap-2 text-xs font-semibold ${c.locked ? 'text-slate-400' : 'text-slate-700 cursor-pointer'}`}>
-                            <input
-                              type="checkbox"
-                              checked={colKeys.includes(c.key)}
-                              disabled={c.locked}
-                              onChange={() => setColKeys((k) => (k.includes(c.key) ? k.filter((x) => x !== c.key) : [...k, c.key]))}
-                              className="w-3.5 h-3.5 accent-[#0026b3]"
-                            />
-                            <span className="truncate">{c.label}</span>
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                    {sorts.length > 1 && (
-                      <div>
-                        <div className="text-[11px] font-bold text-slate-500 mb-2">เรียงลำดับ</div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {sorts.map((s) => (
-                            <button key={s.id} type="button" className={chipCls(sortId === s.id)} onClick={() => setSortId(s.id)}>
-                              {s.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
             </div>
-
-            {/* สรุปและตัวอย่าง */}
-            <div className="p-5 sm:p-6 space-y-4 bg-slate-50/70">
-              <div className="rounded-xl bg-white border border-slate-200 p-4">
-                <div className="text-[11px] font-bold text-slate-500">จำนวนที่จะส่งออก</div>
-                <div className="mt-1 flex items-baseline gap-1.5">
-                  <span className="text-3xl font-black text-[#0026b3] tabular-nums">{rows.length.toLocaleString('th-TH')}</span>
-                  <span className="text-sm font-bold text-slate-500">
-                    {unit} จาก {(sourceRows || []).length.toLocaleString('th-TH')}
-                  </span>
-                </div>
-                {statList.length > 0 && (
-                  <div className="mt-3 grid grid-cols-2 gap-1.5 text-[11px] font-bold">
-                    {statList.map((s) => (
-                      <div key={s.label} className={`rounded-lg px-2.5 py-1.5 ${TONE_CLASS[s.tone || 'blue']}`}>
-                        <div className="text-sm font-black tabular-nums leading-tight">
-                          {typeof s.value === 'number' ? s.value.toLocaleString('th-TH') : s.value}
-                        </div>
-                        <div className="text-[10px] font-bold leading-snug opacity-90">{s.label}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+            <div className={`grid grid-cols-2 gap-x-3 gap-y-1.5 ${inline ? '' : 'sm:grid-cols-3'}`}>
+              {columns.filter((c) => !c.auto).map((c) => (
+                <label key={c.key} className={`flex items-center gap-2 text-xs font-semibold ${c.locked ? 'text-slate-400' : 'text-slate-700 cursor-pointer'}`}>
+                  <input
+                    type="checkbox"
+                    checked={colKeys.includes(c.key)}
+                    disabled={c.locked}
+                    onChange={() => setColKeys((k) => (k.includes(c.key) ? k.filter((x) => x !== c.key) : [...k, c.key]))}
+                    className="w-3.5 h-3.5 accent-[#0026b3]"
+                  />
+                  <span className="truncate">{c.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          {sorts.length > 1 && (
+            <div>
+              <div className="text-[11px] font-bold text-slate-500 mb-2">เรียงลำดับ</div>
+              <div className="flex flex-wrap gap-1.5">
+                {sorts.map((s) => (
+                  <button key={s.id} type="button" className={chipCls(sortId === s.id)} onClick={() => setSortId(s.id)}>
+                    {s.label}
+                  </button>
+                ))}
               </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
 
-              <div className="rounded-xl bg-white border border-slate-200 overflow-hidden">
-                <div className="px-3 py-2 text-[11px] font-bold text-slate-500 border-b border-slate-100">
-                  ตัวอย่าง {Math.min(5, rows.length)} แถวแรก
-                </div>
-                {rows.length === 0 ? (
-                  <div className="px-3 py-8 text-center text-xs font-semibold text-slate-400">ไม่มีข้อมูลตามที่เลือก</div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-[11px]">
-                      <thead>
-                        <tr className="bg-[#0026b3] text-white">
-                          {previewCols.map((c) => (
-                            <th key={c.key} className="px-2 py-1.5 text-left font-bold whitespace-nowrap">{c.label}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rows.slice(0, 5).map((r, idx) => (
-                          <tr key={rowKey(r, idx)} {...rowBg(idx)}>
-                            {previewCols.map((c) => {
-                              return (
-                                <td key={c.key} className="px-2 py-1.5 whitespace-nowrap max-w-[150px] truncate text-slate-700">
-                                  {renderCell(c.cell(r, idx, sel))}
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+  const countCard = (
+    <div className="rounded-xl bg-white border border-slate-200 p-4">
+      <div className="text-[11px] font-bold text-slate-500">จำนวนที่จะส่งออก</div>
+      <div className="mt-1 flex items-baseline gap-1.5">
+        <span className="text-3xl font-black text-[#0026b3] tabular-nums">{rows.length.toLocaleString('th-TH')}</span>
+        <span className="text-sm font-bold text-slate-500">
+          {unit} จาก {(sourceRows || []).length.toLocaleString('th-TH')}
+        </span>
+      </div>
+      {statList.length > 0 && (
+        <div className="mt-3 grid grid-cols-2 gap-1.5 text-[11px] font-bold">
+          {statList.map((s) => (
+            <div key={s.label} className={`rounded-lg px-2.5 py-1.5 ${TONE_CLASS[s.tone || 'blue']}`}>
+              <div className="text-sm font-black tabular-nums leading-tight">
+                {typeof s.value === 'number' ? s.value.toLocaleString('th-TH') : s.value}
               </div>
+              <div className="text-[10px] font-bold leading-snug opacity-90">{s.label}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 
-              {fileName && rows.length > 0 && (
-                <div className="rounded-xl bg-white border border-slate-200 px-3 py-2.5">
-                  <div className="text-[11px] font-bold text-slate-500">ชื่อไฟล์</div>
-                  <div className="mt-0.5 text-xs font-semibold text-slate-800 break-all">{docFileName()}</div>
-                </div>
-              )}
+  const sampleCard = (
+    <div className="rounded-xl bg-white border border-slate-200 overflow-hidden">
+      <div className="px-3 py-2 text-[11px] font-bold text-slate-500 border-b border-slate-100">ตัวอย่าง {Math.min(5, rows.length)} แถวแรก</div>
+      {rows.length === 0 ? (
+        <div className="px-3 py-8 text-center text-xs font-semibold text-slate-400">ไม่มีข้อมูลตามที่เลือก</div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-[11px]">
+            <thead>
+              <tr className="bg-[#0026b3] text-white">
+                {previewCols.map((c) => (
+                  <th key={c.key} className="px-2 py-1.5 text-left font-bold whitespace-nowrap">{c.label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.slice(0, 5).map((r, idx) => (
+                <tr key={rowKey(r, idx)} {...rowBg(idx)}>
+                  {previewCols.map((c) => (
+                    <td key={c.key} className="px-2 py-1.5 whitespace-nowrap max-w-[150px] truncate text-slate-700">
+                      {renderCell(c.cell(r, idx, sel))}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
 
-              <p className="text-[11px] leading-relaxed text-slate-500">
-                กด PDF แล้วเลือกปลายทางเป็น “บันทึกเป็น PDF” ในหน้าพิมพ์
-              </p>
+  const fileNameCard =
+    fileName && rows.length > 0 ? (
+      <div className="rounded-xl bg-white border border-slate-200 px-3 py-2.5">
+        <div className="text-[11px] font-bold text-slate-500">ชื่อไฟล์</div>
+        <div className="mt-0.5 text-xs font-semibold text-slate-800 break-all">{docFileName()}</div>
+      </div>
+    ) : null;
+
+  const pdfHint = <p className="text-[11px] leading-relaxed text-slate-500">กด PDF แล้วเลือกปลายทางเป็น “บันทึกเป็น PDF” ในหน้าพิมพ์</p>;
+
+  const loadingBlock = (
+    <div className="flex-1 py-16 flex flex-col items-center gap-3 text-slate-500">
+      <span className="w-8 h-8 rounded-full border-3 border-[#0026b3] border-t-transparent animate-spin" />
+      <span className="text-sm font-bold">กำลังเตรียมข้อมูล...</span>
+    </div>
+  );
+  const errorBlock = <div className="flex-1 py-16 text-center text-sm font-bold text-rose-600">{loadError}</div>;
+
+  /* ─── แสดงในหน้า: ตัวกรองเป็นแถบด้านข้าง (ดรอปดาวน์ทั้งหมด ไม่ให้ยาว) ตัวอย่างข้อมูลอยู่ด้านบนของพื้นที่หลัก ─── */
+  const grouped = new Set(groups.flatMap((g) => g.ids));
+  const sections = [
+    ...groups.map((g) => ({ ...g, list: g.ids.map((id) => filters.find((f) => f.id === id)).filter((f): f is ExportFilter<T> => Boolean(f)) })),
+    { title: 'ตัวกรองอื่น', description: undefined as string | undefined, ids: [] as string[], list: filters.filter((f) => !grouped.has(f.id)) },
+  ].filter((g) => g.list.length > 0);
+  const PREVIEW_LIMIT = 200;
+  const sideTitle = (no: number, text: string, hint?: string) => (
+    <div className="flex items-start gap-2 mb-2.5">
+      <span className="w-5 h-5 shrink-0 rounded-md bg-[#0026b3] text-white text-[10px] font-black flex items-center justify-center">{no}</span>
+      <div className="min-w-0">
+        <div className="text-xs font-extrabold text-slate-900 leading-5">{text}</div>
+        {hint && <div className="text-[10px] text-slate-500 leading-snug">{hint}</div>}
+      </div>
+    </div>
+  );
+  const compactFilter = (f: ExportFilter<T>) => {
+    const values = sel[f.id] || [];
+    return (
+      <div key={f.id}>
+        <div className="text-[11px] font-bold text-slate-500 mb-1">{f.label}</div>
+        <FilterDropdown
+          label={f.label}
+          allLabel={f.allLabel || 'ทั้งหมด'}
+          allCount={facets[f.id]?.__all ?? 0}
+          options={optionsOf(f, sel).map((o) => ({ ...o, count: facets[f.id]?.[o.value] ?? 0 }))}
+          values={values}
+          multi={f.multi}
+          onPick={(v) => pick(f, v)}
+        />
+      </div>
+    );
+  };
+
+  const inlineLayout = (
+    <div className="grid lg:grid-cols-[300px_1fr] gap-5 items-start">
+      {/* ตัวกรอง */}
+      <aside className="bg-white border border-slate-200/90 rounded-2xl shadow-xs lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100">
+          <span className="text-sm font-black text-slate-800">ตัวกรอง</span>
+          {hasSelection && (
+            <button
+              type="button"
+              onClick={resetSelection}
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-[#0026b3] cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" /> ล้างตัวกรอง
+            </button>
+          )}
+        </div>
+        {loading || loadError ? null : (
+          <div className="divide-y divide-slate-100">
+            {scopeBlocks.length > 0 && <div className="p-4 space-y-3">{scopeBlocks}</div>}
+            {sections.map((g, i) => (
+              <div key={g.title} className="p-4">
+                {sideTitle(i + 1, g.title, g.description)}
+                <div className="space-y-2.5">{g.list.map(compactFilter)}</div>
+              </div>
+            ))}
+            <div className="p-4 space-y-3">
+              {sideTitle(sections.length + 1, 'ตัวเลือกไฟล์')}
+              {searchToggle}
+              {panel?.({ rows, sel, busy: Boolean(busy) })}
+              {chartsToggle}
+              {columnOptions}
             </div>
           </div>
         )}
+      </aside>
 
-        {/* ปุ่มส่งออก */}
-        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-white">
+      {/* ตัวอย่างข้อมูลและปุ่มส่งออก */}
+      <div className="space-y-4 min-w-0">
+        <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="text-[11px] font-bold text-slate-500">จำนวนที่จะส่งออก</div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-3xl font-black text-[#0026b3] tabular-nums">{rows.length.toLocaleString('th-TH')}</span>
+                <span className="text-sm font-bold text-slate-500">
+                  {unit} จาก {(sourceRows || []).length.toLocaleString('th-TH')}
+                </span>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Btn variant="ghost" icon={Eye} onClick={() => setShowPreview(true)} disabled={disabledExport}>
+                เต็มจอ
+              </Btn>
+              {exportButtons}
+            </div>
+          </div>
+          {statList.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {statList.map((s) => (
+                <span key={s.label} className={`inline-flex items-baseline gap-1 rounded-lg px-2 py-1 text-[11px] font-bold ${TONE_CLASS[s.tone || 'blue']}`}>
+                  <span className="font-black tabular-nums">{typeof s.value === 'number' ? s.value.toLocaleString('th-TH') : s.value}</span>
+                  {s.label}
+                </span>
+              ))}
+            </div>
+          )}
+          {fileName && rows.length > 0 && (
+            <div className="text-[11px] text-slate-500 break-all">
+              ชื่อไฟล์: <span className="font-semibold text-slate-700">{docFileName()}</span>
+            </div>
+          )}
           {statusLine}
-          <div className="flex flex-wrap gap-2 justify-end">
-            <Btn variant="ghost" onClick={onClose} disabled={Boolean(busy)}>ยกเลิก</Btn>
-            <Btn variant="secondary" icon={Eye} onClick={() => setShowPreview(true)} disabled={disabledExport}>
-              พรีวิว
-            </Btn>
-            {exportButtons}
+        </div>
+
+        <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
+          <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-100">
+            <span className="text-xs font-black text-slate-800">ตัวอย่างข้อมูล</span>
+            <span className="text-[11px] text-slate-500">
+              {rows.length > PREVIEW_LIMIT ? `แสดง ${PREVIEW_LIMIT} แถวแรก · กดเต็มจอเพื่อดูทั้งหมด` : `${rows.length} แถว`}
+            </span>
+          </div>
+          {loading ? (
+            loadingBlock
+          ) : loadError ? (
+            errorBlock
+          ) : rows.length === 0 ? (
+            <div className="px-3 py-16 text-center text-sm font-semibold text-slate-400">ไม่มีข้อมูลตามที่เลือก</div>
+          ) : (
+            <div className="overflow-auto max-h-[560px]">
+              <table className="w-full text-xs">
+                <thead className="sticky top-0 z-10">
+                  <tr className="bg-[#0026b3] text-white">
+                    {selectedColumns.map((c) => (
+                      <th key={c.key} className="px-2.5 py-2 text-left font-bold whitespace-nowrap">{c.label}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.slice(0, PREVIEW_LIMIT).map((r, idx) => (
+                    <tr key={rowKey(r, idx)} {...rowBg(idx)}>
+                      {selectedColumns.map((c) => (
+                        <td
+                          key={c.key}
+                          className={`px-2.5 py-1.5 align-top text-slate-700 ${c.wrap ? 'min-w-[180px]' : 'whitespace-nowrap'} ${
+                            c.align === 'center' ? 'text-center' : c.align === 'right' ? 'text-right tabular-nums' : ''
+                          }`}
+                        >
+                          {renderCell(c.cell(r, idx, sel))}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+        {pdfHint}
+        {after}
+      </div>
+    </div>
+  );
+
+  const card = (
+    <div className="w-full max-w-4xl max-h-[92vh] flex flex-col bg-white rounded-2xl shadow-2xl overflow-hidden">
+      {/* หัว */}
+      <div className="flex items-start justify-between gap-3 px-5 sm:px-6 py-4 bg-gradient-to-r from-[#0026b3] to-[#1d4ed8] text-white">
+        <div className="min-w-0">
+          <h3 className="text-base sm:text-lg font-black">ส่งออก{title}</h3>
+          {subtitle && <p className="text-xs text-blue-100 mt-0.5 truncate">{subtitle}</p>}
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={Boolean(busy)}
+          aria-label="ปิด"
+          className="p-1.5 rounded-lg text-blue-100 hover:text-white hover:bg-white/15 cursor-pointer disabled:opacity-50"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {loading ? (
+        loadingBlock
+      ) : loadError ? (
+        errorBlock
+      ) : (
+        <div className="flex-1 overflow-y-auto grid md:grid-cols-[1fr_320px]">
+          {/* เลือกข้อมูล */}
+          <div className="p-5 sm:p-6 space-y-5 md:border-r border-slate-200">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-sm font-black text-slate-800">เลือกข้อมูลที่ต้องการ</h4>
+              {hasSelection && (
+                <button
+                  type="button"
+                  onClick={resetSelection}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-[#0026b3] cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" /> เลือกทั้งหมด
+                </button>
+              )}
+            </div>
+
+            {scopeBlocks}
+
+            {filters.length === 0 && scopes.length === 0 && !search?.text.trim() && (
+              <p className="text-xs text-slate-500">ส่งออกข้อมูลทั้งหมดในหน้านี้</p>
+            )}
+
+            {filters.map((f) => renderFilter(f))}
+            {searchToggle}
+            {panel?.({ rows, sel, busy: Boolean(busy) })}
+            {chartsToggle}
+            {columnOptions}
+          </div>
+
+          {/* สรุปและตัวอย่าง */}
+          <div className="p-5 sm:p-6 space-y-4 bg-slate-50/70">
+            {countCard}
+            {sampleCard}
+            {fileNameCard}
+            {pdfHint}
           </div>
         </div>
+      )}
+
+      {/* ปุ่มส่งออก */}
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-white">
+        {statusLine}
+        <div className="flex flex-wrap gap-2 justify-end">
+          <Btn variant="ghost" onClick={onClose} disabled={Boolean(busy)}>ยกเลิก</Btn>
+          <Btn variant="secondary" icon={Eye} onClick={() => setShowPreview(true)} disabled={disabledExport}>
+            พรีวิว
+          </Btn>
+          {exportButtons}
+        </div>
       </div>
-    </div>,
-    document.body
+    </div>
   );
+
+  const mainDialog = inline
+    ? inlineLayout
+    : createPortal(
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in"
+          onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
+        >
+          {card}
+        </div>,
+        document.body
+      );
 
   // หน้าพรีวิวเรนเดอร์ทีหลังจึงอยู่ทับหน้าต่างส่งออก
   return (

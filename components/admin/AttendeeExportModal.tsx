@@ -13,17 +13,14 @@ import {
   exportFileName,
   fetchPrintBatches,
   MEMBER_TEXT,
-  listKeyFor,
+  listFromSelection,
   listKeyOf,
-  listLabelFor,
   memberGroupOf,
   printDateText,
   printDateTimeText,
-  programPartFor,
   programShortName,
   programsOf,
   type ExportProgram,
-  type ListParts,
   type MemberGroup,
   type PaymentGroup,
   type PrintBatchInfo,
@@ -65,6 +62,16 @@ export interface AttendeeExportModalProps {
   paymentLabel: (g: PaymentGroup) => string;
   /** แจ้งเมื่อประวัติการส่งออกเปลี่ยน (บันทึกรอบใหม่ / ลบรอบ) */
   onHistoryChange?: (batches: PrintBatchMap) => void;
+  /** แสดงในหน้า (เมนูส่งออกรายชื่อ) — ซ่อนรายการรอบในหน้าต่าง เพราะหน้าแสดงตารางรอบเอง */
+  inline?: boolean;
+  /** ค่าที่เลือก (ควบคุมจากหน้า) */
+  selection?: ExportSelections;
+  onSelectionChange?: (sel: ExportSelections) => void;
+  /** ประวัติการส่งออกจากหน้า (ส่งมา = ไม่โหลดเอง) null = กำลังโหลด */
+  batches?: PrintBatchMap | null;
+  batchesError?: string;
+  /** แสดงในหน้า: เนื้อหาต่อท้ายคอลัมน์หลัก ใต้ตัวอย่างข้อมูล */
+  after?: React.ReactNode;
 }
 
 const FORMAT_TEXT: Record<RowFormat, string> = { onsite: 'ออนไซต์', online: 'ออนไลน์', mixed: 'ออนไลน์และออนไซต์' };
@@ -102,15 +109,25 @@ export function AttendeeExportModal({
   paymentGroup,
   paymentLabel,
   onHistoryChange,
+  inline = false,
+  selection,
+  onSelectionChange,
+  batches: sharedBatches,
+  batchesError = '',
+  after,
 }: AttendeeExportModalProps) {
-  // ประวัติการส่งออกทุกงาน: { meetingId: PrintBatch[] }
-  const [printBatches, setPrintBatches] = useState<PrintBatchMap | null>(null);
-  const [printLoadError, setPrintLoadError] = useState('');
+  // ประวัติการส่งออกทุกงาน: { meetingId: PrintBatch[] } — หน้าส่งมาให้ หรือโหลดเอง
+  const shared = sharedBatches !== undefined;
+  const [ownBatches, setPrintBatches] = useState<PrintBatchMap | null>(null);
+  const [ownLoadError, setPrintLoadError] = useState('');
+  const printBatches = shared ? sharedBatches : ownBatches;
+  const printLoadError = shared ? batchesError : ownLoadError;
   const [record, setRecord] = useState(true);
   const [compareChoice, setCompareChoice] = useState<CompareChoice>('latest');
   const [deleting, setDeleting] = useState('');
   const [historyError, setHistoryError] = useState('');
   useEffect(() => {
+    if (shared) return;
     let active = true;
     fetchPrintBatches()
       .then((batches) => active && setPrintBatches(batches))
@@ -118,7 +135,7 @@ export function AttendeeExportModal({
     return () => {
       active = false;
     };
-  }, []);
+  }, [shared]);
   /** รอบแรกที่แต่ละรายชื่อถูกส่งออก แยกตามรายการ ('งาน|รายการ') และรวมทุกรายการ ('*') */
   const firstPrintOf = useMemo(() => {
     const out = new Map<string, Map<string, PrintBatchInfo>>();
@@ -158,20 +175,10 @@ export function AttendeeExportModal({
   };
 
   /* ─── ประวัติการส่งออกและการเทียบรายชื่อ (ใช้ได้เมื่อเลือกรอบการประชุมเดียว) ─── */
+  // ประเภทผู้เข้าร่วมและรูปแบบที่เลือก แยกเป็นรายการของตัวเอง (นับรอบแยกกัน)
   const listOf = (sel: ExportSelections): ExportList | null => {
-    const meeting = selectedMeeting(sel);
-    if (!meeting || !printBatches) return null;
-    const progs = selectedPrograms(sel);
-    // ประเภทผู้เข้าร่วมและรูปแบบที่เลือก แยกเป็นรายการของตัวเอง (นับรอบแยกกัน) — เลือกครบทุกตัวเลือก = ทั้งหมด
-    const m = sel.memberGroup?.length === 1 ? sel.memberGroup[0] : undefined;
-    const f = sel.format?.length === 1 ? sel.format[0] : undefined;
-    const parts: ListParts = {
-      program: programPartFor(progs.map((p) => p.id)),
-      member: m === 'member' || m === 'non_member' ? m : ('all' as const),
-      format: f === 'onsite' || f === 'online' ? f : ('all' as const),
-    };
-    const programLabel = progs.length ? progs.map((p) => p.name).join(' + ') : ALL_LIST_LABEL;
-    return { meetingId: meeting.id, key: listKeyFor(parts), label: listLabelFor(programLabel, parts) };
+    const list = printBatches ? listFromSelection(meetings, sel) : null;
+    return list && { meetingId: list.meeting.id, key: list.key, label: list.label };
   };
   const batchesOf = (list: ExportList | null) =>
     list
@@ -792,6 +799,7 @@ export function AttendeeExportModal({
               )}
             </div>
 
+            {!inline && (
             <div>
               <div className="text-[11px] font-bold text-slate-500 mb-1.5">รอบที่บันทึกไว้</div>
               <ul className="max-h-44 overflow-y-auto divide-y divide-slate-100 rounded-lg border border-slate-100">
@@ -838,10 +846,11 @@ export function AttendeeExportModal({
                 })}
               </ul>
             </div>
+            )}
           </>
         )}
 
-        {others.size > 0 && (
+        {!inline && others.size > 0 && (
           <p className="text-[11px] text-slate-500 leading-snug">
             รายการอื่นในงานนี้: {[...others.values()].map((o) => `${o.label} ${o.count} รอบ`).join(' · ')}
             <span className="block text-slate-400">เลือกโปรแกรม ประเภทผู้เข้าร่วม และรูปแบบด้านบนเพื่อดูประวัติของรายการนั้น</span>
@@ -887,6 +896,22 @@ export function AttendeeExportModal({
       fileName={fileName}
       sheetName="รายชื่อผู้เข้าร่วม"
       unit="คน"
+      inline={inline}
+      after={after}
+      groups={[
+        {
+          title: 'เลือกรายการที่ส่งออก',
+          description: 'แต่ละรายการนับรอบที่ส่งออกแยกกัน',
+          ids: ['meeting', 'program', 'memberGroup', 'format'],
+        },
+        {
+          title: 'กรองรายชื่อเพิ่มเติม',
+          description: 'ไม่มีผลกับการนับรอบ',
+          ids: ['payment', 'checkIn', 'printed'],
+        },
+      ]}
+      selection={selection}
+      onSelectionChange={onSelectionChange}
     />
   );
 }
