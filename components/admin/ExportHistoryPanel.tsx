@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, FileSpreadsheet, FileText, GitCompareArrows, History, ListChecks, Trash2 } from 'lucide-react';
+import { CalendarDays, Check, FileSpreadsheet, FileText, GitCompareArrows, History, ListChecks, Trash2 } from 'lucide-react';
 import { AdminPageHeader, HeaderButton, HeaderStat, HeaderStats } from './AdminPageHeader';
 import { Btn, ContextBar, EmptyState, FilterSelect, Panel, SearchInput, Segmented } from './ui';
 import { AttendeeExportModal } from './AttendeeExportModal';
@@ -9,7 +9,6 @@ import { downloadExcel, printPdf, type ExportCell, type ExportTone } from '@/lib
 import { programFormatOf } from '@/lib/services/attendanceFormatService';
 import type { AttendeeItem, MeetingItem } from './types';
 import {
-  ALL_LIST,
   ALL_LIST_LABEL,
   FORMAT_TEXT,
   KIND_TEXT,
@@ -25,6 +24,8 @@ import {
   memberGroupOf,
   parseListKey,
   paymentGroupLabel,
+  programIdsOf,
+  programPartFor,
   paymentGroupOf,
   printDateText,
   printDateTimeText,
@@ -39,15 +40,12 @@ import {
 
 /* ─── เมนูส่งออกรายชื่อ: ส่งออก เก็บประวัติแยกตามรายการ (ทุกโปรแกรม / Main / WS) และเทียบรายชื่อแต่ละรอบ ─── */
 
-/** โปรแกรมที่เลือกส่งออก (ทุกโปรแกรม / Main / WS) */
-interface ProgramItem {
+/** รายการที่นับรอบแยกกัน = โปรแกรม (เลือกได้หลายโปรแกรม) + ประเภทผู้เข้าร่วม + รูปแบบ */
+interface ExportList {
   key: string;
   label: string;
-  prog?: ExportProgram;
-}
-
-/** รายการที่นับรอบแยกกัน = โปรแกรม + ประเภทผู้เข้าร่วม + รูปแบบ */
-interface ExportList extends ProgramItem {
+  /** ว่าง = ทุกโปรแกรม */
+  progs: ExportProgram[];
   member: 'all' | MemberGroup;
   format: 'all' | Format;
 }
@@ -67,8 +65,12 @@ interface CompareRow {
   note: string;
   /** ไม่พบการลงทะเบียนในระบบแล้ว = ไม่ทราบ */
   memberGroup?: MemberGroup;
-  format?: Format;
+  format?: RowFormat;
 }
+
+/** เลือกหลายโปรแกรมแล้วลงทะเบียนต่างรูปแบบกัน = ผสม */
+type RowFormat = Format | 'mixed';
+const ROW_FORMAT_TEXT: Record<RowFormat, string> = { ...FORMAT_TEXT, mixed: 'ออนไลน์และออนไซต์' };
 
 const STATUS_TEXT: Record<CompareStatus, string> = { added: 'รายชื่อใหม่', kept: 'รายชื่อเดิม', removed: 'ไม่อยู่ในรายชื่อแล้ว' };
 const STATUS_TONE: Record<CompareStatus, ExportTone | undefined> = { added: 'green', kept: undefined, removed: 'red' };
@@ -82,53 +84,65 @@ const STATUS_ORDER: Record<CompareStatus, number> = { added: 0, kept: 1, removed
 
 const thaiCollator = new Intl.Collator('th', { sensitivity: 'base', numeric: true });
 
-/** ตัวเลือกแบบรายการแนวตั้ง (เลือกได้ค่าเดียว) พร้อมจำนวนคน */
-function OptionList<T extends string>({
+/** ตัวเลือกแบบรายการแนวตั้ง เลือกได้หลายข้อ (ไม่เลือก หรือเลือกครบทุกข้อ = ทั้งหมด) พร้อมจำนวนคน */
+function CheckList<T extends string>({
   label,
-  value,
+  allLabel,
+  allCount,
+  values,
   onChange,
   options,
 }: {
   label: string;
-  value: T;
-  onChange: (v: T) => void;
+  allLabel: string;
+  allCount: number;
+  values: T[];
+  onChange: (v: T[]) => void;
   options: { id: T; label: string; count: number }[];
 }) {
+  const toggle = (id: T) => {
+    const next = values.includes(id) ? values.filter((v) => v !== id) : [...values, id];
+    onChange(next.length === options.length ? [] : next);
+  };
+  const row = (key: string, text: string, count: number, active: boolean, onClick: () => void, round: boolean) => (
+    <button
+      key={key}
+      type="button"
+      role="checkbox"
+      aria-checked={active}
+      onClick={onClick}
+      className={`w-full flex items-center gap-2.5 px-3 py-2 text-left text-sm font-bold transition cursor-pointer ${
+        active ? 'bg-blue-50 text-[#0026b3]' : 'bg-white text-slate-700 hover:bg-slate-50'
+      }`}
+    >
+      <span
+        className={`w-4 h-4 shrink-0 border flex items-center justify-center ${round ? 'rounded-full' : 'rounded'} ${
+          active ? 'bg-[#0026b3] border-[#0026b3] text-white' : 'border-slate-300 bg-white'
+        }`}
+      >
+        {active && <Check className="w-3 h-3" />}
+      </span>
+      <span className="flex-1 min-w-0 truncate" title={text}>
+        {text}
+      </span>
+      <span
+        className={`min-w-6 px-1.5 py-px rounded-md text-[11px] font-black tabular-nums text-center ${
+          active ? 'bg-[#0026b3] text-white' : 'bg-slate-100 text-slate-600'
+        }`}
+      >
+        {count}
+      </span>
+    </button>
+  );
   return (
-    <div role="radiogroup" aria-label={label}>
-      <div className="text-xs font-bold text-slate-500 mb-1.5">{label}</div>
+    <div role="group" aria-label={label}>
+      <div className="text-xs font-bold text-slate-500 mb-1.5">
+        {label}
+        <span className="font-medium text-slate-400"> · เลือกได้หลายข้อ</span>
+      </div>
       <div className="rounded-xl border border-slate-200 overflow-hidden divide-y divide-slate-100">
-        {options.map((o) => {
-          const active = o.id === value;
-          return (
-            <button
-              key={o.id}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              onClick={() => onChange(o.id)}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 text-left text-sm font-bold transition cursor-pointer ${
-                active ? 'bg-blue-50 text-[#0026b3]' : 'bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <span
-                className={`w-4 h-4 shrink-0 rounded-full border flex items-center justify-center ${
-                  active ? 'border-[#0026b3]' : 'border-slate-300'
-                }`}
-              >
-                {active && <span className="w-2 h-2 rounded-full bg-[#0026b3]" />}
-              </span>
-              <span className="flex-1 min-w-0 truncate">{o.label}</span>
-              <span
-                className={`min-w-6 px-1.5 py-px rounded-md text-[11px] font-black tabular-nums text-center ${
-                  active ? 'bg-[#0026b3] text-white' : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                {o.count}
-              </span>
-            </button>
-          );
-        })}
+        {row('__all', allLabel, allCount, values.length === 0, () => onChange([]), true)}
+        {options.map((o) => row(o.id, o.label, o.count, values.includes(o.id), () => toggle(o.id), false))}
       </div>
     </div>
   );
@@ -143,10 +157,10 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
   const [batches, setBatches] = useState<PrintBatchMap | null>(null);
   const [loadError, setLoadError] = useState('');
   const [pickedMeetingId, setPickedMeetingId] = useState('');
-  const [programKey, setProgramKey] = useState(ALL_LIST);
-  // ประเภทผู้เข้าร่วมและรูปแบบที่เลือกส่งออก (เป็นส่วนหนึ่งของรายการ นับรอบแยกกัน)
-  const [memberSel, setMemberSel] = useState<'all' | MemberGroup>('all');
-  const [formatSel, setFormatSel] = useState<'all' | Format>('all');
+  // โปรแกรม ประเภทผู้เข้าร่วม และรูปแบบที่เลือกส่งออก (รวมกันเป็นรายการ นับรอบแยกกัน) — ว่าง = ทั้งหมด
+  const [programSel, setProgramSel] = useState<string[]>([]);
+  const [memberSel, setMemberSel] = useState<MemberGroup[]>([]);
+  const [formatSel, setFormatSel] = useState<Format[]>([]);
   // ค่าที่เลือกในส่วนเทียบรายชื่อ (ผูกกับรายการ เปลี่ยนรายการแล้วกลับไปค่าเริ่มต้น)
   const [compareSel, setCompareSel] = useState<{ listKey: string; target: Target; base: Base } | null>(null);
   const [view, setView] = useState<'all' | CompareStatus>('all');
@@ -178,42 +192,43 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
   const meetingId = meeting?.id || '';
   const meetingBatches = useMemo(() => (batches && meetingId ? batches[meetingId] || [] : []), [batches, meetingId]);
 
-  // โปรแกรม: ทุกโปรแกรม + โปรแกรมของรอบนี้ + โปรแกรมที่เคยบันทึกแต่ถูกลบไปแล้ว
-  const programs = useMemo<ProgramItem[]>(() => {
-    const out: ProgramItem[] = [{ key: ALL_LIST, label: ALL_LIST_LABEL }, ...programsOf(meeting).map((p) => ({ key: p.id, label: p.name, prog: p }))];
-    meetingBatches.forEach((b) => {
-      const key = parseListKey(listKeyOf(b)).program;
-      if (!out.some((l) => l.key === key)) out.push({ key, label: (b.listLabel || key).split(' · ')[0] });
-    });
-    return out;
-  }, [meeting, meetingBatches]);
-  const program = programs.find((l) => l.key === programKey) || programs[0];
-  const listFor = (pr: ProgramItem, member = memberSel, format = formatSel): ExportList => ({
-    ...pr,
-    member,
-    format,
-    key: listKeyFor({ program: pr.key, member, format }),
-    label: listLabelFor(pr.label, { member, format }),
-  });
-  const list = listFor(program);
+  const meetingPrograms = useMemo(() => programsOf(meeting), [meeting]);
+  const listFor = (programIds: string[], members: MemberGroup[], formats: Format[]): ExportList => {
+    const progs = meetingPrograms.filter((p) => programIds.includes(p.id));
+    const member: 'all' | MemberGroup = members.length === 1 ? members[0] : 'all';
+    const format: 'all' | Format = formats.length === 1 ? formats[0] : 'all';
+    const parts = { program: programPartFor(progs.map((p) => p.id)), member, format };
+    const programLabel = progs.length ? progs.map((p) => p.name).join(' + ') : ALL_LIST_LABEL;
+    return { key: listKeyFor(parts), label: listLabelFor(programLabel, parts), progs, member, format };
+  };
+  const list = listFor(programSel, memberSel, formatSel);
 
   const meetingAttendees = useMemo(
     () => (meeting ? attendees.filter((a) => a.meetingId === meeting.id || a.meetingTitle === meeting.titleTh) : []),
     [attendees, meeting]
   );
   /** รูปแบบการเข้าร่วมเป็นของการประชุมหลัก — โปรแกรมที่เปิดรูปแบบเดียวใช้รูปแบบของโปรแกรมนั้น */
-  const formatOf = (a: AttendeeItem, prog = list.prog): Format => {
+  const formatOf = (a: AttendeeItem, prog?: ExportProgram): Format => {
     const base: Format = a.attendanceType === 'online' ? 'online' : 'onsite';
     return prog ? programFormatOf(prog, base) : base;
+  };
+  /** รูปแบบของผู้ลงทะเบียนในโปรแกรมที่เลือก (ลงหลายโปรแกรมต่างรูปแบบกัน = ผสม) */
+  const rowFormatOf = (a: AttendeeItem, progs: ExportProgram[]): RowFormat => {
+    const formats = new Set(progs.filter((p) => attendeeHasProgram(a, p)).map((p) => formatOf(a, p)));
+    if (formats.size > 1) return 'mixed';
+    return formats.size === 1 ? [...formats][0] : formatOf(a);
   };
   /** ผู้ลงทะเบียนปัจจุบันของรายการ (ไม่นับที่ไม่ผ่านการตรวจสอบ) */
   const currentOf = (l: ExportList) =>
     meetingAttendees.filter(
       (a) =>
         paymentGroupOf(a) !== 'rejected' &&
-        (!l.prog || attendeeHasProgram(a, l.prog)) &&
+        (l.progs.length === 0 || l.progs.some((p) => attendeeHasProgram(a, p))) &&
         (l.member === 'all' || memberGroupOf(a) === l.member) &&
-        (l.format === 'all' || formatOf(a, l.prog) === l.format)
+        (l.format === 'all' ||
+          (l.progs.length
+            ? l.progs.some((p) => attendeeHasProgram(a, p) && formatOf(a, p) === l.format)
+            : formatOf(a) === l.format))
     );
   const roundsOf = (key: string) => meetingBatches.filter((b) => listKeyOf(b) === key).sort((x, y) => x.no - y.no);
 
@@ -241,7 +256,7 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
       const a = byId.get(id);
       const snap = snapshot.get(id);
       let note = a ? paymentGroupLabel(paymentGroupOf(a)) : 'ไม่พบการลงทะเบียนในระบบแล้ว';
-      if (a && list.prog && !attendeeHasProgram(a, list.prog)) note = 'ไม่ได้ลงทะเบียนโปรแกรมนี้แล้ว';
+      if (a && list.progs.length && !list.progs.some((p) => attendeeHasProgram(a, p))) note = 'ไม่ได้ลงทะเบียนโปรแกรมนี้แล้ว';
       return {
         id,
         name: a?.nameTh || snap?.name || '-',
@@ -250,7 +265,7 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
         status,
         note,
         memberGroup: a ? memberGroupOf(a) : undefined,
-        format: a ? formatOf(a) : undefined,
+        format: a ? rowFormatOf(a, list.progs) : undefined,
       };
     };
     const rows = [
@@ -266,9 +281,25 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
   const shownRows = compareRows.filter(
     (r) => (view === 'all' || r.status === view) && (!q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q))
   );
-  // จำนวนผู้ลงทะเบียนปัจจุบันของแต่ละตัวเลือก (ตามโปรแกรมและตัวเลือกอีกตัวที่เลือกอยู่)
-  const memberCount = (v: 'all' | MemberGroup) => currentOf(listFor(program, v, formatSel)).length;
-  const formatCount = (v: 'all' | Format) => currentOf(listFor(program, memberSel, v)).length;
+  // จำนวนผู้ลงทะเบียนปัจจุบันของแต่ละตัวเลือก (ตามตัวเลือกของหัวข้ออื่นที่เลือกอยู่)
+  const programCount = (ids: string[]) => currentOf(listFor(ids, memberSel, formatSel)).length;
+  const memberCount = (v: MemberGroup[]) => currentOf(listFor(programSel, v, formatSel)).length;
+  const formatCount = (v: Format[]) => currentOf(listFor(programSel, memberSel, v)).length;
+  const exportedInList = new Set(rounds.flatMap((b) => b.attendanceIds));
+  const pendingCount = rounds.length ? current.filter((a) => !exportedInList.has(a.id)).length : 0;
+
+  /** รายการที่เคยส่งออกในรอบการประชุมนี้ (กดเพื่อเลือกตัวเลือกของรายการนั้น) */
+  const savedLists = [...new Set(meetingBatches.map(listKeyOf))].map((key) => {
+    const r = roundsOf(key);
+    return { key, label: r[r.length - 1]?.listLabel || key, count: r.length, last: r[r.length - 1] };
+  });
+  const pickList = (key: string) => {
+    const parts = parseListKey(key);
+    setProgramSel(programIdsOf(parts.program).filter((id) => meetingPrograms.some((p) => p.id === id)));
+    setMemberSel(parts.member === 'all' ? [] : [parts.member]);
+    setFormatSel(parts.format === 'all' ? [] : [parts.format]);
+    setView('all');
+  };
 
   const targetLabel = targetRound ? `${list.label} รอบที่ ${targetRound.no}` : `${list.label} ผู้ลงทะเบียนปัจจุบัน`;
 
@@ -277,7 +308,7 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
     'รายชื่อผู้เข้าร่วม',
     meetingId,
     // โปรแกรมใช้ชื่อย่อ (Main, WS1) ไม่ให้ชื่อไฟล์ยาว
-    list.prog ? programShortName(programsOf(meeting), list.prog) : program.label,
+    list.progs.length ? list.progs.map((p) => programShortName(meetingPrograms, p)).join('+') : ALL_LIST_LABEL,
     list.member !== 'all' && MEMBER_TEXT[list.member],
     list.format !== 'all' && FORMAT_TEXT[list.format],
     targetRound ? `รอบที่${targetRound.no}` : 'ผู้ลงทะเบียนปัจจุบัน',
@@ -316,7 +347,7 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
           { text: r.name },
           { text: r.workplace || '-' },
           { text: r.memberGroup ? MEMBER_TEXT[r.memberGroup] : '-' },
-          { text: r.format ? FORMAT_TEXT[r.format] : '-' },
+          { text: r.format ? ROW_FORMAT_TEXT[r.format] : '-' },
           ...(baseRound ? [{ text: STATUS_TEXT[r.status], tone: STATUS_TONE[r.status] || ('slate' as const) }] : []),
           { text: r.note },
         ]),
@@ -401,7 +432,14 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
           attendees={attendees}
           meetings={meetings}
           initialMeetingId={meeting.id}
-          initialFilters={{ payment: [], format: formatSel, program: list.prog ? program.key : 'all', checkIn: 'all', memberGroup: memberSel }}
+          initialFilters={{
+            payment: [],
+            format: list.format,
+            program: 'all',
+            programs: list.progs.map((p) => p.id),
+            checkIn: 'all',
+            memberGroup: list.member,
+          }}
           search=""
           matchesSearch={() => true}
           hasProgram={attendeeHasProgram}
@@ -416,7 +454,7 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
           value={meetingId}
           onChange={(v) => {
             setPickedMeetingId(v);
-            setProgramKey(ALL_LIST);
+            setProgramSel([]);
             setView('all');
           }}
           options={meetings.map((m) => ({ value: m.id, label: m.titleTh }))}
@@ -443,88 +481,75 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
       ) : (
         <div className="grid lg:grid-cols-[280px_1fr] gap-5 items-start">
           {/* รายการ */}
-          <Panel title="เลือกรายการที่ส่งออก" icon={ListChecks} padded={false}>
-            <div className="px-4 pt-4 pb-1 text-xs font-bold text-slate-500">1. เลือกโปรแกรม</div>
-            <ul className="divide-y divide-slate-100">
-              {programs.map((pr) => {
-                const l = listFor(pr);
-                const r = roundsOf(l.key);
-                const last = r[r.length - 1];
-                const exported = new Set(r.flatMap((b) => b.attendanceIds));
-                const pending = currentOf(l).filter((a) => !exported.has(a.id)).length;
-                const active = pr.key === program.key;
-                // รายการอื่นของโปรแกรมนี้ที่เคยส่งออก (ประเภทผู้เข้าร่วม/รูปแบบต่างจากที่เลือก)
-                const others = new Map<string, { parts: ReturnType<typeof parseListKey>; count: number }>();
-                meetingBatches.forEach((b) => {
-                  const key = listKeyOf(b);
-                  const parts = parseListKey(key);
-                  if (parts.program !== pr.key || key === l.key) return;
-                  others.set(key, { parts, count: (others.get(key)?.count || 0) + 1 });
-                });
-                return (
-                  <li key={pr.key} className={active ? 'bg-blue-50/70 border-l-4 border-[#0026b3]' : ''}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProgramKey(pr.key);
-                        setView('all');
-                      }}
-                      className={`w-full text-left px-4 py-3 transition cursor-pointer ${active ? 'pl-3' : 'hover:bg-slate-50'}`}
-                    >
-                      <div className={`text-sm font-extrabold truncate ${active ? 'text-[#0026b3]' : 'text-slate-800'}`}>{pr.label}</div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        {last ? `${r.length} รอบ · ล่าสุด ${printDateText(last.printedAt)}` : 'ยังไม่เคยส่งออก'}
-                      </div>
-                      {r.length > 0 && pending > 0 && (
-                        <span className="inline-block mt-1 px-1.5 py-px rounded-md text-[10px] font-black bg-emerald-50 text-emerald-700">
-                          ยังไม่เคยส่งออก {pending} คน
-                        </span>
-                      )}
-                    </button>
-                    {others.size > 0 && (
-                      <div className={`flex flex-wrap gap-1 pb-3 ${active ? 'px-3' : 'px-4'}`}>
-                        {[...others.values()].map(({ parts, count }) => (
-                          <button
-                            key={listKeyFor(parts)}
-                            type="button"
-                            onClick={() => {
-                              setProgramKey(pr.key);
-                              setMemberSel(parts.member);
-                              setFormatSel(parts.format);
-                              setView('all');
-                            }}
-                            className="px-1.5 py-0.5 rounded-md border border-slate-200 bg-white text-[10px] font-bold text-slate-600 hover:border-[#0026b3] hover:text-[#0026b3] cursor-pointer"
-                          >
-                            {listLabelFor('', parts).replace(/^ · /, '') || 'ทั้งหมด'} · {count} รอบ
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="p-4 space-y-4 border-t border-slate-100">
-              <OptionList
+          <Panel title="เลือกรายการที่ส่งออก" icon={ListChecks}>
+            <div className="space-y-4">
+              <CheckList
+                label="1. โปรแกรม"
+                allLabel={ALL_LIST_LABEL}
+                allCount={programCount([])}
+                values={programSel}
+                onChange={(v) => {
+                  setProgramSel(v);
+                  setView('all');
+                }}
+                options={meetingPrograms.map((p) => ({ id: p.id, label: p.name, count: programCount([p.id]) }))}
+              />
+              <CheckList
                 label="2. ประเภทผู้เข้าร่วม"
-                value={memberSel}
-                onChange={setMemberSel}
+                allLabel="ทั้งหมด"
+                allCount={memberCount([])}
+                values={memberSel}
+                onChange={(v) => {
+                  setMemberSel(v);
+                  setView('all');
+                }}
                 options={[
-                  { id: 'all', label: 'ทั้งหมด', count: memberCount('all') },
-                  { id: 'member', label: MEMBER_TEXT.member, count: memberCount('member') },
-                  { id: 'non_member', label: MEMBER_TEXT.non_member, count: memberCount('non_member') },
+                  { id: 'member', label: MEMBER_TEXT.member, count: memberCount(['member']) },
+                  { id: 'non_member', label: MEMBER_TEXT.non_member, count: memberCount(['non_member']) },
                 ]}
               />
-              <OptionList
+              <CheckList
                 label="3. รูปแบบการเข้าร่วม"
-                value={formatSel}
-                onChange={setFormatSel}
+                allLabel="ทั้งหมด"
+                allCount={formatCount([])}
+                values={formatSel}
+                onChange={(v) => {
+                  setFormatSel(v);
+                  setView('all');
+                }}
                 options={[
-                  { id: 'all', label: 'ทั้งหมด', count: formatCount('all') },
-                  { id: 'onsite', label: FORMAT_TEXT.onsite, count: formatCount('onsite') },
-                  { id: 'online', label: FORMAT_TEXT.online, count: formatCount('online') },
+                  { id: 'onsite', label: FORMAT_TEXT.onsite, count: formatCount(['onsite']) },
+                  { id: 'online', label: FORMAT_TEXT.online, count: formatCount(['online']) },
                 ]}
               />
+
+              {savedLists.length > 0 && (
+                <div>
+                  <div className="text-xs font-bold text-slate-500 mb-1.5">รายการที่เคยส่งออก</div>
+                  <div className="space-y-1">
+                    {savedLists.map((l) => {
+                      const active = l.key === list.key;
+                      return (
+                        <button
+                          key={l.key}
+                          type="button"
+                          onClick={() => pickList(l.key)}
+                          className={`w-full text-left px-3 py-2 rounded-lg border transition cursor-pointer ${
+                            active ? 'border-[#0026b3] bg-blue-50/70' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                          }`}
+                        >
+                          <div className={`text-xs font-extrabold truncate ${active ? 'text-[#0026b3]' : 'text-slate-800'}`} title={l.label}>
+                            {l.label}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {l.count} รอบ{l.last ? ` · ล่าสุด ${printDateText(l.last.printedAt)}` : ''}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </Panel>
 
@@ -532,7 +557,7 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
             {/* รอบที่บันทึกไว้ */}
             <Panel
               title={`รอบที่ส่งออก · ${list.label}`}
-              description={`ผู้ลงทะเบียนปัจจุบัน ${current.length} คน · ไม่นับสถานะ${paymentGroupLabel('rejected')}`}
+              description={`ผู้ลงทะเบียนปัจจุบัน ${current.length} คน${pendingCount ? ` · ยังไม่เคยส่งออก ${pendingCount} คน` : ''} · ไม่นับสถานะ${paymentGroupLabel('rejected')}`}
               icon={History}
               padded={false}
               actions={
@@ -728,8 +753,8 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
                           <td className="px-3 py-2 text-center text-slate-600 whitespace-nowrap">{r.memberGroup ? MEMBER_TEXT[r.memberGroup] : '-'}</td>
                           <td className="px-3 py-2 text-center whitespace-nowrap">
                             {r.format ? (
-                              <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${r.format === 'online' ? 'bg-violet-50 text-violet-700' : 'bg-blue-50 text-[#0026b3]'}`}>
-                                {FORMAT_TEXT[r.format]}
+                              <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${r.format === 'online' ? 'bg-violet-50 text-violet-700' : r.format === 'mixed' ? 'bg-teal-50 text-teal-700' : 'bg-blue-50 text-[#0026b3]'}`}>
+                                {ROW_FORMAT_TEXT[r.format]}
                               </span>
                             ) : (
                               '-'

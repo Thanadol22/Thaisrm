@@ -35,6 +35,10 @@ export interface ListParts {
   format: 'all' | Format;
 }
 
+/** ส่วนโปรแกรมของรายการ: หลายโปรแกรมคั่นด้วย + (เรียงรหัส ให้ได้รหัสเดิมไม่ว่าเลือกลำดับไหน) */
+export const programPartFor = (programIds: string[]) => (programIds.length ? [...programIds].sort().join('+') : ALL_LIST);
+export const programIdsOf = (programPart: string) => (!programPart || programPart === ALL_LIST ? [] : programPart.split('+'));
+
 /** รหัสรายการ เช่น 'main|m:member|f:onsite' (ไม่เลือกประเภท/รูปแบบ = รหัสโปรแกรมอย่างเดียว เข้ากับรอบที่บันทึกก่อนหน้า) */
 export const listKeyFor = ({ program, member, format }: ListParts) =>
   [program || ALL_LIST, member !== 'all' && `m:${member}`, format !== 'all' && `f:${format}`].filter(Boolean).join('|');

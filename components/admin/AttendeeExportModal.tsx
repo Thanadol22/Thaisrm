@@ -7,7 +7,6 @@ import type { ExportChart, ExportSummaryTable, ExportTone } from '@/lib/export/t
 import { programFormatOf } from '@/lib/services/attendanceFormatService';
 import { AttendeeItem, MeetingItem } from './types';
 import {
-  ALL_LIST,
   ALL_LIST_LABEL,
   KIND_TEXT,
   deletePrintBatch,
@@ -20,6 +19,7 @@ import {
   memberGroupOf,
   printDateText,
   printDateTimeText,
+  programPartFor,
   programShortName,
   programsOf,
   type ExportProgram,
@@ -44,6 +44,8 @@ export interface AttendeeExportFilters {
   payment: PaymentGroup[];
   format: 'all' | Format;
   program: string;
+  /** เลือกหลายโปรแกรม (ใช้แทน program) */
+  programs?: string[];
   checkIn: 'all' | 'checked_in' | 'not_checked_in';
   memberGroup?: 'all' | MemberGroup;
 }
@@ -147,22 +149,29 @@ export function AttendeeExportModal({
   /** รอบที่เลือก (เลือกรอบเดียวเท่านั้นจึงมีโปรแกรมให้เลือก) */
   const selectedMeeting = (sel: ExportSelections) =>
     sel.meeting?.length === 1 ? meetings.find((m) => m.id === sel.meeting[0]) : undefined;
-  const programOf = (sel: ExportSelections) => programsOf(selectedMeeting(sel)).find((p) => p.id === sel.program?.[0]);
+  /** โปรแกรมที่เลือก (เลือกได้หลายโปรแกรม) */
+  const selectedPrograms = (sel: ExportSelections) => programsOf(selectedMeeting(sel)).filter((p) => sel.program?.includes(p.id));
+  /** เลือกโปรแกรมเดียว = ใช้รูปแบบและการเช็คอินของโปรแกรมนั้น */
+  const programOf = (sel: ExportSelections) => {
+    const progs = selectedPrograms(sel);
+    return progs.length === 1 ? progs[0] : undefined;
+  };
 
   /* ─── ประวัติการส่งออกและการเทียบรายชื่อ (ใช้ได้เมื่อเลือกรอบการประชุมเดียว) ─── */
   const listOf = (sel: ExportSelections): ExportList | null => {
     const meeting = selectedMeeting(sel);
     if (!meeting || !printBatches) return null;
-    const prog = programOf(sel);
-    // ประเภทผู้เข้าร่วมและรูปแบบที่เลือก แยกเป็นรายการของตัวเอง (นับรอบแยกกัน)
-    const m = sel.memberGroup?.[0];
-    const f = sel.format?.[0];
+    const progs = selectedPrograms(sel);
+    // ประเภทผู้เข้าร่วมและรูปแบบที่เลือก แยกเป็นรายการของตัวเอง (นับรอบแยกกัน) — เลือกครบทุกตัวเลือก = ทั้งหมด
+    const m = sel.memberGroup?.length === 1 ? sel.memberGroup[0] : undefined;
+    const f = sel.format?.length === 1 ? sel.format[0] : undefined;
     const parts: ListParts = {
-      program: prog?.id || ALL_LIST,
+      program: programPartFor(progs.map((p) => p.id)),
       member: m === 'member' || m === 'non_member' ? m : ('all' as const),
       format: f === 'onsite' || f === 'online' ? f : ('all' as const),
     };
-    return { meetingId: meeting.id, key: listKeyFor(parts), label: listLabelFor(prog?.name || ALL_LIST_LABEL, parts) };
+    const programLabel = progs.length ? progs.map((p) => p.name).join(' + ') : ALL_LIST_LABEL;
+    return { meetingId: meeting.id, key: listKeyFor(parts), label: listLabelFor(programLabel, parts) };
   };
   const batchesOf = (list: ExportList | null) =>
     list
@@ -234,17 +243,24 @@ export function AttendeeExportModal({
     {
       id: 'format',
       label: 'รูปแบบการเข้าร่วม',
+      multi: true,
       allLabel: 'ทุกรูปแบบ',
       options: [
         { value: 'onsite', label: 'ออนไซต์' },
         { value: 'online', label: 'ออนไลน์' },
       ],
       // กรองตามรูปแบบของโปรแกรมที่เลือก (Main ออนไลน์ไม่ทำให้ WS ออนไซต์ถูกนับเป็นออนไลน์)
-      test: (a, v, sel) => formatOf(a, programOf(sel)) === v,
+      // เลือกหลายโปรแกรม: ตรงเมื่อมีโปรแกรมที่เลือกซึ่งลงทะเบียนไว้ในรูปแบบนั้น
+      test: (a, v, sel) => {
+        const progs = selectedPrograms(sel);
+        if (progs.length > 1) return progs.some((p) => hasProgram(a, p) && formatOf(a, p) === v);
+        return formatOf(a, programOf(sel)) === v;
+      },
     },
     {
       id: 'program',
       label: 'โปรแกรม',
+      multi: true,
       allLabel: 'ทุกโปรแกรม',
       options: (sel) => programsOf(selectedMeeting(sel)).map((p) => ({ value: p.id, label: p.name })),
       test: (a, v, sel) => {
@@ -255,6 +271,7 @@ export function AttendeeExportModal({
     {
       id: 'memberGroup',
       label: 'ประเภทผู้เข้าร่วม',
+      multi: true,
       allLabel: 'ทั้งหมด',
       options: (['member', 'non_member'] as const).map((g) => ({ value: g, label: MEMBER_TEXT[g] })),
       test: (a, v) => memberGroupOf(a) === v,
@@ -464,10 +481,10 @@ export function AttendeeExportModal({
   /** แยกตามโปรแกรมเมื่อเลือกรอบเดียว ไม่เช่นนั้นแยกตามรอบการประชุม */
   const breakdown = (rows: AttendeeItem[], sel: ExportSelections) => {
     const meeting = selectedMeeting(sel);
-    const format = sel.format?.[0];
+    const format = sel.format?.length === 1 ? sel.format[0] : undefined;
     if (meeting) {
-      const prog = programOf(sel);
-      const list = prog ? [prog] : programsOf(meeting);
+      const picked = selectedPrograms(sel);
+      const list = picked.length ? picked : programsOf(meeting);
       return {
         kind: 'program' as const,
         groups: list.map((p) => ({
@@ -592,7 +609,9 @@ export function AttendeeExportModal({
     meeting: initialMeetingOk ? [initialMeetingId] : [],
     payment: initialFilters.payment,
     format: initialFilters.format === 'all' ? [] : [initialFilters.format],
-    program: initialMeetingOk && initialFilters.program !== 'all' ? [initialFilters.program] : [],
+    program: !initialMeetingOk
+      ? []
+      : initialFilters.programs || (initialFilters.program !== 'all' ? [initialFilters.program] : []),
     checkIn: initialFilters.checkIn === 'all' ? [] : [initialFilters.checkIn],
     memberGroup: !initialFilters.memberGroup || initialFilters.memberGroup === 'all' ? [] : [initialFilters.memberGroup],
   };
@@ -651,8 +670,8 @@ export function AttendeeExportModal({
     const cmp = compareOf(rows, sel);
     const meetingPart = meeting ? meeting.id : sel.meeting?.length ? sel.meeting.join('+') : 'ทุกรอบการประชุม';
     // โปรแกรมใช้ชื่อย่อ (Main, WS1) ไม่ให้ชื่อไฟล์ยาว
-    const prog = programOf(sel);
-    const programPart = prog ? programShortName(programsOf(meeting), prog) : list && ALL_LIST_LABEL;
+    const progs = selectedPrograms(sel);
+    const programPart = progs.length ? progs.map((p) => programShortName(programsOf(meeting), p)).join('+') : list && ALL_LIST_LABEL;
     return exportFileName([
       'รายชื่อผู้เข้าร่วม',
       meetingPart,
