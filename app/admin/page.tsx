@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { AdminNavbar, AdminTab } from '@/components/AdminNavbar';
 import { ReceiptData, groupAttendeeReceiptKey } from '@/types/receipt';
 import { generateReceiptNo, DEFAULT_RECEIPT_START_SEQ } from '@/lib/receiptNumber';
@@ -131,8 +131,10 @@ export default function AdminPage() {
       const searchParams = new URLSearchParams(window.location.search);
       const tabParam = searchParams.get('tab') as AdminTab | null;
       const meetingIdParam = searchParams.get('meetingId');
-      // เปิดหน้าผู้ดูแลโดยไม่ระบุแท็บ จะเริ่มที่กล่องเครื่องมือเสมอ
-      const targetTab = (tabParam && VALID_ADMIN_TABS.includes(tabParam)) ? tabParam : 'tools';
+      // เปิดหน้าผู้ดูแลใหม่หรือกลับมาอีกครั้ง เริ่มที่เมนูแรกเสมอ (ยังเข้าสู่ระบบอยู่)
+      // ยกเว้นลิงก์ที่ระบุรายการโดยตรง เช่น ?tab=verify-slip&slipId= จากหน้าประวัติการลงทะเบียน
+      const isDeepLink = searchParams.has('slipId');
+      const targetTab = (isDeepLink && tabParam && VALID_ADMIN_TABS.includes(tabParam)) ? tabParam : 'tools';
 
       setActiveTab(targetTab);
       if (meetingIdParam) {
@@ -224,7 +226,66 @@ export default function AdminPage() {
     }
     setIsAuthenticated(false);
     setAdminUser(null);
+    setActiveTab('tools');
+    setActiveTool(null);
   };
+
+  // ออกจากระบบอัตโนมัติเมื่อไม่มีการเคลื่อนไหว 15 นาที (ไม่แสดงตัวนับเวลา)
+  // เวลาใช้งานล่าสุดแชร์ผ่าน localStorage เพื่อไม่ให้แท็บที่เปิดค้างไว้ตัดการใช้งานของอีกแท็บ
+  const handleLogoutRef = useRef(handleLogout);
+  useEffect(() => {
+    handleLogoutRef.current = handleLogout;
+  });
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const IDLE_LIMIT_MS = 15 * 60 * 1000;
+    const STORAGE_KEY = 'admin_last_activity';
+    let lastActivity = Date.now();
+    let lastSaved = 0;
+    let loggedOut = false;
+
+    const saveActivity = (now: number) => {
+      try {
+        localStorage.setItem(STORAGE_KEY, String(now));
+      } catch {
+        // ignore
+      }
+      lastSaved = now;
+    };
+    const readSharedActivity = () => {
+      try {
+        const value = Number(localStorage.getItem(STORAGE_KEY));
+        return Number.isFinite(value) ? value : 0;
+      } catch {
+        return 0;
+      }
+    };
+    const onActivity = () => {
+      const now = Date.now();
+      lastActivity = now;
+      if (now - lastSaved > 5000) saveActivity(now);
+    };
+    const checkIdle = () => {
+      if (loggedOut) return;
+      const latest = Math.max(lastActivity, readSharedActivity());
+      if (Date.now() - latest >= IDLE_LIMIT_MS) {
+        loggedOut = true;
+        handleLogoutRef.current();
+      }
+    };
+
+    saveActivity(lastActivity);
+    const events = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'wheel'] as const;
+    events.forEach((e) => window.addEventListener(e, onActivity, { passive: true, capture: true }));
+    // ตรวจซ้ำเมื่อกลับมาที่แท็บ เพราะตัวจับเวลาอาจหยุดระหว่างพักเครื่อง
+    document.addEventListener('visibilitychange', checkIdle);
+    const timer = setInterval(checkIdle, 15000);
+    return () => {
+      events.forEach((e) => window.removeEventListener(e, onActivity, { capture: true }));
+      document.removeEventListener('visibilitychange', checkIdle);
+      clearInterval(timer);
+    };
+  }, [isAuthenticated]);
 
   // Fetch System Settings on mount
   useEffect(() => {
