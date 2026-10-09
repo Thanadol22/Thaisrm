@@ -5,7 +5,8 @@ import { CalendarDays, GripVertical, ImagePlus, Images, Pencil, Plus, Save, Tras
 import { Btn, Field, inputCls } from '@/components/admin/ui';
 import { ThaiDatePicker } from '@/components/ThaiDatePicker';
 import { uploadImageToStorage } from '@/lib/blobUpload';
-import { formatProgramDate, programKindLabel, type ProgramImage } from '@/lib/programSchedule';
+import { formatProgramDate, programKindLabel, programTopicSuffix, type ProgramImage } from '@/lib/programSchedule';
+import type { ProgramImageKind } from '@/lib/services/programImageService';
 
 interface MeetingOption {
   meeting_id: string;
@@ -18,11 +19,18 @@ interface MeetingOption {
 interface FormState {
   id: string | null;
   programDate: string;
-  kind: 'main' | 'workshop';
+  kind: ProgramImageKind;
   workshopNo: string;
   topic: string;
   imageUrl: string;
 }
+
+const KIND_OPTIONS: { value: ProgramImageKind; label: string }[] = [
+  { value: 'main', label: 'โปรแกรมหลัก' },
+  { value: 'workshop', label: 'เวิร์กช็อป' },
+  { value: 'announcement', label: 'ประชาสัมพันธ์' },
+  { value: 'custom', label: 'กำหนดเอง' },
+];
 
 const EMPTY_FORM: FormState = {
   id: null,
@@ -134,6 +142,10 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
     if (!form || !meetingId) return;
     if (!form.programDate) {
       onShowToast?.('กรุณาเลือกวันที่ของโปรแกรม');
+      return;
+    }
+    if (form.kind === 'custom' && !form.topic.trim()) {
+      onShowToast?.('กรุณาระบุชื่อที่จะแสดงสำหรับประเภทกำหนดเอง');
       return;
     }
     if (!file && !form.imageUrl) {
@@ -305,16 +317,16 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
 
               <Field label="ประเภท" required>
                 <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl">
-                  {(['main', 'workshop'] as const).map((k) => (
+                  {KIND_OPTIONS.map(({ value, label }) => (
                     <button
-                      key={k}
+                      key={value}
                       type="button"
-                      onClick={() => setForm((f) => (f ? { ...f, kind: k } : f))}
+                      onClick={() => setForm((f) => (f ? { ...f, kind: value } : f))}
                       className={`py-2 rounded-lg text-sm font-bold transition cursor-pointer ${
-                        form.kind === k ? 'bg-white text-[#0026b3] shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                        form.kind === value ? 'bg-white text-[#0026b3] shadow-sm' : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      {k === 'main' ? 'โปรแกรมหลัก' : 'เวิร์กช็อป'}
+                      {label}
                     </button>
                   ))}
                 </div>
@@ -334,14 +346,19 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
                 </Field>
               )}
 
-              <Field label="หัวข้อ" hint="แสดงใต้รูป เช่น ART Nurse" className={form.kind === 'workshop' ? '' : 'sm:col-span-2'}>
+              <Field
+                label={form.kind === 'custom' ? 'ชื่อที่แสดง' : 'หัวข้อ'}
+                required={form.kind === 'custom'}
+                hint={form.kind === 'custom' ? 'แสดงแทนชื่อประเภทบนปุ่มเลือกวันและใต้รูป เช่น พิธีเปิด' : 'แสดงใต้รูป เช่น ART Nurse'}
+                className={form.kind === 'workshop' ? '' : 'sm:col-span-2'}
+              >
                 <input
                   type="text"
                   maxLength={255}
                   value={form.topic}
                   onChange={(e) => setForm((f) => (f ? { ...f, topic: e.target.value } : f))}
                   className={inputCls}
-                  placeholder="ชื่อโปรแกรมหรือหัวข้อเวิร์กช็อป"
+                  placeholder={form.kind === 'custom' ? 'ชื่อที่ต้องการแสดง' : 'ชื่อโปรแกรมหรือหัวข้อเวิร์กช็อป'}
                 />
               </Field>
 
@@ -437,7 +454,7 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
                     {formatProgramDate(img.date, 'th')}
                   </p>
                   <p className="text-sm font-extrabold text-[#0026b3]">{programKindLabel(img, 'th')}</p>
-                  {img.topic && <p className="text-xs text-slate-700 line-clamp-2">{img.topic}</p>}
+                  {programTopicSuffix(img) && <p className="text-xs text-slate-700 line-clamp-2">{img.topic}</p>}
                 </div>
                 <div className="grid grid-cols-2 border-t border-slate-100">
                   <button

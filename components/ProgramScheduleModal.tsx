@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { CalendarDays, ChevronLeft, ChevronRight, Expand, ExternalLink, Ticket, X } from 'lucide-react';
 import HomeSection from '@/components/ui/home-section';
-import { formatProgramDate, programKindLabel, type ProgramImage } from '@/lib/programSchedule';
+import { formatProgramDate, programKindLabel, programTopicSuffix, type ProgramImage } from '@/lib/programSchedule';
 import { useLanguage } from '@/context/LanguageContext';
 
 interface ProgramScheduleModalProps {
@@ -62,7 +62,7 @@ export function ProgramScheduleModal({ isOpen, onClose, meetingName, images, onR
 
   const cardLabel = (idx: number) => {
     const p = images[idx];
-    return `${formatProgramDate(p.date, lang)} ${programKindLabel(p, lang)} ${p.topic}`;
+    return `${formatProgramDate(p.date, lang)} ${programKindLabel(p, lang)} ${programTopicSuffix(p)}`.trim();
   };
 
   const handleCardClick = (idx: number) => {
@@ -164,7 +164,7 @@ export function ProgramScheduleModal({ isOpen, onClose, meetingName, images, onR
             </p>
             <p className="text-base sm:text-lg text-slate-700">
               <span className="font-bold text-[#0026b3]">{programKindLabel(active, lang)}</span>
-              {active.kind === 'workshop' && <span> · {active.topic}</span>}
+              {active.kind !== 'main' && programTopicSuffix(active) && <span> · {active.topic}</span>}
             </p>
             <p className="text-sm text-slate-500">
               {lang === 'th' ? `ภาพที่ ${safeIndex + 1} จาก ${total}` : `Image ${safeIndex + 1} of ${total}`}

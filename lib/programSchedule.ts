@@ -15,7 +15,14 @@ export function formatProgramDate(date: string, lang: 'th' | 'en'): string {
   return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
-export function programKindLabel(p: Pick<ProgramImageDTO, 'kind' | 'workshopNo'>, lang: 'th' | 'en'): string {
+export function programKindLabel(p: Pick<ProgramImageDTO, 'kind' | 'workshopNo' | 'topic'>, lang: 'th' | 'en'): string {
   if (p.kind === 'main') return lang === 'th' ? 'โปรแกรมหลัก' : 'Main Program';
+  if (p.kind === 'announcement') return lang === 'th' ? 'ประชาสัมพันธ์' : 'Announcement';
+  if (p.kind === 'custom') return p.topic;
   return lang === 'th' ? `เวิร์กช็อป ${p.workshopNo ?? ''}`.trim() : `Workshop ${p.workshopNo ?? ''}`.trim();
+}
+
+/** หัวข้อที่แสดงต่อจากชื่อประเภท (ประเภทกำหนดเองใช้หัวข้อเป็นชื่อประเภทแล้ว จึงไม่แสดงซ้ำ) */
+export function programTopicSuffix(p: Pick<ProgramImageDTO, 'kind' | 'topic'>): string {
+  return p.kind === 'custom' ? '' : p.topic;
 }

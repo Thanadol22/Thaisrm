@@ -1,12 +1,20 @@
 import prisma from '@/lib/prisma';
 
 /** รูปตารางกิจกรรมที่ส่งให้หน้าเว็บ */
+/** main = โปรแกรมหลัก, workshop = เวิร์กช็อป, announcement = ประชาสัมพันธ์, custom = ใช้หัวข้อเป็นชื่อที่แสดง */
+export type ProgramImageKind = 'main' | 'workshop' | 'announcement' | 'custom';
+const PROGRAM_IMAGE_KINDS: readonly ProgramImageKind[] = ['main', 'workshop', 'announcement', 'custom'];
+
+function toProgramImageKind(value: unknown): ProgramImageKind | null {
+  return PROGRAM_IMAGE_KINDS.find((k) => k === value) ?? null;
+}
+
 export interface ProgramImageDTO {
   id: string;
   meetingId: string;
   /** YYYY-MM-DD */
   date: string;
-  kind: 'main' | 'workshop';
+  kind: ProgramImageKind;
   workshopNo: number | null;
   topic: string;
   src: string;
@@ -15,7 +23,7 @@ export interface ProgramImageDTO {
 
 export interface ProgramImageInput {
   programDate: string;
-  kind: 'main' | 'workshop';
+  kind: ProgramImageKind;
   workshopNo: number | null;
   topic: string;
   imageUrl: string;
@@ -44,7 +52,7 @@ export function serializeProgramImage(row: {
     id: row.id.toString(),
     meetingId: row.meeting_id,
     date: row.program_date.toISOString().slice(0, 10),
-    kind: row.kind === 'workshop' ? 'workshop' : 'main',
+    kind: toProgramImageKind(row.kind) ?? 'main',
     workshopNo: row.workshop_no,
     topic: row.topic,
     src: row.image_url,
@@ -109,7 +117,7 @@ export function parseProgramImageInput(body: Record<string, unknown>): { data?: 
     return { error: 'กรุณาระบุวันที่ของโปรแกรมให้ถูกต้อง' };
   }
 
-  const kind = body.kind === 'workshop' ? 'workshop' : body.kind === 'main' ? 'main' : null;
+  const kind = toProgramImageKind(body.kind);
   if (!kind) return { error: 'กรุณาเลือกประเภทโปรแกรม' };
 
   let workshopNo: number | null = null;
@@ -122,6 +130,7 @@ export function parseProgramImageInput(body: Record<string, unknown>): { data?: 
 
   const topic = String(body.topic ?? '').trim();
   if (topic.length > 255) return { error: 'หัวข้อยาวเกิน 255 ตัวอักษร' };
+  if (kind === 'custom' && !topic) return { error: 'กรุณาระบุชื่อที่จะแสดงสำหรับประเภทกำหนดเอง' };
 
   const imageUrl = String(body.imageUrl ?? '').trim();
   if (!imageUrl || imageUrl.length > 1000 || !isAllowedImageUrl(imageUrl)) {
