@@ -555,7 +555,17 @@ export function AdminSlipsView() {
 
   useEffect(() => {
     setMounted(true);
-    fetchSlips();
+    // เปิดรายละเอียดรายการจากลิงก์ ?slipId= (เช่น ปุ่มดูรายการในบิลจากหน้าประวัติการลงทะเบียน)
+    const linkedSlipId = new URLSearchParams(window.location.search).get('slipId');
+    fetchSlips().then((list) => {
+      if (!linkedSlipId) return;
+      const url = new URL(window.location.href);
+      url.searchParams.delete('slipId');
+      window.history.replaceState(null, '', url.toString());
+      const target = list?.find((s) => s.id === linkedSlipId);
+      if (target) setSelectedSlip(target);
+      else showToast('ไม่พบรายการลงทะเบียนที่ต้องการเปิด');
+    });
     fetch('/api/admin/settings')
       .then((res) => res.json())
       .then((json) => {

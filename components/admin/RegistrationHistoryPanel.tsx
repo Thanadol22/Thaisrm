@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  ExternalLink,
   History,
   Loader2,
   Mail,
@@ -167,6 +168,18 @@ function MeetingCard({ meeting }: { meeting: HistoryMeeting }) {
                   )}
                 </div>
                 {t.rejectionReason && <p className="text-[11px] text-rose-700">เหตุผลที่ไม่อนุมัติ: {t.rejectionReason}</p>}
+                <div className="flex justify-end pt-1">
+                  {/* เปิดแท็บใหม่ เพื่อไม่ให้ผลค้นหาประวัติในหน้านี้หายไป */}
+                  <a
+                    href={`/admin?tab=verify-slip&slipId=${encodeURIComponent(t.slipId)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#0026b3]/25 bg-white text-[11px] font-bold text-[#0026b3] hover:bg-blue-50 hover:border-[#0026b3]/45 transition"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    ดูรายการในบิล
+                  </a>
+                </div>
               </div>
             ))}
           </div>
