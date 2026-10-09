@@ -23,10 +23,11 @@ import {
   Ticket,
   FileStack,
   Building2,
-  History
+  History,
+  FileSpreadsheet
 } from 'lucide-react';
 
-export type AdminTab = 'dashboard' | 'forms' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'receipts' | 'emails' | 'settings';
+export type AdminTab = 'dashboard' | 'forms' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'export-history' | 'receipts' | 'emails' | 'settings';
 
 interface AdminNavbarProps {
   activeTab: AdminTab;
@@ -63,6 +64,7 @@ export const navGroups: { title: string; items: NavItem[] }[] = [
       { id: 'add-meeting', labelTh: 'เพิ่มการประชุม', labelEn: 'Add Meeting', icon: PlusCircle },
       { id: 'meeting-history', labelTh: 'ประวัติการประชุม', labelEn: 'Meeting History', icon: ClipboardList },
       { id: 'verify-attendees', labelTh: 'ตรวจสอบผู้เข้าร่วม', labelEn: 'Verify Attendees', icon: UserCheck, badgeKey: 'attendees' },
+      { id: 'export-history', labelTh: 'ส่งออกรายชื่อ', labelEn: 'Attendee Exports', icon: FileSpreadsheet },
     ],
   },
   {

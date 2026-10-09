@@ -1,6 +1,5 @@
 'use client';
 
-import { registrationStatusLabel } from '@/lib/registrationStatus';
 import { programFormatOf } from '@/lib/services/attendanceFormatService';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
@@ -8,6 +7,7 @@ import { Btn, IconBtn, EmptyState, ContextBar, StatGrid, StatCard, Toolbar, Tool
 import { createPortal } from 'react-dom';
 import { AttendeeItem, MeetingItem } from './types';
 import { AttendeeExportModal, ExportProgram } from './AttendeeExportModal';
+import { attendeeHasProgram, defaultMeetingOf, paymentGroupLabel, paymentGroupOf } from './exportHistory';
 import { PaginationControls } from '@/components/PaginationControls';
 import { SmartEmailInput } from '@/components/SmartEmailInput';
 import { PositionSelect, POSITION_CATEGORY_OPTIONS } from '@/components/PositionSelect';
@@ -40,11 +40,6 @@ import {
 
 /* ─── 5. VERIFY ATTENDEES PANEL (Light Theme with Round Filter) ───────────── */
 
-// paymentStatus ของผู้เข้าร่วมมาจากสถานะสลิป: paid = อนุมัติแล้ว, pending = ยังไม่อนุมัติ
-// ชื่อสถานะดึงจากสถานะกลาง (lib/registrationStatus.ts)
-const paymentGroupLabel = (g: 'paid' | 'pending' | 'rejected') =>
-  registrationStatusLabel(g === 'paid' ? 'registered' : g === 'rejected' ? 'rejected' : 'pending');
-
 // ประเภทสมาชิกเดียวกับที่ระบบใช้แสดงผลผู้เข้าร่วม (สามัญ / ตลอดชีพ / บุคคลทั่วไป)
 const ADMIN_REG_MEMBER_TYPES = ['บุคคลทั่วไป', 'สมาชิกสามัญ', 'สมาชิกตลอดชีพ'];
 
@@ -72,13 +67,7 @@ export function VerifyAttendeesPanel({
   onUpdatePaymentStatus,
 }: VerifyAttendeesPanelProps) {
   // Find current ongoing meeting (or first upcoming, or fallback to first meeting)
-  const currentOngoingMeeting = useMemo(() => {
-    return (
-      meetings.find((m) => m.status === 'ongoing') ||
-      meetings.find((m) => m.status === 'upcoming') ||
-      meetings[0]
-    );
-  }, [meetings]);
+  const currentOngoingMeeting = useMemo(() => defaultMeetingOf(meetings), [meetings]);
 
   const [selectedMeetingId, setSelectedMeetingId] = useState<string>(initialMeetingId || 'default');
 
@@ -459,12 +448,6 @@ export function VerifyAttendeesPanel({
     setFilterProgram('all');
   }, [activeMeetingId]);
 
-  // ผู้ที่ไม่มีข้อมูลโปรแกรมในสลิป ถือว่าลงทะเบียนเฉพาะการประชุมหลัก
-  const attendeeHasProgram = (a: AttendeeItem, prog: { id: string; name: string; type?: string }) => {
-    if (!a.programs || a.programs.length === 0) return prog.type === 'main' || prog.id === 'main';
-    return a.programs.some((p) => p.id === prog.id || (!!p.name && p.name === prog.name));
-  };
-
   const getAttendeeProgramNames = (a: AttendeeItem): string[] => {
     if (meetingPrograms.length > 0) {
       return meetingPrograms.filter((prog) => attendeeHasProgram(a, prog)).map((prog) => prog.name);
@@ -494,8 +477,7 @@ export function VerifyAttendeesPanel({
     return formats.size === 1 ? [...formats][0] : getAttendanceType(a);
   };
   const FORMAT_TEXT = { onsite: 'ออนไซต์', online: 'ออนไลน์', mixed: 'ออนไลน์และออนไซต์' } as const;
-  const getPaymentGroup = (a: AttendeeItem): 'paid' | 'pending' | 'rejected' =>
-    a.paymentStatus === 'paid' ? 'paid' : a.paymentStatus === 'rejected' ? 'rejected' : 'pending';
+  const getPaymentGroup = paymentGroupOf;
 
   const matchesSearch = (a: AttendeeItem) => {
     const q = search.toLowerCase().trim();

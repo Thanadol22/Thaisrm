@@ -1,0 +1,149 @@
+import { registrationStatusLabel } from '@/lib/registrationStatus';
+import type { AttendeeItem, MeetingItem } from './types';
+
+/* ─── ประวัติการส่งออกรายชื่อ (ใช้ร่วมกันระหว่างหน้าต่างส่งออกและเมนูส่งออกรายชื่อ) ─── */
+
+/** รอบการส่งออกที่บันทึกไว้ (ลำดับรอบนับแยกตามรายการ: ทุกโปรแกรม / แต่ละโปรแกรม) */
+export interface PrintBatchInfo {
+  no: number;
+  listKey?: string;
+  listLabel?: string;
+  printedAt: string;
+  printedBy: string;
+  kind?: string;
+  attendanceIds: string[];
+  people?: { id: string; name: string; code: string }[];
+}
+
+/** { meetingId: PrintBatchInfo[] } */
+export type PrintBatchMap = Record<string, PrintBatchInfo[]>;
+
+export const ALL_LIST = 'all';
+export const ALL_LIST_LABEL = 'ทุกโปรแกรม';
+export const listKeyOf = (b: PrintBatchInfo) => b.listKey || ALL_LIST;
+
+export type MemberGroup = 'member' | 'non_member';
+export type Format = 'onsite' | 'online';
+export const MEMBER_TEXT: Record<MemberGroup, string> = { member: 'สมาชิก', non_member: 'บุคคลทั่วไป' };
+export const FORMAT_TEXT: Record<Format, string> = { onsite: 'ออนไซต์', online: 'ออนไลน์' };
+export const memberGroupOf = (a: AttendeeItem): MemberGroup => (a.memberType === 'บุคคลทั่วไป' ? 'non_member' : 'member');
+
+/** รายการที่นับรอบแยกกัน = โปรแกรม + ประเภทผู้เข้าร่วม + รูปแบบ ('all' = ไม่แยก) */
+export interface ListParts {
+  program: string;
+  member: 'all' | MemberGroup;
+  format: 'all' | Format;
+}
+
+/** รหัสรายการ เช่น 'main|m:member|f:onsite' (ไม่เลือกประเภท/รูปแบบ = รหัสโปรแกรมอย่างเดียว เข้ากับรอบที่บันทึกก่อนหน้า) */
+export const listKeyFor = ({ program, member, format }: ListParts) =>
+  [program || ALL_LIST, member !== 'all' && `m:${member}`, format !== 'all' && `f:${format}`].filter(Boolean).join('|');
+
+export const parseListKey = (key: string): ListParts => {
+  const [program, ...rest] = (key || ALL_LIST).split('|');
+  const m = rest.find((p) => p.startsWith('m:'))?.slice(2);
+  const f = rest.find((p) => p.startsWith('f:'))?.slice(2);
+  return {
+    program: program || ALL_LIST,
+    member: m === 'member' || m === 'non_member' ? m : 'all',
+    format: f === 'onsite' || f === 'online' ? f : 'all',
+  };
+};
+
+export const listLabelFor = (programLabel: string, { member, format }: Pick<ListParts, 'member' | 'format'>) =>
+  [programLabel, member !== 'all' && MEMBER_TEXT[member], format !== 'all' && FORMAT_TEXT[format]].filter(Boolean).join(' · ');
+export const KIND_TEXT: Record<string, string> = { excel: 'Excel', pdf: 'PDF' };
+
+export const printDateText = (iso: string) =>
+  new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Bangkok' });
+export const printDateTimeText = (iso: string) =>
+  new Date(iso).toLocaleString('th-TH', {
+    day: 'numeric',
+    month: 'short',
+    year: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Bangkok',
+  });
+
+/**
+ * ชื่อไฟล์ส่งออก (ไม่รวมนามสกุล): ส่วนต่าง ๆ คั่นด้วย _ ต่อท้ายวันที่ส่งออก
+ * เช่น รายชื่อผู้เข้าร่วม_TSRM2026_Main_สมาชิก_ออนไซต์_รอบที่3_2026-10-09
+ */
+export function exportFileName(parts: (string | false | null | undefined)[]) {
+  const date = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' });
+  return [...parts, date]
+    .filter((p): p is string => Boolean(p && p.trim()))
+    // ตัดอักขระที่ใช้ในชื่อไฟล์ไม่ได้ และช่องว่าง เป็นขีดเดียว
+    .map((p) => p.trim().replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, ''))
+    .join('_')
+    .slice(0, 180);
+}
+
+export async function fetchPrintBatches(): Promise<PrintBatchMap> {
+  const res = await fetch('/api/admin/print-batches');
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.success) throw new Error(json.error || 'โหลดประวัติการส่งออกไม่สำเร็จ');
+  return json.batches || {};
+}
+
+export async function deletePrintBatch(meetingId: string, listKey: string, no: number): Promise<PrintBatchMap> {
+  const params = new URLSearchParams({ meetingId, listKey, no: String(no) });
+  const res = await fetch(`/api/admin/print-batches?${params}`, { method: 'DELETE' });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.success) throw new Error(json.error || 'ลบรอบไม่สำเร็จ');
+  return json.batches || {};
+}
+
+/* ─── ข้อมูลผู้ลงทะเบียนที่ใช้ร่วมกัน ─── */
+
+export interface ExportProgram {
+  id: string;
+  name: string;
+  type?: string;
+  format?: string;
+}
+
+type Activity = { id?: string | number; name?: string; type?: string; format?: string } | null;
+
+/** โปรแกรมของรอบการประชุม */
+export const programsOf = (m?: MeetingItem): ExportProgram[] =>
+  m && Array.isArray(m.activities)
+    ? (m.activities as Activity[])
+        .filter((act): act is NonNullable<Activity> => Boolean(act && act.id))
+        .map((act) => ({ id: String(act.id), name: String(act.name || act.id), type: act.type, format: act.format }))
+    : [];
+
+const isMainProgram = (p: ExportProgram) => p.type === 'main' || p.id === 'main';
+
+/**
+ * ชื่อย่อโปรแกรมสำหรับชื่อไฟล์: การประชุมหลัก = Main, ชื่อขึ้นต้น WS/Workshop + เลข ใช้เลขนั้น
+ * นอกนั้นใช้ลำดับของโปรแกรมย่อยในงาน (WS1, WS2, …)
+ */
+export function programShortName(programs: ExportProgram[], prog: ExportProgram) {
+  if (isMainProgram(prog)) return 'Main';
+  const named = prog.name.match(/^\s*(?:ws|workshop)\s*[-.#]?\s*(\d+)/i);
+  if (named) return `WS${named[1]}`;
+  const index = programs.filter((p) => !isMainProgram(p)).findIndex((p) => p.id === prog.id);
+  return index >= 0 ? `WS${index + 1}` : prog.name;
+}
+
+/** ผู้ที่ไม่มีข้อมูลโปรแกรมในสลิป ถือว่าลงทะเบียนเฉพาะการประชุมหลัก */
+export const attendeeHasProgram = (a: AttendeeItem, prog: { id: string; name: string; type?: string }) => {
+  if (!a.programs || a.programs.length === 0) return prog.type === 'main' || prog.id === 'main';
+  return a.programs.some((p) => p.id === prog.id || (!!p.name && p.name === prog.name));
+};
+
+export type PaymentGroup = 'paid' | 'pending' | 'rejected';
+
+// paymentStatus ของผู้เข้าร่วมมาจากสถานะสลิป: paid = อนุมัติแล้ว, pending = ยังไม่อนุมัติ
+export const paymentGroupOf = (a: AttendeeItem): PaymentGroup =>
+  a.paymentStatus === 'paid' ? 'paid' : a.paymentStatus === 'rejected' ? 'rejected' : 'pending';
+
+// ชื่อสถานะดึงจากสถานะกลาง (lib/registrationStatus.ts)
+export const paymentGroupLabel = (g: PaymentGroup) =>
+  registrationStatusLabel(g === 'paid' ? 'registered' : g === 'rejected' ? 'rejected' : 'pending');
+
+/** รอบการประชุมที่เลือกเริ่มต้น: กำลังจัด > ใกล้ถึง > รอบแรก */
+export const defaultMeetingOf = (meetings: MeetingItem[]) =>
+  meetings.find((m) => m.status === 'ongoing') || meetings.find((m) => m.status === 'upcoming') || meetings[0];

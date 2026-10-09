@@ -33,6 +33,7 @@ import { CompanyRevenuePanel } from '@/components/admin/CompanyRevenuePanel';
 import { AddMeetingPanel } from '@/components/admin/AddMeetingPanel';
 import { MeetingHistoryPanel } from '@/components/admin/MeetingHistoryPanel';
 import { VerifyAttendeesPanel } from '@/components/admin/VerifyAttendeesPanel';
+import { ExportHistoryPanel } from '@/components/admin/ExportHistoryPanel';
 import { RegistrationHistoryPanel } from '@/components/admin/RegistrationHistoryPanel';
 
 export type { MeetingItem, SlipItem, AttendeeItem, MeetingPricingTiers };
@@ -58,6 +59,7 @@ const VALID_ADMIN_TABS: AdminTab[] = [
   'coupons',
   'verify-slip',
   'verify-attendees',
+  'export-history',
   'receipts',
   'emails',
   'settings',
@@ -401,7 +403,7 @@ export default function AdminPage() {
 
   // Sync data when switching tabs (e.g. between slip verification and attendee checkin)
   useEffect(() => {
-    if (activeTab === 'verify-attendees' || activeTab === 'dashboard') {
+    if (activeTab === 'verify-attendees' || activeTab === 'export-history' || activeTab === 'dashboard') {
       fetchAttendees();
       fetchMeetings();
     } else if (activeTab === 'verify-slip') {
@@ -865,6 +867,8 @@ export default function AdminPage() {
             onUpdatePaymentStatus={handleUpdatePaymentStatus}
           />
         );
+      case 'export-history':
+        return <ExportHistoryPanel attendees={attendees} meetings={meetings} />;
       case 'sponsors':
       case 'coupons':
         return (

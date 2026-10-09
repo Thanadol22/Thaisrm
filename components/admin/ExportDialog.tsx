@@ -12,6 +12,7 @@ import {
   type ExportChart,
   type ExportStat,
   type ExportSummaryTable,
+  type ExportTone,
 } from '@/lib/export/tableExport';
 
 /* ─── หน้าต่างส่งออกข้อมูลมาตรฐานของทั้งระบบ (Excel / PDF) ───────────────────────
@@ -61,6 +62,8 @@ export interface ExportColumn<T> {
   defaultOn?: boolean;
   /** บังคับมีเสมอ */
   locked?: boolean;
+  /** ใส่ในไฟล์อัตโนมัติเมื่อส่งคอลัมน์นี้มา (ไม่แสดงในตัวเลือกคอลัมน์) */
+  auto?: boolean;
   cell: (row: T, index: number, sel: ExportSelections) => ExportCell;
 }
 
@@ -84,24 +87,27 @@ export interface ExportDialogProps<T> {
   initial?: ExportSelections;
   /** คำค้นหาที่ใช้อยู่ในหน้า (เลือกได้ว่าจะใช้ตอนส่งออกหรือไม่) */
   search?: { text: string; match: (row: T) => boolean };
-  columns: ExportColumn<T>[];
+  /** ส่งเป็นฟังก์ชันได้ เมื่อคอลัมน์ขึ้นกับตัวกรองที่เลือก */
+  columns: ExportColumn<T>[] | ((sel: ExportSelections) => ExportColumn<T>[]);
   sorts?: ExportSort<T>[];
   stats?: (rows: T[], sel: ExportSelections) => ExportStat[];
   tables?: (rows: T[], sel: ExportSelections) => ExportSummaryTable[];
   /** กราฟสรุปที่แนบในไฟล์ได้ */
   charts?: (rows: T[], sel: ExportSelections) => ExportChart[];
   fileSlug: string;
+  /** ตั้งชื่อไฟล์เอง (ไม่รวมนามสกุล) แทนชื่อที่สร้างจาก fileSlug และแสดงชื่อไฟล์ในหน้าต่าง */
+  fileName?: (rows: T[], sel: ExportSelections) => string;
   sheetName: string;
   /** หน่วยนับ เช่น คน, โครงการ */
   unit?: string;
-  /** ปุ่มเพิ่มเติมที่ทำงานกับรายการที่จะส่งออก (เช่น บันทึกเป็นรอบพิมพ์) คืนข้อความแจ้งผลเมื่อสำเร็จ */
-  action?: {
-    label: string;
-    icon?: React.ElementType;
-    /** ข้อความยืนยันก่อนทำงาน */
-    confirm?: (rows: T[]) => string;
-    run: (rows: T[]) => Promise<string>;
-  };
+  /** สีพื้นทั้งแถวในไฟล์และหน้าพรีวิว (เช่น ไฮไลท์รายชื่อใหม่) */
+  rowTone?: (row: T, sel: ExportSelections) => ExportTone | undefined;
+  /** ข้อความเพิ่มในหัวรายงาน ต่อจากตัวกรอง */
+  notes?: (rows: T[], sel: ExportSelections) => string[];
+  /** ส่วนเพิ่มเติมในหน้าต่าง ใต้ตัวกรอง */
+  panel?: (ctx: { rows: T[]; sel: ExportSelections; busy: boolean }) => React.ReactNode;
+  /** ทำงานหลังส่งออกสำเร็จ (เช่น บันทึกประวัติการส่งออก) คืนข้อความแจ้งผล */
+  onExported?: (kind: 'excel' | 'pdf', rows: T[], sel: ExportSelections) => Promise<string | void>;
 }
 
 const TONE_CLASS: Record<string, string> = {
@@ -230,24 +236,32 @@ export function ExportDialog<T>({
   scopes = [],
   initial = {},
   search,
-  columns,
+  columns: columnsProp,
   sorts = [],
   stats,
   tables,
   charts,
   fileSlug,
+  fileName,
   sheetName,
   unit = 'รายการ',
-  action,
+  rowTone,
+  notes,
+  panel,
+  onExported,
 }: ExportDialogProps<T>) {
   const [withCharts, setWithCharts] = useState(true);
   const [mounted, setMounted] = useState(false);
   const [sel, setSel] = useState<ExportSelections>(initial);
   const [useSearch, setUseSearch] = useState(() => Boolean(search?.text.trim()));
-  const [colKeys, setColKeys] = useState<string[]>(() => columns.filter((c) => c.locked || c.defaultOn !== false).map((c) => c.key));
+  const columnsOf = (s: ExportSelections) => (typeof columnsProp === 'function' ? columnsProp(s) : columnsProp);
+  const columns = columnsOf(sel);
+  const [colKeys, setColKeys] = useState<string[]>(() =>
+    columnsOf(initial).filter((c) => c.locked || c.defaultOn !== false).map((c) => c.key)
+  );
   const [sortId, setSortId] = useState(sorts[0]?.id || '');
   const [showOptions, setShowOptions] = useState(false);
-  const [busy, setBusy] = useState<'excel' | 'pdf' | 'action' | null>(null);
+  const [busy, setBusy] = useState<'excel' | 'pdf' | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [showPreview, setShowPreview] = useState(false);
@@ -303,7 +317,10 @@ export function ExportDialog<T>({
     return out;
   }, [base, filters, sel]);
 
-  const selectedColumns = columns.filter((c) => colKeys.includes(c.key));
+  const selectedColumns = columns.filter((c) => c.auto || colKeys.includes(c.key));
+  const tones = useMemo(() => (rowTone ? rows.map((r) => rowTone(r, sel)) : []), [rowTone, rows, sel]);
+  // ไม่มีแถวไฮไลท์ = ใช้แถวสลับสีตามปกติ
+  const rowTones = tones.some(Boolean) ? tones : undefined;
   const statList = useMemo(() => (stats ? stats(rows, sel) : []), [stats, rows, sel]);
   const chartTitles = useMemo(() => (charts ? charts(rows, sel).map((c) => c.title) : []), [charts, rows, sel]);
 
@@ -320,41 +337,32 @@ export function ExportDialog<T>({
         })
       );
     if (searchActive) parts.push(`คำค้นหา: "${search!.text.trim()}"`);
-    return parts;
+    return notes ? [...parts, ...notes(rows, sel)] : parts;
   };
 
-  const buildDoc = () => {
+  const docFileName = () => {
+    if (fileName) return fileName(rows, sel);
     const slug = [fileSlug, ...scopes.map((sc) => sc.value), ...filters.flatMap((f) => (sel[f.id]?.length === 1 ? [sel[f.id][0]] : []))]
       .join('_')
       .replace(/[^\p{L}\p{N}_-]+/gu, '-')
       .toLowerCase();
+    return `${slug}_${new Date().toISOString().slice(0, 10)}`;
+  };
+
+  const buildDoc = () => {
     return {
       title,
       subtitle,
       filters: filterSummary(),
       columns: selectedColumns.map(({ label, width, align, wrap, numFmt }) => ({ label, width, align, wrap, numFmt })),
       rows: rows.map((r, i) => selectedColumns.map((c) => c.cell(r, i, sel))),
+      rowTones,
       stats: statList,
       tables: tables ? tables(rows, sel) : [],
       charts: charts && withCharts ? charts(rows, sel) : [],
-      fileName: `${slug}_${new Date().toISOString().slice(0, 10)}`,
+      fileName: docFileName(),
       sheetName,
     };
-  };
-
-  const runAction = async () => {
-    if (!action || rows.length === 0) return;
-    if (action.confirm && !window.confirm(action.confirm(rows))) return;
-    setBusy('action');
-    setError('');
-    setNotice('');
-    try {
-      setNotice(await action.run(rows));
-    } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : `${action.label}ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง`);
-    } finally {
-      setBusy(null);
-    }
   };
 
   const run = async (kind: 'excel' | 'pdf') => {
@@ -368,6 +376,14 @@ export function ExportDialog<T>({
     } catch (err) {
       console.error('Export failed', err);
       setError(kind === 'excel' ? 'สร้างไฟล์ Excel ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง' : 'เปิดหน้าพิมพ์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+      setBusy(null);
+      return;
+    }
+    try {
+      const msg = onExported ? await onExported(kind, rows, sel) : undefined;
+      if (msg) setNotice(msg);
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'ส่งออกแล้ว แต่ทำงานต่อไม่สำเร็จ');
     } finally {
       setBusy(null);
     }
@@ -403,6 +419,12 @@ export function ExportDialog<T>({
   const previewCols = selectedColumns.slice(0, 5);
   const disabledExport = rows.length === 0 || Boolean(busy) || loading;
 
+  const rowBg = (idx: number) => {
+    const tone = rowTones?.[idx];
+    if (tone) return { style: { background: `#${TONE_HEX[tone][1]}` }, className: '' };
+    return { style: undefined, className: !rowTones && idx % 2 ? 'bg-slate-50' : 'bg-white' };
+  };
+
   const renderCell = (v: ExportCell) =>
     v.tone ? (
       <span className="px-1.5 py-0.5 rounded-full font-bold" style={{ color: `#${TONE_HEX[v.tone][0]}`, background: `#${TONE_HEX[v.tone][1]}` }}>
@@ -414,11 +436,6 @@ export function ExportDialog<T>({
 
   const exportButtons = (
     <>
-      {action && (
-        <Btn variant="secondary" icon={action.icon} onClick={runAction} loading={busy === 'action'} disabled={disabledExport}>
-          {action.label}
-        </Btn>
-      )}
       <Btn variant="secondary" icon={FileText} onClick={() => run('pdf')} loading={busy === 'pdf'} disabled={disabledExport}>
         PDF
       </Btn>
@@ -470,7 +487,7 @@ export function ExportDialog<T>({
                   </thead>
                   <tbody>
                     {rows.map((r, idx) => (
-                      <tr key={rowKey(r, idx)} className={idx % 2 ? 'bg-slate-50' : 'bg-white'}>
+                      <tr key={rowKey(r, idx)} {...rowBg(idx)}>
                         {selectedColumns.map((c) => (
                           <td
                             key={c.key}
@@ -638,6 +655,8 @@ export function ExportDialog<T>({
                 </label>
               )}
 
+              {panel?.({ rows, sel, busy: Boolean(busy) })}
+
               {charts && (
                 <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 cursor-pointer">
                   <input type="checkbox" checked={withCharts} onChange={(e) => setWithCharts(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#0026b3]" />
@@ -683,7 +702,7 @@ export function ExportDialog<T>({
                         </div>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-1.5">
-                        {columns.map((c) => (
+                        {columns.filter((c) => !c.auto).map((c) => (
                           <label key={c.key} className={`flex items-center gap-2 text-xs font-semibold ${c.locked ? 'text-slate-400' : 'text-slate-700 cursor-pointer'}`}>
                             <input
                               type="checkbox"
@@ -756,7 +775,7 @@ export function ExportDialog<T>({
                       </thead>
                       <tbody>
                         {rows.slice(0, 5).map((r, idx) => (
-                          <tr key={rowKey(r, idx)} className={idx % 2 ? 'bg-slate-50' : ''}>
+                          <tr key={rowKey(r, idx)} {...rowBg(idx)}>
                             {previewCols.map((c) => {
                               return (
                                 <td key={c.key} className="px-2 py-1.5 whitespace-nowrap max-w-[150px] truncate text-slate-700">
@@ -771,6 +790,13 @@ export function ExportDialog<T>({
                   </div>
                 )}
               </div>
+
+              {fileName && rows.length > 0 && (
+                <div className="rounded-xl bg-white border border-slate-200 px-3 py-2.5">
+                  <div className="text-[11px] font-bold text-slate-500">ชื่อไฟล์</div>
+                  <div className="mt-0.5 text-xs font-semibold text-slate-800 break-all">{docFileName()}</div>
+                </div>
+              )}
 
               <p className="text-[11px] leading-relaxed text-slate-500">
                 กด PDF แล้วเลือกปลายทางเป็น “บันทึกเป็น PDF” ในหน้าพิมพ์

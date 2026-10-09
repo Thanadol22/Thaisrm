@@ -1,26 +1,43 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Printer } from 'lucide-react';
+import { History, Trash2 } from 'lucide-react';
 import { ExportDialog, type ExportColumn, type ExportFilter, type ExportSelections } from './ExportDialog';
 import type { ExportChart, ExportSummaryTable, ExportTone } from '@/lib/export/tableExport';
 import { programFormatOf } from '@/lib/services/attendanceFormatService';
 import { AttendeeItem, MeetingItem } from './types';
+import {
+  ALL_LIST,
+  ALL_LIST_LABEL,
+  KIND_TEXT,
+  deletePrintBatch,
+  exportFileName,
+  fetchPrintBatches,
+  MEMBER_TEXT,
+  listKeyFor,
+  listKeyOf,
+  listLabelFor,
+  memberGroupOf,
+  printDateText,
+  printDateTimeText,
+  programShortName,
+  programsOf,
+  type ExportProgram,
+  type ListParts,
+  type MemberGroup,
+  type PaymentGroup,
+  type PrintBatchInfo,
+  type PrintBatchMap,
+} from './exportHistory';
+
+export type { ExportProgram };
 
 /* ─── ส่งออกรายชื่อผู้เข้าร่วมประชุม (หน้าตรวจสอบผู้เข้าร่วม) ─────────────────────
  * เลือกรอบการประชุมได้ในหน้าต่าง โปรแกรมแสดงเมื่อเลือกรอบเดียว (โปรแกรมเป็นของแต่ละรอบ)
  */
 
-type PaymentGroup = 'paid' | 'pending' | 'rejected';
 type Format = 'onsite' | 'online';
 type RowFormat = Format | 'mixed';
-
-export interface ExportProgram {
-  id: string;
-  name: string;
-  type?: string;
-  format?: string;
-}
 
 export interface AttendeeExportFilters {
   /** ว่าง = ทุกสถานะ */
@@ -28,6 +45,7 @@ export interface AttendeeExportFilters {
   format: 'all' | Format;
   program: string;
   checkIn: 'all' | 'checked_in' | 'not_checked_in';
+  memberGroup?: 'all' | MemberGroup;
 }
 
 export interface AttendeeExportModalProps {
@@ -43,16 +61,14 @@ export interface AttendeeExportModalProps {
   hasProgram: (a: AttendeeItem, prog: ExportProgram) => boolean;
   paymentGroup: (a: AttendeeItem) => PaymentGroup;
   paymentLabel: (g: PaymentGroup) => string;
+  /** แจ้งเมื่อประวัติการส่งออกเปลี่ยน (บันทึกรอบใหม่ / ลบรอบ) */
+  onHistoryChange?: (batches: PrintBatchMap) => void;
 }
 
 const FORMAT_TEXT: Record<RowFormat, string> = { onsite: 'ออนไซต์', online: 'ออนไลน์', mixed: 'ออนไลน์และออนไซต์' };
 const FORMAT_TONE: Record<RowFormat, ExportTone> = { onsite: 'blue', online: 'violet', mixed: 'teal' };
 const PAYMENT_TONE: Record<PaymentGroup, ExportTone> = { paid: 'green', pending: 'amber', rejected: 'red' };
 const CHECKIN_TEXT = { checked_in: 'เช็คอินแล้ว', not_checked_in: 'ยังไม่เข้าร่วม' } as const;
-
-type MemberGroup = 'member' | 'non_member';
-const MEMBER_TEXT: Record<MemberGroup, string> = { member: 'สมาชิก', non_member: 'บุคคลทั่วไป' };
-const memberGroupOf = (a: AttendeeItem): MemberGroup => (a.memberType === 'บุคคลทั่วไป' ? 'non_member' : 'member');
 
 /** เช็คอินแล้วหรือไม่ — เลือกโปรแกรมแล้วนับจากบัตรที่เจ้าหน้าที่สแกนของโปรแกรมนั้นเท่านั้น */
 const checkedInFor = (a: AttendeeItem, prog?: ExportProgram) =>
@@ -61,30 +77,16 @@ const checkedInFor = (a: AttendeeItem, prog?: ExportProgram) =>
 /** เรียงชื่อตามพจนานุกรมไทย (สระหน้า เ แ โ ใ ไ เรียงตามพยัญชนะ) */
 const thaiCollator = new Intl.Collator('th', { sensitivity: 'base', numeric: true });
 
-interface PrintBatchInfo {
-  no: number;
-  printedAt: string;
-  printedBy: string;
-  attendanceIds: string[];
-}
-
-const printDateText = (iso: string) =>
-  new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Bangkok' });
+/** รายการที่เลือกอยู่: รอบการประชุมเดียว + โปรแกรม (ไม่เลือก = ทุกโปรแกรม) */
+type ExportList = { meetingId: string; key: string; label: string };
+/** เทียบกับรอบล่าสุดของรายการ / ไม่เทียบ / รอบที่ระบุ */
+type CompareChoice = 'latest' | 'none' | number;
 
 const scanText =(a: AttendeeItem, prog: ExportProgram | undefined, withName: boolean) =>
   (a.programCheckins || [])
     .filter((c) => !prog || c.programId === prog.id)
     .map((c) => [withName ? c.programName : '', c.date, c.time].filter(Boolean).join(' '))
     .join(', ');
-
-type Activity = { id?: string | number; name?: string; type?: string; format?: string } | null;
-
-const programsOf = (m?: MeetingItem): ExportProgram[] =>
-  m && Array.isArray(m.activities)
-    ? (m.activities as Activity[])
-        .filter((act): act is NonNullable<Activity> => Boolean(act && act.id))
-        .map((act) => ({ id: String(act.id), name: String(act.name || act.id), type: act.type, format: act.format }))
-    : [];
 
 export function AttendeeExportModal({
   onClose,
@@ -97,36 +99,48 @@ export function AttendeeExportModal({
   hasProgram,
   paymentGroup,
   paymentLabel,
+  onHistoryChange,
 }: AttendeeExportModalProps) {
-  // ประวัติรอบพิมพ์ทุกงาน: { meetingId: PrintBatch[] }
-  const [printBatches, setPrintBatches] = useState<Record<string, PrintBatchInfo[]> | null>(null);
+  // ประวัติการส่งออกทุกงาน: { meetingId: PrintBatch[] }
+  const [printBatches, setPrintBatches] = useState<PrintBatchMap | null>(null);
   const [printLoadError, setPrintLoadError] = useState('');
+  const [record, setRecord] = useState(true);
+  const [compareChoice, setCompareChoice] = useState<CompareChoice>('latest');
+  const [deleting, setDeleting] = useState('');
+  const [historyError, setHistoryError] = useState('');
   useEffect(() => {
     let active = true;
-    fetch('/api/admin/print-batches')
-      .then((res) => res.json())
-      .then((json) => {
-        if (!active) return;
-        if (json.success) setPrintBatches(json.batches || {});
-        else setPrintLoadError(json.error || 'โหลดประวัติการพิมพ์ไม่สำเร็จ');
-      })
-      .catch(() => active && setPrintLoadError('โหลดประวัติการพิมพ์ไม่สำเร็จ'));
+    fetchPrintBatches()
+      .then((batches) => active && setPrintBatches(batches))
+      .catch((err) => active && setPrintLoadError(err instanceof Error ? err.message : 'โหลดประวัติการส่งออกไม่สำเร็จ'));
     return () => {
       active = false;
     };
   }, []);
-  /** รอบพิมพ์แรกของแต่ละรายชื่อ */
+  /** รอบแรกที่แต่ละรายชื่อถูกส่งออก แยกตามรายการ ('งาน|รายการ') และรวมทุกรายการ ('*') */
   const firstPrintOf = useMemo(() => {
-    const map = new Map<string, PrintBatchInfo>();
-    Object.values(printBatches || {}).forEach((list) =>
-      [...list].sort((x, y) => x.no - y.no).forEach((b) => b.attendanceIds.forEach((id) => !map.has(id) && map.set(id, b)))
+    const out = new Map<string, Map<string, PrintBatchInfo>>();
+    const put = (key: string, id: string, b: PrintBatchInfo) => {
+      if (!out.has(key)) out.set(key, new Map());
+      const map = out.get(key)!;
+      const cur = map.get(id);
+      if (!cur || b.printedAt < cur.printedAt) map.set(id, b);
+    };
+    Object.entries(printBatches || {}).forEach(([meetingId, list]) =>
+      list.forEach((b) =>
+        b.attendanceIds.forEach((id) => {
+          put(`${meetingId}|${listKeyOf(b)}`, id, b);
+          put('*', id, b);
+        })
+      )
     );
-    return map;
+    return out;
   }, [printBatches]);
-  const printText = (a: AttendeeItem) => {
-    const b = firstPrintOf.get(a.id);
-    return b ? `รอบที่ ${b.no} (${printDateText(b.printedAt)})` : 'ยังไม่เคยพิมพ์';
-  };
+  // รายชื่อของแต่ละรอบเป็น Set (ใช้ซ้ำทุกแถวตอนเทียบ)
+  const idSets = useMemo(
+    () => new Map(Object.values(printBatches || {}).flatMap((list) => list.map((b) => [b, new Set(b.attendanceIds)] as const))),
+    [printBatches]
+  );
 
   const meetingOf = (a: AttendeeItem) => meetings.find((m) => a.meetingId === m.id || a.meetingTitle === m.titleTh);
   const meetingIdOf = (a: AttendeeItem) => meetingOf(a)?.id || a.meetingId;
@@ -134,6 +148,54 @@ export function AttendeeExportModal({
   const selectedMeeting = (sel: ExportSelections) =>
     sel.meeting?.length === 1 ? meetings.find((m) => m.id === sel.meeting[0]) : undefined;
   const programOf = (sel: ExportSelections) => programsOf(selectedMeeting(sel)).find((p) => p.id === sel.program?.[0]);
+
+  /* ─── ประวัติการส่งออกและการเทียบรายชื่อ (ใช้ได้เมื่อเลือกรอบการประชุมเดียว) ─── */
+  const listOf = (sel: ExportSelections): ExportList | null => {
+    const meeting = selectedMeeting(sel);
+    if (!meeting || !printBatches) return null;
+    const prog = programOf(sel);
+    // ประเภทผู้เข้าร่วมและรูปแบบที่เลือก แยกเป็นรายการของตัวเอง (นับรอบแยกกัน)
+    const m = sel.memberGroup?.[0];
+    const f = sel.format?.[0];
+    const parts: ListParts = {
+      program: prog?.id || ALL_LIST,
+      member: m === 'member' || m === 'non_member' ? m : ('all' as const),
+      format: f === 'onsite' || f === 'online' ? f : ('all' as const),
+    };
+    return { meetingId: meeting.id, key: listKeyFor(parts), label: listLabelFor(prog?.name || ALL_LIST_LABEL, parts) };
+  };
+  const batchesOf = (list: ExportList | null) =>
+    list
+      ? (printBatches?.[list.meetingId] || []).filter((b) => listKeyOf(b) === list.key).sort((x, y) => x.no - y.no)
+      : [];
+  const firstPrintIn = (sel: ExportSelections) => {
+    const list = listOf(sel);
+    return firstPrintOf.get(list ? `${list.meetingId}|${list.key}` : '*');
+  };
+  const idsOf = (b: PrintBatchInfo) => idSets.get(b) || new Set(b.attendanceIds);
+  /** รอบที่ใช้เทียบรายชื่อ */
+  const compareBase = (sel: ExportSelections) => {
+    const list = batchesOf(listOf(sel));
+    if (compareChoice === 'none' || list.length === 0) return undefined;
+    return (compareChoice !== 'latest' && list.find((b) => b.no === compareChoice)) || list[list.length - 1];
+  };
+  const compareOf = (rows: AttendeeItem[], sel: ExportSelections) => {
+    const base = compareBase(sel);
+    if (!base) return null;
+    const baseIds = idsOf(base);
+    const rowIds = new Set(rows.map((a) => a.id));
+    const added = rows.filter((a) => !baseIds.has(a.id)).length;
+    return { base, baseIds, added, kept: rows.length - added, removed: base.attendanceIds.filter((id) => !rowIds.has(id)) };
+  };
+  /** การส่งออกครั้งนี้จะบันทึกเป็นรอบใหม่หรือไม่ (รายชื่อเหมือนรอบล่าสุดทุกคนไม่บันทึกซ้ำ) */
+  const recordPlan = (rows: AttendeeItem[], sel: ExportSelections) => {
+    const list = listOf(sel);
+    if (!record || !list || rows.length === 0) return null;
+    const batches = batchesOf(list);
+    const latest = batches[batches.length - 1];
+    const same = Boolean(latest && idsOf(latest).size === rows.length && rows.every((a) => idsOf(latest).has(a.id)));
+    return { list, same, latest, nextNo: batches.reduce((m, b) => Math.max(m, b.no), 0) + 1 };
+  };
 
   // รูปแบบการเข้าร่วมเป็นของการประชุมหลัก — โปรแกรมที่เปิดรูปแบบเดียวใช้รูปแบบของโปรแกรมนั้น
   const baseFormat = (a: AttendeeItem): Format => (a.attendanceType === 'online' ? 'online' : 'onsite');
@@ -209,18 +271,19 @@ export function AttendeeExportModal({
     },
     {
       id: 'printed',
-      label: 'การพิมพ์รายชื่อ',
+      label: 'การส่งออกรายชื่อ',
       allLabel: 'ทั้งหมด',
       options: [
-        { value: 'not_printed', label: 'ยังไม่เคยพิมพ์' },
-        { value: 'printed', label: 'พิมพ์แล้ว' },
+        { value: 'not_printed', label: 'ยังไม่เคยส่งออก' },
+        { value: 'printed', label: 'ส่งออกแล้ว' },
       ],
-      test: (a, v) => firstPrintOf.has(a.id) === (v === 'printed'),
+      // เลือกรอบเดียวแล้วนับเฉพาะรายการนี้ (Main และ WS แต่ละตัวนับแยกกัน)
+      test: (a, v, sel) => Boolean(firstPrintIn(sel)?.has(a.id)) === (v === 'printed'),
     },
   ];
 
   const text = (v?: string | null) => ({ text: v || '-' });
-  const columns: ExportColumn<AttendeeItem>[] = [
+  const baseColumns: ExportColumn<AttendeeItem>[] = [
     { key: 'no', label: 'ลำดับ', width: 7, align: 'center', locked: true, cell: (_, i) => ({ text: String(i + 1), num: i + 1 }) },
     { key: 'code', label: 'รหัสสมาชิก', width: 13, cell: (a) => text(a.code) },
     { key: 'nameTh', label: 'ชื่อ-นามสกุล', width: 30, locked: true, cell: (a) => text(a.nameTh) },
@@ -314,13 +377,36 @@ export function AttendeeExportModal({
     },
     {
       key: 'printBatch',
-      label: 'รอบที่พิมพ์',
-      width: 20,
+      label: 'ส่งออกครั้งแรก',
+      width: 22,
       align: 'center',
       defaultOn: false,
-      cell: (a) => ({ text: printText(a), tone: firstPrintOf.has(a.id) ? 'slate' : 'amber' }),
+      cell: (a, _, sel) => {
+        const b = firstPrintIn(sel)?.get(a.id);
+        if (!b) return { text: 'ยังไม่เคยส่งออก', tone: 'amber' };
+        const label = listOf(sel) ? '' : `${b.listLabel || ALL_LIST_LABEL} `;
+        return { text: `${label}รอบที่ ${b.no} (${printDateText(b.printedAt)})`, tone: 'slate' };
+      },
     },
   ];
+
+  // เทียบรอบแล้วเพิ่มคอลัมน์ผลการเทียบให้อัตโนมัติ
+  const columns = (sel: ExportSelections): ExportColumn<AttendeeItem>[] => {
+    const base = compareBase(sel);
+    if (!base) return baseColumns;
+    const ids = idsOf(base);
+    return [
+      ...baseColumns,
+      {
+        key: 'compare',
+        label: `เทียบรอบที่ ${base.no}`,
+        width: 16,
+        align: 'center',
+        auto: true,
+        cell: (a) => (ids.has(a.id) ? { text: 'รายชื่อเดิม', tone: 'slate' } : { text: 'รายชื่อใหม่', tone: 'green' }),
+      },
+    ];
+  };
 
   const stats = (rows: AttendeeItem[], sel: ExportSelections) => {
     const prog = programOf(sel);
@@ -337,6 +423,41 @@ export function AttendeeExportModal({
       { label: MEMBER_TEXT.member, value: count((a) => memberGroupOf(a) === 'member'), tone: 'blue' as const },
       { label: MEMBER_TEXT.non_member, value: count((a) => memberGroupOf(a) === 'non_member'), tone: 'slate' as const },
       { label: 'เช็คอินแล้ว', value: count((a) => checkedInFor(a, prog)), tone: 'green' as const },
+      ...compareStats(rows, sel),
+    ];
+  };
+
+  const compareStats = (rows: AttendeeItem[], sel: ExportSelections) => {
+    const cmp = compareOf(rows, sel);
+    if (!cmp) return [];
+    return [
+      { label: `ใหม่จากรอบที่ ${cmp.base.no}`, value: cmp.added, tone: 'green' as const },
+      { label: `เดิมจากรอบที่ ${cmp.base.no}`, value: cmp.kept, tone: 'slate' as const },
+      ...(cmp.removed.length ? [{ label: 'ไม่อยู่ในรายชื่อนี้แล้ว', value: cmp.removed.length, tone: 'red' as const }] : []),
+    ];
+  };
+
+  /** รายชื่อที่อยู่ในรอบที่เทียบ แต่ไม่อยู่ในไฟล์นี้ */
+  const removedTable = (rows: AttendeeItem[], sel: ExportSelections): ExportSummaryTable[] => {
+    const cmp = compareOf(rows, sel);
+    if (!cmp || cmp.removed.length === 0) return [];
+    const prog = programOf(sel);
+    const snapshot = new Map((cmp.base.people || []).map((p) => [p.id, p]));
+    return [
+      {
+        title: `รายชื่อที่อยู่ในรอบที่ ${cmp.base.no} แต่ไม่อยู่ในรายชื่อนี้`,
+        headers: ['ชื่อ-นามสกุล', 'รหัสสมาชิก', 'สถานะปัจจุบัน'],
+        rows: cmp.removed.map((id) => {
+          const a = attendees.find((x) => x.id === id);
+          const p = snapshot.get(id);
+          const status = !a
+            ? 'ไม่พบการลงทะเบียนในระบบแล้ว'
+            : prog && !hasProgram(a, prog)
+              ? 'ไม่ได้ลงทะเบียนโปรแกรมนี้แล้ว'
+              : `${paymentLabel(paymentGroup(a))} · ไม่ตรงกับตัวกรองที่เลือก`;
+          return [a?.nameTh || p?.name || '-', a?.code || p?.code || '-', status];
+        }),
+      },
     ];
   };
 
@@ -373,7 +494,7 @@ export function AttendeeExportModal({
 
   const tables = (rows: AttendeeItem[], sel: ExportSelections): ExportSummaryTable[] => {
     const { kind, groups } = breakdown(rows, sel);
-    if (groups.length === 0) return [];
+    if (groups.length === 0) return removedTable(rows, sel);
     return [
       {
         title: kind === 'program' ? 'แยกตามโปรแกรม' : 'แยกตามรอบการประชุม',
@@ -415,6 +536,7 @@ export function AttendeeExportModal({
           ];
         }),
       },
+      ...removedTable(rows, sel),
     ];
   };
 
@@ -472,20 +594,264 @@ export function AttendeeExportModal({
     format: initialFilters.format === 'all' ? [] : [initialFilters.format],
     program: initialMeetingOk && initialFilters.program !== 'all' ? [initialFilters.program] : [],
     checkIn: initialFilters.checkIn === 'all' ? [] : [initialFilters.checkIn],
+    memberGroup: !initialFilters.memberGroup || initialFilters.memberGroup === 'all' ? [] : [initialFilters.memberGroup],
+  };
+
+  const applyBatches = (batches: PrintBatchMap) => {
+    setPrintBatches(batches);
+    onHistoryChange?.(batches);
+  };
+
+  const saveBatch = async (kind: 'excel' | 'pdf', rows: AttendeeItem[], sel: ExportSelections) => {
+    const plan = recordPlan(rows, sel);
+    if (!plan) return;
+    if (plan.same && plan.latest) return `รายชื่อเหมือน${plan.list.label} รอบที่ ${plan.latest.no} ทุกคน จึงไม่บันทึกรอบใหม่`;
+    const res = await fetch('/api/admin/print-batches', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        meetingId: plan.list.meetingId,
+        listKey: plan.list.key,
+        listLabel: plan.list.label,
+        kind,
+        people: rows.map((a) => ({ id: a.id, name: a.nameTh, code: a.code })),
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) throw new Error(`ส่งออกแล้ว แต่${json.error || 'บันทึกประวัติการส่งออกไม่สำเร็จ'}`);
+    // คงรอบที่เทียบไว้ ไฟล์ถัดไปของรอบเดียวกัน (เช่น PDF ต่อจาก Excel) จึงไฮไลท์ตรงกัน
+    if (compareChoice === 'latest') setCompareChoice(compareBase(sel)?.no ?? 'none');
+    applyBatches(json.batches || {});
+    return `บันทึกประวัติแล้ว: ${plan.list.label} รอบที่ ${json.saved.no} จำนวน ${json.saved.count} คน`;
+  };
+
+  const removeBatch = async (list: ExportList, b: PrintBatchInfo) => {
+    if (!window.confirm(`ลบประวัติ${list.label} รอบที่ ${b.no} (${b.attendanceIds.length} คน)?\nไฟล์ที่ส่งออกไปแล้วไม่ได้รับผลกระทบ`)) return;
+    setDeleting(`${list.key}|${b.no}`);
+    setHistoryError('');
+    try {
+      applyBatches(await deletePrintBatch(list.meetingId, list.key, b.no));
+    } catch (err) {
+      setHistoryError(err instanceof Error ? err.message : 'ลบรอบไม่สำเร็จ');
+    } finally {
+      setDeleting('');
+    }
+  };
+
+  /** ชื่อไฟล์: รอบการประชุม_รายการ (โปรแกรม · ประเภท · รูปแบบ)_ตัวเลือกอื่น_รอบที่ส่งออก_รอบที่เทียบ_วันที่ */
+  const fileName = (rows: AttendeeItem[], sel: ExportSelections) => {
+    const meeting = selectedMeeting(sel);
+    const labelsOf = (id: string) => {
+      const f = filters.find((x) => x.id === id);
+      const opts = f ? (typeof f.options === 'function' ? f.options(sel) : f.options) : [];
+      return (sel[id] || []).map((v) => opts.find((o) => o.value === v)?.label || v);
+    };
+    const list = listOf(sel);
+    const plan = recordPlan(rows, sel);
+    const cmp = compareOf(rows, sel);
+    const meetingPart = meeting ? meeting.id : sel.meeting?.length ? sel.meeting.join('+') : 'ทุกรอบการประชุม';
+    // โปรแกรมใช้ชื่อย่อ (Main, WS1) ไม่ให้ชื่อไฟล์ยาว
+    const prog = programOf(sel);
+    const programPart = prog ? programShortName(programsOf(meeting), prog) : list && ALL_LIST_LABEL;
+    return exportFileName([
+      'รายชื่อผู้เข้าร่วม',
+      meetingPart,
+      programPart,
+      ...labelsOf('memberGroup'),
+      ...labelsOf('format'),
+      labelsOf('payment').join('+'),
+      ...labelsOf('checkIn'),
+      ...labelsOf('printed'),
+      plan && `รอบที่${plan.same && plan.latest ? plan.latest.no : plan.nextNo}`,
+      cmp && `เทียบรอบที่${cmp.base.no}`,
+    ]);
+  };
+
+  const notes = (rows: AttendeeItem[], sel: ExportSelections) => {
+    const out: string[] = [];
+    const plan = recordPlan(rows, sel);
+    if (plan) out.push(`${plan.list.label} รอบที่ ${plan.same && plan.latest ? plan.latest.no : plan.nextNo}`);
+    const cmp = compareOf(rows, sel);
+    if (cmp) {
+      out.push(
+        `เทียบกับรอบที่ ${cmp.base.no} (${printDateText(cmp.base.printedAt)}): ไฮไลท์สีเขียว = รายชื่อใหม่ ${cmp.added} คน · รายชื่อเดิม ${cmp.kept} คน`
+      );
+    }
+    return out;
+  };
+
+  const historyPanel = ({ rows, sel, busy }: { rows: AttendeeItem[]; sel: ExportSelections; busy: boolean }) => {
+    if (printLoadError || !printBatches) return null;
+    const list = listOf(sel);
+    const header = (
+      <div className="flex items-center gap-1.5 text-xs font-black text-slate-800">
+        <History className="w-3.5 h-3.5 text-[#0026b3]" /> ประวัติการส่งออก
+        {list && <span className="font-bold text-[#0026b3] truncate">· {list.label}</span>}
+      </div>
+    );
+    if (!list) {
+      return (
+        <div className="rounded-xl border border-slate-200 px-4 py-3 space-y-1">
+          {header}
+          <p className="text-[11px] text-slate-500 leading-snug">เลือกรอบการประชุมเดียวเพื่อบันทึกประวัติและเทียบรายชื่อแต่ละรอบ</p>
+        </div>
+      );
+    }
+
+    const batches = batchesOf(list);
+    const plan = recordPlan(rows, sel);
+    const cmp = compareOf(rows, sel);
+    const others = new Map<string, { label: string; count: number }>();
+    (printBatches[list.meetingId] || [])
+      .filter((b) => listKeyOf(b) !== list.key)
+      .forEach((b) => {
+        const cur = others.get(listKeyOf(b));
+        others.set(listKeyOf(b), { label: b.listLabel || ALL_LIST_LABEL, count: (cur?.count || 0) + 1 });
+      });
+
+    return (
+      <div className="rounded-xl border border-slate-200 px-4 py-3 space-y-3">
+        {header}
+
+        <label className="flex items-start gap-2.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={record}
+            disabled={busy}
+            onChange={(e) => setRecord(e.target.checked)}
+            className="mt-0.5 w-4 h-4 accent-[#0026b3]"
+          />
+          <span className="text-xs font-bold text-slate-800 leading-snug">
+            บันทึกเป็นรอบที่ {plan?.nextNo ?? batches.reduce((m, b) => Math.max(m, b.no), 0) + 1} เมื่อกด PDF หรือ Excel
+            {plan?.same && plan.latest && (
+              <span className="block text-[11px] font-semibold text-amber-700 mt-0.5">
+                รายชื่อเหมือนรอบที่ {plan.latest.no} ทุกคน จะไม่บันทึกซ้ำ
+              </span>
+            )}
+          </span>
+        </label>
+
+        {batches.length === 0 ? (
+          <p className="text-[11px] text-slate-500">ยังไม่มีรอบที่บันทึกไว้ของรายการนี้</p>
+        ) : (
+          <>
+            <div>
+              <div className="text-[11px] font-bold text-slate-500 mb-1.5">เทียบรายชื่อกับ</div>
+              <div className="relative">
+                <select
+                  value={String(compareChoice)}
+                  disabled={busy}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setCompareChoice(v === 'latest' || v === 'none' ? v : Number(v));
+                  }}
+                  aria-label="เทียบรายชื่อกับ"
+                  className="w-full h-9 appearance-none pl-3 pr-8 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-800 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/15 focus:border-[#0026b3] cursor-pointer"
+                >
+                  <option value="latest">รอบล่าสุด · รอบที่ {batches[batches.length - 1].no}</option>
+                  {[...batches].reverse().map((b) => (
+                    <option key={b.no} value={b.no}>
+                      รอบที่ {b.no} · {printDateTimeText(b.printedAt)} · {b.attendanceIds.length} คน
+                    </option>
+                  ))}
+                  <option value="none">ไม่เทียบ</option>
+                </select>
+              </div>
+              {cmp && (
+                <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-bold">
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700">ใหม่ {cmp.added}</span>
+                  <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">เดิม {cmp.kept}</span>
+                  {cmp.removed.length > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700">ไม่อยู่ในรายชื่อนี้แล้ว {cmp.removed.length}</span>
+                  )}
+                </div>
+              )}
+              {cmp && (
+                <p className="mt-1.5 text-[11px] text-slate-500 leading-snug">
+                  ในไฟล์ แถวรายชื่อใหม่ไฮไลท์สีเขียว มีคอลัมน์ผลการเทียบ และรายชื่อที่หายไปอยู่ในแผ่นงานสรุป
+                </p>
+              )}
+            </div>
+
+            <div>
+              <div className="text-[11px] font-bold text-slate-500 mb-1.5">รอบที่บันทึกไว้</div>
+              <ul className="max-h-44 overflow-y-auto divide-y divide-slate-100 rounded-lg border border-slate-100">
+                {[...batches].reverse().map((b) => {
+                  const isBase = cmp?.base === b;
+                  return (
+                    <li key={b.no} className={`flex items-center gap-2 px-2.5 py-1.5 ${isBase ? 'bg-blue-50/60' : ''}`}>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-xs font-black text-slate-800">
+                          รอบที่ {b.no}
+                          <span className="font-bold text-slate-500"> · {b.attendanceIds.length} คน</span>
+                          {isBase && <span className="ml-1 text-[10px] font-bold text-[#0026b3]">กำลังเทียบ</span>}
+                        </div>
+                        <div className="text-[10px] text-slate-500 truncate">
+                          {printDateTimeText(b.printedAt)} · {b.printedBy}
+                          {b.kind && KIND_TEXT[b.kind] ? ` · ${KIND_TEXT[b.kind]}` : ''}
+                        </div>
+                      </div>
+                      {!isBase && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setCompareChoice(b.no)}
+                          className="shrink-0 text-[11px] font-bold text-[#0026b3] hover:underline cursor-pointer disabled:opacity-40"
+                        >
+                          เทียบ
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busy || Boolean(deleting)}
+                        onClick={() => removeBatch(list, b)}
+                        aria-label={`ลบรอบที่ ${b.no}`}
+                        className="shrink-0 p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer disabled:opacity-40"
+                      >
+                        {deleting === `${list.key}|${b.no}` ? (
+                          <span className="block w-3.5 h-3.5 rounded-full border-2 border-rose-500 border-t-transparent animate-spin" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </>
+        )}
+
+        {others.size > 0 && (
+          <p className="text-[11px] text-slate-500 leading-snug">
+            รายการอื่นในงานนี้: {[...others.values()].map((o) => `${o.label} ${o.count} รอบ`).join(' · ')}
+            <span className="block text-slate-400">เลือกโปรแกรม ประเภทผู้เข้าร่วม และรูปแบบด้านบนเพื่อดูประวัติของรายการนั้น</span>
+          </p>
+        )}
+        {historyError && <p className="text-[11px] font-semibold text-rose-600">{historyError}</p>}
+      </div>
+    );
   };
 
   return (
     <ExportDialog
       onClose={onClose}
       title="รายชื่อผู้เข้าร่วมประชุม"
-      subtitle={printLoadError ? `${printLoadError} จึงกรองตามประวัติการพิมพ์ไม่ได้` : undefined}
-      // รอประวัติการพิมพ์ก่อน เพื่อไม่ให้ตัวกรอง "ยังไม่เคยพิมพ์" นับทุกคนระหว่างโหลด
+      subtitle={printLoadError ? `${printLoadError} จึงบันทึกประวัติและเทียบรายชื่อไม่ได้` : undefined}
+      // รอประวัติการส่งออกก่อน เพื่อไม่ให้ตัวกรอง "ยังไม่เคยส่งออก" นับทุกคนระหว่างโหลด
       rows={printBatches || printLoadError ? attendees : null}
       rowKey={(a) => a.id}
       filters={printLoadError ? filters.filter((f) => f.id !== 'printed') : filters}
       initial={initial}
       search={{ text: search, match: matchesSearch }}
-      columns={printLoadError ? columns.filter((c) => c.key !== 'printBatch') : columns}
+      columns={printLoadError ? baseColumns.filter((c) => c.key !== 'printBatch') : columns}
+      rowTone={(a, sel) => {
+        const base = compareBase(sel);
+        return base && !idsOf(base).has(a.id) ? 'green' : undefined;
+      }}
+      notes={notes}
+      panel={historyPanel}
+      onExported={printLoadError ? undefined : saveBatch}
       sorts={[
         {
           id: 'name',
@@ -499,36 +865,9 @@ export function AttendeeExportModal({
       tables={tables}
       charts={charts}
       fileSlug="attendees"
+      fileName={fileName}
       sheetName="รายชื่อผู้เข้าร่วม"
       unit="คน"
-      action={
-        printLoadError
-          ? undefined
-          : {
-              label: 'บันทึกเป็นรอบพิมพ์',
-              icon: Printer,
-              confirm: (rows) => {
-                const repeat = rows.filter((a) => firstPrintOf.has(a.id)).length;
-                return (
-                  `บันทึกรายชื่อ ${rows.length} คนนี้เป็นรอบพิมพ์ใหม่?` +
-                  (repeat ? `\nมี ${repeat} คนที่เคยพิมพ์ไปแล้ว ระบบจะบันทึกซ้ำในรอบนี้ด้วย` : '') +
-                  '\nครั้งหน้าเลือก "ยังไม่เคยพิมพ์" เพื่อดึงเฉพาะคนที่ลงทะเบียนเพิ่มหลังจากนี้'
-                );
-              },
-              run: async (rows) => {
-                const res = await fetch('/api/admin/print-batches', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ attendanceIds: rows.map((a) => a.id) }),
-                });
-                const json = await res.json().catch(() => ({}));
-                if (!res.ok || !json.success) throw new Error(json.error || 'บันทึกรอบพิมพ์ไม่สำเร็จ');
-                setPrintBatches(json.batches || {});
-                const saved = (json.saved || []) as Array<{ no: number; count: number }>;
-                return `บันทึกแล้ว: ${saved.map((s) => `รอบที่ ${s.no} จำนวน ${s.count} คน`).join(', ')}`;
-              },
-            }
-      }
     />
   );
 }

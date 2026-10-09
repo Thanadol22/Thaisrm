@@ -44,6 +44,8 @@ export interface ExportDocument {
   filters: string[];
   columns: ExportColumnSpec[];
   rows: ExportCell[][];
+  /** สีพื้นทั้งแถว (เช่น ไฮไลท์รายชื่อใหม่) — มีแล้วไม่ใช้แถวสลับสี เพื่อให้สีไฮไลท์อ่านได้ชัด */
+  rowTones?: (ExportTone | undefined)[];
   stats: ExportStat[];
   tables: ExportSummaryTable[];
   /** กราฟสรุป (ว่าง = ไม่แนบกราฟ) */
@@ -230,7 +232,8 @@ export async function downloadExcel(doc: ExportDocument) {
 
   doc.rows.forEach((cells, idx) => {
     const row = ws.getRow(headerRowNo + 1 + idx);
-    const zebra = idx % 2 === 1;
+    const rowTone = doc.rowTones?.[idx];
+    const zebra = !doc.rowTones && idx % 2 === 1;
     doc.columns.forEach((c, i) => {
       const v = cells[i] || { text: '' };
       const cell = row.getCell(i + 1);
@@ -240,6 +243,7 @@ export async function downloadExcel(doc: ExportDocument) {
       cell.alignment = { vertical: 'middle', horizontal: c.align || 'left', wrapText: Boolean(c.wrap) };
       cell.border = border;
       if (v.tone) cell.fill = fill(TONE_HEX[v.tone][1]);
+      else if (rowTone) cell.fill = fill(TONE_HEX[rowTone][1]);
       else if (zebra) cell.fill = fill('F6F8FC');
     });
     row.height = 20;
@@ -350,7 +354,10 @@ export function printPdf(doc: ExportDocument): Promise<void> {
       ? `<span class="pill" style="color:#${TONE_HEX[v.tone][0]};background:#${TONE_HEX[v.tone][1]}">${escapeHtml(v.text)}</span>`
       : escapeHtml(v.text);
   const bodyRows = doc.rows
-    .map((cells) => `<tr>${doc.columns.map((c, i) => `<td class="${c.align || ''}">${cellHtml(cells[i] || { text: '' })}</td>`).join('')}</tr>`)
+    .map((cells, idx) => {
+      const tone = doc.rowTones?.[idx];
+      return `<tr${tone ? ` class="hl" style="--hl:#${TONE_HEX[tone][1]}"` : ''}>${doc.columns.map((c, i) => `<td class="${c.align || ''}">${cellHtml(cells[i] || { text: '' })}</td>`).join('')}</tr>`;
+    })
     .join('');
   const stats = doc.stats
     .map((s) => {
@@ -392,7 +399,8 @@ export function printPdf(doc: ExportDocument): Promise<void> {
   table { width: 100%; border-collapse: collapse; }
   th { background: #${BRAND}; color: #fff; font-weight: 700; padding: 6px 7px; text-align: left; border: 1px solid #${BRAND}; }
   td { padding: 5px 7px; border: 1px solid #e2e8f0; vertical-align: top; word-break: break-word; }
-  tbody tr:nth-child(even) td { background: #f6f8fc; }
+  ${doc.rowTones ? '' : 'tbody tr:nth-child(even) td { background: #f6f8fc; }'}
+  tbody tr.hl td { background: var(--hl); }
   .center { text-align: center; } .right { text-align: right; }
   th.center, th.right { text-align: center; }
   .pill { display: inline-block; border-radius: 999px; padding: 1px 8px; font-weight: 700; white-space: nowrap; }
