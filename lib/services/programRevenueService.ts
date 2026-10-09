@@ -1,13 +1,13 @@
 import prisma from '@/lib/prisma';
-import { attendeeBackdatedCharges, resolveAttendeeActivities } from '@/lib/services/sponsorCouponService';
+import { resolveAttendeeActivities } from '@/lib/services/sponsorCouponService';
 import { groupPeople } from '@/lib/services/sponsorRegistrationService';
 import { addOnPersonKey, isCarriedOverActivity } from '@/lib/services/registrationAddOnService';
 
 // รายได้แยกตามหลักสูตรของแต่ละรอบประชุม
 // แจกยอดเงินของทุกบิล (รวมบิลกลุ่มบริษัท) ลงหลักสูตรตามที่ผู้เข้าร่วมแต่ละคนเลือก โดยยอดรวมทุกแถวเท่ากับยอดสลิปจริงเสมอ
-// รายการที่ไม่ใช่หลักสูตร (ค่าสมัครสมาชิก ค่าเปลี่ยนรูปแบบ รายการลงบิลย้อนหลัง) แยกเป็นแถวต่างหาก
+// รายการที่ไม่ใช่หลักสูตร (ค่าสมัครสมาชิก ค่าเปลี่ยนรูปแบบ) แยกเป็นแถวต่างหาก
 
-export type ProgramRevenueKind = 'main' | 'workshop' | 'membership' | 'format_change' | 'backdated' | 'adjustment' | 'unassigned';
+export type ProgramRevenueKind = 'main' | 'workshop' | 'membership' | 'format_change' | 'adjustment' | 'unassigned';
 
 export interface ProgramRevenueRow {
   key: string;
@@ -57,7 +57,6 @@ export interface MeetingProgramRevenue {
 const EXTRA_ROWS: Record<Exclude<ProgramRevenueKind, 'main' | 'workshop'>, string> = {
   membership: 'ค่าสมัครสมาชิก',
   format_change: 'ค่าธรรมเนียมเปลี่ยนรูปแบบการเข้าร่วม',
-  backdated: 'รายการลงบิลย้อนหลัง',
   adjustment: 'ส่วนต่างยอดบิล',
   unassigned: 'ไม่ระบุหลักสูตร',
 };
@@ -300,15 +299,9 @@ export function aggregateMeetingSlips(
         const person = `${s.slip_id}:${i}`;
         const isMember = Boolean(att?.isMember || att?.memberNo);
         const online = (att?.selectedFormat || att?.attendanceType || att?.format) === 'online';
-        const backdated = attendeeBackdatedCharges(att);
-        const backdatedSum = backdated.reduce((sum, c) => sum + c.amount, 0);
-        let personNet = priceOrNull(att?.price ?? att?.netPrice);
-        // ยอดของคนรวมรายการลงบิลย้อนหลังไว้แล้ว: หักออกก่อนแจกลงหลักสูตร ไม่นับซ้ำ
-        if (personNet !== null && backdatedSum > 0 && personNet >= backdatedSum) {
-          const items = resolveAttendeeActivities(att, acts);
-          const listTotal = items.reduce((sum: number, it: any) => sum + (priceOrNull(it?.netPrice ?? it?.originalPrice ?? it?.price) ?? 0), 0);
-          if (items.length === 0 || personNet - backdatedSum <= listTotal) personNet -= backdatedSum;
-        }
+        // รายการลงบิลย้อนหลัง (backdatedCharge) แสดงในบิลบริษัทเท่านั้น ไม่นำมาคำนวณรายได้
+        // ยอดของคนลงหลักสูตรเต็มจำนวน
+        const personNet = priceOrNull(att?.price ?? att?.netPrice);
         let items = withoutCarriedOver(resolveAttendeeActivities(att, acts));
         // หลักสูตรที่ลงเพิ่มผ่านบิลกลุ่มอื่นแล้วรวมเข้ามา: ยอดอยู่ที่บิลนั้น ไม่แจกยอดของบิลนี้ให้
         // (ข้ามเมื่อยอดของคนครอบคลุมทุกรายการแล้ว เช่น แอดมินแก้ราคาให้รวมหลักสูตรนั้น)
@@ -319,7 +312,6 @@ export function aggregateMeetingSlips(
           if (gross > personNet && own.length > 0) items = own;
         }
         lines.push(...personLines(items, person, isMember, online, personNet));
-        backdated.forEach((c) => lines.push({ key: 'backdated', weight: c.amount, person, exact: c.amount }));
       });
     } else {
       const items: any[] = Array.isArray(payload)
