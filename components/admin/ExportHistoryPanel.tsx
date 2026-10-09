@@ -444,29 +444,7 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
         <div className="grid lg:grid-cols-[280px_1fr] gap-5 items-start">
           {/* รายการ */}
           <Panel title="เลือกรายการที่ส่งออก" icon={ListChecks} padded={false}>
-            <div className="p-4 space-y-4 border-b border-slate-100">
-              <OptionList
-                label="ประเภทผู้เข้าร่วม"
-                value={memberSel}
-                onChange={setMemberSel}
-                options={[
-                  { id: 'all', label: 'ทั้งหมด', count: memberCount('all') },
-                  { id: 'member', label: MEMBER_TEXT.member, count: memberCount('member') },
-                  { id: 'non_member', label: MEMBER_TEXT.non_member, count: memberCount('non_member') },
-                ]}
-              />
-              <OptionList
-                label="รูปแบบการเข้าร่วม"
-                value={formatSel}
-                onChange={setFormatSel}
-                options={[
-                  { id: 'all', label: 'ทั้งหมด', count: formatCount('all') },
-                  { id: 'onsite', label: FORMAT_TEXT.onsite, count: formatCount('onsite') },
-                  { id: 'online', label: FORMAT_TEXT.online, count: formatCount('online') },
-                ]}
-              />
-            </div>
-            <div className="px-4 pt-3 pb-1 text-xs font-bold text-slate-500">โปรแกรม</div>
+            <div className="px-4 pt-4 pb-1 text-xs font-bold text-slate-500">1. เลือกโปรแกรม</div>
             <ul className="divide-y divide-slate-100">
               {programs.map((pr) => {
                 const l = listFor(pr);
@@ -526,6 +504,28 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
                 );
               })}
             </ul>
+            <div className="p-4 space-y-4 border-t border-slate-100">
+              <OptionList
+                label="2. ประเภทผู้เข้าร่วม"
+                value={memberSel}
+                onChange={setMemberSel}
+                options={[
+                  { id: 'all', label: 'ทั้งหมด', count: memberCount('all') },
+                  { id: 'member', label: MEMBER_TEXT.member, count: memberCount('member') },
+                  { id: 'non_member', label: MEMBER_TEXT.non_member, count: memberCount('non_member') },
+                ]}
+              />
+              <OptionList
+                label="3. รูปแบบการเข้าร่วม"
+                value={formatSel}
+                onChange={setFormatSel}
+                options={[
+                  { id: 'all', label: 'ทั้งหมด', count: formatCount('all') },
+                  { id: 'onsite', label: FORMAT_TEXT.onsite, count: formatCount('onsite') },
+                  { id: 'online', label: FORMAT_TEXT.online, count: formatCount('online') },
+                ]}
+              />
+            </div>
           </Panel>
 
           <div className="space-y-5 min-w-0">
