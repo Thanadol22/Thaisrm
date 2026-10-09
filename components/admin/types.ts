@@ -95,6 +95,8 @@ export interface SlipItem {
   createdAt?: string;
   /** บันทึกแยกสำหรับผู้ดูแลระบบ ยอดรวมอยู่ในบิลอื่นแล้ว ไม่นับรายได้ซ้ำ */
   isAdminLedger?: boolean;
+  /** ยอดรายการลงบิลย้อนหลังที่รวมอยู่ใน amount — บริษัทขอใส่ไว้ในบิลเท่านั้น ไม่ใช่รายได้ */
+  backdatedAmount?: number;
   isMember?: boolean;
   /** บิลลงทะเบียนกลุ่มบริษัท */
   isGroupConference?: boolean;
@@ -114,6 +116,10 @@ export interface SlipItem {
     date?: string;
   }>;
 }
+
+/** ยอดรายได้ของบิล: ยอดบิลหักรายการลงบิลย้อนหลัง (บริษัทขอใส่ไว้ในบิลเท่านั้น ไม่ใช่รายได้) */
+export const slipRevenueAmount = (s: Pick<SlipItem, 'amount' | 'backdatedAmount'>): number =>
+  Math.max(0, (s.amount || 0) - (s.backdatedAmount || 0));
 
 export interface AttendeeItem {
   id: string;

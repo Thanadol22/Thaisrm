@@ -88,6 +88,26 @@ export function attendeeBackdatedCharges(att: any): { label: string; amount: num
     .map((c: any) => ({ label: String(c.label), amount: Number(c.amount) || 0 }));
 }
 
+/**
+ * ยอดรายการลงบิลย้อนหลังรวมทั้งบิล — บริษัทขอให้ใส่ไว้ในบิลเท่านั้น ไม่ใช่รายได้ของสมาคม
+ * ยอดบิล (amount) รวมยอดนี้ไว้แล้ว ทุกจุดที่คำนวณรายได้ต้องหักออก
+ */
+export function slipBackdatedTotal(raw: unknown): number {
+  let payload: any = raw;
+  if (typeof raw === 'string') {
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      return 0;
+    }
+  }
+  const attendees = payload && !Array.isArray(payload) && Array.isArray(payload.attendees) ? payload.attendees : [];
+  return attendees.reduce(
+    (sum: number, att: any) => sum + attendeeBackdatedCharges(att).reduce((s, c) => s + c.amount, 0),
+    0
+  );
+}
+
 function buildCouponPrefix(companyName: string): string {
   const words = (companyName || '').toUpperCase().replace(/[^A-Z0-9\s]/g, '').split(/\s+/).filter(Boolean);
   if (words.length >= 2) return (words[0].slice(0, 2) + words[1].slice(0, 1)).toUpperCase();

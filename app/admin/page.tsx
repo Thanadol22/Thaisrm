@@ -405,6 +405,7 @@ export default function AdminPage() {
           rejectionReason: s.notes,
           createdAt: s.createdAt,
           isAdminLedger: Boolean(s.isAdminLedger),
+          backdatedAmount: s.backdatedAmount || 0,
           selectedActivities: s.selectedActivities || [],
           isMember: Boolean(s.isMember),
           isGroupConference: Boolean(s.isGroupConference),

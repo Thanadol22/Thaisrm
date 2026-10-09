@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
+import { slipBackdatedTotal } from '@/lib/services/sponsorCouponService';
 
 /* ─── Types ─────────────────────────────────────────────────────────── */
 
@@ -358,6 +359,17 @@ export async function getMeetings(params: GetMeetingsParams = {}) {
           revenueMap.set(rev.meeting_id, Math.max(0, total - (rev._sum?.amount || 0)));
         });
       }
+      // รายการลงบิลย้อนหลังอยู่ในบิลบริษัทเท่านั้น ไม่ใช่รายได้: หักออกจากยอดรวม
+      const backdatedSlips = await prisma.$queryRaw<{ meeting_id: string; selected_activities: unknown }[]>`
+        SELECT meeting_id, selected_activities FROM payment_slips
+        WHERE status = 'approved' AND meeting_id IN (${Prisma.join(meetingIds)})
+          AND selected_activities::text LIKE '%backdatedCharge%'
+          AND COALESCE(selected_activities->>'adminOnly', '') <> 'true'
+      `;
+      backdatedSlips.forEach((s) => {
+        const cut = slipBackdatedTotal(s.selected_activities);
+        if (cut > 0) revenueMap.set(s.meeting_id, Math.max(0, (revenueMap.get(s.meeting_id) || 0) - cut));
+      });
     } catch (aggErr) {
       console.error('Error aggregating meeting stats:', aggErr);
     }
