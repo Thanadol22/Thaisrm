@@ -313,7 +313,7 @@ export function AttendeeExportModal({
     { key: 'nameTh', label: 'ชื่อ-นามสกุล', width: 30, locked: true, cell: (a) => text(a.nameTh) },
     { key: 'nameEn', label: 'ชื่อภาษาอังกฤษ', width: 28, defaultOn: false, cell: (a) => text(a.nameEn) },
     { key: 'id4', label: 'เลขท้าย 4 หลัก', width: 12, align: 'center', defaultOn: false, cell: (a) => text(a.id4Digits) },
-    { key: 'workplace', label: 'สถานที่ทำงาน', width: 32, wrap: true, cell: (a) => text(a.workplace) },
+    { key: 'workplace', label: 'สถานที่ทำงาน', width: 32, wrap: true, defaultOn: false, cell: (a) => text(a.workplace) },
     { key: 'position', label: 'ตำแหน่ง', width: 20, defaultOn: false, cell: (a) => text(a.position) },
     {
       key: 'memberGroup',
@@ -327,7 +327,7 @@ export function AttendeeExportModal({
     },
     { key: 'memberType', label: 'ประเภทสมาชิก', width: 16, defaultOn: false, cell: (a) => text(a.memberType) },
     { key: 'email', label: 'อีเมล', width: 30, cell: (a) => text(a.email) },
-    { key: 'phone', label: 'โทรศัพท์', width: 15, cell: (a) => text(a.phone) },
+    { key: 'phone', label: 'โทรศัพท์', width: 15, defaultOn: false, cell: (a) => text(a.phone) },
     { key: 'meeting', label: 'รอบการประชุม', width: 30, wrap: true, cell: (a) => text(meetingOf(a)?.titleTh || a.meetingTitle) },
     { key: 'ticketType', label: 'ประเภทบัตร', width: 18, defaultOn: false, cell: (a) => text(a.ticketType) },
     { key: 'ticketCode', label: 'รหัสการลงทะเบียน', width: 18, defaultOn: false, cell: (a) => text(a.ticketCode) },
@@ -377,6 +377,7 @@ export function AttendeeExportModal({
       label: 'สถานะเช็คอิน',
       width: 15,
       align: 'center',
+      defaultOn: false,
       cell: (a, _, sel) => {
         const done = checkedInFor(a, programOf(sel));
         return { text: done ? CHECKIN_TEXT.checked_in : CHECKIN_TEXT.not_checked_in, tone: done ? 'green' : 'slate' };
@@ -397,6 +398,7 @@ export function AttendeeExportModal({
       label: 'โปรแกรมที่สแกนเข้างาน',
       width: 40,
       wrap: true,
+      defaultOn: false,
       cell: (a, _, sel) => text(scanText(a, programOf(sel), true)),
     },
     {
