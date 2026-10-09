@@ -54,11 +54,14 @@ export function parseThaiDateRange(dateStr: string): { start: Date | null; end: 
     const m2 = crossMonth[5].trim();
     let y = parseInt(crossMonth[6], 10);
     if (y > 2400) y -= 543;
+    // ข้ามปี: "28 ธันวาคม 2569 - 2 มกราคม 2570"
+    let y1 = crossMonth[3] ? parseInt(crossMonth[3], 10) : y;
+    if (y1 > 2400) y1 -= 543;
     const mIdx1 = parseMonthIdx(m1);
     const mIdx2 = parseMonthIdx(m2);
     if (mIdx1 !== undefined && mIdx2 !== undefined) {
       return {
-        start: new Date(y, mIdx1, d1),
+        start: new Date(y1, mIdx1, d1),
         end: new Date(y, mIdx2, d2),
       };
     }
@@ -98,6 +101,30 @@ export function parseThaiDateRange(dateStr: string): { start: Date | null; end: 
   }
 
   return { start: null, end: null };
+}
+
+/** เช่น "20 ตุลาคม 2569" / "20 - 22 ตุลาคม 2569" / "30 กันยายน - 2 ตุลาคม 2569" */
+export function formatThaiDateRange(start: Date, end: Date | null): string {
+  if (!start) return '';
+  const startThaiYear = start.getFullYear() + 543;
+  const startDay = start.getDate();
+  const startMonth = start.getMonth();
+
+  if (!end || start.toDateString() === end.toDateString()) {
+    return `${startDay} ${THAI_MONTH_FULL[startMonth]} ${startThaiYear}`;
+  }
+
+  const endThaiYear = end.getFullYear() + 543;
+  const endDay = end.getDate();
+  const endMonth = end.getMonth();
+
+  if (startThaiYear === endThaiYear && startMonth === endMonth) {
+    return `${startDay} - ${endDay} ${THAI_MONTH_FULL[startMonth]} ${startThaiYear}`;
+  } else if (startThaiYear === endThaiYear) {
+    return `${startDay} ${THAI_MONTH_FULL[startMonth]} - ${endDay} ${THAI_MONTH_FULL[endMonth]} ${startThaiYear}`;
+  } else {
+    return `${startDay} ${THAI_MONTH_FULL[startMonth]} ${startThaiYear} - ${endDay} ${THAI_MONTH_FULL[endMonth]} ${endThaiYear}`;
+  }
 }
 
 export function ThaiDateRangePicker({
@@ -190,29 +217,6 @@ export function ThaiDateRangePicker({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
 
-  const formatDateRangeString = (start: Date, end: Date | null) => {
-    if (!start) return '';
-    const startThaiYear = start.getFullYear() + 543;
-    const startDay = start.getDate();
-    const startMonth = start.getMonth();
-
-    if (!end || start.toDateString() === end.toDateString()) {
-      return `${startDay} ${THAI_MONTH_FULL[startMonth]} ${startThaiYear}`;
-    }
-
-    const endThaiYear = end.getFullYear() + 543;
-    const endDay = end.getDate();
-    const endMonth = end.getMonth();
-
-    if (startThaiYear === endThaiYear && startMonth === endMonth) {
-      return `${startDay} - ${endDay} ${THAI_MONTH_FULL[startMonth]} ${startThaiYear}`;
-    } else if (startThaiYear === endThaiYear) {
-      return `${startDay} ${THAI_MONTH_FULL[startMonth]} - ${endDay} ${THAI_MONTH_FULL[endMonth]} ${startThaiYear}`;
-    } else {
-      return `${startDay} ${THAI_MONTH_FULL[startMonth]} ${startThaiYear} - ${endDay} ${THAI_MONTH_FULL[endMonth]} ${endThaiYear}`;
-    }
-  };
-
   const handlePrevMonth = () => {
     setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1));
   };
@@ -226,18 +230,18 @@ export function ThaiDateRangePicker({
       // First click: select start date
       setStartDate(dayDate);
       setEndDate(null);
-      const str = formatDateRangeString(dayDate, null);
+      const str = formatThaiDateRange(dayDate, null);
       onChange(str);
     } else if (startDate && !endDate) {
       // Second click: select end date
       if (dayDate < startDate) {
         setStartDate(dayDate);
         setEndDate(null);
-        const str = formatDateRangeString(dayDate, null);
+        const str = formatThaiDateRange(dayDate, null);
         onChange(str);
       } else {
         setEndDate(dayDate);
-        const str = formatDateRangeString(startDate, dayDate);
+        const str = formatThaiDateRange(startDate, dayDate);
         onChange(str);
         setIsOpen(false);
       }
@@ -440,7 +444,7 @@ export function ThaiDateRangePicker({
             <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
               <span className="text-slate-500 font-medium text-[11px] truncate max-w-[170px]">
                 {startDate && endDate
-                  ? `${formatDateRangeString(startDate, endDate)}`
+                  ? `${formatThaiDateRange(startDate, endDate)}`
                   : startDate
                   ? 'เลือกวันสิ้นสุด'
                   : 'คลิกเลือกวันเริ่มต้น'}

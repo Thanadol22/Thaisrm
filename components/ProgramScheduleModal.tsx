@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { CalendarDays, ChevronLeft, ChevronRight, Expand, ExternalLink, Ticket, X } from 'lucide-react';
 import HomeSection from '@/components/ui/home-section';
-import { formatProgramDate, programKindLabel, programTopicSuffix, type ProgramImage } from '@/lib/programSchedule';
+import { formatProgramDateRange, programKindLabel, programTopicSuffix, type ProgramImage } from '@/lib/programSchedule';
 import { useLanguage } from '@/context/LanguageContext';
 
 interface ProgramScheduleModalProps {
@@ -62,7 +62,7 @@ export function ProgramScheduleModal({ isOpen, onClose, meetingName, images, onR
 
   const cardLabel = (idx: number) => {
     const p = images[idx];
-    return `${formatProgramDate(p.date, lang)} ${programKindLabel(p, lang)} ${programTopicSuffix(p)}`.trim();
+    return `${formatProgramDateRange(p, lang)} ${programKindLabel(p, lang)} ${programTopicSuffix(p)}`.trim();
   };
 
   const handleCardClick = (idx: number) => {
@@ -126,7 +126,7 @@ export function ProgramScheduleModal({ isOpen, onClose, meetingName, images, onR
                     : 'bg-white/10 border-white/25 text-white hover:bg-white/20'
                 }`}
               >
-                <span className="block text-[15px] font-black leading-tight">{formatProgramDate(p.date, lang)}</span>
+                <span className="block text-[15px] font-black leading-tight">{formatProgramDateRange(p, lang)}</span>
                 <span className={`block text-sm font-semibold leading-tight ${idx === safeIndex ? 'text-slate-800' : 'text-blue-100'}`}>
                   {programKindLabel(p, lang)}
                 </span>
@@ -160,7 +160,7 @@ export function ProgramScheduleModal({ isOpen, onClose, meetingName, images, onR
           <div className="bg-white rounded-2xl border border-slate-200 p-4 text-center space-y-1" aria-live="polite">
             <p className="flex items-center justify-center gap-2 text-lg sm:text-xl font-black text-slate-900">
               <CalendarDays className="w-5 h-5 text-[#0026b3] shrink-0" />
-              {formatProgramDate(active.date, lang)}
+              {formatProgramDateRange(active, lang)}
             </p>
             <p className="text-base sm:text-lg text-slate-700">
               <span className="font-bold text-[#0026b3]">{programKindLabel(active, lang)}</span>
@@ -228,7 +228,7 @@ export function ProgramScheduleModal({ isOpen, onClose, meetingName, images, onR
         >
           <div className="flex items-center justify-between gap-2 px-4 py-3 text-white" onClick={(e) => e.stopPropagation()}>
             <p className="text-base sm:text-lg font-bold truncate">
-              {formatProgramDate(active.date, lang)} · {programKindLabel(active, lang)}
+              {formatProgramDateRange(active, lang)} · {programKindLabel(active, lang)}
             </p>
             <div className="flex items-center gap-2 shrink-0">
               <a

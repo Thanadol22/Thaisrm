@@ -433,6 +433,8 @@ model meeting_program_images {
   id           BigInt   @id @default(autoincrement())
   meeting_id   String   @db.VarChar(50)
   program_date DateTime @db.Date
+  /// วันสิ้นสุดเมื่อรูปครอบคลุมหลายวัน (null = วันเดียว)
+  program_end_date DateTime? @db.Date
   /// main = โปรแกรมหลัก, workshop = เวิร์กช็อป
   kind         String   @default("main") @db.VarChar(20)
   workshop_no  Int?

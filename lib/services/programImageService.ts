@@ -14,6 +14,8 @@ export interface ProgramImageDTO {
   meetingId: string;
   /** YYYY-MM-DD */
   date: string;
+  /** YYYY-MM-DD วันสิ้นสุดเมื่อครอบคลุมหลายวัน, null = วันเดียว */
+  endDate: string | null;
   kind: ProgramImageKind;
   workshopNo: number | null;
   topic: string;
@@ -23,6 +25,7 @@ export interface ProgramImageDTO {
 
 export interface ProgramImageInput {
   programDate: string;
+  programEndDate: string | null;
   kind: ProgramImageKind;
   workshopNo: number | null;
   topic: string;
@@ -42,6 +45,7 @@ export function serializeProgramImage(row: {
   id: bigint;
   meeting_id: string;
   program_date: Date;
+  program_end_date: Date | null;
   kind: string;
   workshop_no: number | null;
   topic: string;
@@ -52,6 +56,7 @@ export function serializeProgramImage(row: {
     id: row.id.toString(),
     meetingId: row.meeting_id,
     date: row.program_date.toISOString().slice(0, 10),
+    endDate: row.program_end_date ? row.program_end_date.toISOString().slice(0, 10) : null,
     kind: toProgramImageKind(row.kind) ?? 'main',
     workshopNo: row.workshop_no,
     topic: row.topic,
@@ -117,6 +122,16 @@ export function parseProgramImageInput(body: Record<string, unknown>): { data?: 
     return { error: 'กรุณาระบุวันที่ของโปรแกรมให้ถูกต้อง' };
   }
 
+  // วันสิ้นสุดเท่ากับวันเริ่มต้นถือเป็นวันเดียว
+  const rawEndDate = String(body.programEndDate ?? '').trim();
+  let programEndDate: string | null = null;
+  if (rawEndDate && rawEndDate !== programDate) {
+    if (!DATE_RE.test(rawEndDate) || isNaN(toDbDate(rawEndDate).getTime()) || rawEndDate < programDate) {
+      return { error: 'วันสิ้นสุดต้องอยู่หลังวันเริ่มต้น' };
+    }
+    programEndDate = rawEndDate;
+  }
+
   const kind = toProgramImageKind(body.kind);
   if (!kind) return { error: 'กรุณาเลือกประเภทโปรแกรม' };
 
@@ -142,12 +157,13 @@ export function parseProgramImageInput(body: Record<string, unknown>): { data?: 
     return { error: `ลำดับต้องเป็นตัวเลข 0–${MAX_SORT_ORDER}` };
   }
 
-  return { data: { programDate, kind, workshopNo, topic, imageUrl, sortOrder } };
+  return { data: { programDate, programEndDate, kind, workshopNo, topic, imageUrl, sortOrder } };
 }
 
 export function toDbData(input: ProgramImageInput) {
   return {
     program_date: toDbDate(input.programDate),
+    program_end_date: input.programEndDate ? toDbDate(input.programEndDate) : null,
     kind: input.kind,
     workshop_no: input.workshopNo,
     topic: input.topic,

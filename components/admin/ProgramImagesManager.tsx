@@ -3,9 +3,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, GripVertical, ImagePlus, Images, Pencil, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import { Btn, Field, inputCls } from '@/components/admin/ui';
-import { ThaiDatePicker } from '@/components/ThaiDatePicker';
+import { ThaiDateRangePicker, formatThaiDateRange, parseThaiDateRange } from '@/components/ThaiDateRangePicker';
 import { uploadImageToStorage } from '@/lib/blobUpload';
-import { formatProgramDate, programKindLabel, programTopicSuffix, type ProgramImage } from '@/lib/programSchedule';
+import { formatProgramDateRange, programKindLabel, programTopicSuffix, type ProgramImage } from '@/lib/programSchedule';
 import type { ProgramImageKind } from '@/lib/services/programImageService';
 
 interface MeetingOption {
@@ -19,6 +19,7 @@ interface MeetingOption {
 interface FormState {
   id: string | null;
   programDate: string;
+  programEndDate: string;
   kind: ProgramImageKind;
   workshopNo: string;
   topic: string;
@@ -32,9 +33,17 @@ const KIND_OPTIONS: { value: ProgramImageKind; label: string }[] = [
   { value: 'custom', label: 'กำหนดเอง' },
 ];
 
+const toIsoDate = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fromIsoDate = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+
 const EMPTY_FORM: FormState = {
   id: null,
   programDate: '',
+  programEndDate: '',
   kind: 'main',
   workshopNo: '',
   topic: '',
@@ -124,6 +133,7 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
     setForm({
       id: img.id,
       programDate: img.date,
+      programEndDate: img.endDate ?? '',
       kind: img.kind,
       workshopNo: img.workshopNo ? String(img.workshopNo) : '',
       topic: img.topic,
@@ -162,6 +172,7 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
       const payload = {
         meetingId,
         programDate: form.programDate,
+        programEndDate: form.programEndDate || null,
         kind: form.kind,
         workshopNo: form.kind === 'workshop' ? Number(form.workshopNo) : null,
         topic: form.topic,
@@ -185,7 +196,7 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
   };
 
   const handleDelete = async (img: ProgramImage) => {
-    const label = `${formatProgramDate(img.date, 'th')} ${programKindLabel(img, 'th')}`;
+    const label = `${formatProgramDateRange(img, 'th')} ${programKindLabel(img, 'th')}`;
     if (!window.confirm(`ลบรูปตารางกิจกรรม "${label}" ใช่หรือไม่`)) return;
     setDeletingId(img.id);
     try {
@@ -306,12 +317,20 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
 
             {/* ข้อมูล */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 content-start">
-              <Field label="วันที่ของโปรแกรม" required hint="ใช้เรียงลำดับและแสดงบนปุ่มเลือกวัน">
-                <ThaiDatePicker
-                  value={form.programDate}
-                  onChange={(val) => setForm((f) => (f ? { ...f, programDate: val } : f))}
-                  outputFormat="iso"
-                  placeholder="เลือกวันที่"
+              <Field label="วันที่ของโปรแกรม" required hint="กดวันเดียว หรือกดวันเริ่มต้นแล้ววันสิ้นสุดเพื่อเลือกเป็นช่วง">
+                <ThaiDateRangePicker
+                  value={
+                    form.programDate
+                      ? formatThaiDateRange(fromIsoDate(form.programDate), form.programEndDate ? fromIsoDate(form.programEndDate) : null)
+                      : ''
+                  }
+                  onChange={(val) => {
+                    const { start, end } = parseThaiDateRange(val);
+                    setForm((f) =>
+                      f ? { ...f, programDate: start ? toIsoDate(start) : '', programEndDate: start && end ? toIsoDate(end) : '' } : f
+                    );
+                  }}
+                  placeholder="เลือกวันที่หรือช่วงวันที่"
                 />
               </Field>
 
@@ -451,7 +470,7 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
                 <div className="p-3 space-y-1 flex-1">
                   <p className="text-xs font-bold text-slate-500 flex items-center gap-1">
                     <CalendarDays className="w-3.5 h-3.5 shrink-0" />
-                    {formatProgramDate(img.date, 'th')}
+                    {formatProgramDateRange(img, 'th')}
                   </p>
                   <p className="text-sm font-extrabold text-[#0026b3]">{programKindLabel(img, 'th')}</p>
                   {programTopicSuffix(img) && <p className="text-xs text-slate-700 line-clamp-2">{img.topic}</p>}
