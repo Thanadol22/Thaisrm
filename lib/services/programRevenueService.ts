@@ -23,6 +23,22 @@ export interface ProgramRevenueRow {
   approvedPeople: number;
   pendingPeople: number;
   payLaterPeople: number;
+  /** เฉพาะแถวส่วนต่างยอดบิล: บิลที่ยอดจริงไม่ตรงกับผลรวมราคารายหลักสูตรที่บันทึกไว้ */
+  adjustments?: BillAdjustment[];
+}
+
+export interface BillAdjustment {
+  slipId: string;
+  ticketCode: string | null;
+  payer: string;
+  /** ยอดเงินของบิลจริง */
+  billAmount: number;
+  /** ผลรวมราคาสุทธิรายหลักสูตรที่บันทึกไว้ในบิล */
+  itemsTotal: number;
+  /** billAmount - itemsTotal */
+  diff: number;
+  approved: boolean;
+  payLater: boolean;
 }
 
 export interface MeetingProgramRevenue {
@@ -107,6 +123,9 @@ export type SlipRow = {
   selected_activities: unknown;
   slip_url: string | null;
   bank: string | null;
+  guest_name?: string | null;
+  guest_workplace?: string | null;
+  ticket_code?: string | null;
 };
 
 /**
@@ -241,6 +260,7 @@ export function aggregateMeetingSlips(
   let payLaterPendingTotal = 0;
   let payLaterBills = 0;
   let payLaterPendingBills = 0;
+  const adjustments: BillAdjustment[] = [];
 
   for (const s of slips) {
     const payload = parse(s.selected_activities);
@@ -310,7 +330,15 @@ export function aggregateMeetingSlips(
             ? obj.selectedActivities
             : [];
       const online = (obj?.attendanceType || obj?.attendees?.[0]?.attendanceType) === 'online';
-      lines = personLines(withoutCarriedOver(items.filter((x) => x && typeof x === 'object')), s.slip_id, Boolean(s.is_member), online);
+      let own = withoutCarriedOver(items.filter((x) => x && typeof x === 'object'));
+      // หลักสูตรที่ลงเพิ่มผ่านบิลกลุ่มแล้วรวมเข้ารายการนี้: ยอดอยู่ที่บิลกลุ่ม ไม่แจกยอดของบิลนี้ให้
+      const paidElsewhere = obj ? addOnIndex.get(`${s.slip_id}:${addOnPersonKey(obj.attendees?.[0] || obj)}`) : undefined;
+      if (paidElsewhere && own.length > 1) {
+        const gross = own.reduce((sum: number, it: any) => sum + (priceOrNull(it?.originalPrice ?? it?.price) ?? 0), 0);
+        const rest = own.filter((it: any) => !paidElsewhere.has(String(it?.id)));
+        if (gross > amount && rest.length > 0) own = rest;
+      }
+      lines = personLines(own, s.slip_id, Boolean(s.is_member), online);
     }
 
     if (amount === 0 && lines.length === 0) continue;
@@ -325,6 +353,16 @@ export function aggregateMeetingSlips(
       if (diff !== 0) {
         lines.push({ key: 'adjustment', weight: 0, person: s.slip_id });
         parts.push(diff);
+        adjustments.push({
+          slipId: s.slip_id,
+          ticketCode: s.ticket_code || null,
+          payer: String(obj?.companyName || obj?.nameTh || s.guest_name || s.guest_workplace || '').trim() || '-',
+          billAmount: amount,
+          itemsTotal: amount - diff,
+          diff,
+          approved,
+          payLater,
+        });
       }
     } else {
       parts = splitAmount(amount, lines);
@@ -360,6 +398,7 @@ export function aggregateMeetingSlips(
         approvedPeople: approvedSet.size,
         pendingPeople: pendingSet.size,
         payLaterPeople: payLaterSet.size,
+        ...(r.kind === 'adjustment' ? { adjustments } : {}),
       })),
     approvedTotal,
     pendingTotal,
@@ -376,6 +415,7 @@ const MEETING_SELECT = { meeting_id: true, activities: true, pricing_tiers: true
 const SLIP_SELECT = {
   slip_id: true, meeting_id: true, amount: true, status: true, is_member: true,
   selected_activities: true, slip_url: true, bank: true, guest_workplace: true, guest_email: true,
+  guest_name: true, ticket_code: true,
 } as const;
 
 export async function getProgramRevenue(meetingIds?: string[]): Promise<Record<string, MeetingProgramRevenue>> {

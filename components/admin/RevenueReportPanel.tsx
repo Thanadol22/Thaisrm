@@ -49,6 +49,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
   const [filterStatus, setFilterStatus] = useState<'all' | 'ongoing' | 'upcoming' | 'completed'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [txFilter, setTxFilter] = useState<'all' | 'approved' | 'pending'>('all');
+  const [openAdjustmentRow, setOpenAdjustmentRow] = useState<string | null>(null);
 
   // รายได้แยกตามหลักสูตรที่คำนวณจากทุกบิล (รวมบิลกลุ่มบริษัท) ฝั่ง server
   const [programRevenue, setProgramRevenue] = useState<Record<string, MeetingProgramRevenue>>({});
@@ -186,6 +187,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
         payLaterApprovedRevenue: r.payLaterApprovedRevenue,
         reviewRevenue: r.pendingRevenue - r.payLaterPendingRevenue,
         payLaterPeople: r.payLaterPeople,
+        adjustments: r.adjustments || [],
       }))
     );
   }, [filteredMeetings, selectedMeetingId, programRevenue]);
@@ -423,8 +425,12 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
                     ? Number(((p.receivedRevenue / programTableTotals.received) * 100).toFixed(1))
                     : 0;
 
+                const hasAdjustments = p.programType === 'adjustment' && p.adjustments.length > 0;
+                const adjustmentOpen = hasAdjustments && openAdjustmentRow === p.id;
+
                 return (
-                  <tr key={p.id} className="hover:bg-blue-50/30 transition">
+                  <React.Fragment key={p.id}>
+                  <tr className="hover:bg-blue-50/30 transition">
                     <td className="py-3.5 px-3.5">
                       <div className="font-extrabold text-slate-900">{p.programName}</div>
                       <div className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
@@ -432,6 +438,16 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
                         <span>•</span>
                         <span className="text-slate-400">{p.dateText}</span>
                       </div>
+                      {hasAdjustments && (
+                        <button
+                          type="button"
+                          onClick={() => setOpenAdjustmentRow(adjustmentOpen ? null : p.id)}
+                          className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-[#0026b3] hover:underline"
+                        >
+                          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${adjustmentOpen ? 'rotate-180' : ''}`} />
+                          {adjustmentOpen ? 'ซ่อนที่มาของยอด' : `ดูที่มาของยอด ${p.adjustments.length} บิล`}
+                        </button>
+                      )}
                     </td>
                     <td className="py-3.5 px-3">
                       <span
@@ -486,6 +502,48 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
                       </div>
                     </td>
                   </tr>
+                  {adjustmentOpen && (
+                    <tr className="bg-slate-50/70">
+                      <td colSpan={7} className="px-3.5 pb-4 pt-1">
+                        <p className="text-[11px] text-slate-600 leading-relaxed mb-2.5">
+                          ยอดเงินของบิลเหล่านี้ไม่เท่ากับผลรวมราคารายหลักสูตรที่บันทึกไว้ในบิล ระบบลงยอดหลักสูตรตามราคาที่บันทึก
+                          แล้วนำส่วนที่ต่างมาไว้ในแถวนี้ เพื่อให้ยอดรวมทุกแถวเท่ากับยอดสลิปจริง ค่าติดลบหมายถึงยอดบิลต่ำกว่าราคาที่บันทึก
+                          เช่น มีการแก้ยอดบิลหรือให้ส่วนลดระดับบิลโดยไม่ได้ปรับราคารายคน ค่าบวกหมายถึงยอดบิลสูงกว่าราคาที่บันทึก
+                        </p>
+                        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                          <table className="w-full text-[11px] sm:text-xs">
+                            <thead>
+                              <tr className="text-slate-500 font-bold border-b border-slate-100">
+                                <th className="py-2 px-3 text-left">รหัสการลงทะเบียน</th>
+                                <th className="py-2 px-3 text-left">ผู้ชำระ</th>
+                                <th className="py-2 px-3 text-left">สถานะ</th>
+                                <th className="py-2 px-3 text-right">ราคารายหลักสูตรรวม</th>
+                                <th className="py-2 px-3 text-right">ยอดบิลจริง</th>
+                                <th className="py-2 px-3 text-right">ส่วนต่าง</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {p.adjustments.map((a) => (
+                                <tr key={a.slipId}>
+                                  <td className="py-2 px-3 font-mono text-slate-700">{a.ticketCode || a.slipId.slice(0, 8)}</td>
+                                  <td className="py-2 px-3 text-slate-800 font-semibold">{a.payer}</td>
+                                  <td className="py-2 px-3 text-slate-600">
+                                    {a.payLater ? 'ชำระภายหลัง' : a.approved ? 'รับเงินแล้ว' : 'รอตรวจสลิป'}
+                                  </td>
+                                  <td className="py-2 px-3 text-right text-slate-700">฿{a.itemsTotal.toLocaleString()}</td>
+                                  <td className="py-2 px-3 text-right text-slate-700">฿{a.billAmount.toLocaleString()}</td>
+                                  <td className={`py-2 px-3 text-right font-extrabold ${a.diff < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
+                                    {a.diff > 0 ? '+' : ''}฿{a.diff.toLocaleString()}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  </React.Fragment>
                 );
               })}
             </tbody>
