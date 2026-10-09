@@ -55,7 +55,7 @@ interface ProgramImagesManagerProps {
 }
 
 /**
- * จัดการรูปตารางกิจกรรมของแต่ละการประชุม (แสดงเมื่อผู้ใช้กด "ดูรายการกิจกรรม" ในหน้าลงทะเบียน)
+ * จัดการรูปตารางกิจกรรมของแต่ละการประชุม (แสดงเมื่อผู้ใช้กด "โปรแกรมการประชุม" ในหน้าลงทะเบียน)
  * บันทึกทันทีทุกครั้งที่เพิ่ม/แก้ไข/ลบ แยกจากปุ่มบันทึกการตั้งค่าระบบ
  */
 export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps) {
@@ -409,7 +409,7 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
           <Images className="w-7 h-7 text-slate-400 mx-auto" />
           <p className="text-sm font-bold text-slate-700">ยังไม่มีรูปตารางกิจกรรมของการประชุมนี้</p>
           <p className="text-xs text-slate-500">
-            เมื่อยังไม่มีรูป ปุ่ม &quot;ดูรายการกิจกรรม&quot; ในหน้าลงทะเบียนจะพาไปที่รายการกิจกรรมในแบบฟอร์มแทน
+            เมื่อยังไม่มีรูป ปุ่ม &quot;โปรแกรมการประชุม&quot; ในหน้าลงทะเบียนจะพาไปที่รายการกิจกรรมในแบบฟอร์มแทน
           </p>
         </div>
       ) : (

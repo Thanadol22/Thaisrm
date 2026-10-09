@@ -98,7 +98,7 @@ export function ProgramScheduleModal({ isOpen, onClose, meetingName, images, onR
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 id="program-schedule-title" className="text-xl sm:text-2xl font-black leading-tight">
-                {lang === 'th' ? 'ตารางกิจกรรม' : 'Program Schedule'}
+                {lang === 'th' ? 'โปรแกรมการประชุม' : 'Conference Program'}
               </h2>
               {meetingName && <p className="text-[15px] sm:text-base text-blue-100 mt-0.5 truncate">{meetingName}</p>}
             </div>

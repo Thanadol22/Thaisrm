@@ -153,7 +153,7 @@ export function LoginHero({ meetingName, description, location, dateText, timeTe
               className="inline-flex items-center justify-center gap-2 bg-[#4ade80] hover:bg-[#3fcf73] text-slate-950 font-black text-lg w-full sm:w-auto px-6 sm:px-7 py-3 rounded-2xl shadow-lg shadow-emerald-950/30 transition active:scale-95 cursor-pointer min-h-[54px]"
             >
               <ListChecks className="w-5 h-5 shrink-0" />
-              <span>{lang === 'th' ? 'ดูรายการกิจกรรม' : 'View Activities'}</span>
+              <span>{lang === 'th' ? 'โปรแกรมการประชุม' : 'Conference Program'}</span>
             </button>
             <a
               href={VENUE_MAP_URL}
