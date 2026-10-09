@@ -326,7 +326,7 @@ export function AttendeeExportModal({
       },
     },
     { key: 'memberType', label: 'ประเภทสมาชิก', width: 16, defaultOn: false, cell: (a) => text(a.memberType) },
-    { key: 'email', label: 'อีเมล', width: 30, cell: (a) => text(a.email) },
+    { key: 'email', label: 'อีเมล', width: 30, defaultOn: false, cell: (a) => text(a.email) },
     { key: 'phone', label: 'โทรศัพท์', width: 15, defaultOn: false, cell: (a) => text(a.phone) },
     { key: 'meeting', label: 'รอบการประชุม', width: 30, wrap: true, cell: (a) => text(meetingOf(a)?.titleTh || a.meetingTitle) },
     { key: 'ticketType', label: 'ประเภทบัตร', width: 18, defaultOn: false, cell: (a) => text(a.ticketType) },
