@@ -441,8 +441,12 @@ ${tables}
     const fontsReady = (idoc as Document & { fonts?: FontFaceSet }).fonts?.ready ?? Promise.resolve();
     Promise.race([fontsReady, new Promise((r) => setTimeout(r, 1500))]).then(() => {
       setTimeout(() => {
+        // เบราว์เซอร์ตั้งชื่อไฟล์ PDF จาก title ของหน้าหลัก ไม่ใช่ของ iframe จึงสลับชั่วคราวให้ตรงกับไฟล์ Excel
+        const pageTitle = document.title;
+        document.title = doc.fileName;
         iframe.contentWindow?.focus();
         iframe.contentWindow?.print();
+        document.title = pageTitle;
         resolve();
         setTimeout(() => iframe.remove(), 60000);
       }, 200);

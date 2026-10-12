@@ -7,6 +7,7 @@ import {
   adminRegistrationTicketCode,
   buildSlipMatcher,
   extractAttendanceType,
+  extractAttendeeNameEn,
   extractAttendeePrograms,
   filterPrimarySlips,
 } from '@/lib/services/attendeeProgramService';
@@ -221,7 +222,7 @@ export async function GET(request: NextRequest) {
       const matchingSlip: any = matchSlip(att);
 
       const nameTh = isMember ? mem?.fullNameTh || 'สมาชิก' : att.attendee_name || 'ผู้สมัครทั่วไป';
-      const nameEn = isMember ? mem?.fullNameEn || '' : '';
+      let nameEn = isMember ? mem?.fullNameEn || '' : '';
       const email = isMember ? mem?.email || '' : att.attendee_email || '';
       const phone = isMember ? mem?.mobile || '' : att.attendee_phone || '';
       // สมาชิก: ใช้หน่วยงานที่กรอกในฟอร์มลงทะเบียนครั้งนี้ก่อน หากไม่มีจึงใช้ข้อมูลจากทะเบียนสมาชิก
@@ -279,6 +280,8 @@ export async function GET(request: NextRequest) {
           if (!programs.some((p) => (prog.id && p.id === prog.id) || (!!prog.name && p.name === prog.name))) programs.push(prog);
         }
       }
+      // บุคคลทั่วไปไม่มีทะเบียนสมาชิก ชื่อภาษาอังกฤษจึงอยู่ในข้อมูลที่กรอกตอนลงทะเบียน (สลิป)
+      if (!nameEn && matchingSlip) nameEn = extractAttendeeNameEn(matchingSlip.selected_activities, attendeeMatch);
       const attendanceType = matchingSlip
         ? extractAttendanceType(matchingSlip.selected_activities, attendeeMatch)
         : 'onsite';

@@ -67,6 +67,18 @@ export function groupPersonFormat(person: any): 'onsite' | 'online' {
 }
 
 /**
+ * ชื่อภาษาอังกฤษที่กรอกในฟอร์มลงทะเบียน จาก selected_activities ของสลิป
+ * ใช้กับบุคคลทั่วไป ซึ่งไม่มีทะเบียนสมาชิกและ meeting_attendances ไม่มีคอลัมน์ชื่อภาษาอังกฤษ
+ */
+export function extractAttendeeNameEn(rawActivities: any, match: AttendeeMatch): string {
+  const parsed = parseActivities(rawActivities);
+  if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') return '';
+  const nameOf = (o: any) => String(o?.nameEn || o?.fullNameEn || o?.full_name_en || '').trim();
+  if (isGroupActivities(parsed)) return nameOf(findGroupPerson(parsed, match));
+  return nameOf(parsed) || nameOf(parsed.memberPayload) || nameOf(parsed.attendees?.[0]);
+}
+
+/**
  * รูปแบบการเข้าร่วม (ออนไซต์ / ออนไลน์) จาก selected_activities ของสลิป
  * ไม่มีข้อมูลถือว่าเป็นออนไซต์ ตามค่าเริ่มต้นของฟอร์มลงทะเบียน
  */
