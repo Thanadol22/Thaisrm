@@ -5,6 +5,8 @@ export interface SystemSettings {
   bank_account_no: string;
   bank_account_name: string;
   annual_membership_fee: number;
+  /** ปิดรับการต่ออายุ: สมาชิกสถานะไม่ปกติทุกคนต่ออายุไม่ได้ เปิดรับเฉพาะผู้สมัครใหม่ */
+  block_membership_renewal: boolean;
   slip_rejection_reason: string;
   receipt_authorized_signer: string;
   receipt_authorized_role: string;
@@ -43,6 +45,7 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
   bank_account_no: '020-8-16398-1',
   bank_account_name: 'สมาคมเวชศาสตร์การเจริญพันธุ์ไทย',
   annual_membership_fee: 1000,
+  block_membership_renewal: false,
   slip_rejection_reason: 'โปรดแนบสลิปที่มียอดเงินและรายละเอียดตรงกับรายการลงทะเบียน',
   receipt_authorized_signer: 'แพทย์หญิงพิมพกา ชวนะเวสน์',
   receipt_authorized_role: 'เหรัญญิก / ผู้รับเงิน',
@@ -119,6 +122,8 @@ export async function getSystemSettings(forceFresh = false): Promise<SystemSetti
           if (!isNaN(num) && num >= 0) {
             (result as any)[row.key] = num;
           }
+        } else if (row.key === 'block_membership_renewal') {
+          result.block_membership_renewal = String(row.value).trim().toLowerCase() === 'true';
         } else if (row.key in result) {
           (result as any)[row.key] = row.value;
         }

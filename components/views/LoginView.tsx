@@ -140,6 +140,12 @@ const registrationNameMismatch = (
   return names[0];
 };
 
+// สมาชิกหมดอายุ: ลงทะเบียนได้ในอัตราบุคคลทั่วไป แนะนำให้ต่ออายุเฉพาะเมื่อแอดมินยังไม่ได้ปิดรับการต่ออายุ
+const expiredMemberMessage = (lang: string, renewalBlocked: boolean) =>
+  lang === 'th'
+    ? `⚠️ สถานะสมาชิกภาพหมดอายุ ลงทะเบียนต่อได้ในอัตราบุคคลทั่วไป${renewalBlocked ? '' : ' หรือต่ออายุสมาชิกเพื่อรับราคาสมาชิก'}`
+    : `⚠️ Membership expired. You can continue at the non-member rate${renewalBlocked ? '.' : ', or renew your membership to get member pricing.'}`;
+
 const isValidEmailFormat = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
 type MemberLockableField = 'nameTh' | 'nameEn' | 'email' | 'workplace' | 'position';
@@ -351,6 +357,14 @@ export function LoginView({
   const [switchingLabel, setSwitchingLabel] = useState('');
 
   // Multi-Attendee State
+  // แอดมินปิดรับการต่ออายุสมาชิก: ไม่แนะนำให้สมาชิกเดิมต่ออายุ
+  const [renewalBlocked, setRenewalBlocked] = useState(false);
+  useEffect(() => {
+    fetch('/api/settings/public')
+      .then((res) => res.json())
+      .then((json) => setRenewalBlocked(Boolean(json?.data?.block_membership_renewal)))
+      .catch(() => {});
+  }, []);
   const [attendees, setAttendees] = useState<ConferenceAttendee[]>([
     {
       id: '1',
@@ -950,9 +964,7 @@ export function LoginView({
               positionOther: '',
               workplace: data.member.workplace || '',
               memberCheckStatus: 'expired',
-              memberCheckMessage: lang === 'th'
-                ? '⚠️ สถานะสมาชิกภาพหมดอายุ ลงทะเบียนต่อได้ในอัตราบุคคลทั่วไป หรือต่ออายุสมาชิกเพื่อรับราคาสมาชิก'
-                : '⚠️ Membership expired. You can continue at the non-member rate, or renew your membership to get member pricing.',
+              memberCheckMessage: expiredMemberMessage(lang, renewalBlocked),
               lockedFields: [],
               verifiedMember: null,
             };
@@ -1211,6 +1223,14 @@ export function LoginView({
 
   // Expired Member Modal state
   const [expiredModalOpen, setExpiredModalOpen] = useState(false);
+  // ค่าตั้งค่าโหลดเสร็จหลังตรวจเลขสมาชิกไปแล้ว -> ปรับข้อความแจ้งสมาชิกหมดอายุให้ตรงกับค่าปัจจุบัน
+  useEffect(() => {
+    setAttendees(prev => prev.some(att => att.memberCheckStatus === 'expired')
+      ? prev.map(att => att.memberCheckStatus === 'expired'
+        ? { ...att, memberCheckMessage: expiredMemberMessage(lang, renewalBlocked) }
+        : att)
+      : prev);
+  }, [renewalBlocked, lang]);
   const [expiredMemberInfo, setExpiredMemberInfo] = useState<{
     memberName?: string;
     memberNo?: string;
@@ -1785,8 +1805,8 @@ export function LoginView({
         if (expiredMembers.length > 0) {
           notices.push(
             lang === 'th'
-              ? `สมาชิกสถานะหมดอายุ ${expiredMembers.length} ท่าน: ${namesOf(expiredMembers)}\nระบบจะคิดค่าลงทะเบียนในอัตราบุคคลทั่วไป หากต้องการราคาสมาชิก แนะนำให้ต่ออายุสมาชิกก่อนลงทะเบียน`
-              : `${expiredMembers.length} attendee(s) with expired membership: ${namesOf(expiredMembers)}\nThey will be charged the non-member rate. Renew the membership first to get member pricing.`
+              ? `สมาชิกสถานะหมดอายุ ${expiredMembers.length} ท่าน: ${namesOf(expiredMembers)}\nระบบจะคิดค่าลงทะเบียนในอัตราบุคคลทั่วไป${renewalBlocked ? '' : ' หากต้องการราคาสมาชิก แนะนำให้ต่ออายุสมาชิกก่อนลงทะเบียน'}`
+              : `${expiredMembers.length} attendee(s) with expired membership: ${namesOf(expiredMembers)}\nThey will be charged the non-member rate.${renewalBlocked ? '' : ' Renew the membership first to get member pricing.'}`
           );
         }
         if (nonMembers.length > 0) {
@@ -2960,6 +2980,7 @@ export function LoginView({
         onClose={() => setExpiredModalOpen(false)}
         onProceedNonMember={handleProceedExpiredNonMember}
         onRenewMembership={handleRenewMembershipFromModal}
+        renewalBlocked={renewalBlocked}
         memberName={expiredMemberInfo?.memberName}
         memberNo={expiredMemberInfo?.memberNo}
         expireDate={expiredMemberInfo?.expireDate}

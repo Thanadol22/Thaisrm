@@ -9,6 +9,7 @@ import {
   isSponsorActivityFresh,
   markSponsorActivity,
 } from '@/lib/sponsorSessionActivity';
+import { clearMembershipSignupDraft } from '@/lib/membershipSignupDraft';
 
 function PaymentContent() {
   const router = useRouter();
@@ -49,8 +50,9 @@ function PaymentContent() {
 
   // ลงทะเบียนผ่านฟอร์มเฉพาะ: ย้อนกลับ/ปิดหน้าสำเร็จแล้วกลับไปที่ลิงก์ฟอร์มเดิม
   const specialFormSlug: string | undefined = (regData as any)?.specialForm?.slug;
+  // ใบสมัครสมาชิก: ย้อนกลับแล้วกู้ข้อมูลที่กรอกไว้จากร่าง (sessionStorage)
   const backToFormPath = paymentType !== 'registration'
-    ? '/signup'
+    ? '/signup?restore=1'
     : specialFormSlug
       ? `/forms/${specialFormSlug}?restore=1`
       : '/login?tab=conference&restore=1';
@@ -108,6 +110,7 @@ function PaymentContent() {
         localStorage.removeItem('conference_registration');
       } else {
         localStorage.removeItem('membership_registration');
+        clearMembershipSignupDraft();
         localStorage.removeItem('tsrm_user');
         localStorage.removeItem('thaisrm_user');
       }

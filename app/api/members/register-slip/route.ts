@@ -4,6 +4,11 @@ import prisma from '@/lib/prisma';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
 import { CreateMemberInput } from '@/types/member';
 import { generateUniqueTicketCode, newSlipId } from '@/lib/services/ticketCodeService';
+import {
+  checkMemberRenewal,
+  renewalBlockedCode,
+  renewalBlockedMessage,
+} from '@/lib/services/membershipRenewalService';
 
 export async function POST(request: NextRequest) {
   try {
@@ -67,6 +72,7 @@ export async function POST(request: NextRequest) {
       }
 
       // Check duplicates and sponsor company email conflict for each applicant
+      const renewedInGroup = new Set<string>();
       for (let i = 0; i < applicants.length; i++) {
         const app = applicants[i];
         const appEmail = app.email?.trim()?.toLowerCase();
@@ -76,6 +82,7 @@ export async function POST(request: NextRequest) {
             return NextResponse.json(
               {
                 success: false,
+                applicantIndex: i,
                 error: `ผู้สมัครลำดับที่ ${i + 1} (${app.full_name_th || 'ผู้สมัคร'}): ${personalEmailRequiredMessage('th')}`,
                 code: 'PERSONAL_EMAIL_REQUIRED',
               },
@@ -89,6 +96,7 @@ export async function POST(request: NextRequest) {
             return NextResponse.json(
               {
                 success: false,
+                applicantIndex: i,
                 error: `ผู้สมัครลำดับที่ ${i + 1} (${app.full_name_th || 'ผู้สมัคร'}): ไม่สามารถใช้อีเมลเดียวกับบริษัท/ผู้ประสานงานในการสมัครสมาชิกได้ กรุณาระบุอีเมลส่วนตัวของผู้สมัคร`,
                 code: 'SPONSOR_EMAIL_NOT_ALLOWED',
               },
@@ -105,47 +113,50 @@ export async function POST(request: NextRequest) {
             return NextResponse.json(
               {
                 success: false,
+                applicantIndex: i,
                 error: `ผู้สมัครลำดับที่ ${i + 1} (${app.full_name_th || 'ผู้สมัคร'}): ไม่สามารถใช้อีเมลนี้ได้ เนื่องจากเป็นอีเมลของบริษัท (${sponsorMatch.name}) กรุณาระบุอีเมลส่วนตัวของผู้สมัคร`,
                 code: 'SPONSOR_EMAIL_NOT_ALLOWED',
               },
               { status: 400 }
             );
           }
-
-          // 3. Check existing member duplicate email
-          const existing = await prisma.member.findFirst({
-            where: { email: { equals: appEmail, mode: 'insensitive' } },
-            select: { member_no: true, fullNameTh: true },
-          });
-          if (existing) {
-            return NextResponse.json(
-              {
-                success: false,
-                error: `อีเมล ${appEmail} (${app.full_name_th || ''}) เป็นสมาชิกในระบบแล้ว (รหัส: ${existing.member_no})`,
-                code: 'DUPLICATE_MEMBER_EMAIL',
-              },
-              { status: 400 }
-            );
-          }
         }
 
-        // 4. Check existing member duplicate citizen ID card number (idLast4)
-        const appId4 = (app.id_last4 || app.idLast4 || app.id4Digits)?.trim();
-        if (appId4) {
-          const existingMemberWithId = await prisma.member.findFirst({
-            where: { idLast4: appId4 },
-            select: { member_no: true, fullNameTh: true },
-          });
-          if (existingMemberWithId) {
+        // 3. ตรวจว่ามีบัญชีสมาชิกอยู่แล้วหรือไม่ (อีเมล + ชื่อ) บัญชีสถานะไม่ปกติ -> นับเป็นการต่ออายุ ใช้รหัสสมาชิกเดิม
+        const renewal = await checkMemberRenewal({
+          email: appEmail,
+          fullNameTh: app.full_name_th,
+          fullNameEn: app.full_name_en,
+        });
+        if (renewal.kind === 'blocked') {
+          return NextResponse.json(
+            {
+              success: false,
+              applicantIndex: i,
+              error: `ผู้สมัครลำดับที่ ${i + 1} (${app.full_name_th || 'ผู้สมัคร'}): ${renewalBlockedMessage(renewal, appEmail)}`,
+              code: renewalBlockedCode(renewal),
+            },
+            { status: 400 }
+          );
+        }
+        if (renewal.kind === 'renewal') {
+          // คนเดียวกันใส่ซ้ำในใบสมัครกลุ่มเดียว -> จะถูกเก็บค่าสมัครซ้ำ
+          if (renewedInGroup.has(renewal.memberNo)) {
             return NextResponse.json(
               {
                 success: false,
-                error: `เลข 4 หลักท้ายบัตรประชาชน ${appId4} (${app.full_name_th || 'ผู้สมัคร'}) มีอยู่ในระบบสมาชิกแล้ว (รหัสสมาชิก: ${existingMemberWithId.member_no})`,
-                code: 'DUPLICATE_MEMBER_ID_LAST4',
+                applicantIndex: i,
+                error: `ผู้สมัครลำดับที่ ${i + 1} (${app.full_name_th || 'ผู้สมัคร'}): มีชื่อซ้ำกับผู้สมัครท่านอื่นในรายการนี้`,
+                code: 'DUPLICATE_APPLICANT_IN_GROUP',
               },
               { status: 400 }
             );
           }
+          renewedInGroup.add(renewal.memberNo);
+          applicants[i] = { ...app, renewMemberNo: renewal.memberNo };
+        } else if (app.renewMemberNo) {
+          const { renewMemberNo: _ignored, ...rest } = app;
+          applicants[i] = rest;
         }
       }
 
@@ -245,23 +256,6 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // ตรวจสอบอีเมลซ้ำกับสมาชิกที่มีอยู่ในระบบแล้ว
-      const existingMember = await prisma.member.findFirst({
-        where: { email: { equals: email, mode: 'insensitive' } },
-        select: { member_no: true, fullNameTh: true, email: true, membership_status: true },
-      });
-
-      if (existingMember) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: `อีเมล ${email} นี้เป็นสมาชิกในระบบแล้ว (รหัสสมาชิก: ${existingMember.member_no}) ไม่สามารถสมัครสมาชิกซ้ำได้`,
-            code: 'DUPLICATE_MEMBER_EMAIL',
-          },
-          { status: 400 }
-        );
-      }
-
       // 2. ตรวจสอบว่ามีคำขอสมัครสมาชิกรออนุมัติที่มีอีเมลเดียวกันหรือไม่
       const pendingSlips = await prisma.payment_slips.findFirst({
         where: {
@@ -282,25 +276,20 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 3. ตรวจสอบเลข 4 หลักท้ายบัตรประชาชนซ้ำกับสมาชิกที่มีอยู่ในระบบแล้ว
-    const memberIdLast4 = (memberPayload.id_last4 || memberPayload.idLast4 || memberPayload.id4Digits)?.trim();
-    if (memberIdLast4) {
-      const existingMemberWithId = await prisma.member.findFirst({
-        where: { idLast4: memberIdLast4 },
-        select: { member_no: true, fullNameTh: true },
-      });
-
-      if (existingMemberWithId) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: `เลข 4 หลักท้ายบัตรประชาชน ${memberIdLast4} นี้เป็นสมาชิกในระบบแล้ว (รหัสสมาชิก: ${existingMemberWithId.member_no}) ไม่สามารถสมัครสมาชิกซ้ำได้`,
-            code: 'DUPLICATE_MEMBER_ID_LAST4',
-          },
-          { status: 400 }
-        );
-      }
+    // 3. ตรวจว่ามีบัญชีสมาชิกอยู่แล้วหรือไม่ (อีเมล + ชื่อ)
+    //    บัญชีสถานะไม่ปกติ -> นับเป็นการต่ออายุ ใช้รหัสสมาชิกเดิม และปรับเป็นปกติเมื่ออนุมัติสลิป
+    const renewal = await checkMemberRenewal({
+      email,
+      fullNameTh: memberPayload.full_name_th,
+      fullNameEn: memberPayload.full_name_en,
+    });
+    if (renewal.kind === 'blocked') {
+      return NextResponse.json(
+        { success: false, error: renewalBlockedMessage(renewal, email), code: renewalBlockedCode(renewal) },
+        { status: 400 }
+      );
     }
+    const renewMemberNo = renewal.kind === 'renewal' ? renewal.memberNo : null;
 
     // 4. Generate Slip ID และ Ticket Code สำหรับอ้างอิง
     const ticketCode = await generateUniqueTicketCode('MEM');
@@ -310,6 +299,7 @@ export async function POST(request: NextRequest) {
     const activitiesPayload = {
       type: 'membership_registration',
       memberPayload: memberPayload as CreateMemberInput,
+      ...(renewMemberNo ? { renewMemberNo } : {}),
       submittedAt: new Date().toISOString(),
       amount: Number(amount) || 1000,
     };

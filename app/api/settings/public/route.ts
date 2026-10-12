@@ -19,6 +19,7 @@ export async function GET() {
         bank_account_no: settings.bank_account_no,
         bank_account_name: settings.bank_account_name,
         annual_membership_fee: settings.annual_membership_fee,
+        block_membership_renewal: settings.block_membership_renewal,
         association_name_th: settings.association_name_th,
         association_name_en: settings.association_name_en,
         association_address: settings.association_address,

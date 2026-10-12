@@ -1,109 +1,72 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { checkMemberRenewal, renewalBlockedMessage, RenewalApplicant } from '@/lib/services/membershipRenewalService';
 
 export const dynamic = 'force-dynamic';
 
+/** ตรวจผู้สมัคร 1 ท่าน คืนข้อความปัญหา หรือ null ถ้าผ่าน */
+async function checkApplicant(applicant: RenewalApplicant): Promise<{ message: string | null; isRenewal: boolean }> {
+  const email = applicant.email?.trim().toLowerCase() || '';
+
+  if (email) {
+    // อีเมลของบริษัทสปอนเซอร์
+    const existingSponsor = await (prisma as any).sponsors.findFirst({
+      where: { contact_email: { equals: email, mode: 'insensitive' } },
+      select: { name: true },
+    });
+    if (existingSponsor) {
+      return {
+        message: `ไม่สามารถใช้อีเมลนี้สมัครสมาชิกได้ เนื่องจากเป็นอีเมลของบริษัท (${existingSponsor.name}) กรุณาใช้อีเมลส่วนตัวของผู้สมัคร`,
+        isRenewal: false,
+      };
+    }
+
+    // มีคำขอที่รอตรวจสลิปอยู่แล้ว
+    const pendingSlip = await prisma.payment_slips.findFirst({
+      where: { guest_email: { equals: email, mode: 'insensitive' }, status: 'pending' },
+      select: { slip_id: true },
+    });
+    if (pendingSlip) {
+      return { message: `อีเมล ${email} มีคำขอสมัครสมาชิกรอเจ้าหน้าที่ตรวจสอบสลิปแล้ว`, isRenewal: false };
+    }
+  }
+
+  // มีบัญชีสมาชิกอยู่แล้วหรือไม่ (อีเมล + ชื่อ) บัญชีสถานะไม่ปกติและชื่อตรงกัน -> ผ่าน นับเป็นการต่ออายุ
+  // ไม่ระบุชื่อ/เลขสมาชิก/สถานะของเจ้าของข้อมูล (กันการใช้ตรวจว่าข้อมูลนี้เป็นของใคร)
+  const result = await checkMemberRenewal(applicant);
+  if (result.kind === 'blocked') return { message: renewalBlockedMessage(result, email), isRenewal: false };
+  return { message: null, isRenewal: result.kind === 'renewal' };
+}
+
+/**
+ * POST /api/members/check-duplicate
+ * body: { applicants: [{ email, fullNameTh, fullNameEn }] }
+ * ตรวจผู้สมัครทุกท่าน แล้วคืนผลรายคน เพื่อให้ฟอร์มแสดงรายงานและพาไปแก้เฉพาะคนที่ไม่ผ่าน
+ */
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { email, emails, mobile, idLast4 } = body;
-
-    const emailsToCheck: string[] = Array.isArray(emails)
-      ? emails.map((e: string) => String(e).trim().toLowerCase()).filter(Boolean)
-      : email
-      ? [String(email).trim().toLowerCase()]
+    const applicants: RenewalApplicant[] = Array.isArray(body.applicants)
+      ? body.applicants
+      : body.email
+      ? [{ email: String(body.email) }]
       : [];
 
-    if (emailsToCheck.length === 0 && !mobile && !idLast4) {
-      return NextResponse.json({ success: true, isDuplicate: false });
+    const results: Array<{ index: number; message: string | null }> = [];
+    let renewalCount = 0;
+    for (let index = 0; index < applicants.length; index++) {
+      const { message, isRenewal } = await checkApplicant(applicants[index] || {});
+      if (isRenewal) renewalCount++;
+      results.push({ index, message });
     }
 
-    // Check email duplicates in members table
-    if (emailsToCheck.length > 0) {
-      for (const targetEmail of emailsToCheck) {
-        const existingMember = await prisma.member.findFirst({
-          where: { email: { equals: targetEmail, mode: 'insensitive' } },
-          select: { member_no: true, fullNameTh: true, email: true },
-        });
-
-        if (existingMember) {
-          return NextResponse.json({
-            success: true,
-            isDuplicate: true,
-            field: 'email',
-            email: targetEmail,
-            // ไม่ระบุชื่อ/เลขสมาชิกของเจ้าของข้อมูล (กันการใช้ตรวจว่าข้อมูลนี้เป็นของใคร)
-            message: `อีเมล ${targetEmail} มีอยู่ในระบบสมาชิกแล้ว หากเป็นอีเมลของท่าน กรุณาติดต่อเจ้าหน้าที่สมาคมฯ`,
-          });
-        }
-
-        // Check if email belongs to a corporate sponsor
-        const existingSponsor = await (prisma as any).sponsors.findFirst({
-          where: { contact_email: { equals: targetEmail, mode: 'insensitive' } },
-          select: { name: true, contact_email: true },
-        });
-
-        if (existingSponsor) {
-          return NextResponse.json({
-            success: true,
-            isDuplicate: true,
-            field: 'email',
-            email: targetEmail,
-            message: `ไม่สามารถใช้อีเมลนี้สมัครสมาชิกได้ เนื่องจากเป็นอีเมลของบริษัท (${existingSponsor.name}) กรุณาใช้อีเมลส่วนตัวของผู้สมัคร`,
-          });
-        }
-
-        // Check pending slips
-        const pendingSlip = await prisma.payment_slips.findFirst({
-          where: {
-            guest_email: { equals: targetEmail, mode: 'insensitive' },
-            status: 'pending',
-          },
-          select: { slip_id: true, guest_name: true },
-        });
-
-        if (pendingSlip) {
-          return NextResponse.json({
-            success: true,
-            isDuplicate: true,
-            field: 'email',
-            email: targetEmail,
-            message: `อีเมล ${targetEmail} มีคำขอสมัครสมาชิกรอเจ้าหน้าที่ตรวจสอบสลิปแล้ว`,
-          });
-        }
-      }
-    }
-
-    // Check citizen ID card duplicates (idLast4 / idLast4s) in members table
-    const idLast4sToCheck: string[] = Array.isArray(body.idLast4s)
-      ? body.idLast4s.map((id: string) => String(id).trim()).filter(Boolean)
-      : idLast4
-      ? [String(idLast4).trim()]
-      : [];
-
-    if (idLast4sToCheck.length > 0) {
-      for (const targetIdLast4 of idLast4sToCheck) {
-        if (!targetIdLast4) continue;
-        const existingMemberWithId = await prisma.member.findFirst({
-          where: { idLast4: targetIdLast4 },
-          select: { member_no: true, fullNameTh: true, idLast4: true },
-        });
-
-        if (existingMemberWithId) {
-          return NextResponse.json({
-            success: true,
-            isDuplicate: true,
-            field: 'idLast4',
-            idLast4: targetIdLast4,
-            message: `เลข 4 หลักท้ายบัตรประชาชน ${targetIdLast4} มีอยู่ในระบบสมาชิกแล้ว หากท่านเคยเป็นสมาชิก กรุณาติดต่อเจ้าหน้าที่สมาคมฯ`,
-          });
-        }
-      }
-    }
-
+    const firstIssue = results.find((r) => r.message);
     return NextResponse.json({
       success: true,
-      isDuplicate: false,
+      isDuplicate: Boolean(firstIssue),
+      message: firstIssue?.message || undefined,
+      results,
+      renewalCount,
     });
   } catch (err: any) {
     console.error('API /api/members/check-duplicate error:', err);

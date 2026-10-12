@@ -61,6 +61,7 @@ export async function POST(req: NextRequest) {
       const fee = Number(body.annual_membership_fee);
       if (!isNaN(fee) && fee >= 0) payload.annual_membership_fee = fee;
     }
+    if (typeof body.block_membership_renewal === 'boolean') payload.block_membership_renewal = body.block_membership_renewal;
     if (typeof body.slip_rejection_reason === 'string') payload.slip_rejection_reason = body.slip_rejection_reason;
     if (typeof body.receipt_authorized_signer === 'string') payload.receipt_authorized_signer = body.receipt_authorized_signer;
     if (typeof body.receipt_authorized_role === 'string') payload.receipt_authorized_role = body.receipt_authorized_role;

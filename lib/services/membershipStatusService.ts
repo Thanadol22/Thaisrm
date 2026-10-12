@@ -74,14 +74,17 @@ async function getManualStatusOverrides(): Promise<Record<string, ManualStatusOv
  * การประมวลผลตามกฎ 4 ครั้งล่าสุดจะนับเฉพาะการประชุมที่จัดหลังจากเวลาที่ปรับสถานะนี้
  */
 export async function recordManualStatusOverride(memberNo: string, status: string): Promise<void> {
-  const overrides = await getManualStatusOverrides();
-  overrides[memberNo] = { status: normalizeStatus(status), at: new Date().toISOString() };
+  const entry: ManualStatusOverride = { status: normalizeStatus(status), at: new Date().toISOString() };
+  // รวม JSON ใน SQL คำสั่งเดียว กันการเขียนทับกันเมื่ออนุมัติ/ปรับสถานะพร้อมกันหลายรายการ
   await prisma.$executeRawUnsafe(
     `INSERT INTO system_settings (key, value, description, updated_at)
-     VALUES ($1, $2, 'Manual membership status overrides', NOW())
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+     VALUES ($1, jsonb_build_object($2::text, $3::jsonb)::text, 'Manual membership status overrides', NOW())
+     ON CONFLICT (key) DO UPDATE
+       SET value = (COALESCE(NULLIF(system_settings.value, ''), '{}')::jsonb || jsonb_build_object($2::text, $3::jsonb))::text,
+           updated_at = NOW()`,
     MANUAL_STATUS_OVERRIDES_KEY,
-    JSON.stringify(overrides)
+    memberNo,
+    JSON.stringify(entry)
   );
 }
 

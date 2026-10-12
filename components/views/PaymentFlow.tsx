@@ -1,6 +1,7 @@
 'use client';
 
 import { registrationStatusLabel } from '@/lib/registrationStatus';
+import { setMembershipSignupDraftIssue } from '@/lib/membershipSignupDraft';
 import React, { useState } from 'react';
 import { PaymentView, type GroupAttendeeCategory } from '@/components/views/PaymentView';
 import { SlipUploadModal } from '@/components/SlipUploadModal';
@@ -789,7 +790,17 @@ export function PaymentFlow({
 
         const data = await res.json();
         if (!res.ok || !data.success) {
-          throw new Error(data.error || (lang === 'th' ? 'ไม่สามารถส่งใบสมัครได้ กรุณาลองใหม่อีกครั้ง' : 'Failed to submit application.'));
+          const failMessage = data.error || (lang === 'th' ? 'ไม่สามารถส่งใบสมัครได้ กรุณาลองใหม่อีกครั้ง' : 'Failed to submit application.');
+          // เก็บปัญหาไว้ในร่างใบสมัคร เมื่อกดย้อนกลับจะพาไปแก้ผู้สมัครคนที่ไม่ผ่าน โดยข้อมูลที่กรอกไว้ยังอยู่
+          setMembershipSignupDraftIssue({
+            applicantIndex: typeof data.applicantIndex === 'number' ? data.applicantIndex : null,
+            message: failMessage,
+          });
+          throw new Error(
+            lang === 'th'
+              ? `${failMessage} กรุณากดย้อนกลับเพื่อแก้ไขข้อมูล`
+              : `${failMessage} Please go back to correct the details.`
+          );
         }
         createdSlipId = data.data?.slipId;
 

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { createPortal } from 'react-dom';
 import {
   User,
   Users,
@@ -46,6 +47,26 @@ import { useLanguage } from '@/context/LanguageContext';
 import { uploadImageToStorage } from '@/lib/blobUpload';
 import { CreateMemberInput } from '@/types/member';
 import NamePrefixHint from '@/components/NamePrefixHint';
+import {
+  clearMembershipSignupDraft,
+  loadMembershipSignupDraft,
+  saveMembershipSignupDraft,
+} from '@/lib/membershipSignupDraft';
+import {
+  clearSponsorActivity,
+  getSponsorLastActivity,
+  isSponsorActivityFresh,
+  markSponsorActivity,
+} from '@/lib/sponsorSessionActivity';
+
+/** ลายนิ้วมือข้อมูลผู้สมัคร: ใช้รู้ว่าแก้ไขแล้วหรือยังหลังตรวจไม่ผ่าน (แก้แล้วจะไม่แสดงปัญหาเดิมค้าง) */
+const applicantFingerprint = (app: ApplicantFormData) =>
+  JSON.stringify({
+    ...app,
+    selectedPhotoFile: app.selectedPhotoFile?.name ?? null,
+    selectedDegreeCertFile: app.selectedDegreeCertFile?.name ?? null,
+    selectedWorkCertFile: app.selectedWorkCertFile?.name ?? null,
+  });
 
 interface SignupViewProps {
   onNavigateToLogin: () => void;
@@ -159,7 +180,14 @@ export function SignupView({
     createInitialApplicant('1'),
   ]);
 
+  // ผลตรวจผู้สมัครกลุ่มรายคน: เก็บตาม id พร้อมลายนิ้วมือข้อมูล ณ ตอนตรวจ
+  const [applicantIssues, setApplicantIssues] = useState<Record<string, { message: string; fingerprint: string }>>({});
+  const [issueReportOpen, setIssueReportOpen] = useState(false);
+
   const handleSponsorLogout = () => {
+    clearSponsorActivity();
+    clearMembershipSignupDraft();
+    setApplicantIssues({});
     setSponsorSession(adminSponsorSession);
     setRegMode(adminSponsorSession ? 'group' : 'individual');
     setApplicants([createInitialApplicant('1')]);
@@ -171,9 +199,11 @@ export function SignupView({
     // แอดมินทำรายการแทนบริษัท ไม่ใช้การตัดเซสชันอัตโนมัติ 5 นาที
     if (!sponsorSession || isAdminMode) return;
 
-    // Reset last activity timestamp immediately on session start / restore
-    lastSponsorActivityRef.current = Date.now();
-    setSponsorSecondsRemaining(300);
+    // นับต่อเนื่องจากเวลาที่ใช้งานล่าสุดของรอบนี้ (ใช้ร่วมกับหน้าชำระเงิน → ย้อนกลับมาแก้ไข)
+    const startedAt = isSponsorActivityFresh() ? getSponsorLastActivity()! : Date.now();
+    lastSponsorActivityRef.current = startedAt;
+    markSponsorActivity(startedAt);
+    setSponsorSecondsRemaining(Math.max(0, 300 - Math.floor((Date.now() - startedAt) / 1000)));
 
     let isTerminated = false;
 
@@ -201,6 +231,7 @@ export function SignupView({
       lastSponsorActivityRef.current = now;
       if (now - lastResetCall > 1000) {
         lastResetCall = now;
+        markSponsorActivity(now);
         setSponsorSecondsRemaining(300);
       }
     };
@@ -222,6 +253,94 @@ export function SignupView({
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  /** ปัญหาที่ยังไม่ได้แก้ของผู้สมัครท่านนี้ (แก้ข้อมูลแล้ว = ไม่แสดง) */
+  const liveIssueOf = (app: ApplicantFormData | undefined) => {
+    if (!app) return null;
+    const issue = applicantIssues[app.id];
+    return issue && issue.fingerprint === applicantFingerprint(app) ? issue.message : null;
+  };
+
+  /** แสดงรายงานผลตรวจผู้สมัครทุกท่าน และพาไปที่ผู้สมัครคนแรกที่ไม่ผ่าน */
+  const reportApplicantIssues = (issuesByIndex: Record<number, string>, list: ApplicantFormData[] = applicants) => {
+    const next: Record<string, { message: string; fingerprint: string }> = {};
+    Object.entries(issuesByIndex).forEach(([idx, message]) => {
+      const app = list[Number(idx)];
+      if (app) next[app.id] = { message, fingerprint: applicantFingerprint(app) };
+    });
+    setApplicantIssues(next);
+    const failedCount = Object.keys(next).length;
+    setSubmitError(
+      lang === 'th'
+        ? `ข้อมูลผู้สมัครยังไม่ผ่านการตรวจสอบ ${failedCount} ท่าน กรุณาแก้ไขให้ถูกต้องแล้วกดส่งอีกครั้ง`
+        : `${failedCount} applicant(s) did not pass validation. Please correct them and submit again.`
+    );
+    setIssueReportOpen(true);
+    const firstFailed = list.findIndex(app => next[app.id]);
+    if (firstFailed >= 0) setActiveApplicantIdx(firstFailed);
+  };
+
+  // ย้อนกลับจากหน้าชำระเงิน (?restore=1): กู้ข้อมูลที่กรอกไว้จากร่าง
+  // เปิดหน้าใบสมัครแบบปกติ: ล้างร่างและข้อมูลชำระเงินเก่าทิ้ง กันข้อมูลรอบก่อนค้าง
+  useEffect(() => {
+    if (isAdminMode || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const wantsRestore = params.get('restore') === '1';
+    const draft = wantsRestore ? loadMembershipSignupDraft<ApplicantFormData, SponsorSessionData>() : null;
+    if (wantsRestore) {
+      params.delete('restore');
+      const query = params.toString();
+      window.history.replaceState({}, '', window.location.pathname + (query ? `?${query}` : ''));
+    }
+    if (!draft) {
+      clearMembershipSignupDraft();
+      try {
+        localStorage.removeItem('membership_registration');
+      } catch {}
+      return;
+    }
+
+    const restored = draft.applicants.map((app, i) => ({
+      ...createInitialApplicant(String(i + 1)),
+      ...app,
+      selectedPhotoFile: null,
+      selectedDegreeCertFile: null,
+      selectedWorkCertFile: null,
+    }));
+    setApplicants(restored);
+    setActiveApplicantIdx(0);
+    setConsentChecked(true);
+
+    if (draft.regMode === 'group') {
+      setRegMode('group');
+      if (draft.sponsorSession && isSponsorActivityFresh()) {
+        // ตัวนับ 5 นาทีนับต่อจากเวลาที่ใช้งานล่าสุด (ดู effect ตรวจการไม่ใช้งาน)
+        setSponsorSession(draft.sponsorSession);
+      } else {
+        clearSponsorActivity();
+        setSponsorAuthModalOpen(true);
+        alert(
+          lang === 'th'
+            ? 'เซสชันของบริษัทหมดอายุเนื่องจากไม่มีการใช้งานเกิน 5 นาที กรุณายืนยันตัวตนด้วยรหัสผ่านชั่วคราวอีกครั้ง ข้อมูลผู้สมัครที่กรอกไว้ยังอยู่'
+            : 'The company session expired after 5 minutes of inactivity. Please verify again with a new OTP. Your applicant details are kept.'
+        );
+      }
+    }
+
+    if (draft.issue) {
+      const idx = draft.issue.applicantIndex;
+      if (draft.regMode === 'group' && idx !== null && restored[idx]) {
+        reportApplicantIssues({ [idx]: draft.issue.message }, restored);
+      } else {
+        setSubmitError(draft.issue.message);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [workplaceCopiedNotice, setWorkplaceCopiedNotice] = useState<string | null>(null);
 
   const currentApplicant = applicants[activeApplicantIdx] || applicants[0];
@@ -375,6 +494,9 @@ export function SignupView({
   };
 
   const handleClearForm = () => {
+    clearMembershipSignupDraft();
+    setApplicantIssues({});
+    setIssueReportOpen(false);
     setApplicants([createInitialApplicant('1')]);
     setActiveApplicantIdx(0);
     setConsentChecked(false);
@@ -409,6 +531,12 @@ export function SignupView({
     e.preventDefault();
     if (submitting) return;
 
+    // แบบกลุ่มต้องยืนยันตัวตนบริษัทก่อน (เช่น เซสชันหมดอายุระหว่างย้อนกลับมาแก้ไข)
+    if (regMode === 'group' && !sponsorSession) {
+      setSponsorAuthModalOpen(true);
+      return;
+    }
+
     const applicantsToSubmit = regMode === 'individual' ? [applicants[0]] : applicants;
 
     const THAI_NAME_REGEX = /[\u0E00-\u0E7F]/;
@@ -417,119 +545,85 @@ export function SignupView({
     const THAI_MOBILE_REGEX = /^(0[2-9][0-9]{7,8}|\+66[2-9][0-9]{7,8})$/;
     const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
-    // ── 1. Strict Validation for each applicant ───────────────────────────────────
-    for (let i = 0; i < applicantsToSubmit.length; i++) {
-      const app = applicantsToSubmit[i];
-      const personLabel = regMode === 'group' ? (lang === 'th' ? `(ผู้สมัครคนที่ ${i + 1})` : `(Applicant #${i + 1})`) : '';
+    // ── 1. Strict Validation for each applicant (คืนข้อความปัญหาแรกของผู้สมัครแต่ละท่าน) ──
+    const validateApplicant = (app: ApplicantFormData): string | null => {
+      // รายงานผลแสดงชื่อผู้สมัครอยู่แล้ว ไม่ต้องต่อท้ายลำดับในข้อความ
+      const personLabel = '';
 
       // 1.1 Thai Name
       const cleanNameTh = (app.nameTh || '').trim();
       if (!cleanNameTh) {
-        setSubmitError(lang === 'th' ? `กรุณากรอกชื่อ-นามสกุล (ภาษาไทย) ${personLabel}` : `Please enter full name in Thai ${personLabel}`);
-        triggerPersonSwitch(i);
-        return;
+        return (lang === 'th' ? `กรุณากรอกชื่อ-นามสกุล (ภาษาไทย) ${personLabel}` : `Please enter full name in Thai ${personLabel}`).trim();
       }
       if (!THAI_NAME_REGEX.test(cleanNameTh) || cleanNameTh.length < 2) {
-        setSubmitError(lang === 'th' ? `ชื่อ-นามสกุลภาษาไทยต้องประกอบด้วยตัวอักษรภาษาไทย ${personLabel}` : `Thai full name must contain Thai characters ${personLabel}`);
-        triggerPersonSwitch(i);
-        return;
+        return (lang === 'th' ? `ชื่อ-นามสกุลภาษาไทยต้องประกอบด้วยตัวอักษรภาษาไทย ${personLabel}` : `Thai full name must contain Thai characters ${personLabel}`).trim();
       }
 
       // 1.2 English Name
       const cleanNameEn = (app.nameEn || '').trim();
       if (!cleanNameEn) {
-        setSubmitError(lang === 'th' ? `กรุณากรอกชื่อ-นามสกุล (ภาษาอังกฤษ) ${personLabel}` : `Please enter full name in English ${personLabel}`);
-        triggerPersonSwitch(i);
-        return;
+        return (lang === 'th' ? `กรุณากรอกชื่อ-นามสกุล (ภาษาอังกฤษ) ${personLabel}` : `Please enter full name in English ${personLabel}`).trim();
       }
       if (!ENG_NAME_REGEX.test(cleanNameEn) || cleanNameEn.length < 2) {
-        setSubmitError(lang === 'th' ? `ชื่อ-นามสกุลภาษาอังกฤษต้องประกอบด้วยตัวอักษรภาษาอังกฤษ ${personLabel}` : `English full name must contain English letters ${personLabel}`);
-        triggerPersonSwitch(i);
-        return;
+        return (lang === 'th' ? `ชื่อ-นามสกุลภาษาอังกฤษต้องประกอบด้วยตัวอักษรภาษาอังกฤษ ${personLabel}` : `English full name must contain English letters ${personLabel}`).trim();
       }
 
       // 1.3 ID Last 4 Digits
       const cleanId4 = (app.id4Digits || '').trim();
       if (!cleanId4 || !ID_LAST4_REGEX.test(cleanId4)) {
-        setSubmitError(lang === 'th' ? `กรุณากรอกเลข 4 หลักท้ายบัตรประชาชนให้ครบถ้วน 4 หลักตัวเลข ${personLabel}` : `Please enter 4 numeric digits of ID card ${personLabel}`);
-        triggerPersonSwitch(i);
-        return;
+        return (lang === 'th' ? `กรุณากรอกเลข 4 หลักท้ายบัตรประชาชนให้ครบถ้วน 4 หลักตัวเลข ${personLabel}` : `Please enter 4 numeric digits of ID card ${personLabel}`).trim();
       }
 
       // 1.4 Mobile Phone
       const cleanMobile = (app.mobile || '').replace(/[\s\-]/g, '');
       if (!cleanMobile || !THAI_MOBILE_REGEX.test(cleanMobile)) {
-        setSubmitError(lang === 'th' ? `กรุณากรอกเบอร์โทรศัพท์มือถือที่ถูกต้อง (เช่น 0812345678) ${personLabel}` : `Please enter a valid mobile number (e.g., 0812345678) ${personLabel}`);
-        triggerPersonSwitch(i);
-        return;
+        return (lang === 'th' ? `กรุณากรอกเบอร์โทรศัพท์มือถือที่ถูกต้อง (เช่น 0812345678) ${personLabel}` : `Please enter a valid mobile number (e.g., 0812345678) ${personLabel}`).trim();
       }
 
       // 1.5 Email
       const cleanEmail = (app.email || '').trim().toLowerCase();
       if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail)) {
-        setSubmitError(lang === 'th' ? `กรุณากรอกอีเมลให้ถูกต้องตามรูปแบบ (เช่น name@example.com) ${personLabel}` : `Please enter a valid email address ${personLabel}`);
-        triggerPersonSwitch(i);
-        return;
+        return (lang === 'th' ? `กรุณากรอกอีเมลให้ถูกต้องตามรูปแบบ (เช่น name@example.com) ${personLabel}` : `Please enter a valid email address ${personLabel}`).trim();
       }
 
       // 1.5.1 ห้ามใช้อีเมลองค์กร อนุญาตเฉพาะอีเมลส่วนตัว
       if (!isPersonalEmail(cleanEmail)) {
-        setSubmitError(`${personalEmailRequiredMessage(lang === 'th' ? 'th' : 'en')} ${personLabel}`);
-        triggerPersonSwitch(i);
-        return;
+        return (`${personalEmailRequiredMessage(lang === 'th' ? 'th' : 'en')} ${personLabel}`).trim();
       }
 
       // 1.5.2 Check if email matches sponsor company / coordinator email
       if (sponsorSession?.contactEmail && cleanEmail === sponsorSession.contactEmail.trim().toLowerCase()) {
-        setSubmitError(
-          lang === 'th'
-            ? `ไม่สามารถใช้อีเมลเดียวกับบริษัท/ผู้ประสานงาน ${personLabel} ได้ กรุณาระบุอีเมลส่วนบุคคลของผู้สมัคร`
-            : `Applicant ${personLabel} cannot use the company contact email. Please provide individual applicant's email.`
-        );
-        triggerPersonSwitch(i);
-        return;
+        return (lang === 'th'
+            ? 'ไม่สามารถใช้อีเมลเดียวกับบริษัท/ผู้ประสานงานได้ กรุณาระบุอีเมลส่วนบุคคลของผู้สมัคร'
+            : "Applicants cannot use the company contact email. Please provide the applicant's own email.");
       }
 
       // 1.6 Workplace
       if (!app.workplace || !app.workplace.trim()) {
-        setSubmitError(lang === 'th' ? `กรุณากรอกสถานที่ทำงาน/หน่วยงาน ${personLabel}` : `Please enter workplace ${personLabel}`);
-        triggerPersonSwitch(i);
-        return;
+        return (lang === 'th' ? `กรุณากรอกสถานที่ทำงาน/หน่วยงาน ${personLabel}` : `Please enter workplace ${personLabel}`).trim();
       }
 
       // 1.7 Position
       if (!app.position || !app.position.trim()) {
-        setSubmitError(lang === 'th' ? `กรุณาเลือกตำแหน่งการทำงาน ${personLabel}` : `Please select work position ${personLabel}`);
-        triggerPersonSwitch(i);
-        return;
+        return (lang === 'th' ? `กรุณาเลือกตำแหน่งการทำงาน ${personLabel}` : `Please select work position ${personLabel}`).trim();
       }
       if ((app.position === '0 อื่นๆ' || app.position === '0 Other') && (!app.positionOther || !app.positionOther.trim())) {
-        setSubmitError(lang === 'th' ? `กรุณาระบุรายละเอียดตำแหน่งงานเพิ่มเติม ${personLabel}` : `Please specify position details ${personLabel}`);
-        triggerPersonSwitch(i);
-        return;
+        return (lang === 'th' ? `กรุณาระบุรายละเอียดตำแหน่งงานเพิ่มเติม ${personLabel}` : `Please specify position details ${personLabel}`).trim();
       }
 
       // 1.7.1 Scientist License No. (Mandatory for Position 1 and 2)
       const isDoctorOrFellow = app.position.startsWith('1') || app.position.startsWith('2');
       if (isDoctorOrFellow && (!app.scientistNo || !app.scientistNo.trim())) {
-        setSubmitError(
-          lang === 'th'
+        return (lang === 'th'
             ? `กรุณากรอกเลขทะเบียนนักวิทย์ (นว) เนื่องจากเลือกตำแหน่ง ${app.position} ${personLabel}`
-            : `Please enter scientist registration number for position ${app.position} ${personLabel}`
-        );
-        triggerPersonSwitch(i);
-        return;
+            : `Please enter scientist registration number for position ${app.position} ${personLabel}`).trim();
       }
 
       // 1.7.2 Work Certificate Document (Mandatory)
       if (!app.selectedWorkCertFile && !app.workCertPreview) {
-        setSubmitError(
-          lang === 'th'
+        return (lang === 'th'
             ? `กรุณาแนบรูปหลักฐานใบรับรองการทำงาน ${personLabel}`
-            : `Please upload work certificate document ${personLabel}`
-        );
-        triggerPersonSwitch(i);
-        return;
+            : `Please upload work certificate document ${personLabel}`).trim();
       }
 
       // 1.8 Educations Validation
@@ -539,71 +633,87 @@ export function SignupView({
           if (edu.year && edu.year.trim()) {
             const yearNum = Number(edu.year.trim());
             if (isNaN(yearNum) || !/^\d{4}$/.test(edu.year.trim()) || (yearNum < 1900 || (yearNum > 2100 && yearNum < 2450) || yearNum > 2650)) {
-              setSubmitError(lang === 'th' ? `ปีที่จบการศึกษาในประวัติการศึกษาแถวที่ ${eduIdx + 1} ไม่ถูกต้อง (ระบุเป็น พ.ศ. หรือ ค.ศ. 4 หลัก) ${personLabel}` : `Graduation year in education row #${eduIdx + 1} is invalid ${personLabel}`);
-              triggerPersonSwitch(i);
-              return;
+              return (lang === 'th' ? `ปีที่จบการศึกษาในประวัติการศึกษาแถวที่ ${eduIdx + 1} ไม่ถูกต้อง (ระบุเป็น พ.ศ. หรือ ค.ศ. 4 หลัก) ${personLabel}` : `Graduation year in education row #${eduIdx + 1} is invalid ${personLabel}`).trim();
             }
           }
         }
       }
-    }
+      return null;
+    };
 
-    // 1.9 Check in-form duplicate emails & citizen IDs in group mode
+    const issues: Record<number, string> = {};
+    applicantsToSubmit.forEach((app, i) => {
+      const err = validateApplicant(app);
+      if (err) issues[i] = err;
+    });
+
+    // 1.9 อีเมลซ้ำกันเองในรายการผู้สมัครกลุ่ม
     if (regMode === 'group' && applicantsToSubmit.length > 1) {
-      const emailSet = new Set<string>();
-      const idSet = new Set<string>();
-      for (let i = 0; i < applicantsToSubmit.length; i++) {
-        const email = applicantsToSubmit[i].email?.trim()?.toLowerCase();
-        if (email) {
-          if (emailSet.has(email)) {
-            setSubmitError(lang === 'th' ? `พบอีเมล ${email} ซ้ำกันในรายการผู้สมัครกลุ่ม (ผู้สมัครคนที่ ${i + 1})` : `Duplicate email ${email} in applicant roster (#${i + 1})`);
-            triggerPersonSwitch(i);
-            return;
-          }
-          emailSet.add(email);
+      const firstByEmail = new Map<string, number>();
+      applicantsToSubmit.forEach((app, i) => {
+        const email = app.email?.trim()?.toLowerCase();
+        if (!email) return;
+        const first = firstByEmail.get(email);
+        if (first === undefined) {
+          firstByEmail.set(email, i);
+        } else if (!issues[i]) {
+          issues[i] = lang === 'th'
+            ? `อีเมล ${email} ซ้ำกับผู้สมัครคนที่ ${first + 1}`
+            : `Email ${email} duplicates applicant #${first + 1}`;
         }
-
-        const id4 = applicantsToSubmit[i].id4Digits?.trim();
-        if (id4) {
-          if (idSet.has(id4)) {
-            setSubmitError(lang === 'th' ? `พบเลข 4 หลักท้ายบัตรประชาชน ${id4} ซ้ำกันในรายการผู้สมัครกลุ่ม (ผู้สมัครคนที่ ${i + 1})` : `Duplicate ID card last 4 digits ${id4} in applicant roster (#${i + 1})`);
-            triggerPersonSwitch(i);
-            return;
-          }
-          idSet.add(id4);
-        }
-      }
+      });
     }
 
-    // Validate Consent (Required)
-    if (!consentChecked) {
-      setSubmitError(lang === 'th' ? 'กรุณายอมรับข้อกำหนดและข้อบังคับสมาคมฯ ก่อนดำเนินการต่อ' : 'Please agree to the association terms and regulations');
+    // รายบุคคล: แสดงข้อความเดียวเหมือนเดิม
+    if (regMode === 'individual' && issues[0]) {
+      setSubmitError(issues[0]);
       return;
     }
 
     setSubmitting(true);
     setSubmitError(null);
 
-    // ── 2. Pre-check Database Duplicates (Real-time DB query) ──────────────────────
+    // ── 2. ตรวจกับฐานข้อมูล (อีเมลบริษัท, คำขอค้าง, บัญชีสมาชิกเดิม) รายคน ──
     try {
-      const allEmails = applicantsToSubmit.map(a => a.email.trim().toLowerCase()).filter(Boolean);
-      const allIdLast4s = applicantsToSubmit.map(a => (a.id4Digits || '').trim()).filter(Boolean);
       const dupCheckRes = await fetch('/api/members/check-duplicate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ emails: allEmails, idLast4s: allIdLast4s }),
+        body: JSON.stringify({
+          applicants: applicantsToSubmit.map(a => ({
+            email: a.email.trim().toLowerCase() || null,
+            fullNameTh: a.nameTh.trim() || null,
+            fullNameEn: a.nameEn.trim() || null,
+          })),
+        }),
       });
       if (dupCheckRes.ok) {
         const dupData = await dupCheckRes.json();
-        if (dupData.isDuplicate) {
-          setSubmitError(dupData.message || (lang === 'th' ? 'มีข้อมูลนี้อยู่ในระบบสมาชิกแล้ว' : 'Information is already registered'));
-          setSubmitting(false);
-          return;
+        for (const r of (dupData.results || []) as Array<{ index: number; message: string | null }>) {
+          if (r.message && !issues[r.index]) issues[r.index] = r.message;
         }
       }
     } catch (dupErr) {
       console.warn('Pre-duplicate check warning:', dupErr);
     }
+
+    if (Object.keys(issues).length > 0) {
+      setSubmitting(false);
+      if (regMode === 'individual') {
+        setSubmitError(issues[0]);
+      } else {
+        reportApplicantIssues(issues);
+      }
+      return;
+    }
+
+    // Validate Consent (Required)
+    if (!consentChecked) {
+      setSubmitting(false);
+      setSubmitError(lang === 'th' ? 'กรุณายอมรับข้อกำหนดและข้อบังคับสมาคมฯ ก่อนดำเนินการต่อ' : 'Please agree to the association terms and regulations');
+      return;
+    }
+
+    setApplicantIssues({});
 
     try {
       // ── 2. Upload files for each applicant ───────────────────────────────────────
@@ -679,6 +789,26 @@ export function SignupView({
         };
 
         processedApplicants.push(memberPayload);
+      }
+
+      // เก็บร่างไว้ในแท็บนี้ ถ้าหน้าชำระเงินส่งไม่ผ่าน กดย้อนกลับแล้วข้อมูลที่กรอกไว้ยังอยู่ (ใช้ไฟล์ที่อัปโหลดแล้ว)
+      if (typeof window !== 'undefined' && !isAdminMode) {
+        saveMembershipSignupDraft({
+          regMode,
+          applicants: applicantsToSubmit.map((app, i) => ({
+            ...app,
+            photoPreview: processedApplicants[i]?.photo_path || null,
+            selectedPhotoFile: null,
+            degreeCertPreview: processedApplicants[i]?.degree_cert_doc || null,
+            selectedDegreeCertFile: null,
+            workCertPreview: processedApplicants[i]?.work_cert_doc || null,
+            selectedWorkCertFile: null,
+          })),
+          sponsorSession: regMode === 'group' ? sponsorSession : null,
+          savedAt: new Date().toISOString(),
+          issue: null,
+        });
+        if (regMode === 'group' && sponsorSession) markSponsorActivity();
       }
 
       if (regMode === 'individual' && processedApplicants.length === 1) {
@@ -847,6 +977,7 @@ export function SignupView({
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-thin">
               {applicants.map((app, idx) => {
                 const isActive = idx === activeApplicantIdx;
+                const hasIssue = Boolean(liveIssueOf(app));
                 const isComplete = Boolean(app.nameTh.trim());
                 const displayName = app.nameTh.trim() ? (app.nameTh.length > 12 ? app.nameTh.slice(0, 12) + '...' : app.nameTh) : `${lang === 'th' ? 'ผู้สมัครคนที่' : 'Applicant'} ${idx + 1}`;
 
@@ -856,15 +987,19 @@ export function SignupView({
                     type="button"
                     onClick={() => triggerPersonSwitch(idx)}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 border ${isActive
-                      ? 'bg-gradient-to-r from-[#0026b3] to-[#001c8c] text-white border-blue-900 shadow-md ring-2 ring-blue-400/40 scale-105'
-                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                      ? `bg-gradient-to-r from-[#0026b3] to-[#001c8c] text-white shadow-md ring-2 scale-105 ${hasIssue ? 'border-rose-500 ring-rose-400/60' : 'border-blue-900 ring-blue-400/40'}`
+                      : hasIssue
+                        ? 'bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-300'
+                        : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
                       }`}
                   >
                     <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black ${isActive ? 'bg-white text-[#0026b3]' : 'bg-slate-300 text-slate-700'}`}>
                       {idx + 1}
                     </span>
                     <span className="truncate">{displayName}</span>
-                    {isComplete && (
+                    {hasIssue ? (
+                      <AlertCircle className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-rose-300' : 'text-rose-600'}`} />
+                    ) : isComplete && (
                       <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-[#4ade80]' : 'text-emerald-600'}`} />
                     )}
                   </button>
@@ -904,6 +1039,16 @@ export function SignupView({
                   {lang === 'th' ? `ข้อมูลผู้สมัครคนที่ ${activeApplicantIdx + 1} จากทั้งหมด ${applicants.length} ท่าน` : `Applicant #${activeApplicantIdx + 1} of ${applicants.length}`}
                 </span>
                 <span className="text-[11px] text-blue-700 font-medium">({currentApplicant.nameTh || (lang === 'th' ? 'ยังไม่ได้ระบุชื่อ' : 'No name specified')})</span>
+              </div>
+            )}
+
+            {regMode === 'group' && liveIssueOf(currentApplicant) && (
+              <div className="flex items-start gap-2.5 bg-rose-50 border border-rose-200 rounded-2xl px-4 py-3 text-xs sm:text-sm text-rose-800 font-bold shadow-2xs">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <div>{lang === 'th' ? `ผู้สมัครคนที่ ${activeApplicantIdx + 1} ยังไม่ผ่านการตรวจสอบ` : `Applicant #${activeApplicantIdx + 1} did not pass validation`}</div>
+                  <div className="font-medium">{liveIssueOf(currentApplicant)}</div>
+                </div>
               </div>
             )}
 
@@ -1577,12 +1722,78 @@ export function SignupView({
         )}
       </div>
 
+      {/* รายงานผลตรวจผู้สมัครกลุ่มรายคน */}
+      {issueReportOpen && mounted && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="px-5 sm:px-6 pt-5 pb-3 border-b border-slate-100">
+              <h3 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <AlertCircle className="w-5 h-5 text-rose-600" />
+                {lang === 'th' ? 'ผลการตรวจสอบข้อมูลผู้สมัคร' : 'Applicant validation results'}
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                {lang === 'th'
+                  ? 'กรุณาแก้ไขผู้สมัครที่ไม่ผ่าน ข้อมูลที่กรอกไว้ยังอยู่ครบ เมื่อแก้ไขแล้วกดส่งอีกครั้ง ระบบจะตรวจใหม่และไปหน้าชำระเงินเมื่อผ่านทุกท่าน'
+                  : 'Please correct the applicants that did not pass. Your entries are kept. Submit again after correcting; you will go to payment once everyone passes.'}
+              </p>
+            </div>
+            <ul className="flex-1 overflow-y-auto divide-y divide-slate-100">
+              {applicants.map((app, idx) => {
+                const issue = liveIssueOf(app);
+                const wasFlagged = Boolean(applicantIssues[app.id]);
+                const name = app.nameTh.trim() || app.nameEn.trim() || (lang === 'th' ? 'ยังไม่ได้ระบุชื่อ' : 'No name specified');
+                return (
+                  <li key={app.id} className="px-5 sm:px-6 py-3 flex items-start gap-3">
+                    <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${issue ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                      {idx + 1}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-bold text-slate-900 truncate">{name}</div>
+                      <div className={`text-xs mt-0.5 ${issue ? 'text-rose-700' : 'text-emerald-700'}`}>
+                        {issue
+                          ? issue
+                          : wasFlagged
+                            ? (lang === 'th' ? 'แก้ไขแล้ว รอตรวจอีกครั้งเมื่อกดส่ง' : 'Edited, will be checked again on submit')
+                            : (lang === 'th' ? 'ผ่าน' : 'Passed')}
+                      </div>
+                    </div>
+                    {issue && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIssueReportOpen(false);
+                          triggerPersonSwitch(idx);
+                        }}
+                        className="shrink-0 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer"
+                      >
+                        {lang === 'th' ? 'แก้ไข' : 'Edit'}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="px-5 sm:px-6 py-4 border-t border-slate-100 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIssueReportOpen(false)}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold transition cursor-pointer"
+              >
+                {lang === 'th' ? 'ปิด' : 'Close'}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
       {/* Corporate Sponsor Auth Modal */}
       <SponsorAuthModal
         isOpen={sponsorAuthModalOpen}
         onClose={() => setSponsorAuthModalOpen(false)}
         systemType="membership"
         onSuccess={(sessionData) => {
+          markSponsorActivity();
           lastSponsorActivityRef.current = Date.now();
           setSponsorSecondsRemaining(300);
           setSponsorSession(sessionData);

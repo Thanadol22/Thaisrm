@@ -10,6 +10,8 @@ interface ExpiredMemberModalProps {
   onClose: () => void;
   onProceedNonMember: () => void;
   onRenewMembership: () => void;
+  /** แอดมินปิดรับการต่ออายุ: ซ่อนปุ่มต่ออายุ */
+  renewalBlocked?: boolean;
   memberName?: string;
   memberNo?: string;
   expireDate?: string | null;
@@ -21,6 +23,7 @@ export function ExpiredMemberModal({
   onClose,
   onProceedNonMember,
   onRenewMembership,
+  renewalBlocked = false,
   memberName,
   memberNo,
   expireDate,
@@ -107,9 +110,13 @@ export function ExpiredMemberModal({
               : 'Registration fees will be calculated at Non-member Rates.'}
           </p>
           <p className="text-slate-500 text-xs">
-            {lang === 'th'
-              ? 'ท่านสามารถดำเนินการต่อไปยังขั้นตอนชำระเงิน หรือเลือกต่ออายุสมาชิก TSRM เพื่อรับสิทธิ์ราคาสมาชิก'
-              : 'You can proceed to payment at the standard rate, or renew your TSRM membership to receive member pricing.'}
+            {renewalBlocked
+              ? (lang === 'th'
+                ? 'ท่านสามารถดำเนินการต่อไปยังขั้นตอนชำระเงินในอัตราบุคคลทั่วไป'
+                : 'You can proceed to payment at the standard rate.')
+              : (lang === 'th'
+                ? 'ท่านสามารถดำเนินการต่อไปยังขั้นตอนชำระเงิน หรือเลือกต่ออายุสมาชิก TSRM เพื่อรับสิทธิ์ราคาสมาชิก'
+                : 'You can proceed to payment at the standard rate, or renew your TSRM membership to receive member pricing.')}
           </p>
         </div>
 
@@ -126,6 +133,7 @@ export function ExpiredMemberModal({
           </button>
 
           {/* Renew Membership Button (Secondary) */}
+          {!renewalBlocked && (
           <button
             type="button"
             onClick={onRenewMembership}
@@ -134,6 +142,7 @@ export function ExpiredMemberModal({
             <RefreshCw className="w-3.5 h-3.5" />
             <span>{lang === 'th' ? 'ต่ออายุสมาชิก' : 'Renew Membership'}</span>
           </button>
+          )}
         </div>
       </div>
     </div>,

@@ -410,6 +410,28 @@ export function AdminSettingsPanel({ onShowToast, initialSection }: AdminSetting
               </div>
             </div>
           </div>
+
+          {/* บล็อกการต่ออายุ: สมาชิกสถานะไม่ปกติต่ออายุไม่ได้ เปิดรับเฉพาะผู้สมัครใหม่ */}
+          <label className="flex items-start justify-between gap-4 p-4 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-slate-900">บล็อกการต่ออายุสมาชิก</div>
+              <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                เมื่อเปิด สมาชิกทุกคนที่สถานะไม่ปกติจะต่ออายุหรือสมัครสมาชิกซ้ำไม่ได้ ระบบรับเฉพาะผู้สมัครสมาชิกใหม่เท่านั้น
+                ใบสมัครที่ส่งเข้ามาก่อนเปิดยังอนุมัติได้ตามปกติ
+              </p>
+            </div>
+            <span className="relative inline-flex shrink-0 mt-0.5">
+              <input
+                type="checkbox"
+                role="switch"
+                checked={settings.block_membership_renewal}
+                onChange={(e) => handleChange('block_membership_renewal', e.target.checked)}
+                className="peer sr-only"
+              />
+              <span className="w-11 h-6 rounded-full bg-slate-300 peer-checked:bg-rose-600 peer-focus-visible:ring-2 peer-focus-visible:ring-[#0026b3] transition" />
+              <span className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition peer-checked:translate-x-5" />
+            </span>
+          </label>
         </div>
 
         {/* Section 2: Slip Verification Defaults */}

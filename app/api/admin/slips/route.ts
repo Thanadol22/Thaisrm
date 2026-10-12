@@ -11,6 +11,7 @@ import {
   sendGroupFormatChangedEmail
 } from '@/lib/email';
 import { createMember } from '@/lib/services/memberService';
+import { renewMembership } from '@/lib/services/membershipRenewalService';
 import { getSystemSettings } from '@/lib/services/settingsService';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { createReceiptForApprovedSlip } from '@/lib/services/receiptService';
@@ -1682,6 +1683,7 @@ export async function POST(request: NextRequest) {
     let isGroupConference = false;
     let isFormatChange = false;
     let memberPayload: any = null;
+    let renewMemberNo: string | null = null;
     let groupPayload: any = null;
     let formatChangePayload: any = null;
 
@@ -1710,6 +1712,7 @@ export async function POST(request: NextRequest) {
         } else if (actObj.type === 'membership_registration') {
           isMembershipRegistration = true;
           memberPayload = actObj.memberPayload;
+          renewMemberNo = actObj.renewMemberNo || null;
         } else if (
           actObj.type === 'conference_group_registration' ||
           (actObj.isGroup === true && Array.isArray(actObj.attendees) && actObj.attendees.length > 0) ||
@@ -1785,15 +1788,25 @@ export async function POST(request: NextRequest) {
 
           for (const applicant of groupPayload.applicants) {
             const cleanEmail = applicant.email?.trim()?.toLowerCase();
-            const existing = cleanEmail ? await prisma.member.findFirst({
-              where: { email: { equals: cleanEmail, mode: 'insensitive' } },
-            }) : null;
+            const existing = applicant.renewMemberNo
+              ? await prisma.member.findUnique({ where: { member_no: applicant.renewMemberNo } })
+              : cleanEmail ? await prisma.member.findFirst({
+                  where: { email: { equals: cleanEmail, mode: 'insensitive' } },
+                }) : null;
 
             let applicantMemberNo = existing?.member_no || '';
 
-            if (!existing) {
-              const created = await createMember(applicant);
-              applicantMemberNo = created.member_no || '';
+            // มีบัญชีเดิม -> นับเป็นการต่ออายุ ปรับสถานะเป็นปกติ
+            const isRenewal = Boolean(existing && applicant.renewMemberNo);
+            if (isRenewal) {
+              await renewMembership(applicantMemberNo, applicant);
+            }
+
+            if (!existing || isRenewal) {
+              if (!existing) {
+                const created = await createMember(applicant);
+                applicantMemberNo = created.member_no || '';
+              }
               if (applicant.email) {
                 try {
                   const applicantEmail = applicant.email;
@@ -1873,7 +1886,15 @@ export async function POST(request: NextRequest) {
             });
           }
         } catch (grpCreateErr: any) {
+          // ยังไม่อนุมัติสลิป ให้แอดมินกดอนุมัติใหม่ได้ (ผู้สมัครที่สร้างแล้วจะถูกใช้ซ้ำจากอีเมล ไม่สร้างซ้ำ)
           console.error('Failed to create group members on slip approval:', grpCreateErr);
+          return NextResponse.json(
+            {
+              success: false,
+              error: `ไม่สามารถสร้างหรือต่ออายุสมาชิกในกลุ่มได้ครบ กรุณากดอนุมัติอีกครั้ง: ${grpCreateErr?.message || 'ข้อมูลไม่ถูกต้อง'}`,
+            },
+            { status: 500 }
+          );
         }
       } else if (isMembershipRegistration && memberPayload && !assignedMemberNo) {
         // Individual membership registration
@@ -1895,8 +1916,17 @@ export async function POST(request: NextRequest) {
         }
 
         try {
-          const newMember = await createMember(memberPayload);
-          assignedMemberNo = newMember.member_no;
+          const renewTarget = renewMemberNo
+            ? await prisma.member.findUnique({ where: { member_no: renewMemberNo }, select: { member_no: true } })
+            : null;
+          if (renewTarget) {
+            // มีบัญชีเดิม -> นับเป็นการต่ออายุ ใช้รหัสสมาชิกเดิมและปรับสถานะเป็นปกติ
+            await renewMembership(renewTarget.member_no, memberPayload);
+            assignedMemberNo = renewTarget.member_no;
+          } else {
+            const newMember = await createMember(memberPayload);
+            assignedMemberNo = newMember.member_no;
+          }
         } catch (createErr: any) {
           console.error('Failed to create member on slip approval:', createErr);
           return NextResponse.json(
