@@ -558,6 +558,8 @@ export interface SendRegistrationApprovedParams {
   qrCodeData?: string;
   selectedActivities?: any;
   items?: MeetingApprovalItem[];
+  /** ส่งเป็นฉบับแก้ไขแทนอีเมลยืนยันฉบับก่อนหน้า (HTML) */
+  correctionNote?: string;
 }
 
 /**
@@ -584,12 +586,13 @@ export async function sendRegistrationApprovedEmail(params: SendRegistrationAppr
     isFreeRegistration: params.isFreeRegistration,
     selectedActivities: params.selectedActivities,
     items: params.items,
+    correctionNote: params.correctionNote,
     layout: await getEmailLayoutContext({ name: params.meetingName }),
   });
 
   return dispatchEmail({
     to: params.to,
-    subject: `ยืนยันการลงทะเบียนเข้าร่วมประชุม ${params.meetingName}`,
+    subject: `${params.correctionNote ? '[ฉบับแก้ไข] ' : ''}ยืนยันการลงทะเบียนเข้าร่วมประชุม ${params.meetingName}`,
     html,
   });
 }

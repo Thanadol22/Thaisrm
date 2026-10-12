@@ -1,4 +1,5 @@
 import { renderBaseEmailLayout } from './baseLayout';
+import { programFormatOf } from '@/lib/services/attendanceFormatService';
 import {
   C,
   MONO,
@@ -172,6 +173,8 @@ export interface MeetingApprovalEmailOptions {
   isFreeRegistration?: boolean;
   items?: MeetingApprovalItem[];
   selectedActivities?: any;
+  /** ข้อความแจ้งเมื่อส่งอีเมลฉบับแก้ไขแทนฉบับก่อนหน้า (HTML) */
+  correctionNote?: string;
   layout?: EmailLayoutContext;
 }
 
@@ -180,6 +183,16 @@ const TICKET_NOTICE = notice(
   'การรับบัตรเข้างาน',
   'ระบบจะส่ง<strong>บัตรเข้างานพร้อม QR Code</strong> ของแต่ละรายการมาที่อีเมลนี้ก่อนวันจัดรายการนั้น สำหรับรายการออนไลน์จะได้รับลิงก์เข้าห้องประชุมในวันงาน'
 );
+
+/**
+ * รูปแบบของแต่ละหลักสูตรในอีเมล — รูปแบบที่ผู้ลงทะเบียนเลือกเป็นของการประชุมหลัก
+ * หลักสูตรที่เปิดรูปแบบเดียว (เช่น เวิร์กช็อปออนไซต์เท่านั้น) ใช้รูปแบบของหลักสูตรนั้นเสมอ
+ */
+function itemFormat(item: any, attendeeFormat?: string): 'onsite' | 'online' {
+  const own = item?.format === 'online' || item?.format === 'onsite' ? item.format : item?.attendanceType;
+  const chosen = own === 'online' || own === 'onsite' ? own : attendeeFormat;
+  return programFormatOf(item, chosen === 'online' ? 'online' : 'onsite');
+}
 
 function sponsorBand(companyName: string, label: string): string {
   return `
@@ -218,7 +231,7 @@ function renderGroupRegistrationApprovedEmail(options: MeetingApprovalEmailOptio
     const price = Number(att.subtotal ?? att.price);
     const progs = acts.length
       ? acts
-          .map((a) => `<div style="padding:2px 0;"><span style="font-size:13.5px;color:${C.body};">${esc(a.name || a.title || 'กิจกรรม')}</span> ${formatChip(a.format || a.attendanceType || att.attendanceType)}</div>`)
+          .map((a) => `<div style="padding:2px 0;"><span style="font-size:13.5px;color:${C.body};">${esc(a.name || a.title || 'กิจกรรม')}</span> ${formatChip(itemFormat(a, att.attendanceType || att.selectedFormat))}</div>`)
           .join('')
       : att.programNameTh || att.programNameEn
       ? `<div style="padding:2px 0;font-size:13.5px;color:${C.body};">${esc(att.programNameTh || att.programNameEn)}</div>`
@@ -287,6 +300,7 @@ export function renderMeetingApprovedEmail(options: MeetingApprovalEmailOptions)
   const content = `
     ${intro({ chip: '✓ ลงทะเบียนสำเร็จ', title: 'ยืนยันการลงทะเบียน|เข้าร่วมประชุม', lead: 'สมาคมได้ตรวจสอบและยืนยันการลงทะเบียนของท่านเรียบร้อยแล้ว' })}
     ${greet(options.recipientName)}
+    ${options.correctionNote ? notice('warn', 'อีเมลฉบับแก้ไข', options.correctionNote) : ''}
     ${effectiveSponsorCompany ? sponsorBand(effectiveSponsorCompany, 'ผู้สนับสนุนการลงทะเบียน') : ''}
     ${card('ข้อมูลผู้ลงทะเบียน', kv([
       options.ticketCode ? ['รหัสการลงทะเบียน', esc(options.ticketCode), { color: C.brand, mono: true }] : null,
@@ -303,7 +317,7 @@ export function renderMeetingApprovedEmail(options: MeetingApprovalEmailOptions)
       attendanceType && items.length === 0 ? ['รูปแบบการเข้าร่วม', formatChip(attendanceType)] : null,
     ]))}
     ${items.length > 0 ? card(`รายการที่ลงทะเบียน ${items.length} รายการ`, programList(items.map((item) => {
-      const fmt = item.format && item.format !== 'both' ? item.format : attendanceType;
+      const fmt = itemFormat(item, attendanceType);
       const price = item.price !== undefined && Number(item.price) > 0 ? Number(item.price) : undefined;
       return { name: item.name, date: item.date, format: fmt, price, freeLabel: price === undefined && (item.price === 0 || isFree) };
     })), { pad: false }) : ''}
@@ -402,8 +416,7 @@ export function renderAttendeeSponsoredRegistrationEmail(options: AttendeeSponso
     ]))}
     ${items.length > 0 ? card(`รายการที่ได้รับ ${items.length} รายการ`, programList(items.map((item) => {
       const isMain = item.type === 'main' || item.id === 'main';
-      let fmt = item.format || options.format || 'onsite';
-      if (fmt === 'both' || isMain) fmt = options.format || (item.format && item.format !== 'both' ? item.format : 'onsite');
+      const fmt = itemFormat(isMain && options.format ? { ...item, format: undefined } : item, options.format);
       return { name: item.name, date: item.date, format: fmt };
     })), { pad: false }) : ''}
     ${notice('info', 'การรับบัตรเข้างาน', 'ระบบจะส่งบัตรเข้างานพร้อม QR Code หรือลิงก์ห้องประชุมออนไลน์มาที่อีเมลนี้ก่อนวันงาน ท่านไม่ต้องชำระเงินเพิ่ม')}
