@@ -8,6 +8,9 @@ import {
   buildSlipMatcher,
   extractAttendanceType,
   extractAttendeeNameEn,
+  findGroupPerson,
+  isGroupActivities,
+  parseActivities,
   extractAttendeePrograms,
   filterPrimarySlips,
 } from '@/lib/services/attendeeProgramService';
@@ -281,7 +284,21 @@ export async function GET(request: NextRequest) {
         }
       }
       // บุคคลทั่วไปไม่มีทะเบียนสมาชิก ชื่อภาษาอังกฤษจึงอยู่ในข้อมูลที่กรอกตอนลงทะเบียน (สลิป)
-      if (!nameEn && matchingSlip) nameEn = extractAttendeeNameEn(matchingSlip.selected_activities, attendeeMatch);
+      // สลิปที่จับคู่ได้อาจเป็นรายการลงเพิ่มที่ไม่มีชื่อ จึงหาต่อจากสลิปอื่นในรอบเดียวกันที่มีคนนี้อยู่
+      if (!nameEn) {
+        for (const s of [matchingSlip, ...(slipsByMeeting.get(att.meeting_id) || [])]) {
+          if (!s) continue;
+          const parsed = parseActivities(s.selected_activities);
+          const isOwn =
+            s === matchingSlip ||
+            (isGroupActivities(parsed)
+              ? Boolean(findGroupPerson(parsed, attendeeMatch))
+              : (!!email && s.guest_email?.trim().toLowerCase() === email.trim().toLowerCase()) ||
+                (!!phone && s.guest_phone?.trim() === phone.trim()));
+          if (isOwn) nameEn = extractAttendeeNameEn(s.selected_activities, attendeeMatch);
+          if (nameEn) break;
+        }
+      }
       const attendanceType = matchingSlip
         ? extractAttendanceType(matchingSlip.selected_activities, attendeeMatch)
         : 'onsite';
@@ -453,10 +470,13 @@ export async function POST(request: NextRequest) {
             activities.map((a: AttendeeProgram) => a.id)
           )
         : null;
+    const cleanNameEn = String(nameEn || '').trim();
     const selectedActivities =
-      activities.length > 0 || position || isFellow || freeReg
+      activities.length > 0 || position || isFellow || freeReg || cleanNameEn
         ? {
             activities: carriedMain ? [carriedMain, ...activities] : activities,
+            // meeting_attendances ไม่มีคอลัมน์ชื่อภาษาอังกฤษ จึงเก็บไว้ในสลิปแบบเดียวกับฟอร์มลงทะเบียน
+            ...(cleanNameEn ? { nameEn: cleanNameEn } : {}),
             ...(prior?.registered ? { isSeparateFromPrior: true, priorTicketCode: prior.originalTicketCode } : {}),
             position: position || null,
             memberType,
