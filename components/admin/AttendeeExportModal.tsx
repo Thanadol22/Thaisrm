@@ -12,6 +12,7 @@ import {
   deletePrintBatch,
   exportFileName,
   fetchPrintBatches,
+  firstRoundOf,
   MEMBER_TEXT,
   listFromSelection,
   listKeyOf,
@@ -20,6 +21,10 @@ import {
   printDateTimeText,
   programShortName,
   programsOf,
+  roundGroupsOf,
+  roundGroupText,
+  roundGroupTone,
+  roundLegend,
   type ExportProgram,
   type MemberGroup,
   type PaymentGroup,
@@ -213,25 +218,25 @@ export function AttendeeExportModal({
     return { list, same, latest, nextNo: batches.reduce((m, b) => Math.max(m, b.no), 0) + 1 };
   };
 
+  /** รอบแรกที่แต่ละคนถูกส่งออกในรายการที่เลือก */
+  const firstRoundIn = (sel: ExportSelections) => {
+    const list = listOf(sel);
+    return list ? firstRoundOf(batchesOf(list)) : new Map<string, number>();
+  };
   /**
-   * ลำดับในไฟล์รันต่อจากรอบก่อนของรายการเดียวกัน: คนที่เคยส่งออกแล้วใช้ลำดับเดิม
-   * คนใหม่รันต่อจากลำดับสูงสุดของรอบก่อน (รอบแรก 65 คน รอบถัดไปคนใหม่เริ่มที่ 66)
+   * ลำดับในไฟล์: ทุกคนเป็นรายชื่อใหม่ = รันต่อจากจำนวนคนที่ส่งออกไปแล้วในรายการนี้
+   * (รอบแรก 65 คน รอบถัดไปเริ่มที่ 66) มีรายชื่อเดิมปนอยู่ = 1, 2, 3 ตามปกติ
    */
   const rowNumbers = (rows: AttendeeItem[], sel: ExportSelections) => {
-    const list = listOf(sel);
-    if (!list) return rows.map((_, i) => i + 1);
-    const nos = new Map<string, number>();
-    let max = 0;
-    batchesOf(list).forEach((b) =>
-      (b.people || b.attendanceIds.map((id) => ({ id, no: undefined }))).forEach((p) => {
-        if (nos.has(p.id)) return;
-        // รอบที่บันทึกก่อนเก็บลำดับ ใช้ลำดับตามรายชื่อในรอบนั้น
-        const no = p.no || max + 1;
-        nos.set(p.id, no);
-        max = Math.max(max, no);
-      })
-    );
-    return rows.map((a) => nos.get(a.id) ?? ++max);
+    const first = firstRoundIn(sel);
+    const start = first.size && rows.every((a) => !first.has(a.id)) ? first.size : 0;
+    return rows.map((_, i) => start + i + 1);
+  };
+  /** รายชื่อที่มีหลายรอบปนกัน: ไฮไลท์แยกสีตามรอบที่ส่งออกครั้งแรก (null = มีรอบเดียว ไม่ต้องแยกสี) */
+  const roundsIn = (rows: AttendeeItem[], sel: ExportSelections) => {
+    const first = firstRoundIn(sel);
+    const groups = roundGroupsOf(rows.map((a) => a.id), first);
+    return first.size && groups.length > 1 ? { first, groups } : null;
   };
 
   // รูปแบบการเข้าร่วมเป็นของการประชุมหลัก — โปรแกรมที่เปิดรูปแบบเดียวใช้รูปแบบของโปรแกรมนั้น
@@ -439,11 +444,29 @@ export function AttendeeExportModal({
 
   // เทียบรอบแล้วเพิ่มคอลัมน์ผลการเทียบให้อัตโนมัติ
   const columns = (sel: ExportSelections): ExportColumn<AttendeeItem>[] => {
+    const first = firstRoundIn(sel);
+    // รายการที่เคยส่งออกแล้ว: บอกรอบที่ส่งออกครั้งแรกของแต่ละคน (สีเดียวกับไฮไลท์ของแถว)
+    const roundColumn: ExportColumn<AttendeeItem>[] = first.size
+      ? [
+          {
+            key: 'round',
+            label: 'รอบที่ส่งออก',
+            width: 14,
+            align: 'center',
+            auto: true,
+            cell: (a) => {
+              const no = first.get(a.id) ?? null;
+              return { text: roundGroupText(no), tone: roundGroupTone(no) };
+            },
+          },
+        ]
+      : [];
     const base = compareBase(sel);
-    if (!base) return baseColumns;
+    if (!base) return [...baseColumns, ...roundColumn];
     const ids = idsOf(base);
     return [
       ...baseColumns,
+      ...roundColumn,
       {
         key: 'compare',
         label: `เทียบรอบที่ ${base.no}`,
@@ -470,6 +493,7 @@ export function AttendeeExportModal({
       { label: MEMBER_TEXT.member, value: count((a) => memberGroupOf(a) === 'member'), tone: 'blue' as const },
       { label: MEMBER_TEXT.non_member, value: count((a) => memberGroupOf(a) === 'non_member'), tone: 'slate' as const },
       { label: 'เช็คอินแล้ว', value: count((a) => checkedInFor(a, prog)), tone: 'green' as const },
+      ...(roundsIn(rows, sel)?.groups.map((g) => ({ label: roundGroupText(g.no), value: g.count, tone: roundGroupTone(g.no) })) || []),
       ...compareStats(rows, sel),
     ];
   };
@@ -721,10 +745,14 @@ export function AttendeeExportModal({
     const out: string[] = [];
     const plan = recordPlan(rows, sel);
     if (plan) out.push(`${plan.list.label} รอบที่ ${plan.same && plan.latest ? plan.latest.no : plan.nextNo}`);
+    const rounds = roundsIn(rows, sel);
+    if (rounds) out.push(`ไฮไลท์ตามรอบที่ส่งออกครั้งแรก: ${roundLegend(rounds.groups)}`);
     const cmp = compareOf(rows, sel);
     if (cmp) {
       out.push(
-        `เทียบกับรอบที่ ${cmp.base.no} (${printDateText(cmp.base.printedAt)}): ไฮไลท์สีเขียว = รายชื่อใหม่ ${cmp.added} คน · รายชื่อเดิม ${cmp.kept} คน`
+        rounds
+          ? `เทียบกับรอบที่ ${cmp.base.no} (${printDateText(cmp.base.printedAt)}): รายชื่อใหม่ ${cmp.added} คน · รายชื่อเดิม ${cmp.kept} คน`
+          : `เทียบกับรอบที่ ${cmp.base.no} (${printDateText(cmp.base.printedAt)}): ไฮไลท์สีเขียว = รายชื่อใหม่ ${cmp.added} คน · รายชื่อเดิม ${cmp.kept} คน`
       );
     }
     return out;
@@ -818,7 +846,7 @@ export function AttendeeExportModal({
               )}
               {cmp && (
                 <p className="mt-1.5 text-[11px] text-slate-500 leading-snug">
-                  ในไฟล์ แถวรายชื่อใหม่ไฮไลท์สีเขียว มีคอลัมน์ผลการเทียบ และรายชื่อที่หายไปอยู่ในแผ่นงานสรุป
+                  ในไฟล์ เรียงตามชื่อ แต่ละรอบไฮไลท์คนละสี รายชื่อใหม่สีเขียว มีคอลัมน์รอบที่ส่งออกและผลการเทียบ และรายชื่อที่หายไปอยู่ในแผ่นงานสรุป
                 </p>
               )}
             </div>
@@ -897,7 +925,9 @@ export function AttendeeExportModal({
       initial={initial}
       search={{ text: search, match: matchesSearch }}
       columns={printLoadError ? baseColumns.filter((c) => c.key !== 'printBatch') : columns}
-      rowTone={(a, sel) => {
+      rowTone={(a, sel, rows) => {
+        const rounds = roundsIn(rows, sel);
+        if (rounds) return roundGroupTone(rounds.first.get(a.id) ?? null);
         const base = compareBase(sel);
         return base && !idsOf(base).has(a.id) ? 'green' : undefined;
       }}

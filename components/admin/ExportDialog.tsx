@@ -102,7 +102,7 @@ export interface ExportDialogProps<T> {
   /** หน่วยนับ เช่น คน, โครงการ */
   unit?: string;
   /** สีพื้นทั้งแถวในไฟล์และหน้าพรีวิว (เช่น ไฮไลท์รายชื่อใหม่) */
-  rowTone?: (row: T, sel: ExportSelections) => ExportTone | undefined;
+  rowTone?: (row: T, sel: ExportSelections, rows: T[]) => ExportTone | undefined;
   /** ลำดับของแต่ละแถว (ไม่ส่ง = 1, 2, 3, ...) เช่น รันต่อจากรอบที่ส่งออกก่อนหน้า */
   rowNumbers?: (rows: T[], sel: ExportSelections) => number[];
   /** ข้อความเพิ่มในหัวรายงาน ต่อจากตัวกรอง */
@@ -345,7 +345,7 @@ export function ExportDialog<T>({
   const selectedColumns = columns.filter((c) => c.auto || colKeys.includes(c.key));
   const rowNos = useMemo(() => rowNumbers?.(rows, sel), [rowNumbers, rows, sel]);
   const cellOf = (c: ExportColumn<T>, r: T, i: number) => c.cell(r, i, sel, rowNos?.[i] ?? i + 1);
-  const tones = useMemo(() => (rowTone ? rows.map((r) => rowTone(r, sel)) : []), [rowTone, rows, sel]);
+  const tones = useMemo(() => (rowTone ? rows.map((r) => rowTone(r, sel, rows)) : []), [rowTone, rows, sel]);
   // ไม่มีแถวไฮไลท์ = ใช้แถวสลับสีตามปกติ
   const rowTones = tones.some(Boolean) ? tones : undefined;
   const statList = useMemo(() => (stats ? stats(rows, sel) : []), [stats, rows, sel]);

@@ -6,7 +6,7 @@ import { AdminPageHeader, HeaderStat, HeaderStats } from './AdminPageHeader';
 import { Btn, EmptyState, Panel } from './ui';
 import { AttendeeExportModal } from './AttendeeExportModal';
 import type { ExportSelections } from './ExportDialog';
-import { downloadExcel, printPdf, type ExportCell, type ExportTone } from '@/lib/export/tableExport';
+import { downloadExcel, printPdf, TONE_HEX, type ExportCell, type ExportTone } from '@/lib/export/tableExport';
 import { programFormatOf } from '@/lib/services/attendanceFormatService';
 import type { AttendeeItem, MeetingItem } from './types';
 import {
@@ -19,6 +19,7 @@ import {
   deletePrintBatch,
   exportFileName,
   fetchPrintBatches,
+  firstRoundOf,
   listFromSelection,
   listKeyOf,
   listLabelFor,
@@ -31,6 +32,10 @@ import {
   programIdsOf,
   programShortName,
   programsOf,
+  roundGroupsOf,
+  roundGroupText,
+  roundGroupTone,
+  roundLegend,
   selectionForList,
   type ExportProgram,
   type Format,
@@ -56,6 +61,8 @@ interface CompareRow {
   code: string;
   workplace: string;
   status: CompareStatus;
+  /** รอบแรกที่ส่งออกในรายการนี้ (null = ยังไม่เคยส่งออก) */
+  firstRound: number | null;
   note: string;
   /** ไม่พบการลงทะเบียนในระบบแล้ว = ไม่ทราบ */
   memberGroup?: MemberGroup;
@@ -68,7 +75,6 @@ const ROW_FORMAT_TEXT: Record<RowFormat, string> = { ...FORMAT_TEXT, mixed: 'อ
 
 const STATUS_TEXT: Record<CompareStatus, string> = { added: 'รายชื่อใหม่', kept: 'รายชื่อเดิม', removed: 'ไม่อยู่ในรายชื่อแล้ว' };
 const STATUS_TONE: Record<CompareStatus, ExportTone | undefined> = { added: 'green', kept: undefined, removed: 'red' };
-const STATUS_ORDER: Record<CompareStatus, number> = { added: 0, kept: 1, removed: 2 };
 
 const thaiCollator = new Intl.Collator('th', { sensitivity: 'base', numeric: true });
 
@@ -156,6 +162,7 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
   const baseRound = sel.base === 'none' ? undefined : rounds.find((b) => b.no === sel.base && b !== targetRound);
   const setSel = (patch: Partial<{ target: Target; base: Base }>) => setCompareSel({ ...sel, ...patch });
 
+  const firstRound = firstRoundOf(rounds);
   const compareRows = ((): CompareRow[] => {
     const snapshot = new Map<string, { name: string; code: string }>();
     [targetRound, baseRound].forEach((b) => b?.people?.forEach((p) => snapshot.set(p.id, p)));
@@ -173,6 +180,7 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
         code: a?.code || snap?.code || '-',
         workplace: a?.workplace || '',
         status,
+        firstRound: firstRound.get(id) ?? null,
         note,
         memberGroup: a ? memberGroupOf(a) : undefined,
         format: a ? rowFormatOf(a, list.progs) : undefined,
@@ -182,8 +190,17 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
       ...targetIds.map((id) => make(id, !baseSet || baseSet.has(id) ? 'kept' : 'added')),
       ...(baseRound ? baseRound.attendanceIds.filter((id) => !targetSet.has(id)).map((id) => make(id, 'removed')) : []),
     ];
-    return rows.sort((x, y) => STATUS_ORDER[x.status] - STATUS_ORDER[y.status] || thaiCollator.compare(x.name.trim(), y.name.trim()));
+    // เรียงตามชื่อ ก-ฮ รายชื่อที่หายไปอยู่ท้ายสุด
+    return rows.sort(
+      (x, y) => Number(x.status === 'removed') - Number(y.status === 'removed') || thaiCollator.compare(x.name.trim(), y.name.trim())
+    );
   })();
+  // รายชื่อที่มีหลายรอบปนกัน ไฮไลท์แยกสีตามรอบที่ส่งออกครั้งแรก รายชื่อที่หายไปสีแดง
+  const listedRows = compareRows.filter((r) => r.status !== 'removed');
+  const roundGroups = roundGroupsOf(listedRows.map((r) => r.id), firstRound);
+  const byRound = roundGroups.length > 1;
+  const rowToneOf = (r: CompareRow): ExportTone | undefined =>
+    r.status === 'removed' ? 'red' : byRound ? roundGroupTone(r.firstRound) : STATUS_TONE[r.status];
 
   const counts = { added: 0, kept: 0, removed: 0 };
   compareRows.forEach((r) => counts[r.status]++);
@@ -253,6 +270,7 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
         { label: 'รหัสสมาชิก', width: 13 },
         { label: 'ชื่อ-นามสกุล', width: 30 },
         { label: 'สถานที่ทำงาน', width: 32, wrap: true },
+        { label: 'รอบที่ส่งออก', width: 14, align: 'center' as const },
         { label: 'ประเภทผู้เข้าร่วม', width: 15, align: 'center' as const },
         { label: 'รูปแบบการเข้าร่วม', width: 15, align: 'center' as const },
         ...(baseRound ? [{ label: `เทียบรอบที่ ${baseRound.no}`, width: 20, align: 'center' as const }] : []),
@@ -264,8 +282,13 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
         filters: [
           `รายการ: ${targetLabel}`,
           ...(targetRound ? [`ส่งออกเมื่อ ${printDateTimeText(targetRound.printedAt)} โดย ${targetRound.printedBy}`] : []),
+          ...(byRound ? [`ไฮไลท์ตามรอบที่ส่งออกครั้งแรก: ${roundLegend(roundGroups)}`] : []),
           ...(baseRound
-            ? [`เทียบกับรอบที่ ${baseRound.no} (${printDateText(baseRound.printedAt)}): ไฮไลท์สีเขียว = รายชื่อใหม่ ${counts.added} คน · สีแดง = ไม่อยู่ในรายชื่อแล้ว ${counts.removed} คน`]
+            ? [
+                byRound
+                  ? `เทียบกับรอบที่ ${baseRound.no} (${printDateText(baseRound.printedAt)}): รายชื่อใหม่ ${counts.added} คน · สีแดง = ไม่อยู่ในรายชื่อแล้ว ${counts.removed} คน`
+                  : `เทียบกับรอบที่ ${baseRound.no} (${printDateText(baseRound.printedAt)}): ไฮไลท์สีเขียว = รายชื่อใหม่ ${counts.added} คน · สีแดง = ไม่อยู่ในรายชื่อแล้ว ${counts.removed} คน`,
+              ]
             : []),
         ],
         columns: cols,
@@ -274,19 +297,25 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
           { text: r.code },
           { text: r.name },
           { text: r.workplace || '-' },
+          r.status === 'removed'
+            ? { text: '-' }
+            : { text: roundGroupText(r.firstRound), tone: roundGroupTone(r.firstRound) },
           { text: r.memberGroup ? MEMBER_TEXT[r.memberGroup] : '-' },
           { text: r.format ? ROW_FORMAT_TEXT[r.format] : '-' },
           ...(baseRound ? [{ text: STATUS_TEXT[r.status], tone: STATUS_TONE[r.status] || ('slate' as const) }] : []),
           { text: r.note },
         ]),
-        rowTones: baseRound ? compareRows.map((r) => STATUS_TONE[r.status]) : undefined,
-        stats: baseRound
+        rowTones: baseRound || byRound ? compareRows.map(rowToneOf) : undefined,
+        stats: [
+          ...(byRound ? roundGroups.map((g) => ({ label: roundGroupText(g.no), value: g.count, tone: roundGroupTone(g.no) })) : []),
+          ...(baseRound
           ? [
               { label: 'รายชื่อใหม่', value: counts.added, tone: 'green' as const },
               { label: 'รายชื่อเดิม', value: counts.kept, tone: 'slate' as const },
               { label: 'ไม่อยู่ในรายชื่อแล้ว', value: counts.removed, tone: 'red' as const },
             ]
-          : [],
+          : []),
+        ],
         tables: [],
         fileName: compareFileName,
         sheetName: 'รายชื่อ',
@@ -560,6 +589,19 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
                       <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700">รายชื่อใหม่ {counts.added} คน</span>
                       <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">รายชื่อเดิม {counts.kept} คน</span>
                       <span className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700">หายไปจากรอบที่ {baseRound.no} {counts.removed} คน</span>
+                    </div>
+                  )}
+                  {byRound && (
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                      <span className="text-slate-500">ไฮไลท์ในไฟล์</span>
+                      {roundGroups.map((g) => {
+                        const [fg, bg] = TONE_HEX[roundGroupTone(g.no)];
+                        return (
+                          <span key={g.no ?? 'new'} className="px-2.5 py-1 rounded-lg" style={{ color: `#${fg}`, background: `#${bg}` }}>
+                            {roundGroupText(g.no)} {g.count} คน
+                          </span>
+                        );
+                      })}
                     </div>
                   )}
                   <p className="text-[11px] text-slate-500 break-all">

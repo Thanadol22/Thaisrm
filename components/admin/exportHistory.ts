@@ -1,4 +1,5 @@
 import { registrationStatusLabel } from '@/lib/registrationStatus';
+import type { ExportTone } from '@/lib/export/tableExport';
 import type { AttendeeItem, MeetingItem } from './types';
 
 /* ─── ประวัติการส่งออกรายชื่อ (ใช้ร่วมกันระหว่างหน้าต่างส่งออกและเมนูส่งออกรายชื่อ) ─── */
@@ -58,6 +59,46 @@ export const parseListKey = (key: string): ListParts => {
 export const listLabelFor = (programLabel: string, { member, format }: Pick<ListParts, 'member' | 'format'>) =>
   [programLabel, member !== 'all' && MEMBER_TEXT[member], format !== 'all' && FORMAT_TEXT[format]].filter(Boolean).join(' · ');
 export const KIND_TEXT: Record<string, string> = { excel: 'Excel', pdf: 'PDF' };
+
+/* ─── ไฮไลท์แยกสีตามรอบที่ส่งออกครั้งแรก (ใช้ทั้งไฟล์ส่งออกและไฟล์เทียบรายชื่อ) ─── */
+/** สีของแต่ละรอบ วนซ้ำเมื่อเกิน — สีเขียวใช้กับรายชื่อใหม่ สีแดงใช้กับรายชื่อที่หายไป */
+const ROUND_TONES: ExportTone[] = ['blue', 'violet', 'teal', 'amber', 'slate'];
+export const NEW_TONE: ExportTone = 'green';
+export const roundTone = (no: number): ExportTone => ROUND_TONES[(no - 1) % ROUND_TONES.length];
+export const TONE_NAME: Record<ExportTone, string> = {
+  blue: 'สีฟ้า',
+  violet: 'สีม่วง',
+  teal: 'สีเขียวอมฟ้า',
+  amber: 'สีเหลือง',
+  slate: 'สีเทา',
+  green: 'สีเขียว',
+  red: 'สีแดง',
+};
+
+/** รอบแรกที่แต่ละคนถูกส่งออก จากรอบของรายการเดียวกัน */
+export function firstRoundOf(rounds: PrintBatchInfo[]): Map<string, number> {
+  const out = new Map<string, number>();
+  [...rounds].sort((x, y) => x.no - y.no).forEach((b) => b.attendanceIds.forEach((id) => out.has(id) || out.set(id, b.no)));
+  return out;
+}
+
+/** จำนวนคนแยกตามรอบแรกที่ส่งออก (null = รายชื่อใหม่ที่ยังไม่เคยส่งออก) เรียงรอบเก่าก่อน รายชื่อใหม่ท้ายสุด */
+export function roundGroupsOf(ids: string[], first: Map<string, number>): { no: number | null; count: number }[] {
+  const counts = new Map<number | null, number>();
+  ids.forEach((id) => {
+    const no = first.get(id) ?? null;
+    counts.set(no, (counts.get(no) || 0) + 1);
+  });
+  return [...counts.entries()]
+    .map(([no, count]) => ({ no, count }))
+    .sort((x, y) => (x.no ?? Infinity) - (y.no ?? Infinity));
+}
+
+export const roundGroupTone = (no: number | null) => (no === null ? NEW_TONE : roundTone(no));
+export const roundGroupText = (no: number | null) => (no === null ? 'รายชื่อใหม่' : `รอบที่ ${no}`);
+/** คำอธิบายสีไฮไลท์ เช่น "สีฟ้า = รอบที่ 1 (65 คน) · สีเขียว = รายชื่อใหม่ (5 คน)" */
+export const roundLegend = (groups: { no: number | null; count: number }[]) =>
+  groups.map((g) => `${TONE_NAME[roundGroupTone(g.no)]} = ${roundGroupText(g.no)} ${g.count} คน`).join(' · ');
 
 export const printDateText = (iso: string) =>
   new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'Asia/Bangkok' });
