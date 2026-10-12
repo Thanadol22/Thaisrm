@@ -21,11 +21,14 @@ import {
   fetchPrintBatches,
   listFromSelection,
   listKeyOf,
+  listLabelFor,
   memberGroupOf,
   paymentGroupLabel,
+  parseListKey,
   paymentGroupOf,
   printDateText,
   printDateTimeText,
+  programIdsOf,
   programShortName,
   programsOf,
   selectionForList,
@@ -193,6 +196,39 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
     return { key, label: r[r.length - 1]?.listLabel || key, count: r.length, last: r[r.length - 1] };
   });
 
+  /** แถบซ้าย: รายการที่เคยส่งออก + รายการที่เลือกอยู่ (ถ้ายังไม่เคยส่งออก) จัดกลุ่มตามโปรแกรม เรียงตามลำดับโปรแกรมในงาน */
+  const listGroups = (() => {
+    const entries =
+      !list.key || savedLists.some((l) => l.key === list.key)
+        ? savedLists
+        : [...savedLists, { key: list.key, label: list.label, count: 0, last: undefined }];
+    const programOrder = (part: string) => {
+      const ids = programIdsOf(part);
+      if (!ids.length) return -1;
+      const i = meetingPrograms.findIndex((p) => p.id === ids[0]);
+      return i < 0 ? meetingPrograms.length : i;
+    };
+    type Item = { key: string; sub: string; count: number; last?: PrintBatchInfo };
+    const groups = new Map<string, { program: string; label: string; order: number; items: Item[] }>();
+    for (const l of entries) {
+      const parts = parseListKey(l.key);
+      const ids = programIdsOf(parts.program);
+      const names = ids.map((id) => meetingPrograms.find((p) => p.id === id)?.name);
+      const label = !ids.length ? ALL_LIST_LABEL : names.every(Boolean) ? names.join(' + ') : l.label.split(' · ')[0];
+      const g = groups.get(parts.program) || { program: parts.program, label, order: programOrder(parts.program), items: [] };
+      g.items.push({ key: l.key, sub: listLabelFor('', parts) || 'ทุกประเภทและทุกรูปแบบ', count: l.count, last: l.last });
+      groups.set(parts.program, g);
+    }
+    // ทั้งหมดก่อน แล้วสมาชิก บุคคลทั่วไป / ออนไซต์ ออนไลน์
+    const subOrder = (key: string) => {
+      const { member, format } = parseListKey(key);
+      return (member === 'all' ? 0 : member === 'member' ? 1 : 2) * 3 + (format === 'all' ? 0 : format === 'onsite' ? 1 : 2);
+    };
+    return [...groups.values()]
+      .sort((a, b) => a.order - b.order || thaiCollator.compare(a.label, b.label))
+      .map((g) => ({ ...g, items: g.items.sort((a, b) => subOrder(a.key) - subOrder(b.key)) }));
+  })();
+
   const targetLabel = targetRound ? `${list.label} รอบที่ ${targetRound.no}` : `${list.label} ผู้ลงทะเบียนปัจจุบัน`;
 
   /** ชื่อไฟล์: รอบการประชุม_รายการ (โปรแกรม · ประเภท · รูปแบบ)_รอบที่ดู_รอบที่เทียบ_วันที่ */
@@ -304,43 +340,83 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
       </Panel>
     ) : (
       <>
-            {/* รอบที่บันทึกไว้ */}
+            {/* รอบที่บันทึกไว้: ซ้าย = รายการที่เคยส่งออก จัดกลุ่มตามโปรแกรม, ขวา = รอบของรายการที่เลือก */}
             <Panel
-              title={`รอบที่ส่งออก · ${list.label}`}
-              description={`ผู้ลงทะเบียนปัจจุบัน ${current.length} คน${pendingCount ? ` · ยังไม่เคยส่งออก ${pendingCount} คน` : ''} · ไม่นับสถานะ${paymentGroupLabel('rejected')}`}
+              title="ประวัติการส่งออก"
+              description={`${meeting?.titleTh || meetingId} · ${savedLists.length} รายการ · ${meetingBatches.length} รอบ`}
               icon={History}
               padded={false}
             >
-              {savedLists.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 px-4 sm:px-5 py-3 border-b border-slate-100 bg-slate-50/60">
-                  <span className="text-[11px] font-bold text-slate-500 mr-1">รายการที่เคยส่งออก</span>
-                  {savedLists.map((l) => {
-                    const active = l.key === list.key;
-                    return (
-                      <button
-                        key={l.key}
-                        type="button"
-                        title={l.last ? `ล่าสุด ${printDateText(l.last.printedAt)}` : undefined}
-                        onClick={() => changeExportSel({ ...exportSel, ...selectionForList(meetingId, l.key) })}
-                        className={`px-2 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer ${
-                          active
-                            ? 'bg-[#0026b3] border-[#0026b3] text-white'
-                            : 'bg-white border-slate-200 text-slate-700 hover:border-[#0026b3] hover:text-[#0026b3]'
-                        }`}
-                      >
-                        {l.label} · {l.count} รอบ
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-              {rounds.length === 0 ? (
-                <EmptyState
-                  icon={History}
-                  title="ยังไม่เคยส่งออกรายการนี้"
-                  description="กด Excel หรือ PDF ด้านบน ระบบจะบันทึกเป็นรอบที่ 1 ให้อัตโนมัติ"
-                />
-              ) : (
+              <div className="grid md:grid-cols-[minmax(240px,300px)_1fr] md:divide-x divide-slate-100">
+                <nav aria-label="รายการที่เคยส่งออก" className="border-b md:border-b-0 border-slate-100 bg-slate-50/50">
+                  {listGroups.length === 0 ? (
+                    <p className="px-4 sm:px-5 py-4 text-xs text-slate-500">ยังไม่เคยส่งออกรายการใดในรอบการประชุมนี้</p>
+                  ) : (
+                    <div className="max-h-72 md:max-h-[520px] overflow-y-auto py-2">
+                      {listGroups.map((g) => (
+                        <div key={g.program} className="py-1.5">
+                          <div className="px-4 sm:px-5 pb-1 text-[11px] font-black text-slate-500 truncate" title={g.label}>
+                            {g.label}
+                          </div>
+                          {g.items.map((l) => {
+                            const active = l.key === list.key;
+                            return (
+                              <button
+                                key={l.key}
+                                type="button"
+                                aria-current={active ? 'true' : undefined}
+                                onClick={() => changeExportSel({ ...exportSel, ...selectionForList(meetingId, l.key) })}
+                                className={`w-full flex items-center gap-2 pl-4 sm:pl-5 pr-3 py-2 text-left border-l-[3px] transition cursor-pointer ${
+                                  active ? 'border-[#0026b3] bg-white' : 'border-transparent hover:bg-white/70'
+                                }`}
+                              >
+                                <div className="flex-1 min-w-0">
+                                  <div className={`text-xs font-bold truncate ${active ? 'text-[#0026b3]' : 'text-slate-800'}`}>{l.sub}</div>
+                                  <div className="text-[11px] text-slate-500 truncate">
+                                    {l.last ? `ล่าสุด ${printDateText(l.last.printedAt)}` : 'ยังไม่เคยส่งออก'}
+                                  </div>
+                                </div>
+                                <span
+                                  className={`shrink-0 px-1.5 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
+                                    l.count ? (active ? 'bg-[#0026b3] text-white' : 'bg-slate-200/70 text-slate-600') : 'bg-amber-50 text-amber-700'
+                                  }`}
+                                >
+                                  {l.count ? `${l.count} รอบ` : 'ใหม่'}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </nav>
+
+                <div className="min-w-0">
+                  <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100">
+                    <div className="text-sm font-black text-slate-900">{list.label}</div>
+                    <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {[
+                        { label: 'ผู้ลงทะเบียนปัจจุบัน', value: `${current.length} คน` },
+                        { label: 'รอบที่ส่งออก', value: `${rounds.length} รอบ` },
+                        { label: 'ยังไม่เคยส่งออก', value: rounds.length ? `${pendingCount} คน` : '-', warn: pendingCount > 0 },
+                        { label: 'ส่งออกล่าสุด', value: latest ? printDateText(latest.printedAt) : '-' },
+                      ].map((c) => (
+                        <div key={c.label} className={`rounded-xl px-3 py-2 ${c.warn ? 'bg-amber-50' : 'bg-slate-50'}`}>
+                          <div className="text-[11px] font-bold text-slate-500">{c.label}</div>
+                          <div className={`text-sm font-black tabular-nums ${c.warn ? 'text-amber-700' : 'text-slate-800'}`}>{c.value}</div>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-[11px] text-slate-400">ไม่นับสถานะ{paymentGroupLabel('rejected')}</p>
+                  </div>
+                  {rounds.length === 0 ? (
+                    <EmptyState
+                      icon={History}
+                      title="ยังไม่เคยส่งออกรายการนี้"
+                      description="กด Excel หรือ PDF ด้านบน ระบบจะบันทึกเป็นรอบที่ 1 ให้อัตโนมัติ"
+                    />
+                  ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs sm:text-sm">
                     <thead>
@@ -409,9 +485,10 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
                     </tbody>
                   </table>
                 </div>
-              )}
+                  )}
+                </div>
+              </div>
             </Panel>
-
 
             {/* เทียบรายชื่อระหว่างรอบ */}
             <Panel
