@@ -52,6 +52,7 @@ import { SmartEmailInput } from '@/components/SmartEmailInput';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
 import { useLanguage } from '@/context/LanguageContext';
 import { parseGoogleName } from '@/lib/utils';
+import NamePrefixHint from '@/components/NamePrefixHint';
 
 export interface MeetingActivity {
   id: string;
@@ -2407,6 +2408,7 @@ export function LoginView({
                               }`}
                             />
                           </div>
+                          <NamePrefixHint script="th" />
                         </div>
 
                         {/* 3. ชื่อ-นามสกุล (อังกฤษ) */}
@@ -2437,6 +2439,7 @@ export function LoginView({
                               }`}
                             />
                           </div>
+                          <NamePrefixHint script="en" />
                         </div>
 
                         {/* 4. อีเมล */}

@@ -4,6 +4,7 @@ import React from 'react';
 import { User, Building, Phone } from 'lucide-react';
 import { PositionSelect } from '@/components/PositionSelect';
 import { SmartEmailInput } from '@/components/SmartEmailInput';
+import NamePrefixHint from '@/components/NamePrefixHint';
 
 export interface ConferenceFormData {
   nameTh: string;
@@ -45,6 +46,7 @@ export function ConferenceResubmitForm({ formData, onChange, hidePhone = false }
             onChange={(e) => onChange('nameTh', e.target.value)}
             className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-[#0026b3] focus:bg-white transition font-medium"
           />
+          <NamePrefixHint script="th" />
         </div>
 
         {/* Full Name EN */}
@@ -59,6 +61,7 @@ export function ConferenceResubmitForm({ formData, onChange, hidePhone = false }
             onChange={(e) => onChange('nameEn', e.target.value)}
             className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-[#0026b3] focus:bg-white transition font-medium"
           />
+          <NamePrefixHint script="en" />
         </div>
 
         {/* Phone (ซ่อนในกรณีลงทะเบียนแบบกลุ่ม) */}

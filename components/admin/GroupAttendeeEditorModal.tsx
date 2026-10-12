@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, Check, RotateCw, Search, Trash2, UserPlus, Pencil, X } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import NamePrefixHint from '@/components/NamePrefixHint';
 
 export type GroupAttendeeEditorTarget = {
   slipId: string;
@@ -399,10 +400,12 @@ export function GroupAttendeeEditorModal({
                 <div>
                   <label className={labelCls}>ชื่อ-นามสกุล ภาษาไทย</label>
                   <input className={inputCls} value={form.nameTh} onChange={(e) => set('nameTh', e.target.value)} disabled={saving} />
+                  <NamePrefixHint script="th" />
                 </div>
                 <div>
                   <label className={labelCls}>ชื่อ-นามสกุล ภาษาอังกฤษ</label>
                   <input className={inputCls} value={form.nameEn} onChange={(e) => set('nameEn', e.target.value)} disabled={saving} />
+                  <NamePrefixHint script="en" />
                 </div>
                 <div>
                   <label className={labelCls}>อีเมล</label>

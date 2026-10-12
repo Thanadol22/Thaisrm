@@ -37,6 +37,7 @@ import {
   Upload
 } from 'lucide-react';
 import { uploadImageToStorage } from '@/lib/blobUpload';
+import NamePrefixHint from '@/components/NamePrefixHint';
 
 interface MemberFormModalProps {
   isOpen: boolean;
@@ -429,6 +430,7 @@ export function MemberFormModal({
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#0026b3] focus:border-transparent"
                     required
                   />
+                  <NamePrefixHint script="th" />
                 </div>
 
                 {/* ชื่อ-นามสกุล อังกฤษ */}
@@ -443,6 +445,7 @@ export function MemberFormModal({
                     placeholder="Full Name (Without prefix)"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#0026b3] focus:border-transparent"
                   />
+                  <NamePrefixHint script="en" />
                 </div>
 
                 {/* เลขบัตร 4 ตัวท้าย */}

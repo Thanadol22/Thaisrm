@@ -37,6 +37,7 @@ import {
   ImageIcon,
   Trash2,
 } from 'lucide-react';
+import NamePrefixHint from '@/components/NamePrefixHint';
 
 /* ─── 5. VERIFY ATTENDEES PANEL (Light Theme with Round Filter) ───────────── */
 
@@ -1492,6 +1493,7 @@ export function VerifyAttendeesPanel({
                       placeholder="ชื่อ-นามสกุล"
                       className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-none focus:border-[#0026b3]"
                     />
+                    <NamePrefixHint script="th" />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -1506,6 +1508,7 @@ export function VerifyAttendeesPanel({
                       placeholder="Full Name (English)"
                       className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-none focus:border-[#0026b3]"
                     />
+                    <NamePrefixHint script="en" />
                   </div>
                 </div>
 

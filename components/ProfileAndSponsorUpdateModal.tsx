@@ -44,6 +44,7 @@ import { uploadImageToStorage } from '@/lib/blobUpload';
 import { statusLabelTh } from '@/lib/statusLabels';
 import { registrationStatusBadge, registrationStatusLabel, type RegistrationStatusKey } from '@/lib/registrationStatus';
 import { PaginationControls } from '@/components/PaginationControls';
+import NamePrefixHint from '@/components/NamePrefixHint';
 interface EducationItem {
   edu_id?: string;
   degree: string;
@@ -1162,13 +1163,14 @@ export function ProfileAndSponsorUpdateModal({
                           fullNameTh: e.target.value.replace(/[^\u0E00-\u0E7F\s\.\-]/g, ''),
                         })
                       }
-                      placeholder="เช่น นายสมชาย ใจดี"
+                      placeholder="เช่น สมชาย ใจดี"
                       className={`w-full text-xs sm:text-sm py-2 px-3 rounded-xl border transition outline-none font-medium ${
                         isFieldEmpty(memberData.fullNameTh)
                           ? 'border-amber-400 bg-amber-50/40 focus:border-amber-500 focus:ring-2 focus:ring-amber-200'
                           : 'border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
                       }`}
                     />
+                    <NamePrefixHint script="th" />
                   </div>
 
                   {/* ชื่อ-นามสกุล อังกฤษ (Editable) */}
@@ -1190,13 +1192,14 @@ export function ProfileAndSponsorUpdateModal({
                           fullNameEn: e.target.value.replace(/[^a-zA-Z\s\.\-']/g, ''),
                         })
                       }
-                      placeholder="e.g. Mr. Somchai Jaidee"
+                      placeholder="e.g. Somchai Jaidee"
                       className={`w-full text-xs sm:text-sm py-2 px-3 rounded-xl border transition outline-none font-medium ${
                         isFieldEmpty(memberData.fullNameEn)
                           ? 'border-amber-400 bg-amber-50/40 focus:border-amber-500 focus:ring-2 focus:ring-amber-200'
                           : 'border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
                       }`}
                     />
+                    <NamePrefixHint script="en" />
                   </div>
 
                   {/* เลข 4 หลักท้ายบัตร ปชช */}

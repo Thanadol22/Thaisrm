@@ -45,6 +45,7 @@ import { ThaiDatePicker } from '@/components/ThaiDatePicker';
 import { useLanguage } from '@/context/LanguageContext';
 import { uploadImageToStorage } from '@/lib/blobUpload';
 import { CreateMemberInput } from '@/types/member';
+import NamePrefixHint from '@/components/NamePrefixHint';
 
 interface SignupViewProps {
   onNavigateToLogin: () => void;
@@ -1002,6 +1003,7 @@ export function SignupView({
                     onChange={(e) => updateCurrentApplicant('nameTh', e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-[#0026b3] focus:ring-2 focus:ring-[#0026b3]/20 transition outline-none font-medium"
                   />
+                  <NamePrefixHint script="th" />
                 </div>
 
                 {/* Name (English) */}
@@ -1018,6 +1020,7 @@ export function SignupView({
                     onChange={(e) => updateCurrentApplicant('nameEn', e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-[#0026b3] focus:ring-2 focus:ring-[#0026b3]/20 transition outline-none font-medium"
                   />
+                  <NamePrefixHint script="en" />
                 </div>
               </div>
 

@@ -18,6 +18,7 @@ import {
 import { PositionSelect } from '@/components/PositionSelect';
 import { ThaiDatePicker } from '@/components/ThaiDatePicker';
 import { SmartEmailInput } from '@/components/SmartEmailInput';
+import NamePrefixHint from '@/components/NamePrefixHint';
 
 export interface EducationRow {
   id: string;
@@ -215,6 +216,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
               onChange={(e) => onChange('nameTh', e.target.value)}
               className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-[#0026b3] focus:bg-white transition font-medium"
             />
+            <NamePrefixHint script="th" />
           </div>
 
           {/* ชื่อ-นามสกุล ภาษาอังกฤษ */}
@@ -229,6 +231,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
               onChange={(e) => onChange('nameEn', e.target.value)}
               className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-[#0026b3] focus:bg-white transition font-medium"
             />
+            <NamePrefixHint script="en" />
           </div>
 
           {/* เลข 4 หลักท้ายบัตรประชาชน */}

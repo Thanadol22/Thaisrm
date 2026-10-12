@@ -32,6 +32,7 @@ import {
 import { SmartEmailInput } from '@/components/SmartEmailInput';
 
 import { deriveRegistrationStatus, registrationStatusBadge, registrationStatusLabel } from '@/lib/registrationStatus';
+import NamePrefixHint from '@/components/NamePrefixHint';
 interface SponsorSession {
   sponsorId: string;
   sponsorName: string;
@@ -1196,6 +1197,7 @@ export default function SponsorGroupRegisterPage() {
                           className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-blue-500"
                           required
                         />
+                        <NamePrefixHint script="th" className="text-slate-400" />
                       </div>
 
                       {/* Email Input */}
