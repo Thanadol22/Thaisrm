@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { NextRequest } from 'next/server';
 
 export const ADMIN_COOKIE_NAME = 'tsrm_admin_session';
-export const ADMIN_SESSION_MAX_AGE = 8 * 60 * 60; // 8 hours in seconds
+export const ADMIN_SESSION_MAX_AGE = 24 * 60 * 60; // 24 hours in seconds (ครอบคลุมทั้งวันงาน)
 
 interface AdminSessionPayload {
   username: string;
