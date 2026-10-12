@@ -51,6 +51,7 @@ const KIND_LABEL: Record<CompanyRevenueItem['kind'], string> = {
   adjustment: 'ส่วนต่าง',
   unassigned: 'ไม่ระบุ',
   quota: 'โควต้า',
+  backdated: 'ลงบิลย้อนหลัง',
 };
 
 const KIND_TONE: Record<CompanyRevenueItem['kind'], string> = {
@@ -61,6 +62,7 @@ const KIND_TONE: Record<CompanyRevenueItem['kind'], string> = {
   adjustment: 'bg-amber-100 text-amber-800',
   unassigned: 'bg-slate-100 text-slate-600',
   quota: 'bg-sky-100 text-sky-800',
+  backdated: 'bg-rose-100 text-rose-800',
 };
 
 const baht = (n: number) => `฿${n.toLocaleString('th-TH')}`;
