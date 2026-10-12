@@ -10,6 +10,8 @@ export interface PrintBatchPerson {
   id: string;
   name: string;
   code: string;
+  /** ลำดับในไฟล์ที่ส่งออก (รอบเก่าที่บันทึกก่อนเก็บลำดับไม่มี) */
+  no?: number;
 }
 
 export interface PrintBatch {

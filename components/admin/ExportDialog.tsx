@@ -64,7 +64,8 @@ export interface ExportColumn<T> {
   locked?: boolean;
   /** ใส่ในไฟล์อัตโนมัติเมื่อส่งคอลัมน์นี้มา (ไม่แสดงในตัวเลือกคอลัมน์) */
   auto?: boolean;
-  cell: (row: T, index: number, sel: ExportSelections) => ExportCell;
+  /** no = ลำดับที่แสดงของแถว (ค่าเริ่มต้น index + 1 หรือค่าจาก rowNumbers) */
+  cell: (row: T, index: number, sel: ExportSelections, no: number) => ExportCell;
 }
 
 export interface ExportSort<T> {
@@ -102,6 +103,8 @@ export interface ExportDialogProps<T> {
   unit?: string;
   /** สีพื้นทั้งแถวในไฟล์และหน้าพรีวิว (เช่น ไฮไลท์รายชื่อใหม่) */
   rowTone?: (row: T, sel: ExportSelections) => ExportTone | undefined;
+  /** ลำดับของแต่ละแถว (ไม่ส่ง = 1, 2, 3, ...) เช่น รันต่อจากรอบที่ส่งออกก่อนหน้า */
+  rowNumbers?: (rows: T[], sel: ExportSelections) => number[];
   /** ข้อความเพิ่มในหัวรายงาน ต่อจากตัวกรอง */
   notes?: (rows: T[], sel: ExportSelections) => string[];
   /** ส่วนเพิ่มเติมในหน้าต่าง ใต้ตัวกรอง */
@@ -255,6 +258,7 @@ export function ExportDialog<T>({
   sheetName,
   unit = 'รายการ',
   rowTone,
+  rowNumbers,
   notes,
   panel,
   onExported,
@@ -339,6 +343,8 @@ export function ExportDialog<T>({
   }, [base, filters, sel]);
 
   const selectedColumns = columns.filter((c) => c.auto || colKeys.includes(c.key));
+  const rowNos = useMemo(() => rowNumbers?.(rows, sel), [rowNumbers, rows, sel]);
+  const cellOf = (c: ExportColumn<T>, r: T, i: number) => c.cell(r, i, sel, rowNos?.[i] ?? i + 1);
   const tones = useMemo(() => (rowTone ? rows.map((r) => rowTone(r, sel)) : []), [rowTone, rows, sel]);
   // ไม่มีแถวไฮไลท์ = ใช้แถวสลับสีตามปกติ
   const rowTones = tones.some(Boolean) ? tones : undefined;
@@ -376,7 +382,7 @@ export function ExportDialog<T>({
       subtitle,
       filters: filterSummary(),
       columns: selectedColumns.map(({ label, width, align, wrap, numFmt }) => ({ label, width, align, wrap, numFmt })),
-      rows: rows.map((r, i) => selectedColumns.map((c) => c.cell(r, i, sel))),
+      rows: rows.map((r, i) => selectedColumns.map((c) => cellOf(c, r, i))),
       rowTones,
       stats: statList,
       tables: tables ? tables(rows, sel) : [],
@@ -516,7 +522,7 @@ export function ExportDialog<T>({
                               c.align === 'center' ? 'text-center' : c.align === 'right' ? 'text-right tabular-nums' : ''
                             }`}
                           >
-                            {renderCell(c.cell(r, idx, sel))}
+                            {renderCell(cellOf(c, r, idx))}
                           </td>
                         ))}
                       </tr>
@@ -748,7 +754,7 @@ export function ExportDialog<T>({
                 <tr key={rowKey(r, idx)} {...rowBg(idx)}>
                   {previewCols.map((c) => (
                     <td key={c.key} className="px-2 py-1.5 whitespace-nowrap max-w-[150px] truncate text-slate-700">
-                      {renderCell(c.cell(r, idx, sel))}
+                      {renderCell(cellOf(c, r, idx))}
                     </td>
                   ))}
                 </tr>
@@ -919,7 +925,7 @@ export function ExportDialog<T>({
                             c.align === 'center' ? 'text-center' : c.align === 'right' ? 'text-right tabular-nums' : ''
                           }`}
                         >
-                          {renderCell(c.cell(r, idx, sel))}
+                          {renderCell(cellOf(c, r, idx))}
                         </td>
                       ))}
                     </tr>

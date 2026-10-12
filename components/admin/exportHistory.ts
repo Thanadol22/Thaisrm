@@ -12,7 +12,8 @@ export interface PrintBatchInfo {
   printedBy: string;
   kind?: string;
   attendanceIds: string[];
-  people?: { id: string; name: string; code: string }[];
+  /** no = ลำดับในไฟล์ที่ส่งออก (รอบเก่าที่บันทึกก่อนเก็บลำดับไม่มี) */
+  people?: { id: string; name: string; code: string; no?: number }[];
 }
 
 /** { meetingId: PrintBatchInfo[] } */

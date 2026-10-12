@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 /**
- * POST /api/admin/print-batches { meetingId, listKey, listLabel, kind, people: [{ id, name, code }] }
+ * POST /api/admin/print-batches { meetingId, listKey, listLabel, kind, people: [{ id, name, code, no }] }
  * บันทึกรายชื่อที่ส่งออกเป็นรอบใหม่ของรายการ — เก็บเฉพาะรายชื่อที่เป็นของงานนี้จริง (ตรวจจากฐานข้อมูล)
  */
 export async function POST(request: NextRequest) {
@@ -46,7 +46,13 @@ export async function POST(request: NextRequest) {
     for (const raw of Array.isArray(body.people) ? body.people : []) {
       try {
         ids.push(BigInt(String(raw?.id)));
-        people.push({ id: String(raw.id), name: str(raw.name, 255), code: str(raw.code, 50) });
+        const no = Number(raw.no);
+        people.push({
+          id: String(raw.id),
+          name: str(raw.name, 255),
+          code: str(raw.code, 50),
+          ...(Number.isInteger(no) && no > 0 ? { no } : {}),
+        });
       } catch {
         // ข้ามรหัสที่ไม่ถูกต้อง
       }

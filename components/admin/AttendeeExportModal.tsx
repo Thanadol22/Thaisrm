@@ -213,6 +213,27 @@ export function AttendeeExportModal({
     return { list, same, latest, nextNo: batches.reduce((m, b) => Math.max(m, b.no), 0) + 1 };
   };
 
+  /**
+   * ลำดับในไฟล์รันต่อจากรอบก่อนของรายการเดียวกัน: คนที่เคยส่งออกแล้วใช้ลำดับเดิม
+   * คนใหม่รันต่อจากลำดับสูงสุดของรอบก่อน (รอบแรก 65 คน รอบถัดไปคนใหม่เริ่มที่ 66)
+   */
+  const rowNumbers = (rows: AttendeeItem[], sel: ExportSelections) => {
+    const list = listOf(sel);
+    if (!list) return rows.map((_, i) => i + 1);
+    const nos = new Map<string, number>();
+    let max = 0;
+    batchesOf(list).forEach((b) =>
+      (b.people || b.attendanceIds.map((id) => ({ id, no: undefined }))).forEach((p) => {
+        if (nos.has(p.id)) return;
+        // รอบที่บันทึกก่อนเก็บลำดับ ใช้ลำดับตามรายชื่อในรอบนั้น
+        const no = p.no || max + 1;
+        nos.set(p.id, no);
+        max = Math.max(max, no);
+      })
+    );
+    return rows.map((a) => nos.get(a.id) ?? ++max);
+  };
+
   // รูปแบบการเข้าร่วมเป็นของการประชุมหลัก — โปรแกรมที่เปิดรูปแบบเดียวใช้รูปแบบของโปรแกรมนั้น
   const baseFormat = (a: AttendeeItem): Format => (a.attendanceType === 'online' ? 'online' : 'onsite');
   const formatOf = (a: AttendeeItem, prog?: ExportProgram): Format => (prog ? programFormatOf(prog, baseFormat(a)) : baseFormat(a));
@@ -308,12 +329,12 @@ export function AttendeeExportModal({
 
   const text = (v?: string | null) => ({ text: v || '-' });
   const baseColumns: ExportColumn<AttendeeItem>[] = [
-    { key: 'no', label: 'ลำดับ', width: 7, align: 'center', locked: true, cell: (_, i) => ({ text: String(i + 1), num: i + 1 }) },
+    { key: 'no', label: 'ลำดับ', width: 7, align: 'center', locked: true, cell: (_, _i, _sel, no) => ({ text: String(no), num: no }) },
     { key: 'code', label: 'รหัสสมาชิก', width: 13, cell: (a) => text(a.code) },
     { key: 'nameTh', label: 'ชื่อ-นามสกุล', width: 30, locked: true, cell: (a) => text(a.nameTh) },
-    { key: 'nameEn', label: 'ชื่อภาษาอังกฤษ', width: 28, defaultOn: false, cell: (a) => text(a.nameEn) },
+    { key: 'nameEn', label: 'ชื่อภาษาอังกฤษ', width: 28, cell: (a) => text(a.nameEn) },
     { key: 'id4', label: 'เลขท้าย 4 หลัก', width: 12, align: 'center', defaultOn: false, cell: (a) => text(a.id4Digits) },
-    { key: 'workplace', label: 'สถานที่ทำงาน', width: 32, wrap: true, defaultOn: false, cell: (a) => text(a.workplace) },
+    { key: 'workplace', label: 'สถานที่ทำงาน', width: 32, wrap: true, cell: (a) => text(a.workplace) },
     { key: 'position', label: 'ตำแหน่ง', width: 20, defaultOn: false, cell: (a) => text(a.position) },
     {
       key: 'memberGroup',
@@ -326,7 +347,7 @@ export function AttendeeExportModal({
       },
     },
     { key: 'memberType', label: 'ประเภทสมาชิก', width: 16, defaultOn: false, cell: (a) => text(a.memberType) },
-    { key: 'email', label: 'อีเมล', width: 30, defaultOn: false, cell: (a) => text(a.email) },
+    { key: 'email', label: 'อีเมล', width: 30, cell: (a) => text(a.email) },
     { key: 'phone', label: 'โทรศัพท์', width: 15, defaultOn: false, cell: (a) => text(a.phone) },
     { key: 'meeting', label: 'รอบการประชุม', width: 30, wrap: true, cell: (a) => text(meetingOf(a)?.titleTh || a.meetingTitle) },
     { key: 'ticketType', label: 'ประเภทบัตร', width: 18, defaultOn: false, cell: (a) => text(a.ticketType) },
@@ -634,6 +655,7 @@ export function AttendeeExportModal({
     const plan = recordPlan(rows, sel);
     if (!plan) return;
     if (plan.same && plan.latest) return `รายชื่อเหมือน${plan.list.label} รอบที่ ${plan.latest.no} ทุกคน จึงไม่บันทึกรอบใหม่`;
+    const nos = rowNumbers(rows, sel);
     const res = await fetch('/api/admin/print-batches', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -642,7 +664,7 @@ export function AttendeeExportModal({
         listKey: plan.list.key,
         listLabel: plan.list.label,
         kind,
-        people: rows.map((a) => ({ id: a.id, name: a.nameTh, code: a.code })),
+        people: rows.map((a, i) => ({ id: a.id, name: a.nameTh, code: a.code, no: nos[i] })),
       }),
     });
     const json = await res.json().catch(() => ({}));
@@ -879,6 +901,7 @@ export function AttendeeExportModal({
         const base = compareBase(sel);
         return base && !idsOf(base).has(a.id) ? 'green' : undefined;
       }}
+      rowNumbers={rowNumbers}
       notes={notes}
       panel={historyPanel}
       onExported={printLoadError ? undefined : saveBatch}
