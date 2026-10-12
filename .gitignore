@@ -51,3 +51,8 @@ export.sql
 /public/uploads/
 scratch/
 
+
+# WS Genetic group lists (contain attendee names)
+/docs/ws-genetic/*.xlsx
+/docs/ws-genetic/groups.json
+/docs/ws-genetic/HISTORY.md
