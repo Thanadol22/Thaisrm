@@ -4,7 +4,7 @@ import React, { useState, useMemo } from 'react';
 import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
 import { ContextBar } from './ui';
 import { AdminTab } from '@/components/AdminNavbar';
-import { MeetingItem, SlipItem, AttendeeItem, slipRevenueAmount } from './types';
+import { MeetingItem, SlipItem, AttendeeItem } from './types';
 import { DashboardShortcuts } from './DashboardShortcuts';
 import {
   CalendarDays,
@@ -86,7 +86,7 @@ export function DashboardOverviewPanel({
     () => displayedSlips.filter((s) => s.status === 'approved' && !s.isAdminLedger),
     [displayedSlips]
   );
-  const totalRevenue = useMemo(() => approvedSlips.reduce((sum, s) => sum + slipRevenueAmount(s), 0), [approvedSlips]);
+  const totalRevenue = useMemo(() => approvedSlips.reduce((sum, s) => sum + s.amount, 0), [approvedSlips]);
   const totalRegistered = displayedAttendees.length;
   const checkedInAttendees = useMemo(
     () => displayedAttendees.filter((a) => a.checkInStatus === 'checked_in'),

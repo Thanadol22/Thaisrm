@@ -1,16 +1,14 @@
 import prisma from '@/lib/prisma';
 import { aggregateMeetingSlips, buildGroupAddOnIndex, isUnpaidPayLater, ProgramRevenueKind, SlipRow } from '@/lib/services/programRevenueService';
 import { getSponsorRegistrationRows, groupPeople } from '@/lib/services/sponsorRegistrationService';
-import { attendeeBackdatedCharges, slipBackdatedTotal } from '@/lib/services/sponsorCouponService';
 
 // ยอดรวมของแต่ละบริษัทแยกตามรอบประชุมและรายการที่ลงทะเบียน
 // ใช้ตัวแจกยอดลงหลักสูตรตัวเดียวกับรายงานรายได้ ยอดทุกรายการรวมกันจึงเท่ากับยอดบิลของบริษัทเสมอ
-// รายการลงบิลย้อนหลังไม่ใช่รายได้ (รายงานรายได้หักออก) แต่บริษัทต้องจ่ายตามบิล จึงแยกเป็นแถวของตัวเองที่นี่
 
 export interface CompanyRevenueItem {
   key: string;
   name: string;
-  kind: ProgramRevenueKind | 'quota' | 'backdated';
+  kind: ProgramRevenueKind | 'quota';
   people: number;
   /** อนุมัติและมีสลิปโอนจริงแล้ว */
   received: number;
@@ -155,19 +153,6 @@ export async function getCompanyRevenue(): Promise<CompanyRevenue[]> {
             total: received + payLater + review,
           };
         });
-      // รายการลงบิลย้อนหลัง: ส่วนที่รายงานรายได้หักออกจากยอดบิล ใส่คืนให้ยอดบริษัทเท่ากับยอดบิล
-      const backdated = { key: 'backdated', name: 'รายการลงบิลย้อนหลัง', kind: 'backdated' as const, people: 0, received: 0, payLater: 0, review: 0, total: 0 };
-      for (const s of c.slips.get(meetingId) || []) {
-        const payload = parse(s.selected_activities);
-        if (!payload || Array.isArray(payload) || payload.adminOnly) continue;
-        const cut = Math.min(slipBackdatedTotal(payload), Number(s.amount) || 0);
-        if (cut <= 0) continue;
-        const state = isUnpaidPayLater(s) ? 'payLater' : s.status === 'approved' ? 'received' : 'review';
-        backdated[state] += cut;
-        backdated.total += cut;
-        backdated.people += (payload.attendees || []).filter((a: any) => attendeeBackdatedCharges(a).length > 0).length;
-      }
-      if (backdated.total > 0) items.push(backdated);
       const quotaPeople = c.quota.get(meetingId) || 0;
       if (quotaPeople > 0) {
         items.push({ key: 'quota', name: 'ใช้โควต้าบริษัท', kind: 'quota', people: quotaPeople, received: 0, payLater: 0, review: 0, total: 0 });

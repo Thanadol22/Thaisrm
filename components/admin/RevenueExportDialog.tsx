@@ -4,7 +4,7 @@ import React from 'react';
 import { ExportDialog, type ExportColumn, type ExportFilter, type ExportSelections } from './ExportDialog';
 import type { ExportChart, ExportSummaryTable, ExportTone } from '@/lib/export/tableExport';
 import type { MeetingProgramRevenue } from '@/lib/services/programRevenueService';
-import { MeetingItem, SlipItem, slipRevenueAmount } from './types';
+import { MeetingItem, SlipItem } from './types';
 
 /* ─── ส่งออกรายงานรายได้: รายการบิลชำระเงิน + สรุปรายได้แยกรอบและแยกหลักสูตร ───────
  * แบ่งสถานะการเงินแบบเดียวกับหน้ารายงานรายได้: รับเงินแล้ว / ชำระภายหลัง / รอตรวจสลิป
@@ -137,7 +137,7 @@ export function RevenueExportDialog({ onClose, slips, meetings, initialMeetingId
     { key: 'phone', label: 'โทรศัพท์', width: 15, defaultOn: false, cell: (s) => text(s.phone) },
   ];
 
-  const sumBy = (list: SlipItem[], k: MoneyStatus) => list.filter((s) => moneyStatus(s) === k).reduce((t, s) => t + slipRevenueAmount(s), 0);
+  const sumBy = (list: SlipItem[], k: MoneyStatus) => list.filter((s) => moneyStatus(s) === k).reduce((t, s) => t + (s.amount || 0), 0);
 
   const stats = (list: SlipItem[]) => {
     const rejected = sumBy(list, 'rejected');
@@ -155,7 +155,7 @@ export function RevenueExportDialog({ onClose, slips, meetings, initialMeetingId
       .filter((m) => ids.includes(m.id))
       .map((m) => {
         const ms = list.filter((s) => s.meetingId === m.id);
-        return [m.titleTh, ms.length, sumBy(ms, 'received'), sumBy(ms, 'payLater'), sumBy(ms, 'review'), ms.reduce((t, s) => t + slipRevenueAmount(s), 0)];
+        return [m.titleTh, ms.length, sumBy(ms, 'received'), sumBy(ms, 'payLater'), sumBy(ms, 'review'), ms.reduce((t, s) => t + (s.amount || 0), 0)];
       });
     const total = (i: number) => byMeeting.reduce((t, r) => t + Number(r[i] || 0), 0);
     const result: ExportSummaryTable[] = [
@@ -206,7 +206,7 @@ export function RevenueExportDialog({ onClose, slips, meetings, initialMeetingId
         title: 'ยอดเงินตามประเภทรายการ',
         unit: 'บาท',
         bars: (['person', 'group', 'addOn', 'membership', 'formatChange'] as const)
-          .map((k) => ({ label: BILL_TYPE_TEXT[k], value: list.filter((s) => billType(s) === k && moneyStatus(s) !== 'rejected').reduce((t, s) => t + slipRevenueAmount(s), 0) }))
+          .map((k) => ({ label: BILL_TYPE_TEXT[k], value: list.filter((s) => billType(s) === k && moneyStatus(s) !== 'rejected').reduce((t, s) => t + (s.amount || 0), 0) }))
           .filter((b) => b.value > 0),
       },
     ];

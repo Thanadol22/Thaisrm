@@ -247,8 +247,6 @@ export interface SlipRecord {
   discountTotal?: number;
   /** บันทึกแยกสำหรับผู้ดูแลระบบ (เช่น รายการ fellow) ยอดรวมอยู่ในบิล includedInTicketCode แล้ว */
   isAdminLedger?: boolean;
-  /** ยอดรายการลงบิลย้อนหลังที่รวมอยู่ใน amount (ไม่ใช่รายได้) */
-  backdatedAmount?: number;
   includedInTicketCode?: string | null;
   isPayLater?: boolean;
   isPendingPaymentReview?: boolean;

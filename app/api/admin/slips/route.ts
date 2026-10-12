@@ -16,7 +16,6 @@ import { getSystemSettings } from '@/lib/services/settingsService';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { createReceiptForApprovedSlip } from '@/lib/services/receiptService';
 import { getAdminAttachedSlipUrl } from '@/lib/adminAttachedSlip';
-import { slipBackdatedTotal } from '@/lib/services/sponsorCouponService';
 import {
   ADD_ON_MERGED_STATUS,
   AddOnMergeError,
@@ -974,8 +973,6 @@ export async function GET(request: NextRequest) {
           discountTotal: discountTotal || 0,
           // บันทึกแยกสำหรับผู้ดูแลระบบ (ยอดรวมอยู่ในบิลอื่นแล้ว): ไม่นับรายได้/ยอดค้างชำระซ้ำ
           isAdminLedger: Boolean(parseSlipPayload(s.selected_activities)?.adminOnly),
-          // รายการลงบิลย้อนหลัง: อยู่ในยอดบิลแต่ไม่ใช่รายได้
-          backdatedAmount: slipBackdatedTotal(s.selected_activities),
           includedInTicketCode: parseSlipPayload(s.selected_activities)?.includedInTicketCode || null,
           // ── สถานะย่อยสำหรับ Pay Later flow ──
           isPayLater: !parseSlipPayload(s.selected_activities)?.adminOnly && Boolean(
@@ -1310,8 +1307,6 @@ export async function GET(request: NextRequest) {
           discountTotal: discountTotal || 0,
           // บันทึกแยกสำหรับผู้ดูแลระบบ (ยอดรวมอยู่ในบิลอื่นแล้ว): ไม่นับรายได้/ยอดค้างชำระซ้ำ
           isAdminLedger: Boolean(parseSlipPayload(s.selected_activities)?.adminOnly),
-          // รายการลงบิลย้อนหลัง: อยู่ในยอดบิลแต่ไม่ใช่รายได้
-          backdatedAmount: slipBackdatedTotal(s.selected_activities),
           includedInTicketCode: parseSlipPayload(s.selected_activities)?.includedInTicketCode || null,
           // ── สถานะย่อยสำหรับ Pay Later flow ──
           isPayLater: !parseSlipPayload(s.selected_activities)?.adminOnly && Boolean(

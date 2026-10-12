@@ -78,7 +78,7 @@ export function resolveAttendeeActivities(att: any, meetingActivities: unknown):
 
 /**
  * รายการลงบิลย้อนหลังของผู้เข้าร่วม (เช่น Main Program (เพิ่มเติม)) ที่แอดมินบันทึกใน `backdatedCharge`
- * แสดงในรายการบิลเท่านั้น ไม่ผูกกับสิทธิ์กิจกรรม ที่นั่ง หรือรายได้รายกิจกรรม
+ * แสดงเป็นบรรทัดในบิล ไม่ผูกกับสิทธิ์กิจกรรมหรือที่นั่ง ยอดนับเป็นรายได้ของหลักสูตรที่คนนั้นลง
  */
 export function attendeeBackdatedCharges(att: any): { label: string; amount: number }[] {
   const raw = att?.backdatedCharge;
@@ -86,26 +86,6 @@ export function attendeeBackdatedCharges(att: any): { label: string; amount: num
   return list
     .filter((c: any) => c && typeof c === 'object' && c.label)
     .map((c: any) => ({ label: String(c.label), amount: Number(c.amount) || 0 }));
-}
-
-/**
- * ยอดรายการลงบิลย้อนหลังรวมทั้งบิล — บริษัทขอให้ใส่ไว้ในบิลเท่านั้น ไม่ใช่รายได้ของสมาคม
- * ยอดบิล (amount) รวมยอดนี้ไว้แล้ว ทุกจุดที่คำนวณรายได้ต้องหักออก
- */
-export function slipBackdatedTotal(raw: unknown): number {
-  let payload: any = raw;
-  if (typeof raw === 'string') {
-    try {
-      payload = JSON.parse(raw);
-    } catch {
-      return 0;
-    }
-  }
-  const attendees = payload && !Array.isArray(payload) && Array.isArray(payload.attendees) ? payload.attendees : [];
-  return attendees.reduce(
-    (sum: number, att: any) => sum + attendeeBackdatedCharges(att).reduce((s, c) => s + c.amount, 0),
-    0
-  );
 }
 
 function buildCouponPrefix(companyName: string): string {

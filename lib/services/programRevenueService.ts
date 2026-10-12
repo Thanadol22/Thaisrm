@@ -1,5 +1,5 @@
 import prisma from '@/lib/prisma';
-import { attendeeBackdatedCharges, resolveAttendeeActivities, slipBackdatedTotal } from '@/lib/services/sponsorCouponService';
+import { resolveAttendeeActivities } from '@/lib/services/sponsorCouponService';
 import { groupPeople } from '@/lib/services/sponsorRegistrationService';
 import { addOnPersonKey, isCarriedOverActivity } from '@/lib/services/registrationAddOnService';
 
@@ -266,8 +266,7 @@ export function aggregateMeetingSlips(
     // บันทึกแยกสำหรับผู้ดูแลระบบ ยอดรวมอยู่ในบิลอื่นแล้ว ไม่นับซ้ำ
     if (payload && !Array.isArray(payload) && payload.adminOnly) continue;
 
-    // รายการลงบิลย้อนหลังอยู่ในบิลบริษัทเท่านั้น ไม่ใช่รายได้: หักออกจากยอดบิล
-    const amount = Math.max(0, (Number(s.amount) || 0) - slipBackdatedTotal(payload));
+    const amount = Number(s.amount) || 0;
     const approved = s.status === 'approved';
     const payLater = isUnpaidPayLater(s);
     if (approved) {
@@ -300,10 +299,9 @@ export function aggregateMeetingSlips(
         const person = `${s.slip_id}:${i}`;
         const isMember = Boolean(att?.isMember || att?.memberNo);
         const online = (att?.selectedFormat || att?.attendanceType || att?.format) === 'online';
-        // รายการลงบิลย้อนหลัง (backdatedCharge) แสดงในบิลบริษัทเท่านั้น ไม่ใช่รายได้: หักออกจากยอดของคน
-        const backdatedSum = attendeeBackdatedCharges(att).reduce((sum, c) => sum + c.amount, 0);
-        const rawNet = priceOrNull(att?.price ?? att?.netPrice);
-        const personNet = rawNet !== null ? Math.max(0, rawNet - backdatedSum) : null;
+        // รายการลงบิลย้อนหลัง (backdatedCharge) เป็นรายได้ที่รวมอยู่ในยอดของคนแล้ว
+        // ยอดของคนลงหลักสูตรของคนนั้นเต็มจำนวน ไม่แยกเป็นประเภทรายได้ต่างหาก
+        const personNet = priceOrNull(att?.price ?? att?.netPrice);
         let items = withoutCarriedOver(resolveAttendeeActivities(att, acts));
         // หลักสูตรที่ลงเพิ่มผ่านบิลกลุ่มอื่นแล้วรวมเข้ามา: ยอดอยู่ที่บิลนั้น ไม่แจกยอดของบิลนี้ให้
         // (ข้ามเมื่อยอดของคนครอบคลุมทุกรายการแล้ว เช่น แอดมินแก้ราคาให้รวมหลักสูตรนั้น)

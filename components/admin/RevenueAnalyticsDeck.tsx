@@ -2,7 +2,7 @@
 
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronDown, Clock, Minus } from 'lucide-react';
-import { MeetingItem, SlipItem, slipRevenueAmount } from './types';
+import { MeetingItem, SlipItem } from './types';
 import type { MeetingProgramRevenue } from '@/lib/services/programRevenueService';
 
 /* ─── Revenue Analytics Deck: กราฟภาพรวมรายได้แบบแดชบอร์ด ───────────────── */
@@ -50,7 +50,7 @@ export function registrationSummary(approvedSlips: SlipItem[]) {
     const id = channelOf(s);
     if (id !== 'member' && id !== 'nonmember' && id !== 'group') return;
     people += (s.headcount ?? 1);
-    revenue += slipRevenueAmount(s);
+    revenue += s.amount || 0;
   });
   return { people, revenue, avgPerPerson: people > 0 ? Math.round(revenue / people) : 0 };
 }
@@ -365,10 +365,10 @@ function CumulativeCard({ className, slips }: { className: string; slips: SlipIt
     dated.forEach(({ s, d }) => {
       const i = d ? index.get(bucketStart(d, gran).getTime()) : undefined;
       if (i === undefined || (d && d < first)) {
-        base += slipRevenueAmount(s);
+        base += s.amount || 0;
         return;
       }
-      buckets[i].amount += slipRevenueAmount(s);
+      buckets[i].amount += s.amount || 0;
       buckets[i].bills += 1;
     });
     let run = base;
@@ -832,7 +832,7 @@ function ChannelCard({ className, slips }: { className: string; slips: SlipItem[
     slips.forEach((s) => {
       const id = channelOf(s);
       const cur = map.get(id) || { amount: 0, bills: 0, people: 0 };
-      cur.amount += slipRevenueAmount(s);
+      cur.amount += s.amount || 0;
       cur.bills += 1;
       cur.people += id === 'other' ? 1 : (s.headcount ?? 1);
       map.set(id, cur);
