@@ -68,6 +68,22 @@ const VALID_ADMIN_TABS: AdminTab[] = [
   'settings',
 ];
 
+/** เวลาที่ไม่ได้ใช้งานนานเกินนี้ รีเฟรชแล้วจะกลับไปเริ่มที่กล่องเครื่องมือ */
+const ADMIN_RESUME_IDLE_MS = 30 * 60 * 1000;
+const ADMIN_LAST_ACTIVE_KEY = 'admin_last_active_at';
+
+/** รีเฟรชหรือย้อนกลับในแท็บเดิม ภายในเวลาที่กำหนด ให้อยู่หน้าเดิม ส่วนการเปิดใหม่เริ่มที่กล่องเครื่องมือ */
+function shouldResumeAdminTab(): boolean {
+  try {
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    if (nav?.type !== 'reload' && nav?.type !== 'back_forward') return false;
+    const lastActive = Number(sessionStorage.getItem(ADMIN_LAST_ACTIVE_KEY));
+    return Number.isFinite(lastActive) && lastActive > 0 && Date.now() - lastActive < ADMIN_RESUME_IDLE_MS;
+  } catch {
+    return false;
+  }
+}
+
 export default function AdminPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>('tools');
   const [selectedAttendeeMeetingId, setSelectedAttendeeMeetingId] = useState<string>('default');
@@ -131,10 +147,10 @@ export default function AdminPage() {
       const searchParams = new URLSearchParams(window.location.search);
       const tabParam = searchParams.get('tab') as AdminTab | null;
       const meetingIdParam = searchParams.get('meetingId');
-      // เปิดหน้าผู้ดูแลใหม่หรือกลับมาอีกครั้ง เริ่มที่เมนูแรกเสมอ (ยังเข้าสู่ระบบอยู่)
-      // ยกเว้นลิงก์ที่ระบุรายการโดยตรง เช่น ?tab=verify-slip&slipId= จากหน้าประวัติการลงทะเบียน
-      const isDeepLink = searchParams.has('slipId');
-      const targetTab = (isDeepLink && tabParam && VALID_ADMIN_TABS.includes(tabParam)) ? tabParam : 'tools';
+      // เปิดหน้าผู้ดูแลใหม่ หรือรีเฟรชหลังไม่ได้ใช้งานนาน เริ่มที่กล่องเครื่องมือ (ยังเข้าสู่ระบบอยู่)
+      // ยกเว้นรีเฟรชระหว่างใช้งาน หรือลิงก์ที่ระบุรายการโดยตรง เช่น ?tab=verify-slip&slipId= จากหน้าประวัติการลงทะเบียน
+      const keepTab = searchParams.has('slipId') || shouldResumeAdminTab();
+      const targetTab = (keepTab && tabParam && VALID_ADMIN_TABS.includes(tabParam)) ? tabParam : 'tools';
 
       setActiveTab(targetTab);
       if (meetingIdParam) {
@@ -177,6 +193,27 @@ export default function AdminPage() {
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // บันทึกเวลาใช้งานล่าสุดของแท็บนี้ ใช้ตัดสินว่ารีเฟรชแล้วจะอยู่หน้าเดิมหรือกลับกล่องเครื่องมือ
+  useEffect(() => {
+    let lastWrite = 0;
+    const markActive = (e?: Event) => {
+      // ปุ่มรีเฟรชไม่นับเป็นการใช้งาน ไม่งั้นกด F5 หลังไม่ได้ใช้งานนานจะยังอยู่หน้าเดิม
+      if (e instanceof KeyboardEvent && (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r'))) return;
+      const now = Date.now();
+      if (now - lastWrite < 10000) return;
+      lastWrite = now;
+      try {
+        sessionStorage.setItem(ADMIN_LAST_ACTIVE_KEY, String(now));
+      } catch {
+        // ignore
+      }
+    };
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+    markActive();
+    events.forEach((e) => window.addEventListener(e, markActive, { passive: true }));
+    return () => events.forEach((e) => window.removeEventListener(e, markActive));
   }, []);
 
   // ─── Admin Authentication State ───
