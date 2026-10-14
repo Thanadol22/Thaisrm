@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { sendSponsorOtpEmail } from '@/lib/email';
-import { ensureActiveSponsorCoupon, SPONSOR_TEST_COUPON_CODE } from '@/lib/services/sponsorCouponService';
+import { ensureActiveSponsorCoupon } from '@/lib/services/sponsorCouponService';
 import { issueOtp } from '@/lib/security/otpCode';
 
 
@@ -53,10 +53,7 @@ export async function POST(req: NextRequest) {
     const meetingName = couponInfo.meetingName || '34th TSRM2026 V.2';
     const remainingQuota = couponInfo.remainingQuota;
     const totalQuota = couponInfo.totalQuota;
-    const activeRotatedCouponCode: string | undefined =
-      remainingQuota > 0 && email === 'test@sponsor.com'
-        ? SPONSOR_TEST_COUPON_CODE
-        : couponInfo.coupon?.code || undefined;
+    const activeRotatedCouponCode: string | undefined = couponInfo.coupon?.code || undefined;
 
     // ส่งอีเมล OTP ไปยังตัวแทน (ส่ง plainOtp ไม่ใช่ hash)
     try {

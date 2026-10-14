@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { consumeOtp, OTP_TOO_MANY_ATTEMPTS_MESSAGE } from '@/lib/security/otpCode';
-import { ensureActiveSponsorCoupon, SPONSOR_TEST_COUPON_CODE } from '@/lib/services/sponsorCouponService';
+import { ensureActiveSponsorCoupon } from '@/lib/services/sponsorCouponService';
 import { createOtpSessionToken } from '@/lib/security/otpSessionAuth';
 import { SPONSOR_SESSION_MAX_AGE_SECONDS } from '@/lib/security/sponsorAccess';
 
@@ -122,10 +122,7 @@ export async function POST(req: NextRequest) {
     let couponCode: string | undefined;
     try {
       const couponInfo = await ensureActiveSponsorCoupon({ id: sponsor.id, name: sponsor.name });
-      couponCode =
-        couponInfo.remainingQuota > 0 && email === 'test@sponsor.com'
-          ? SPONSOR_TEST_COUPON_CODE
-          : couponInfo.coupon?.code || undefined;
+      couponCode = couponInfo.coupon?.code || undefined;
     } catch (couponErr) {
       console.error('[VerifyOTP] Failed to load sponsor coupon:', couponErr);
     }

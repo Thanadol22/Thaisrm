@@ -14,7 +14,6 @@ import {
   ensureActiveSponsorCoupon,
   isCouponApplicableToActivities,
   resolveAttendeeActivities,
-  SPONSOR_TEST_COUPON_CODE,
 } from '@/lib/services/sponsorCouponService';
 import { attendeeFormatOf } from '@/lib/services/attendanceFormatService';
 import { ONLINE_MEMBERS_ONLY_MESSAGE, wantsOnlineMain } from '@/lib/services/onlineEligibilityService';
@@ -400,7 +399,7 @@ async function syncCouponUsage(
     where: { company_name: { equals: coupon.company_name, mode: 'insensitive' }, is_active: true },
     orderBy: { created_at: 'desc' },
   });
-  if (active && active.code !== SPONSOR_TEST_COUPON_CODE && active.used_count === 0) {
+  if (active && active.used_count === 0) {
     await tx.coupons.update({
       where: { id: active.id },
       data: remainingRights > 0 ? { max_uses: remainingRights } : { is_active: false },

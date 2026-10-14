@@ -4,7 +4,6 @@ import {
   ensureActiveSponsorCoupon,
   isCouponApplicableToActivities,
   resolveAttendeeActivities,
-  SPONSOR_TEST_COUPON_CODE,
 } from '@/lib/services/sponsorCouponService';
 
 /**
@@ -134,7 +133,7 @@ export async function cancelRejectedSlip(slipId: string, reviewer: string, reaso
             where: { company_name: { equals: coupon.company_name, mode: 'insensitive' }, is_active: true },
             orderBy: { created_at: 'desc' },
           });
-          if (active && active.code !== SPONSOR_TEST_COUPON_CODE && active.used_count === 0 && remaining > 0) {
+          if (active && active.used_count === 0 && remaining > 0) {
             await tx.coupons.update({ where: { id: active.id }, data: { max_uses: remaining } });
           }
         }

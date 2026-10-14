@@ -1,8 +1,5 @@
 import prisma from '@/lib/prisma';
 
-// รหัสทดสอบที่ใช้ซ้ำได้ ไม่ต้องหมุนรหัสใหม่
-export const SPONSOR_TEST_COUPON_CODE = 'T34-TEST-111111';
-
 const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
 interface SponsorRef {
@@ -153,7 +150,7 @@ export async function ensureActiveSponsorCoupon(sponsor: SponsorRef): Promise<Sp
     return { coupon: null, remainingQuota: 0, totalQuota, meetingName };
   }
 
-  if (activeCoupon && (activeCoupon.code === SPONSOR_TEST_COUPON_CODE || activeCoupon.used_count === 0)) {
+  if (activeCoupon && activeCoupon.used_count === 0) {
     return { coupon: activeCoupon, remainingQuota, totalQuota, meetingName };
   }
 
@@ -215,8 +212,6 @@ export async function retireUsedSponsorCoupon(
       data: { used_seats: { increment: options.deductQuotaSeats } },
     });
   }
-
-  if (code === SPONSOR_TEST_COUPON_CODE) return;
 
   if (coupon.is_active) {
     await prisma.coupons.update({ where: { id: coupon.id }, data: { is_active: false } });
