@@ -123,7 +123,8 @@ const NON_REGISTRATION_TYPES = new Set(['format_change', 'membership_registratio
 
 /**
  * ดัชนีรายการลงทะเบียนที่อนุมัติแล้ว (รายบุคคลและรายชื่อในรายการกลุ่ม) สำหรับรวมสิทธิ์ของผู้เข้าร่วม 1 คนจากทุกรายการ
- * สมาชิกจับคู่ด้วยเลขสมาชิก บุคคลทั่วไปจับคู่ด้วยอีเมล/เบอร์โทร และการลงทะเบียนโดยแอดมินจับคู่ด้วยรหัสรายการ
+ * จับคู่ด้วยเลขสมาชิก อีเมล/เบอร์โทร และการลงทะเบียนโดยแอดมินจับคู่ด้วยรหัสรายการ
+ * รายการที่ระบุเลขสมาชิกเก็บอีเมล/เบอร์โทรด้วย เพราะแถวผู้เข้าร่วมอาจไม่มีเลขสมาชิก (เช่น สมาชิกไม่ปกติที่ลงเป็นบุคคลทั่วไป)
  */
 export function buildRegistrationIndex(slips: Array<{
   slip_id: string;
@@ -171,7 +172,7 @@ export function buildRegistrationIndex(slips: Array<{
           ticketCode: s.ticket_code,
         });
         if (no) add(`m:${no}`, ref, reg);
-        else addContact(ref, reg, person.email || person.attendee_email, person.phone || person.mobile || person.attendee_phone);
+        addContact(ref, reg, person.email || person.attendee_email, person.phone || person.mobile || person.attendee_phone);
       });
       continue;
     }
@@ -192,7 +193,7 @@ export function buildRegistrationIndex(slips: Array<{
       ticketCode: s.ticket_code,
     });
     if (no) add(`m:${no}`, s.slip_id, reg);
-    else addContact(s.slip_id, reg, s.guest_email || payload?.email, s.guest_phone);
+    addContact(s.slip_id, reg, s.guest_email || payload?.email, s.guest_phone);
   }
 
   const usedRefs = new Set<string>();
