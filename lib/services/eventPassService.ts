@@ -732,12 +732,48 @@ export async function adminCheckInAttendance(
   return { status: 'checked_in', via: 'override', checkinTime: now, documentEligible: false, programNames: [] };
 }
 
-/** แอดมินยกเลิกการเช็คอินทั้งรายการ: ยกเลิกทุกบัตรที่เช็คอินแล้ว และล้างเวลาเข้างาน (บุคคลทั่วไปคงสถานะเดิม) */
-export async function adminUndoCheckInAttendance(attendanceId: bigint, meetingId: string): Promise<void> {
+export type AdminUndoOutcome =
+  | { status: 'undone'; stillCheckedIn: false }
+  | { status: 'undone'; stillCheckedIn: true; checkinTime: Date | null; message: string }
+  | { status: 'refused'; message: string };
+
+/**
+ * แอดมินยกเลิกการเช็คอิน (กรณีกดผิดชื่อ): ยกเลิกเฉพาะบัตรของวันนี้ เช็คอินใหม่ได้ด้วยบัตรใบเดิม
+ * บัตรของวันก่อนไม่แตะ เพราะเช็คอินย้อนหลังไม่ได้ — เช็คอินแบบเด็ดขาด (ไม่มีบัตร) ล้างเวลาเข้างานได้เลย
+ */
+export async function adminUndoCheckInAttendance(attendanceId: bigint, meetingId: string): Promise<AdminUndoOutcome> {
   const attended = await prisma.meeting_daily_checkins.findMany({
     where: { attendance_id: attendanceId, meeting_id: meetingId, checkin_status: PASS_STATUS.attended },
+    orderBy: { checkin_time: 'asc' },
   });
-  for (const pass of attended) await undoCheckInPass(pass);
+  const today = todayKey();
+  const todays = attended.filter((p) => dateKeyOf(p.checkin_date) === today);
+  const earlier = attended.filter((p) => dateKeyOf(p.checkin_date) !== today);
+  const earlierDates = [...new Set(earlier.map((p) => thaiDateLabel(dateKeyOf(p.checkin_date), 'short')))].join(', ');
+
+  if (todays.length === 0 && earlier.length > 0) {
+    return {
+      status: 'refused',
+      message: `ไม่มีการเช็คอินของวันนี้ให้ยกเลิก เช็คอินไว้เมื่อวันที่ ${earlierDates} ซึ่งยกเลิกย้อนหลังไม่ได้`,
+    };
+  }
+
+  for (const pass of todays) await undoCheckInPass(pass);
+
+  if (earlier.length > 0) {
+    // ยังมีการเข้าร่วมของวันก่อน: เวลาเข้างานเป็นของบัตรใบแรกที่เหลือ
+    await prisma.meeting_attendances.updateMany({
+      where: { attendance_id: attendanceId },
+      data: { checkin_time: earlier[0].checkin_time },
+    });
+    return {
+      status: 'undone',
+      stillCheckedIn: true,
+      checkinTime: earlier[0].checkin_time,
+      message: `ยกเลิกการเช็คอินของวันนี้แล้ว ยังคงการเข้าร่วมเมื่อวันที่ ${earlierDates}`,
+    };
+  }
+
   await prisma.meeting_attendances.updateMany({
     where: { attendance_id: attendanceId, attendance_status: 'Attended' },
     data: { checkin_time: null, attendance_status: 'Registered' },
@@ -746,6 +782,7 @@ export async function adminUndoCheckInAttendance(attendanceId: bigint, meetingId
     where: { attendance_id: attendanceId, checkin_time: { not: null } },
     data: { checkin_time: null },
   });
+  return { status: 'undone', stillCheckedIn: false };
 }
 
 /** สรุปบัตรของวันนี้รายหลักสูตร (สำหรับหน้าจอเจ้าหน้าที่) */

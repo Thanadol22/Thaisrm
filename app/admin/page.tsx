@@ -544,6 +544,10 @@ export default function AdminPage() {
         });
       } else {
         setCheckInPopup(null);
+        if (d.message) {
+          setGlobalToastMessage(d.message);
+          setTimeout(() => setGlobalToastMessage(null), 4000);
+        }
       }
       if (d.result !== 'blocked') fetchMeetings();
     } catch (err) {

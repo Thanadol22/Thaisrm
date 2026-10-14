@@ -759,10 +759,15 @@ export async function PATCH(request: NextRequest) {
     const id = attId.toString();
 
     if (!isCheckIn) {
-      await adminUndoCheckInAttendance(attId, existing.meeting_id);
+      const undo = await adminUndoCheckInAttendance(attId, existing.meeting_id);
+      if (undo.status === 'refused') {
+        return NextResponse.json({ success: false, error: undo.message }, { status: 409 });
+      }
       return NextResponse.json({
         success: true,
-        data: { id, result: 'undone', checkInStatus: 'not_checked_in', checkInTime: undefined, message: 'ยกเลิกการเช็คอินสำเร็จ' },
+        data: undo.stillCheckedIn
+          ? { id, result: 'undone', checkInStatus: 'checked_in', checkInTime: formatCheckinTime(undo.checkinTime) || undefined, message: undo.message }
+          : { id, result: 'undone', checkInStatus: 'not_checked_in', checkInTime: undefined, message: 'ยกเลิกการเช็คอินแล้ว เช็คอินใหม่ได้' },
       });
     }
 
