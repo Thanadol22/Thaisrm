@@ -14,7 +14,12 @@ import {
   extractAttendeePrograms,
   filterPrimarySlips,
 } from '@/lib/services/attendeeProgramService';
-import { buildRegistrationIndex } from '@/lib/services/eventPassService';
+import {
+  adminCheckInAttendance,
+  adminUndoCheckInAttendance,
+  buildRegistrationIndex,
+  formatCheckinTime,
+} from '@/lib/services/eventPassService';
 import {
   assertActivitiesStillAvailable,
   carriedMainActivity,
@@ -748,36 +753,37 @@ export async function PATCH(request: NextRequest) {
       });
     }
 
-    // Handle Check-in / Check-out Action
-    let isCheckIn = false;
-    if (action === 'checkin') {
-      isCheckIn = true;
-    } else if (action === 'checkout') {
-      isCheckIn = false;
-    } else {
-      // Toggle
-      isCheckIn = existing.checkin_time === null;
+    // เช็คอิน/ยกเลิก: ใช้บัตรรายวันและเงื่อนไขเดียวกับเจ้าหน้าที่ — action 'force_checkin' คือเช็คอินแบบเด็ดขาด
+    const isCheckIn =
+      action === 'checkin' || action === 'force_checkin' ? true : action === 'checkout' ? false : existing.checkin_time === null;
+    const id = attId.toString();
+
+    if (!isCheckIn) {
+      await adminUndoCheckInAttendance(attId, existing.meeting_id);
+      return NextResponse.json({
+        success: true,
+        data: { id, result: 'undone', checkInStatus: 'not_checked_in', checkInTime: undefined, message: 'ยกเลิกการเช็คอินสำเร็จ' },
+      });
     }
 
-    const updated = await (prisma as any).meeting_attendances.update({
-      where: { attendance_id: attId },
-      data: {
-        checkin_time: isCheckIn ? new Date() : null,
-        attendance_status: isCheckIn ? 'Attended' : (existing.attendance_status === 'Rejected' ? 'Rejected' : 'Registered'),
-      },
-    });
-
-    const checkInTimeFormatted = updated.checkin_time
-      ? new Date(updated.checkin_time).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' }) + ' น.'
-      : undefined;
-
+    const outcome = await adminCheckInAttendance(attId, existing.meeting_id, action === 'force_checkin');
+    if (outcome.status === 'blocked') {
+      return NextResponse.json({
+        success: true,
+        data: { id, result: 'blocked', checkInStatus: 'not_checked_in', reason: outcome.reason },
+      });
+    }
     return NextResponse.json({
       success: true,
       data: {
-        id: updated.attendance_id.toString(),
-        checkInStatus: isCheckIn ? 'checked_in' : 'not_checked_in',
-        checkInTime: checkInTimeFormatted,
-        message: isCheckIn ? 'เช็คอินสำเร็จ' : 'ยกเลิกการเช็คอินสำเร็จ',
+        id,
+        result: outcome.status,
+        via: outcome.status === 'checked_in' ? outcome.via : 'pass',
+        checkInStatus: 'checked_in',
+        checkInTime: formatCheckinTime(outcome.checkinTime) || undefined,
+        documentEligible: outcome.status === 'checked_in' ? outcome.documentEligible : false,
+        programNames: outcome.programNames,
+        message: outcome.status === 'already' ? 'เช็คอินที่จุดลงทะเบียนไปแล้ว' : 'เช็คอินสำเร็จ',
       },
     });
   } catch (error: any) {

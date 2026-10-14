@@ -33,6 +33,7 @@ import { CompanyRevenuePanel } from '@/components/admin/CompanyRevenuePanel';
 import { AddMeetingPanel } from '@/components/admin/AddMeetingPanel';
 import { MeetingHistoryPanel } from '@/components/admin/MeetingHistoryPanel';
 import { VerifyAttendeesPanel } from '@/components/admin/VerifyAttendeesPanel';
+import { AdminCheckInResultModal, type AdminCheckInPopup } from '@/components/admin/AdminCheckInResultModal';
 import { ExportHistoryPanel } from '@/components/admin/ExportHistoryPanel';
 import { RegistrationHistoryPanel } from '@/components/admin/RegistrationHistoryPanel';
 import { ToolsHubPanel, ToolHintBanner } from '@/components/admin/ToolsHubPanel';
@@ -499,45 +500,66 @@ export default function AdminPage() {
   const pendingSlipsCount = slips.filter((s) => s.status === 'pending').length;
   const ongoingCheckedInCount = ongoingAttendees.filter((a) => a.checkInStatus === 'checked_in').length;
 
-  const handleToggleCheckIn = async (attendeeId: string) => {
+  // ผลการเช็คอินจากแอดมิน (สิทธิ์รับเอกสาร / เช็คอินแบบเด็ดขาด)
+  const [checkInPopup, setCheckInPopup] = useState<AdminCheckInPopup | null>(null);
+  const [checkInBusy, setCheckInBusy] = useState(false);
+  const closeCheckInPopup = useCallback(() => setCheckInPopup(null), []);
+
+  const submitCheckIn = async (attendeeId: string, action: 'checkin' | 'force_checkin' | 'checkout') => {
     const targetAttendee = attendees.find((a) => a.id === attendeeId);
     if (!targetAttendee) return;
-    const nextStatus = targetAttendee.checkInStatus === 'checked_in' ? 'not_checked_in' : 'checked_in';
-
-    // Optimistic UI update
-    setAttendees((prev) =>
-      prev.map((a) => {
-        if (a.id === attendeeId) {
-          return {
-            ...a,
-            checkInStatus: nextStatus,
-            checkInTime:
-              nextStatus === 'checked_in'
-                ? new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.'
-                : undefined,
-          };
-        }
-        return a;
-      })
-    );
-
-    // Sync to backend DB
+    setCheckInBusy(true);
     try {
       const res = await fetch('/api/admin/attendees', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          attendanceId: attendeeId,
-          action: nextStatus === 'checked_in' ? 'checkin' : 'checkout',
-        }),
+        body: JSON.stringify({ attendanceId: attendeeId, action }),
       });
       const json = await res.json();
-      if (json.success) {
-        fetchMeetings();
+      if (!json.success) {
+        setCheckInPopup(null);
+        setGlobalToastMessage(json.error || 'บันทึกการเช็คอินไม่สำเร็จ');
+        setTimeout(() => setGlobalToastMessage(null), 4000);
+        return;
       }
+      const d = json.data;
+      setAttendees((prev) =>
+        prev.map((a) => (a.id === attendeeId ? { ...a, checkInStatus: d.checkInStatus, checkInTime: d.checkInTime } : a))
+      );
+      const person = { attendeeId, name: targetAttendee.nameTh || targetAttendee.nameEn, memberNo: targetAttendee.memberNo };
+      if (d.result === 'blocked') {
+        setCheckInPopup({ ...person, result: { kind: 'blocked', reason: d.reason } });
+      } else if (d.result === 'already') {
+        setCheckInPopup({ ...person, result: { kind: 'already', programNames: d.programNames || [], checkInTime: d.checkInTime } });
+      } else if (d.result === 'checked_in') {
+        setCheckInPopup({
+          ...person,
+          result: {
+            kind: 'checked_in',
+            via: d.via,
+            documentEligible: Boolean(d.documentEligible),
+            programNames: d.programNames || [],
+            checkInTime: d.checkInTime,
+          },
+        });
+      } else {
+        setCheckInPopup(null);
+      }
+      if (d.result !== 'blocked') fetchMeetings();
     } catch (err) {
       console.error('Failed to update check-in in DB:', err);
+      setGlobalToastMessage('บันทึกการเช็คอินไม่สำเร็จ กรุณาลองใหม่');
+      setTimeout(() => setGlobalToastMessage(null), 4000);
+    } finally {
+      setCheckInBusy(false);
     }
+  };
+
+  const handleToggleCheckIn = (attendeeId: string) => {
+    if (checkInBusy) return;
+    const targetAttendee = attendees.find((a) => a.id === attendeeId);
+    if (!targetAttendee) return;
+    submitCheckIn(attendeeId, targetAttendee.checkInStatus === 'checked_in' ? 'checkout' : 'checkin');
   };
 
   const handleAddAttendee = async (newAttendee: AttendeeItem) => {
@@ -1043,6 +1065,13 @@ export default function AdminPage() {
           setIsGlobalReceiptOpen(false);
           handleTabChange('receipts');
         }}
+      />
+
+      <AdminCheckInResultModal
+        popup={checkInPopup}
+        busy={checkInBusy}
+        onClose={closeCheckInPopup}
+        onForceCheckIn={(id) => submitCheckIn(id, 'force_checkin')}
       />
 
       {/* Meeting Edit Modal */}

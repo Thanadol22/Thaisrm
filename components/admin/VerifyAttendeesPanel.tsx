@@ -3,7 +3,7 @@
 import { programFormatOf } from '@/lib/services/attendanceFormatService';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
-import { Btn, IconBtn, EmptyState, ContextBar, StatGrid, StatCard, Toolbar, ToolbarGroup, SearchInput, Segmented, FilterSelect } from './ui';
+import { Btn, IconBtn, EmptyState, ContextBar, StatGrid, StatCard, Toolbar, SearchInput, Segmented, FilterSelect } from './ui';
 import { createPortal } from 'react-dom';
 import { AttendeeItem, MeetingItem } from './types';
 import { AttendeeExportModal, ExportProgram } from './AttendeeExportModal';
@@ -745,13 +745,9 @@ export function VerifyAttendeesPanel({
         </StatCard>
       </StatGrid>
 
+      <div className="space-y-2.5">
       <Toolbar>
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder="ค้นหาชื่อ, เลขสมาชิก, เลข 4 ตัวท้าย, สังกัด, รหัสตั๋ว..."
-        />
-        <ToolbarGroup>
+        <div className="flex flex-wrap items-center gap-2 w-full">
           <Segmented
             value={filterCheckIn}
             onChange={setFilterCheckIn}
@@ -766,7 +762,7 @@ export function VerifyAttendeesPanel({
               label="โปรแกรม"
               value={filterProgram}
               onChange={setFilterProgram}
-              className="max-w-[240px]"
+              className="flex-[2] min-w-[200px]"
               options={[
                 { value: 'all', label: `ทุกโปรแกรม · ${facetCounts.programAll} คน` },
                 ...facetCounts.programs.map((prog) => ({
@@ -778,6 +774,7 @@ export function VerifyAttendeesPanel({
           )}
           <FilterSelect
             label="รูปแบบการเข้าร่วม"
+            className="flex-1 min-w-[160px]"
             value={filterAttendanceType}
             onChange={(v) => setFilterAttendanceType(v as typeof filterAttendanceType)}
             options={[
@@ -788,6 +785,7 @@ export function VerifyAttendeesPanel({
           />
           <FilterSelect
             label="สถานะการลงทะเบียน"
+            className="flex-[1.4] min-w-[260px]"
             value={filterPayment}
             onChange={(v) => setFilterPayment(v as typeof filterPayment)}
             options={[
@@ -797,8 +795,16 @@ export function VerifyAttendeesPanel({
               { value: 'rejected', label: `${paymentGroupLabel('rejected')} · ${facetCounts.payment.rejected} คน` },
             ]}
           />
-        </ToolbarGroup>
+        </div>
       </Toolbar>
+
+      <SearchInput
+        value={search}
+        onChange={setSearch}
+        placeholder="ค้นหาชื่อ, เลขสมาชิก, เลข 4 ตัวท้าย, สังกัด, รหัสตั๋ว..."
+        className="w-full lg:max-w-none! [&>svg]:w-5 [&>svg]:h-5 [&>svg]:left-4 [&>svg]:text-[#0026b3] [&_input]:h-12 [&_input]:pl-12 [&_input]:text-[15px] [&_input]:font-medium [&_input]:bg-white [&_input]:border-2 [&_input]:border-[#0026b3]/25 [&_input]:rounded-2xl [&_input]:shadow-md [&_input]:shadow-[#0026b3]/10 [&_input]:placeholder:text-slate-500 [&_input:hover]:border-[#0026b3]/45 [&_input:focus]:border-[#0026b3] [&_input:focus]:ring-4"
+      />
+      </div>
 
       {/* ─── Breakdown by program / attendance type ──────────────────────── */}
       {facetCounts.programs.length > 0 && (

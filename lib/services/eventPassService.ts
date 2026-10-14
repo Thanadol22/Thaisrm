@@ -650,6 +650,104 @@ export async function undoCheckInPass(pass: PassRow): Promise<boolean> {
   return true;
 }
 
+export type AdminCheckInOutcome =
+  | { status: 'checked_in'; via: 'pass' | 'override'; checkinTime: Date; documentEligible: boolean; programNames: string[] }
+  | { status: 'already'; checkinTime: Date | null; programNames: string[] }
+  | { status: 'blocked'; reason: string };
+
+/**
+ * แอดมินเช็คอินจากหน้ารายชื่อ: ใช้บัตรของวันนี้และเงื่อนไขเดียวกับเจ้าหน้าที่ (รวมสิทธิ์รับเอกสาร)
+ * ไม่มีบัตรที่ใช้ได้ → แจ้งเหตุผล แอดมินเลือกเช็คอินแบบเด็ดขาด (force) ได้ ซึ่งไม่ได้สิทธิ์รับเอกสาร
+ */
+export async function adminCheckInAttendance(
+  attendanceId: bigint,
+  meetingId: string,
+  force: boolean
+): Promise<AdminCheckInOutcome> {
+  const today = todayKey();
+  const loadToday = () =>
+    prisma.meeting_daily_checkins.findMany({
+      where: { attendance_id: attendanceId, meeting_id: meetingId, checkin_date: toDbDate(today) },
+      orderBy: { id: 'asc' },
+    });
+
+  const { attendees } = await computeEventAttendees(meetingId, { onlyAttendanceId: attendanceId });
+  const attendee = attendees[0];
+  const todayEntitlements = attendee?.entitlements.filter((e) => e.date === today) || [];
+
+  let todays = await loadToday();
+  // มีสิทธิ์วันนี้แต่ยังไม่มีบัตร (เช่น อนุมัติหลังสร้างบัตร) → สร้างบัตรก่อน
+  if (todayEntitlements.some((e) => !todays.some((p) => isActivePass(p) && p.program_id === e.programId))) {
+    await syncEventPasses(meetingId);
+    todays = await loadToday();
+  }
+
+  const checkedIn: PassRow[] = [];
+  const already: PassRow[] = [];
+  for (const pass of todays.filter(isActivePass)) {
+    const result = await checkInPass(pass);
+    if (result.status === 'success') checkedIn.push(result.pass);
+    else if (result.status === 'duplicate') already.push(result.pass);
+  }
+
+  if (checkedIn.length > 0) {
+    let documentEligible = false;
+    for (const pass of checkedIn) {
+      if (await isDocumentEligiblePass(pass)) documentEligible = true;
+    }
+    return {
+      status: 'checked_in',
+      via: 'pass',
+      checkinTime: checkedIn[0].checkin_time || new Date(),
+      documentEligible,
+      programNames: checkedIn.map((p) => p.program_name || ''),
+    };
+  }
+  if (already.length > 0) {
+    return { status: 'already', checkinTime: already[0].checkin_time, programNames: already.map((p) => p.program_name || '') };
+  }
+
+  if (!force) {
+    let reason = 'ไม่มีบัตรเข้างานที่ใช้ได้ของวันนี้';
+    if (!attendee) {
+      reason = 'ไม่มีสิทธิ์เข้างานตามรายการลงทะเบียน เช่น ยังไม่อนุมัติ ถูกปฏิเสธ หรือยกเลิกแล้ว';
+    } else if (attendee.onlineOnly) {
+      reason = 'ลงทะเบียนแบบออนไลน์ จึงไม่มีบัตรเข้างานออนไซต์';
+    } else if (attendee.entitlements.length > 0 && todayEntitlements.length === 0) {
+      const dates = [...new Set(attendee.entitlements.map((e) => thaiDateLabel(e.date, 'short')))];
+      reason = `บัตรเข้างานเป็นของวันที่ ${dates.join(', ')} ไม่ใช่วันนี้`;
+    }
+    return { status: 'blocked', reason };
+  }
+
+  const now = new Date();
+  await prisma.meeting_attendances.updateMany({
+    where: { attendance_id: attendanceId, attendance_status: { in: STATUSES_MARKED_ATTENDED } },
+    data: { checkin_time: now, attendance_status: 'Attended' },
+  });
+  await prisma.meeting_attendances.updateMany({
+    where: { attendance_id: attendanceId, checkin_time: null },
+    data: { checkin_time: now },
+  });
+  return { status: 'checked_in', via: 'override', checkinTime: now, documentEligible: false, programNames: [] };
+}
+
+/** แอดมินยกเลิกการเช็คอินทั้งรายการ: ยกเลิกทุกบัตรที่เช็คอินแล้ว และล้างเวลาเข้างาน (บุคคลทั่วไปคงสถานะเดิม) */
+export async function adminUndoCheckInAttendance(attendanceId: bigint, meetingId: string): Promise<void> {
+  const attended = await prisma.meeting_daily_checkins.findMany({
+    where: { attendance_id: attendanceId, meeting_id: meetingId, checkin_status: PASS_STATUS.attended },
+  });
+  for (const pass of attended) await undoCheckInPass(pass);
+  await prisma.meeting_attendances.updateMany({
+    where: { attendance_id: attendanceId, attendance_status: 'Attended' },
+    data: { checkin_time: null, attendance_status: 'Registered' },
+  });
+  await prisma.meeting_attendances.updateMany({
+    where: { attendance_id: attendanceId, checkin_time: { not: null } },
+    data: { checkin_time: null },
+  });
+}
+
 /** สรุปบัตรของวันนี้รายหลักสูตร (สำหรับหน้าจอเจ้าหน้าที่) */
 export async function getTodayPassStats(meetingId: string) {
   const rows = await prisma.meeting_daily_checkins.groupBy({
