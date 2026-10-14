@@ -473,14 +473,7 @@ export function VerifyAttendeesPanel({
     meetingPrograms
       .filter((prog) => attendeeHasProgram(a, prog))
       .map((prog) => ({ name: prog.name, format: getProgramAttendanceType(a, prog) }));
-  // ป้ายรูปแบบในแถว: กรองโปรแกรมอยู่ใช้รูปแบบของโปรแกรมนั้น ไม่กรองและรูปแบบต่างกันแสดงว่าผสม
-  const getRowFormat = (a: AttendeeItem, prog: ExportProgram | undefined = selectedProgram): 'onsite' | 'online' | 'mixed' => {
-    if (prog) return getViewAttendanceType(a, prog);
-    const formats = new Set(getAttendeeProgramFormats(a).map((p) => p.format));
-    if (formats.size > 1) return 'mixed';
-    return formats.size === 1 ? [...formats][0] : getAttendanceType(a);
-  };
-  const FORMAT_TEXT = { onsite: 'ออนไซต์', online: 'ออนไลน์', mixed: 'ออนไลน์และออนไซต์' } as const;
+  const FORMAT_TEXT = { onsite: 'ออนไซต์', online: 'ออนไลน์' } as const;
   const getPaymentGroup = paymentGroupOf;
 
   const matchesSearch = (a: AttendeeItem) => {
@@ -947,20 +940,7 @@ export function VerifyAttendeesPanel({
                       )}
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap min-w-[170px]">
-                      <div className="flex items-center gap-1.5 flex-nowrap">
-                        <span className="text-slate-700 font-semibold whitespace-nowrap">{a.memberType}</span>
-                        <span
-                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded border whitespace-nowrap ${
-                            getRowFormat(a) === 'online'
-                              ? 'bg-violet-50 text-violet-700 border-violet-200'
-                              : getRowFormat(a) === 'mixed'
-                                ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                                : 'bg-sky-50 text-sky-700 border-sky-200'
-                          }`}
-                        >
-                          {FORMAT_TEXT[getRowFormat(a)]}
-                        </span>
-                      </div>
+                      <div className="text-slate-700 font-semibold whitespace-nowrap">{a.memberType}</div>
                       <div className="text-xs text-[#0026b3] font-mono font-medium whitespace-nowrap tracking-wide mt-0.5">{a.ticketCode}</div>
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap min-w-[130px]">
