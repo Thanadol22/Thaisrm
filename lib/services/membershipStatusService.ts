@@ -99,11 +99,14 @@ interface RuleOutcome {
 /**
  * คำนวณสถานะสมาชิกสามัญตามกฎขาดประชุม 4 ครั้งล่าสุด
  * รอบที่นำมาประเมินเริ่มนับจากวันที่ล่าสุดระหว่างวันสมัคร กับวันที่แอดมินปรับสถานะด้วยตนเอง
+ * สมาชิกที่หมดอายุแล้วคงสถานะหมดอายุ แม้เข้าประชุมในอัตราบุคคลทั่วไป จนกว่าจะต่ออายุ
+ * (การต่ออายุ/แอดมินปรับสถานะจะเปลี่ยน membership_status เป็น Active ทันที)
  */
 function applyAttendanceRule(
   qualifyingMeetings: QualifyingMeeting[],
   attendedIds: Set<string>,
   appliedAt: Date | null,
+  currentStatus: string | null,
   override?: ManualStatusOverride
 ): RuleOutcome {
   const appliedTime = appliedAt ? new Date(appliedAt).getTime() : null;
@@ -118,6 +121,10 @@ function applyAttendanceRule(
   const attendedCount = applicableMeetings.filter((m) => attendedIds.has(m.meeting_id)).length;
   const missedCount = applicableMeetings.length - attendedCount;
   const base = { applicableMeetings, attendedCount, missedCount };
+
+  if (normalizeStatus(currentStatus) === 'Inactive') {
+    return { ...base, status: 'Inactive', reason: 'สถานะหมดอายุ ต้องต่ออายุสมาชิกจึงจะกลับเป็นสถานะปกติ' };
+  }
 
   if (attendedCount > 0) {
     return { ...base, status: 'Active', reason: `เข้าร่วมประชุม ${attendedCount}/${applicableMeetings.length} ครั้งล่าสุด` };
@@ -236,7 +243,7 @@ export async function evaluateMemberAttendanceStatus(
 
   const memberAttendedIds = new Set(member.meeting_attendances.map((a) => a.meeting_id));
   const overrides = await getManualStatusOverrides();
-  const outcome = applyAttendanceRule(qualifyingMeetings, memberAttendedIds, member.applied_at, overrides[member.member_no]);
+  const outcome = applyAttendanceRule(qualifyingMeetings, memberAttendedIds, member.applied_at, member.membership_status, overrides[member.member_no]);
 
   return {
     member_no: member.member_no,
@@ -304,7 +311,7 @@ export async function batchSyncAllMemberStatuses(dryRun = false): Promise<SyncSt
       reason = 'สมาชิกตลอดชีพ (สิทธิ์คงสถานะตลอดชีพ)';
       attendedCount = totalAttendances;
     } else {
-      const outcome = applyAttendanceRule(qualifyingMeetings, memberAttendedIds, m.applied_at, overrides[m.member_no]);
+      const outcome = applyAttendanceRule(qualifyingMeetings, memberAttendedIds, m.applied_at, m.membership_status, overrides[m.member_no]);
       newStatus = outcome.status;
       reason = outcome.reason;
       attendedCount = outcome.attendedCount;
