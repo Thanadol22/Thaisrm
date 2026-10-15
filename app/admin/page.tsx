@@ -407,12 +407,18 @@ export default function AdminPage() {
   }, []);
 
   // ─── 3. Fetch attendees from real DB API ───
-  const fetchAttendees = useCallback(async () => {
+  // ระบุ meetingId เพื่อดึงเฉพาะรอบนั้นแล้วแทนที่เฉพาะรายการของรอบนั้น (ลดปริมาณข้อมูลจากฐานข้อมูล)
+  const fetchAttendees = useCallback(async (meetingId?: string) => {
     try {
-      const res = await fetch('/api/admin/attendees');
+      const query = meetingId ? `?meetingId=${encodeURIComponent(meetingId)}` : '';
+      const res = await fetch(`/api/admin/attendees${query}`);
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
-        setAttendees(json.data);
+        if (meetingId) {
+          setAttendees((prev) => [...json.data, ...prev.filter((a) => a.meetingId !== meetingId)]);
+        } else {
+          setAttendees(json.data);
+        }
       }
     } catch (err) {
       console.error('Failed to fetch attendees:', err);
@@ -467,20 +473,6 @@ export default function AdminPage() {
     }
   }, [activeTab, fetchAttendees, fetchMeetings, fetchSlips, fetchReceipts]);
 
-  // Auto-refresh Dashboard data every 30 seconds when activeTab === 'dashboard'
-  useEffect(() => {
-    if (activeTab !== 'dashboard' || !isAuthenticated) return;
-
-    const interval = setInterval(() => {
-      fetchMeetings();
-      fetchSlips();
-      fetchAttendees();
-      fetchMembersCount();
-    }, 30000);
-
-    return () => clearInterval(interval);
-  }, [activeTab, isAuthenticated, fetchMeetings, fetchSlips, fetchAttendees, fetchMembersCount]);
-
   // Global Receipt Modal for quick print from attendees/slips
   const [globalReceipt, setGlobalReceipt] = useState<ReceiptData | null>(null);
   const [isGlobalReceiptOpen, setIsGlobalReceiptOpen] = useState(false);
@@ -489,6 +481,36 @@ export default function AdminPage() {
   const currentOngoingMeeting = useMemo(() => {
     return meetings.find((m) => m.status === 'ongoing') || meetings.find((m) => m.status === 'upcoming') || meetings[0];
   }, [meetings]);
+  const pollMeetingId = currentOngoingMeeting?.id;
+
+  // รีเฟรชแดชบอร์ดอัตโนมัติทุก 3 นาที เฉพาะผู้เข้าร่วมรอบปัจจุบัน และหยุดเมื่อหน้าถูกซ่อน
+  // (สลิปไม่รีเฟรชอัตโนมัติ — ดึงใหม่เมื่อเปิดแท็บตรวจสลิป) เพื่อประหยัดปริมาณข้อมูลจาก Neon
+  useEffect(() => {
+    if (activeTab !== 'dashboard' || !isAuthenticated) return;
+
+    const DASHBOARD_POLL_MS = 3 * 60 * 1000;
+    let lastRefresh = Date.now();
+    const refresh = () => {
+      lastRefresh = Date.now();
+      fetchMeetings();
+      fetchAttendees(pollMeetingId);
+      fetchMembersCount();
+    };
+
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') refresh();
+    }, DASHBOARD_POLL_MS);
+    // กลับมาที่หน้านี้หลังซ่อนไปนานเกินรอบ ให้รีเฟรชทันทีหนึ่งครั้ง
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastRefresh >= DASHBOARD_POLL_MS) refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [activeTab, isAuthenticated, pollMeetingId, fetchMeetings, fetchAttendees, fetchMembersCount]);
 
   const ongoingAttendees = useMemo(() => {
     if (!currentOngoingMeeting) return attendees;
