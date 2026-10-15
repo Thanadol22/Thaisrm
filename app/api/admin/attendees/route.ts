@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { ONLINE_MEMBERS_ONLY_MESSAGE } from '@/lib/services/onlineEligibilityService';
 import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
@@ -393,7 +394,9 @@ export async function POST(request: NextRequest) {
       isFellow = false,
       slipUrl,
       isFree = false,
+      attendanceType,
     } = body;
+    const attendFormat: 'onsite' | 'online' = attendanceType === 'online' ? 'online' : 'onsite';
     // แอดมินลงทะเบียนให้ฟรี: ยอด 0 บาทและถือว่าชำระแล้วเสมอ
     const freeReg = isFree === true;
     const finalPaymentStatus = freeReg ? 'paid' : paymentStatus;
@@ -423,9 +426,20 @@ export async function POST(request: NextRequest) {
     }
     const linkedStatus = String(linkedMember?.membership_status || '').toLowerCase().trim();
     const isActiveMember = Boolean(linkedMember) && (linkedStatus === '' || linkedStatus === 'active');
+    if (attendFormat === 'online' && !isActiveMember) {
+      return NextResponse.json(
+        { success: false, error: ONLINE_MEMBERS_ONLY_MESSAGE, code: 'ONLINE_MEMBERS_ONLY' },
+        { status: 400 }
+      );
+    }
 
     const activities = (Array.isArray(programs) ? programs : [])
-      .map((p: any) => ({ id: String(p?.id ?? ''), name: String(p?.name ?? '') }))
+      .map((p: any) => ({
+        id: String(p?.id ?? ''),
+        name: String(p?.name ?? ''),
+        // รูปแบบรายหลักสูตร (เวิร์กช็อปออนไซต์อย่างเดียวคงเป็นออนไซต์) แบบเดียวกับฟอร์มลงทะเบียน
+        ...(p?.format === 'online' || p?.format === 'onsite' ? { format: p.format } : {}),
+      }))
       .filter((p: AttendeeProgram) => p.id || p.name);
 
     // ลงทะเบียนไว้แล้ว (จากบริษัทใดหรือช่องทางใดก็ได้): เพิ่มได้เฉพาะกิจกรรมที่ยังไม่ได้ลง
@@ -477,8 +491,9 @@ export async function POST(request: NextRequest) {
         : null;
     const cleanNameEn = String(nameEn || '').trim();
     const selectedActivities =
-      activities.length > 0 || position || isFellow || freeReg || cleanNameEn
+      activities.length > 0 || position || isFellow || freeReg || cleanNameEn || attendFormat === 'online'
         ? {
+            attendanceType: attendFormat,
             activities: carriedMain ? [carriedMain, ...activities] : activities,
             // meeting_attendances ไม่มีคอลัมน์ชื่อภาษาอังกฤษ จึงเก็บไว้ในสลิปแบบเดียวกับฟอร์มลงทะเบียน
             ...(cleanNameEn ? { nameEn: cleanNameEn } : {}),

@@ -588,6 +588,7 @@ export default function AdminPage() {
           ticketType: newAttendee.ticketType,
           position: newAttendee.position,
           programs: newAttendee.programs || [],
+          attendanceType: newAttendee.attendanceType || 'onsite',
           amount: newAttendee.amount,
           paymentStatus: newAttendee.paymentStatus,
           checkInNow: newAttendee.checkInStatus === 'checked_in',

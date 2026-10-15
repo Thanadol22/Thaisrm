@@ -1,6 +1,6 @@
 'use client';
 
-import { programFormatOf } from '@/lib/services/attendanceFormatService';
+import { configuredProgramFormat, programFormatOf } from '@/lib/services/attendanceFormatService';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
 import { Btn, IconBtn, EmptyState, ContextBar, StatGrid, StatCard, Toolbar, SearchInput, Segmented, FilterSelect } from './ui';
@@ -36,6 +36,7 @@ import {
   Upload,
   ImageIcon,
   Trash2,
+  Monitor,
 } from 'lucide-react';
 import NamePrefixHint from '@/components/NamePrefixHint';
 
@@ -124,6 +125,7 @@ export function VerifyAttendeesPanel({
     position: '',
     positionOther: '',
     selectedPrograms: [] as string[],
+    attendanceType: 'onsite' as 'onsite' | 'online',
     paymentStatus: 'pending' as 'paid' | 'pending',
     isFree: false,
     checkInNow: false,
@@ -185,8 +187,50 @@ export function VerifyAttendeesPanel({
     setMemberLookup({ state: 'idle' });
   };
 
-  const handleLookupAdminRegMember = async () => {
-    const raw = adminRegData.memberNo.trim();
+  // ได้รับมาแค่ชื่อ: ค้นชื่อในข้อมูลสมาชิก เพื่อให้รู้ว่าเป็นสมาชิกหรือไม่แล้วผูกได้ทันที
+  const [nameMatches, setNameMatches] = useState<
+    Array<{ memberNo: string; nameTh: string; nameEn: string; email: string; workplace: string; status: string }>
+  >([]);
+  const [nameMatchLoading, setNameMatchLoading] = useState(false);
+  const nameQuery = (adminRegData.nameTh.trim() || adminRegData.nameEn.trim()).replace(/\s+/g, ' ');
+  useEffect(() => {
+    if (linkedMember || !isAddModalOpen || nameQuery.replace(/[\s.]/g, '').length < 3) {
+      setNameMatches([]);
+      setNameMatchLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setNameMatchLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/members/search?q=${encodeURIComponent(nameQuery)}`);
+        const json = await res.json().catch(() => null);
+        if (cancelled) return;
+        const rows: any[] = json?.success && Array.isArray(json.data) ? json.data : [];
+        setNameMatches(
+          rows.slice(0, 5).map((r) => ({
+            memberNo: String(r.memberId || ''),
+            nameTh: r.nameTh?.text || '',
+            nameEn: r.nameEn?.text || '',
+            email: r.email?.text || '',
+            workplace: r.workplace?.text || '',
+            status: r.membershipStatus?.text || '',
+          }))
+        );
+      } catch {
+        if (!cancelled) setNameMatches([]);
+      } finally {
+        if (!cancelled) setNameMatchLoading(false);
+      }
+    }, 500);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [nameQuery, linkedMember, isAddModalOpen]);
+
+  const handleLookupAdminRegMember = async (memberNoOverride?: string) => {
+    const raw = (memberNoOverride ?? adminRegData.memberNo).trim();
     if (!raw) return;
     setMemberLookup({ state: 'loading' });
     setPriorReg(null);
@@ -247,12 +291,26 @@ export function VerifyAttendeesPanel({
     Number(adminRegTiers.fellow.onsiteMember || 0) + Number(adminRegTiers.fellow.onsiteNonMember || 0) + Number(adminRegTiers.fellow.onlineMember || 0) > 0
       ? adminRegTiers.fellow
       : null;
+  // รูปแบบที่เลือกเป็นของการประชุมหลัก เลือกได้เมื่อการประชุมหลักเปิดทั้งออนไซต์และออนไลน์
+  const adminRegMainAct = adminRegActivities.find((a) => a.type === 'main' || a.id === 'main');
+  const adminRegMainFormat = adminRegMainAct ? configuredProgramFormat(adminRegMainAct) : 'onsite';
+  // ออนไลน์สงวนสิทธิ์เฉพาะสมาชิกสถานะปกติ (ต้องผูกเลขสมาชิกก่อน)
+  const adminRegCanOnline = Boolean(linkedMember?.isActive);
+  const adminRegAttendanceType: 'onsite' | 'online' =
+    adminRegMainFormat === 'both'
+      ? adminRegData.attendanceType === 'online' && adminRegCanOnline ? 'online' : 'onsite'
+      : adminRegMainFormat;
+  const adminRegIsOnline = adminRegAttendanceType === 'online';
   const getAdminRegPrice = (act: any) => {
     const isMainAct = act?.type === 'main' || act?.id === 'main';
     if (isMainAct) {
-      // ลงทะเบียนแบบออนไซต์
       const tier = adminRegData.isFellow && adminRegFellowTier ? adminRegFellowTier : adminRegTiers.participant;
-      if (tier) return Number(adminRegIsMember ? tier.onsiteMember : tier.onsiteNonMember) || 0;
+      if (tier) {
+        if (adminRegIsOnline) {
+          return Number(adminRegIsMember ? tier.onlineMember ?? tier.onsiteMember : tier.onlineNonMember ?? tier.onsiteNonMember) || 0;
+        }
+        return Number(adminRegIsMember ? tier.onsiteMember : tier.onsiteNonMember) || 0;
+      }
     }
     const mPrice = typeof act.memberPrice === 'number' ? act.memberPrice : 0;
     const nonMPrice = typeof act.nonMemberPrice === 'number' ? act.nonMemberPrice : mPrice;
@@ -263,7 +321,7 @@ export function VerifyAttendeesPanel({
   const adminRegTotal = adminRegData.isFree ? 0 : adminRegFullTotal;
 
   // เปลี่ยนรอบการประชุม: เลือกหลักสูตรหลักของรอบนั้นไว้ให้ก่อน
-  const adminRegMainId = adminRegActivities.find((a) => a.type === 'main' || a.id === 'main')?.id;
+  const adminRegMainId = adminRegMainAct?.id;
   useEffect(() => {
     setAdminRegData((prev) => ({ ...prev, selectedPrograms: adminRegMainId ? [String(adminRegMainId)] : [] }));
   }, [adminRegMeeting?.id, adminRegMainId]);
@@ -354,7 +412,11 @@ export function VerifyAttendeesPanel({
     }
 
     const meeting = adminRegMeeting;
-    const programs = adminRegSelectedActs.map((a) => ({ id: String(a.id), name: String(a.name || a.id) }));
+    const programs = adminRegSelectedActs.map((a) => ({
+      id: String(a.id),
+      name: String(a.name || a.id),
+      format: programFormatOf(a, adminRegAttendanceType),
+    }));
     const position = isOtherPosition
       ? adminRegData.positionOther.trim()
       : POSITION_CATEGORY_OPTIONS.find((o) => o.value === adminRegData.position)?.labelTh || adminRegData.position;
@@ -373,6 +435,7 @@ export function VerifyAttendeesPanel({
       ticketType: programs.map((p) => p.name).join(', ') || adminRegData.memberType,
       position,
       programs,
+      attendanceType: adminRegAttendanceType,
       amount: adminRegTotal,
       ticketCode: `TSRM-2026-${Math.floor(1000 + Math.random() * 9000)}`,
       meetingId: meeting?.id || '',
@@ -406,6 +469,7 @@ export function VerifyAttendeesPanel({
       position: '',
       positionOther: '',
       selectedPrograms: adminRegMainId ? [String(adminRegMainId)] : [],
+      attendanceType: 'onsite',
       paymentStatus: 'pending',
       isFree: false,
       checkInNow: false,
@@ -1435,7 +1499,7 @@ export function VerifyAttendeesPanel({
                         icon={Search}
                         loading={memberLookup.state === 'loading'}
                         disabled={!adminRegData.memberNo.trim()}
-                        onClick={handleLookupAdminRegMember}
+                        onClick={() => handleLookupAdminRegMember()}
                       >
                         ค้นหา
                       </Btn>
@@ -1498,6 +1562,51 @@ export function VerifyAttendeesPanel({
                   </div>
                 </div>
 
+                {!linkedMember && (nameMatchLoading || nameMatches.length > 0) && (
+                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2">
+                    <p className="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-amber-900">
+                      <Search className="w-3.5 h-3.5 shrink-0" />
+                      {nameMatchLoading && nameMatches.length === 0
+                        ? 'กำลังค้นหาชื่อในข้อมูลสมาชิก...'
+                        : `พบสมาชิกที่ชื่อใกล้เคียง ${nameMatches.length} คน ตรวจสอบแล้วกดผูกเพื่อคิดราคาสมาชิก`}
+                    </p>
+                    {nameMatches.map((m) => {
+                      const st = m.status.toLowerCase();
+                      const isActive = st === '' || st === 'active';
+                      return (
+                        <div
+                          key={m.memberNo}
+                          className="flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-white px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-900 truncate">
+                              {m.nameTh || m.nameEn}
+                              {m.nameTh && m.nameEn && <span className="ml-1.5 font-semibold text-slate-500">{m.nameEn}</span>}
+                            </p>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              เลขสมาชิก <span className="font-mono font-bold text-slate-700">{m.memberNo}</span>
+                              {' · '}
+                              <span className={isActive ? 'text-emerald-700 font-semibold' : 'text-rose-600 font-semibold'}>
+                                {isActive ? 'สถานะปกติ' : 'ไม่ปกติ'}
+                              </span>
+                              {m.workplace && ` · ${m.workplace}`}
+                              {m.email && ` · ${m.email}`}
+                            </p>
+                          </div>
+                          <Btn
+                            variant="primary"
+                            icon={Check}
+                            loading={memberLookup.state === 'loading'}
+                            onClick={() => handleLookupAdminRegMember(m.memberNo)}
+                          >
+                            ผูก
+                          </Btn>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <SmartEmailInput
@@ -1549,6 +1658,45 @@ export function VerifyAttendeesPanel({
                   </div>
                 </div>
 
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">รูปแบบการเข้าร่วม</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['onsite', 'online'] as const).map((fmt) => {
+                      const isActive = adminRegAttendanceType === fmt;
+                      const isAllowed =
+                        (adminRegMainFormat === 'both' || adminRegMainFormat === fmt) && (fmt === 'onsite' || adminRegCanOnline);
+                      return (
+                        <button
+                          key={fmt}
+                          type="button"
+                          disabled={!isAllowed}
+                          onClick={() => setAdminRegData({ ...adminRegData, attendanceType: fmt })}
+                          className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl border text-xs font-bold transition ${
+                            !isAllowed
+                              ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                              : isActive
+                              ? fmt === 'online'
+                                ? 'bg-violet-50 border-violet-500 text-violet-700 ring-1 ring-violet-300 cursor-pointer'
+                                : 'bg-blue-50 border-[#0026b3] text-[#0026b3] ring-1 ring-[#0026b3]/30 cursor-pointer'
+                              : 'bg-slate-50 border-slate-300 text-slate-600 hover:border-slate-400 cursor-pointer'
+                          }`}
+                        >
+                          {fmt === 'onsite' ? <MapPin className="w-3.5 h-3.5" /> : <Monitor className="w-3.5 h-3.5" />}
+                          {fmt === 'onsite' ? 'ออนไซต์' : 'ออนไลน์'}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {!adminRegCanOnline && adminRegMainFormat !== 'onsite' && (
+                    <p className="mt-1 text-[11px] text-slate-500">ออนไลน์ได้เฉพาะสมาชิกสถานะปกติ ผูกเลขสมาชิกก่อนจึงเลือกได้</p>
+                  )}
+                  {adminRegIsOnline && (
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      ใช้ราคาออนไลน์ของการประชุมหลัก เวิร์กช็อปที่จัดออนไซต์อย่างเดียวยังเป็นออนไซต์
+                    </p>
+                  )}
+                </div>
+
                 <label
                   className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer transition ${
                     adminRegData.isFellow ? 'border-violet-400 bg-violet-50 ring-1 ring-violet-300' : 'border-slate-300 bg-slate-50 hover:border-slate-400'
@@ -1564,7 +1712,7 @@ export function VerifyAttendeesPanel({
                     <span className="block text-xs font-bold text-slate-800">ลงทะเบียนเป็น Fellow</span>
                     <span className="block text-[11px] text-slate-500">
                       {adminRegFellowTier
-                        ? `ใช้ราคา Fellow ของการประชุมหลัก สมาชิก ${Number(adminRegFellowTier.onsiteMember || 0).toLocaleString()} บาท บุคคลทั่วไป ${Number(adminRegFellowTier.onsiteNonMember || 0).toLocaleString()} บาท`
+                        ? `ใช้ราคา Fellow ${adminRegIsOnline ? 'ออนไลน์' : 'ออนไซต์'}ของการประชุมหลัก สมาชิก ${Number((adminRegIsOnline ? adminRegFellowTier.onlineMember ?? adminRegFellowTier.onsiteMember : adminRegFellowTier.onsiteMember) || 0).toLocaleString()} บาท บุคคลทั่วไป ${Number((adminRegIsOnline ? adminRegFellowTier.onlineNonMember ?? adminRegFellowTier.onsiteNonMember : adminRegFellowTier.onsiteNonMember) || 0).toLocaleString()} บาท`
                         : 'การประชุมนี้ยังไม่ได้ตั้งราคา Fellow จะบันทึกว่าเป็น Fellow แต่คิดราคาปกติ'}
                     </span>
                   </span>

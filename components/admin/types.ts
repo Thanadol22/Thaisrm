@@ -144,7 +144,7 @@ export interface AttendeeItem {
   // แอดมินลงทะเบียนให้ฟรี (ไม่มีค่าใช้จ่าย)
   isFree?: boolean;
   rejectionReason?: string | null;
-  programs?: Array<{ id: string; name: string }>;
+  programs?: Array<{ id: string; name: string; format?: 'onsite' | 'online' }>;
   attendanceType?: 'onsite' | 'online';
   amount?: number;
   position?: string;
