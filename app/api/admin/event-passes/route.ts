@@ -8,6 +8,8 @@ import {
   syncEventPasses,
   thaiDateLabel,
 } from '@/lib/services/eventPassService';
+import { getReminderLog, MEETING_REMINDER_DATE } from '@/lib/services/onlineReminderLog';
+import { formatThaiDateRange } from '@/lib/emailTemplates/components';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -65,6 +67,32 @@ export async function GET(req: NextRequest) {
       if (p.checkin_status === PASS_STATUS.attended) entry.attended += 1;
       programs.set(key, entry);
     }
+    // อีเมลเชิญชวนก่อนเริ่มการประชุม 1 วัน: ผู้ลงทะเบียนสำเร็จทุกคน (รวมผู้เข้าร่วมแบบออนไลน์) คนละ 1 ฉบับ
+    const reminderLog = await getReminderLog(meetingId, MEETING_REMINDER_DATE, 'meeting');
+    const meetingStart = meeting.start_date || meeting.meeting_date;
+    const reminder = {
+      dateLabel: formatThaiDateRange(meetingStart, meeting.end_date || meetingStart) || '',
+      total: attendees.length,
+      onsite: attendees.filter((a) => a.entitlements.length > 0).length,
+      online: attendees.filter((a) => a.entitlements.length === 0).length,
+      sent: 0,
+      unsent: 0,
+      noEmail: 0,
+      // ตัวอย่างอีเมล: ใช้ผู้เข้าร่วมที่ลงทะเบียนหลายรายการ
+      sample: [...attendees]
+        .sort((a, b) => b.registeredPrograms.length - a.registeredPrograms.length)
+        .slice(0, 1)
+        .map((a) => ({
+          name: a.name,
+          programs: a.registeredPrograms.map((p) => ({ name: p.programName, date: thaiDateLabel(p.date), format: p.format })),
+        }))[0] || null,
+    };
+    for (const a of attendees) {
+      if (reminderLog[a.attendanceId.toString()]) reminder.sent += 1;
+      else if (a.email) reminder.unsent += 1;
+      else reminder.noEmail += 1;
+    }
+
     const programList = [...programs.values()].sort((a, b) => a.date.localeCompare(b.date) || a.programName.localeCompare(b.programName));
 
     const people = attendees
@@ -96,6 +124,7 @@ export async function GET(req: NextRequest) {
       data: {
         meeting: { id: meeting.meeting_id, name: meeting.meeting_name },
         programs: programList,
+        reminder,
         totals: {
           people: people.length,
           onlineOnly: attendees.filter((a) => a.onlineOnly).length,

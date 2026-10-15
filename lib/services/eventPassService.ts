@@ -85,6 +85,8 @@ export interface EventAttendee {
   entitlements: PassEntitlement[];
   /** มีหลักสูตรที่ลงทะเบียนแต่เข้าร่วมแบบออนไลน์ทั้งหมด (ไม่มีบัตร) */
   onlineOnly: boolean;
+  /** หลักสูตร-วันที่ทั้งหมดที่ลงทะเบียน พร้อมรูปแบบการเข้าร่วม (ใช้ในอีเมลแจ้งเตือนการประชุม) */
+  registeredPrograms: Array<{ programName: string; date: string; format: 'onsite' | 'online' }>;
 }
 
 export interface MeetingForPasses {
@@ -342,12 +344,13 @@ export async function computeEventAttendees(
     const attendanceType: 'onsite' | 'online' = registrations.some((r) => r.format === 'onsite') ? 'onsite' : 'online';
 
     const entitlements: PassEntitlement[] = [];
-    let registeredAny = false;
+    const registeredPrograms: EventAttendee['registeredPrograms'] = [];
     for (const prog of programDays) {
       const regs = registrations.filter((r) => attendeeHasProgram(r.programs, prog));
       if (regs.length === 0) continue;
-      registeredAny = true;
-      if (!regs.some((r) => programFormatOf(prog, r.format) === 'onsite')) continue;
+      const onsite = regs.some((r) => programFormatOf(prog, r.format) === 'onsite');
+      registeredPrograms.push({ programName: prog.name, date: prog.date, format: onsite ? 'onsite' : 'online' });
+      if (!onsite) continue;
       entitlements.push({ programId: prog.id, programName: prog.name, programType: prog.type, date: prog.date });
     }
 
@@ -365,7 +368,8 @@ export async function computeEventAttendees(
       ticketCode: slip?.ticket_code || null,
       attendanceType,
       entitlements,
-      onlineOnly: registeredAny && entitlements.length === 0,
+      onlineOnly: registeredPrograms.length > 0 && entitlements.length === 0,
+      registeredPrograms,
     });
   }
 

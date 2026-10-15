@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  BellRing,
   CalendarDays,
   CheckCircle2,
   Eye,
@@ -18,6 +19,7 @@ import { Btn, IconBtn, Panel, SearchInput, StatCard, StatGrid } from '@/componen
 import { PaginationControls } from '@/components/PaginationControls';
 import { EmailPreviewModal } from '@/components/EmailPreviewModal';
 import { renderEventPassEmail } from '@/lib/emailTemplates/eventPassTemplate';
+import { renderMeetingReminderEmail } from '@/lib/emailTemplates/meetingReminderTemplate';
 import { eventHeaderFromMeeting } from '@/lib/emailTemplates/components';
 
 interface MeetingOption {
@@ -62,23 +64,45 @@ interface Person {
   passes: PersonPass[];
 }
 
+interface ReminderSummary {
+  dateLabel: string;
+  total: number;
+  onsite: number;
+  online: number;
+  sent: number;
+  unsent: number;
+  noEmail: number;
+  sample: { name: string; programs: Array<{ name: string; date: string; format: 'onsite' | 'online' }> } | null;
+}
+
 interface Summary {
   meeting: { id: string; name: string };
   programs: ProgramSummary[];
+  /** อีเมลเชิญชวนก่อนเริ่มการประชุม 1 วัน ถึงผู้ลงทะเบียนสำเร็จทุกคน (นับเป็นคน) */
+  reminder: ReminderSummary;
   totals: { people: number; onlineOnly: number; passes: number; sent: number; toSend: number; noEmail: number; attended: number };
   noEmailPeople: Person[];
   unmatchedRegistrants: Array<{ name: string; memberNo: string | null; email: string; ticketCode: string | null }>;
   people: Person[];
 }
 
+type SendKind = 'pass' | 'reminder';
+
 interface SendProgress {
   running: boolean;
+  kind: SendKind;
   date: string;
   label: string;
   sent: number;
   total: number;
-  failed: Array<{ passId: string; name: string; email: string; error?: string; fallback?: boolean }>;
+  /** id = รหัสบัตร (ส่งบัตร) หรือ attendance_id (ส่งแจ้งเตือน) */
+  failed: Array<{ id: string; name: string; email: string; error?: string; fallback?: boolean }>;
 }
+
+const SEND_CONFIG: Record<SendKind, { endpoint: string; title: string; done: string }> = {
+  pass: { endpoint: '/api/admin/event-passes/send', title: 'บัตรเข้างาน', done: 'ส่งอีเมลบัตรเข้างานสำเร็จ' },
+  reminder: { endpoint: '/api/admin/event-passes/remind', title: 'อีเมลแจ้งเตือนการประชุม', done: 'ส่งอีเมลแจ้งเตือนการประชุมสำเร็จ' },
+};
 
 interface EventPassPanelProps {
   meetings: MeetingOption[];
@@ -148,33 +172,47 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
     if (toSend === 0) return;
     const detail = list.filter((p) => p.unsent > 0).map((p) => `• ${p.programName} ${p.unsent} ฉบับ`).join('\n');
     if (!window.confirm(`ยืนยันส่งบัตรเข้างานของ${list[0].dateLabel} ${toSend} ฉบับ?\n${detail}\n\nบัตรของวันอื่นจะยังไม่ถูกส่ง`)) return;
+    await runSend('pass', date, list[0].dateLabel, toSend);
+  };
 
+  // เชิญชวนและเตือนความจำก่อนเริ่มการประชุม 1 วัน: ผู้ลงทะเบียนสำเร็จทุกคน คนละ 1 ฉบับ
+  const handleRemind = async () => {
+    const toSend = summary?.reminder.unsent || 0;
+    if (toSend === 0) return;
+    if (!window.confirm(`ยืนยันส่งอีเมลแจ้งเตือนการประชุมถึงผู้ลงทะเบียนสำเร็จ ${toSend} คน?\nทั้งผู้เข้าร่วมแบบออนไซต์และออนไลน์ คนละ 1 ฉบับ ผู้ที่ได้รับแล้วจะไม่ได้รับซ้ำ`)) return;
+    await runSend('reminder', '', '', toSend);
+  };
+
+  const runSend = async (kind: SendKind, date: string, label: string, toSend: number) => {
+    const config = SEND_CONFIG[kind];
     const failed: SendProgress['failed'] = [];
     let sent = 0;
-    setProgress({ running: true, date, label: list[0].dateLabel, sent: 0, total: toSend, failed: [] });
+    setProgress({ running: true, kind, date, label, sent: 0, total: toSend, failed: [] });
     try {
-      // ส่งทีละชุดจนกว่าจะครบ บัตรที่ส่งไม่สำเร็จไม่ลองซ้ำในรอบนี้
+      // ส่งทีละชุดจนกว่าจะครบ รายการที่ส่งไม่สำเร็จไม่ลองซ้ำในรอบนี้
       for (let round = 0; round < 200; round++) {
-        const res = await fetch('/api/admin/event-passes/send', {
+        const res = await fetch(config.endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ meetingId, date, excludeIds: failed.map((f) => f.passId) }),
+          body: JSON.stringify({ meetingId, date, excludeIds: failed.map((f) => f.id) }),
         });
         const json = await res.json();
         if (!json.success) throw new Error(json.error || 'ส่งอีเมลไม่สำเร็จ');
         sent += json.sent;
-        failed.push(...json.failed);
+        type FailedRow = Omit<SendProgress['failed'][number], 'id'> & { passId?: string; attendanceId?: string };
+        failed.push(...(json.failed as FailedRow[]).map((f) => ({ ...f, id: String(f.passId ?? f.attendanceId) })));
         setProgress({
           running: true,
+          kind,
           date,
-          label: list[0].dateLabel,
+          label,
           sent,
           total: Math.max(toSend, sent + failed.length + json.remaining),
           failed: [...failed],
         });
         if (json.remaining === 0 || json.sent + json.failed.length === 0) break;
       }
-      notify(failed.length > 0 ? `ส่งสำเร็จ ${sent} ฉบับ ไม่สำเร็จ ${failed.length} ฉบับ` : `ส่งอีเมลบัตรเข้างานสำเร็จ ${sent} ฉบับ`);
+      notify(failed.length > 0 ? `ส่งสำเร็จ ${sent} ฉบับ ไม่สำเร็จ ${failed.length} ฉบับ` : `${config.done} ${sent} ฉบับ`);
     } catch (err: any) {
       notify(`เกิดข้อผิดพลาด: ${err?.message || 'ส่งอีเมลไม่สำเร็จ'} (ส่งสำเร็จไปแล้ว ${sent} ฉบับ กดส่งอีกครั้งเพื่อส่งต่อ)`);
     } finally {
@@ -213,24 +251,43 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
     }
   };
 
-  const handlePreview = () => {
-    const sample = summary?.people.find((p) => p.passes.length > 1) || summary?.people[0];
-    const pass = sample?.passes[0];
+  // ตัวอย่างอีเมลแจ้งเตือนการประชุม ใช้ผู้เข้าร่วมจริงที่ลงทะเบียนหลายรายการเป็นตัวอย่าง
+  const handlePreviewReminder = () => {
     const meeting = meetings.find((m) => m.meeting_id === meetingId);
-    const programName = pass?.programName || 'Main Program';
+    const meetingName = summary?.meeting.name || meeting?.meeting_name || 'การประชุมวิชาการ';
+    const sample = summary?.reminder.sample;
+    const html = renderMeetingReminderEmail({
+      recipientName: sample?.name || 'ชื่อผู้เข้าร่วม',
+      meetingName,
+      dateLabel: summary?.reminder.dateLabel || '-',
+      timeLabel: meeting?.meeting_time || undefined,
+      location: meeting?.location,
+      programs: sample?.programs,
+      layout: { event: eventHeaderFromMeeting(meeting) },
+    });
+    setPreview({ subject: `[ตัวอย่าง] ขอเชิญเข้าร่วมการประชุมวันพรุ่งนี้ ${meetingName}`, html });
+  };
+
+  // ตัวอย่างอีเมลบัตรของรายการที่เลือก ใช้ผู้เข้าร่วมที่มีบัตรรายการนี้ (เลือกคนที่มีบัตรหลายใบ เพื่อให้เห็นรายการบัตรทั้งหมด)
+  const handlePreview = (program: ProgramSummary) => {
+    const isThis = (x: PersonPass) => x.date === program.date && x.programName === program.programName;
+    const sample = [...(summary?.people || [])]
+      .filter((p) => p.passes.some(isThis))
+      .sort((a, b) => b.passes.length - a.passes.length)[0];
+    const meeting = meetings.find((m) => m.meeting_id === meetingId);
     const html = renderEventPassEmail({
       recipientName: sample?.name || 'ชื่อผู้เข้าร่วม',
       meetingName: summary?.meeting.name || meeting?.meeting_name || 'การประชุมวิชาการ',
-      programName,
-      dateLabel: pass?.dateLabel || '-',
+      programName: program.programName,
+      dateLabel: program.dateLabel,
       location: meeting?.location,
       passCode: 'K7M2QX',
       qrCodeUrl: 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=K7M2QX&color=0026b3',
-      allPasses: (sample?.passes || []).map((p, i) => ({ dateLabel: p.dateLabel, programName: p.programName, current: i === 0 })),
+      allPasses: (sample?.passes || []).map((p) => ({ dateLabel: p.dateLabel, programName: p.programName, current: isThis(p) })),
       timeLabel: meeting?.meeting_time || undefined,
       layout: { event: eventHeaderFromMeeting(meeting) },
     });
-    setPreview({ subject: `[ตัวอย่าง] บัตรเข้างาน ${programName} ${pass?.dateLabel || ''}`, html });
+    setPreview({ subject: `[ตัวอย่าง] บัตรเข้างาน ${program.programName} ${program.dateLabel}`, html });
   };
 
   const totals = summary?.totals;
@@ -244,9 +301,6 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
         description="ระบบคำนวณจากรายการลงทะเบียนว่าแต่ละคนได้บัตรหลักสูตรใด วันใด เฉพาะผู้เข้าร่วมแบบออนไซต์ บัตร 1 ใบใช้ได้ 1 หลักสูตร 1 วัน และสแกนได้ครั้งเดียว"
         actions={
           <>
-            <Btn variant="secondary" size="sm" icon={Eye} onClick={handlePreview} disabled={!summary}>
-              ตัวอย่างอีเมล
-            </Btn>
             <Btn variant="secondary" size="sm" icon={RefreshCw} onClick={load} loading={loading}>
               รีเฟรช
             </Btn>
@@ -295,6 +349,7 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
               ส่งบัตรเป็นรายวัน: กดปุ่มส่งในการ์ดของวันนั้นด้านล่าง ระบบจะส่งเฉพาะบัตรของรายการที่จัดในวันนั้น
               1 อีเมลต่อ 1 รายการ พร้อมชื่อรายการ วันที่ และวิธีเช็คอิน ผู้ที่ได้รับแล้วจะไม่ได้รับซ้ำ
               หากมีผู้ลงทะเบียนเพิ่ม กดรีเฟรชแล้วกดส่งวันเดิมอีกครั้ง ระบบจะส่งให้เฉพาะคนใหม่
+              การ์ดแจ้งเตือนการประชุมใช้ส่งก่อนเริ่มการประชุม 1 วัน ถึงผู้ลงทะเบียนสำเร็จทุกคนทั้งออนไซต์และออนไลน์ คนละ 1 ฉบับ
             </div>
           )}
 
@@ -302,8 +357,9 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
             <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
               <div className="flex items-center justify-between text-xs font-black text-slate-700">
                 <span>
-                  {progress.running ? 'กำลังส่งบัตรของ' : 'ผลการส่งบัตรของ'}
-                  {progress.label}
+                  {progress.running ? 'กำลังส่ง' : 'ผลการส่ง'}
+                  {SEND_CONFIG[progress.kind].title}
+                  {progress.label ? `ของ${progress.label}` : ''}
                 </span>
                 <span>
                   สำเร็จ {progress.sent} · ไม่สำเร็จ {progress.failed.length} · ทั้งหมด {progress.total}
@@ -315,7 +371,7 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
               {progress.failed.length > 0 && (
                 <ul className="text-[11px] text-rose-700 space-y-0.5 max-h-40 overflow-y-auto">
                   {progress.failed.map((f) => (
-                    <li key={f.passId}>
+                    <li key={f.id}>
                       {f.name} ({f.email}): {f.error}
                     </li>
                   ))}
@@ -329,9 +385,61 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
       {/* สรุปรายหลักสูตร แยกตามวัน */}
       {programsByDate.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {summary && (() => {
+            const r = summary.reminder;
+            const reminding = progress?.running && progress.kind === 'reminder';
+            return (
+              <Panel
+                icon={BellRing}
+                title="แจ้งเตือนการประชุมล่วงหน้า 1 วัน"
+                footer={
+                  <Btn
+                    variant={r.unsent > 0 ? 'primary' : 'secondary'}
+                    icon={r.unsent > 0 ? Send : CheckCircle2}
+                    onClick={handleRemind}
+                    loading={reminding}
+                    disabled={r.unsent === 0 || loading || progress?.running}
+                    className="w-full"
+                  >
+                    {reminding ? 'กำลังส่ง...' : r.unsent > 0 ? `ส่งแจ้งเตือนการประชุม จำนวน ${r.unsent} ฉบับ` : 'ส่งแจ้งเตือนครบแล้ว'}
+                  </Btn>
+                }
+              >
+                <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/60">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-black text-slate-900 leading-snug">ผู้ลงทะเบียนสำเร็จทั้งหมด</div>
+                      <div className="text-[11px] text-slate-500 font-bold">
+                        ออนไซต์ {r.onsite} คน · ออนไลน์ {r.online} คน
+                      </div>
+                    </div>
+                    <Btn variant="soft" size="sm" icon={Eye} onClick={handlePreviewReminder} className="shrink-0">
+                      ตัวอย่างอีเมล
+                    </Btn>
+                  </div>
+                  <div className="mt-2 grid grid-cols-4 gap-1 text-center">
+                    {[
+                      { label: 'ผู้รับ', value: r.total, cls: 'text-slate-900' },
+                      { label: 'ส่งแล้ว', value: r.sent, cls: 'text-emerald-700' },
+                      { label: 'รอส่ง', value: r.unsent, cls: r.unsent > 0 ? 'text-amber-700' : 'text-slate-400' },
+                      { label: 'ไม่มีอีเมล', value: r.noEmail, cls: r.noEmail > 0 ? 'text-rose-600' : 'text-slate-400' },
+                    ].map((s) => (
+                      <div key={s.label}>
+                        <div className={`text-base font-black tabular-nums ${s.cls}`}>{s.value}</div>
+                        <div className="text-[10px] text-slate-500 font-bold">{s.label}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <p className="mt-3 text-[11px] text-slate-500 leading-relaxed">
+                  อีเมลเชิญชวนและเตือนความจำให้มาเข้าร่วมการประชุม {r.dateLabel} พร้อมรายการทั้งหมดที่แต่ละคนลงทะเบียน ส่งก่อนเริ่มการประชุม 1 วัน
+                </p>
+              </Panel>
+            );
+          })()}
           {programsByDate.map(([date, list]) => {
             const dayUnsent = list.reduce((s, p) => s + p.unsent, 0);
-            const sendingThisDay = progress?.running && progress.date === date;
+            const sendingThisDay = progress?.running && progress.kind === 'pass' && progress.date === date;
             return (
             <Panel
               key={date}
@@ -357,7 +465,12 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
               <div className="space-y-3">
                 {list.map((p) => (
                   <div key={p.key} className="p-3 rounded-xl border border-slate-200 bg-slate-50/60">
-                    <div className="text-sm font-black text-slate-900 leading-snug">{p.programName}</div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="text-sm font-black text-slate-900 leading-snug">{p.programName}</div>
+                      <Btn variant="soft" size="sm" icon={Eye} onClick={() => handlePreview(p)} className="shrink-0">
+                        ตัวอย่างบัตรเข้างาน
+                      </Btn>
+                    </div>
                     <div className="mt-2 grid grid-cols-4 gap-1 text-center">
                       {[
                         { label: 'บัตร', value: p.total, cls: 'text-slate-900' },

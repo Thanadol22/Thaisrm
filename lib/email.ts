@@ -44,6 +44,7 @@ import {
   AttendeeOnlineEmailOptions,
 } from './emailTemplates/attendeeOnlineTemplate';
 import { renderEventPassEmail, type EventPassEmailOptions } from './emailTemplates/eventPassTemplate';
+import { renderMeetingReminderEmail, type MeetingReminderEmailOptions } from './emailTemplates/meetingReminderTemplate';
 import {
   renderFormatChangeReceivedEmail,
   renderGroupFormatChangedEmail,
@@ -830,6 +831,20 @@ export async function sendOnlineReminderEmail(
     to: params.to,
     subject: `แจ้งเตือนการประชุมออนไลน์พรุ่งนี้ ${params.meetingName}`,
     html: renderOnlineReminderEmail({ ...params, layout: params.layout || (await getEmailLayoutContext({ name: params.meetingName })) }),
+    customConfig: params.customConfig,
+  });
+}
+
+/**
+ * อีเมลเชิญชวนและเตือนความจำก่อนเริ่มการประชุม 1 วัน (ผู้ลงทะเบียนสำเร็จทุกคน)
+ */
+export async function sendMeetingReminderEmail(
+  params: MeetingReminderEmailOptions & { to: string; customConfig?: SmtpConfig }
+): Promise<EmailSendResult> {
+  return dispatchEmail({
+    to: params.to,
+    subject: `ขอเชิญเข้าร่วมการประชุมวันพรุ่งนี้ ${params.meetingName}`,
+    html: renderMeetingReminderEmail({ ...params, layout: params.layout || (await getEmailLayoutContext({ name: params.meetingName })) }),
     customConfig: params.customConfig,
   });
 }
