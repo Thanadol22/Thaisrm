@@ -278,10 +278,11 @@ export async function GET(request: NextRequest) {
         return {
           activities: [{
             id: 'format_change',
-            name: `ค่าธรรมเนียมเปลี่ยนรูปแบบการเข้าร่วม (${origFmt} ➔ ${targetFmt})`,
+            // รายการเปลี่ยนแปลงที่แอดมินบันทึกเอง (เปลี่ยนผู้ลงทะเบียน / เปลี่ยนรายการ) ใช้ข้อความที่ระบุแทนรูปแบบ
+            name: `ค่าธรรมเนียมเปลี่ยนรูปแบบการเข้าร่วม ${parsed.changeLabel || `(${origFmt} ➔ ${targetFmt})`}`,
             type: 'format_change',
             price: effectivePrice,
-            rateBadgeTh: `เปลี่ยนเป็น ${targetFmt}`,
+            rateBadgeTh: parsed.changeBadge || `เปลี่ยนเป็น ${targetFmt}`,
             rateBadgeEn: `Change to ${targetFmt}`,
           }],
           isMembership: false,
@@ -955,6 +956,8 @@ export async function GET(request: NextRequest) {
           workplace,
           ticketType,
           ticketCode: s.ticket_code || '',
+          // ป้ายที่แอดมินฝังไว้ในรายการ (เช่น เปลี่ยนผู้ลงทะเบียน / เปลี่ยนรายการ) ให้ดูย้อนหลังเข้าใจ
+          adminTag: parseSlipPayload(s.selected_activities)?.adminTag || null,
           amount: s.amount,
           bank: s.bank || defaultBank,
           transferTime: s.transfer_time || '',
@@ -1289,6 +1292,7 @@ export async function GET(request: NextRequest) {
           workplace,
           ticketType,
           ticketCode: s.ticket_code || '',
+          adminTag: parseSlipPayload(s.selected_activities)?.adminTag || null,
           amount: Number(s.amount) || 0,
           bank: s.bank || defaultBank,
           transferTime: s.transfer_time || '',

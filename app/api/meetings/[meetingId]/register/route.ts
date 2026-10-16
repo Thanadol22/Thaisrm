@@ -439,6 +439,8 @@ export async function POST(
         totalAmount: numericAmount,
         submittedAt: new Date().toISOString(),
         ...(specialFormMeta || {}),
+        // แอดมินลงทะเบียนแทน (แสดงป้ายเฉพาะในพอร์ทัลแอดมิน)
+        ...(getAdminSessionFromRequest(request) ? { registeredByAdmin: true } : {}),
       };
 
       // ลงในนามบริษัท (sponsorId) ได้เมื่อมีโทเค็นของบริษัทนั้น / แอดมิน / ฟอร์มเฉพาะที่ตรวจแล้วด้านบน

@@ -354,8 +354,6 @@ export async function buildSponsorPortalData(email: string) {
         audience: 'sponsor',
       });
       if (pricing.kind === 'expired' || pricing.kind === 'non_member') addNote(p, pricing.reason);
-      if (att.isAddOn) addNote(p, `ลงทะเบียนกิจกรรมเพิ่มเติมในรายการ ${s.ticket_code || s.slip_id}`);
-      if (att.addedByAdmin) addNote(p, `เจ้าหน้าที่เพิ่มรายชื่อนี้ในรายการ ${s.ticket_code || s.slip_id}`);
       if (att.formatUpdatedAt) {
         addNote(p, `เจ้าหน้าที่เปลี่ยนรูปแบบการเข้าร่วมเป็น${attFormat === 'online' ? 'ออนไลน์' : 'ออนไซต์'} เมื่อ ${thaiDateTime(att.formatUpdatedAt)}`);
       }

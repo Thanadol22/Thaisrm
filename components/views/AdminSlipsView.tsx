@@ -38,6 +38,7 @@ import {
   CalendarDays,
   Loader2,
   Ban,
+  ShieldCheck,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { uploadImageToStorage } from '@/lib/blobUpload';
@@ -178,6 +179,8 @@ export interface SlipRecord {
   companyName?: string;
   isFormatChange?: boolean;
   formatChangePayload?: any;
+  /** ป้ายที่แอดมินฝังไว้ในรายการ เช่น เปลี่ยนผู้ลงทะเบียน / เปลี่ยนรายการ */
+  adminTag?: string | null;
   /** ลงทะเบียนกิจกรรมเพิ่มเติม (อนุมัติแล้วจะรวมเข้ารายการเดิม) */
   isAddOn?: boolean;
   originalSlipId?: string | null;
@@ -1445,6 +1448,12 @@ export function AdminSlipsView({
                     <span className="text-[10px] font-black bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md border border-slate-200 font-mono tracking-wide">
                       {slip.ticketCode}
                     </span>
+
+                    {slip.adminTag && (
+                      <span className="text-[10px] font-bold bg-indigo-50 text-indigo-800 px-2 py-0.5 rounded-md border border-indigo-200 whitespace-nowrap">
+                        {slip.adminTag}
+                      </span>
+                    )}
                   </div>
 
                   {/* Row 2: Status & Essential Badges directly UNDER the name */}
@@ -2428,11 +2437,9 @@ export function AdminSlipsView({
 
                                       {/* แถว 2: ป้ายสถานะเรียงแถวเดียว */}
                                       <div className="pl-8 flex flex-wrap items-center gap-1.5">
-                                        {pricing.kind !== 'add_on' && (
-                                          <span className={`text-[10px] font-bold border px-2 py-0.5 rounded-md whitespace-nowrap ${PRICING_TONE_CLASSES[pricing.tone].badge}`}>
-                                            {pricing.badge}
-                                          </span>
-                                        )}
+                                        <span className={`text-[10px] font-bold border px-2 py-0.5 rounded-md whitespace-nowrap ${PRICING_TONE_CLASSES[pricing.tone].badge}`}>
+                                          {pricing.badge}
+                                        </span>
 
                                         {isFellowSlip(selectedSlip, att) && (
                                           <span className="text-[10px] font-black bg-violet-600 text-white px-2 py-0.5 rounded-md whitespace-nowrap">
@@ -2470,12 +2477,11 @@ export function AdminSlipsView({
                                           );
                                         })()}
 
-                                        {isAddOnAttendee && (
-                                          <span
-                                            className="text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md whitespace-nowrap"
-                                            title={Array.isArray(att.registeredActivities) ? `ลงทะเบียนไว้แล้ว: ${att.registeredActivities.map((r: any) => r.name).join(', ')}` : undefined}
-                                          >
-                                            {`ลงเพิ่ม${att.addOnOriginalTicketCode ? ` · รายการเดิม ${att.addOnOriginalTicketCode}` : ''}`}
+                                        {/* แสดงเฉพาะแอดมิน: รายชื่อที่แอดมินลงทะเบียนหรือเพิ่มให้ */}
+                                        {(att.addedByAdmin || selectedSlip.groupPayload?.registeredByAdmin) && (
+                                          <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-0.5 rounded-md whitespace-nowrap">
+                                            <ShieldCheck className="w-3 h-3" />
+                                            {lang === 'th' ? 'ลงโดยแอดมิน' : 'Registered by admin'}
                                           </span>
                                         )}
                                       </div>
@@ -2719,6 +2725,17 @@ export function AdminSlipsView({
                       {selectedSlip.ticketCode}
                     </span>
                   </div>
+
+                  {selectedSlip.adminTag && (
+                    <div className="flex items-center justify-between py-1.5 border-b border-slate-200/80 gap-3">
+                      <span className="text-slate-500 font-bold text-xs sm:text-sm shrink-0">
+                        {lang === 'th' ? 'ประเภทรายการ' : 'Record type'}
+                      </span>
+                      <span className="text-xs font-bold bg-indigo-50 text-indigo-800 px-2 py-0.5 rounded-md border border-indigo-200 text-right">
+                        {selectedSlip.adminTag}
+                      </span>
+                    </div>
+                  )}
 
                   {/* หน่วยงาน (แสดงเฉพาะกรณีบุคคลทั่วไป หรือสมาชิกรายบุคคล ไม่แสดงซ้ำในกรณีบริษัท - ข้อ 2) */}
                   {!selectedSlip.isGroupMembership && !selectedSlip.isGroupConference && !selectedSlip.groupPayload?.attendees && !selectedSlip.groupPayload?.applicants && !selectedSlip.ticketCode?.startsWith('GRP-') && !selectedSlip.ticketCode?.startsWith('MEMGRP') && (
@@ -3520,7 +3537,7 @@ export function AdminSlipsView({
                         <span className={`text-[10px] font-black px-2 py-0.5 rounded-md border ${PRICING_TONE_CLASSES[viewingAttendee.pricing.tone as keyof typeof PRICING_TONE_CLASSES].badge}`}>
                           {viewingAttendee.pricing.badge}
                         </span>
-                      ) : Boolean(viewingAttendee.isMember || viewingAttendee.memberNo) ? (
+                      ) :Boolean(viewingAttendee.isMember || viewingAttendee.memberNo) ? (
                         <span className="text-[10px] font-black bg-blue-100 text-[#0026b3] px-2 py-0.5 rounded-md border border-blue-200">
                           {viewingAttendee.memberNo ? `สมาชิก (#${viewingAttendee.memberNo})` : 'สมาชิกสมาคม'}
                         </span>

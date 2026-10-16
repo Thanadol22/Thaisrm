@@ -334,6 +334,17 @@ export async function GET(request: NextRequest) {
           }
         }
       }
+      // หลักสูตรที่แอดมินยกเลิกในรายการกลุ่ม (เช่น โอนสิทธิ์ให้ผู้อื่น): คงชื่อไว้ในรายชื่อหลักสูตรนั้นพร้อมหมายเหตุ
+      if (matchingSlip) {
+        const parsed = parseActivities(matchingSlip.selected_activities);
+        const person = isGroupActivities(parsed) ? findGroupPerson(parsed, attendeeMatch) : null;
+        for (const c of Array.isArray(person?.cancelledPrograms) ? person.cancelledPrograms : []) {
+          const prog = { id: String(c?.id || ''), name: String(c?.name || '') };
+          if ((prog.id || prog.name) && !programs.some((p) => sameProgram(p, prog)) && !movedPrograms.some((p) => sameProgram(p, prog))) {
+            movedPrograms.push({ ...prog, note: String(c?.note || 'ยกเลิก') });
+          }
+        }
+      }
 
       return {
         id: att.attendance_id.toString(),

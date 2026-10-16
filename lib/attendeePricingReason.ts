@@ -2,7 +2,7 @@
  * อธิบายว่าทำไมผู้ลงทะเบียนในรายการกลุ่มได้ราคานี้ (สมาชิกหมดอายุ / ไม่ใช่สมาชิก / ใช้คูปอง ฯลฯ)
  * ใช้ข้อมูลที่บันทึกไว้ตอนลงทะเบียนใน selected_activities.attendees[] เพื่อให้ผู้ตรวจเห็นเหตุผลตรงกับระบบ
  */
-export type AttendeePricingKind = 'coupon' | 'member' | 'expired' | 'non_member' | 'add_on';
+export type AttendeePricingKind = 'coupon' | 'member' | 'expired' | 'non_member';
 
 export interface AttendeePricingReason {
   kind: AttendeePricingKind;
@@ -37,21 +37,7 @@ export function getAttendeePricingReason(
   const noCouponTh = hasCoupon ? ' และไม่ได้รับสิทธิ์คูปองบริษัท' : '';
   const noCouponEn = hasCoupon ? ', not eligible for the company coupon' : '';
 
-  if (att?.isAddOn) {
-    return {
-      kind: 'add_on',
-      badge: th ? 'ลงเพิ่ม' : 'Add-on',
-      reason: discount > 0
-        ? (th
-          ? `ลงทะเบียนเพิ่มจากรายการเดิม คิดราคาเฉพาะรายการที่เพิ่ม และใช้สิทธิ์คูปองบริษัทกับการประชุมหลัก ลด ${discount.toLocaleString()} บาท`
-          : `Add-on to an existing registration; only the added items are charged, with the company coupon applied to the Main Program (-${discount.toLocaleString()} THB)`)
-        : (th
-          ? 'ลงทะเบียนเพิ่มจากรายการเดิม คิดราคาเฉพาะรายการที่เพิ่ม และไม่ใช้สิทธิ์คูปองบริษัท'
-          : 'Add-on to an existing registration; only the added items are charged and the company coupon does not apply'),
-      tone: 'slate',
-    };
-  }
-
+  // รายการลงเพิ่มใช้เหตุผลตามสถานะสมาชิกเหมือนรายการทั่วไป (ป้าย "ลงเพิ่ม" ทำให้เข้าใจผิดว่ามีรายการเดิมซ้อน)
   if (isExpiredAttendee(att)) {
     return {
       kind: 'expired',
@@ -100,7 +86,6 @@ const PRICING_KIND_TONE: Record<AttendeePricingKind, AttendeePricingReason['tone
   member: 'blue',
   expired: 'rose',
   non_member: 'amber',
-  add_on: 'slate',
 };
 
 export function getPricingTone(kind: AttendeePricingKind): AttendeePricingReason['tone'] {
@@ -113,7 +98,6 @@ export const PRICING_KIND_LABEL_TH: Record<AttendeePricingKind, string> = {
   member: 'ราคาสมาชิก',
   expired: 'สมาชิกหมดอายุ คิดราคาบุคคลทั่วไป',
   non_member: 'ไม่ใช่สมาชิก คิดราคาบุคคลทั่วไป',
-  add_on: 'ลงเพิ่ม',
 };
 
 export const PRICING_TONE_CLASSES: Record<AttendeePricingReason['tone'], { badge: string; note: string }> = {

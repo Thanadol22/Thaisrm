@@ -288,7 +288,6 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
                       <td className={`${td} font-mono font-bold text-blue-600`}>{r.memberNo || '-'}</td>
                       <td className={`${td} font-semibold`}>
                         {r.name}
-                        {r.isAddOn && <span className="ml-1.5 text-[10px] font-bold text-amber-700">ลงเพิ่ม</span>}
                       </td>
                       <td className={`${td} text-slate-600`}>{r.email || '-'}</td>
                       <td className={`${td} text-slate-600 tabular-nums`}>{r.phone || '-'}</td>
