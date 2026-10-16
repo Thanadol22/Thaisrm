@@ -56,13 +56,20 @@ export const REGISTRATION_STATUS_BADGE_DARK: Record<RegistrationStatusTone, stri
   slate: 'bg-slate-500/10 text-slate-300 border-slate-500/20',
 };
 
-/** ประเภทรายการ: ลงทะเบียนประชุม หรือ สมัครสมาชิก (ใช้คำของสถานะอนุมัติแล้วต่างกัน) */
-export type RegistrationStatusKind = 'registration' | 'membership';
+/** ประเภทรายการ: ลงทะเบียนประชุม สมัครสมาชิก หรือชำระค่าเปลี่ยนแปลง (ใช้คำของสถานะอนุมัติแล้วต่างกัน) */
+export type RegistrationStatusKind = 'registration' | 'membership' | 'payment';
 
-/** คำแทนสำหรับใบสมัครสมาชิก (สถานะที่ไม่ได้ระบุใช้คำเดียวกับการลงทะเบียน) */
-const MEMBERSHIP_STATUS_OVERRIDE: Partial<Record<RegistrationStatusKey, { th: string; en: string }>> = {
-  registered: { th: 'สมัครสมาชิกสำเร็จ', en: 'Membership approved' },
-  registered_awaiting_payment: { th: 'สมัครสมาชิกสำเร็จ รอชำระเงิน', en: 'Membership approved, awaiting payment' },
+/** คำแทนตามประเภทรายการ (สถานะที่ไม่ได้ระบุใช้คำเดียวกับการลงทะเบียน) */
+const STATUS_OVERRIDE: Partial<Record<RegistrationStatusKind, Partial<Record<RegistrationStatusKey, { th: string; en: string }>>>> = {
+  membership: {
+    registered: { th: 'สมัครสมาชิกสำเร็จ', en: 'Membership approved' },
+    registered_awaiting_payment: { th: 'สมัครสมาชิกสำเร็จ รอชำระเงิน', en: 'Membership approved, awaiting payment' },
+  },
+  // รายการเปลี่ยนรูปแบบ/เปลี่ยนแปลงเป็นการชำระค่าธรรมเนียม ไม่ใช่การลงทะเบียน
+  payment: {
+    registered: { th: 'ชำระเงินสำเร็จ', en: 'Payment completed' },
+    registered_awaiting_payment: { th: 'อนุมัติแล้ว รอชำระเงิน', en: 'Approved, awaiting payment' },
+  },
 };
 
 export function registrationStatusLabel(
@@ -70,7 +77,7 @@ export function registrationStatusLabel(
   lang: 'th' | 'en' = 'th',
   kind: RegistrationStatusKind = 'registration'
 ): string {
-  const override = kind === 'membership' ? MEMBERSHIP_STATUS_OVERRIDE[key] : undefined;
+  const override = STATUS_OVERRIDE[kind]?.[key];
   return (override || REGISTRATION_STATUS[key])[lang];
 }
 

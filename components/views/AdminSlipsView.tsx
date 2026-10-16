@@ -418,8 +418,9 @@ export function getSlipRegistrationStatus(s: SlipRecord): RegistrationStatusKey 
   return LIFECYCLE_TO_REGISTRATION_STATUS[getSlipLifecycleStage(s)];
 }
 
-/** ใบสมัครสมาชิกใช้คำ "สมัครสมาชิกสำเร็จ" แทน "ลงทะเบียนสำเร็จ" */
+/** ใบสมัครสมาชิกใช้คำ "สมัครสมาชิกสำเร็จ" / รายการเปลี่ยนรูปแบบใช้ "ชำระเงินสำเร็จ" แทน "ลงทะเบียนสำเร็จ" */
 export function getSlipStatusKind(s: SlipRecord): RegistrationStatusKind {
+  if (s.isFormatChange) return 'payment';
   return s.isMembershipRegistration || s.isGroupMembership || Boolean(s.ticketCode?.startsWith('MEM')) ? 'membership' : 'registration';
 }
 
