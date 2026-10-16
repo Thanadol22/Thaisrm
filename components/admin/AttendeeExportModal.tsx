@@ -242,6 +242,19 @@ export function AttendeeExportModal({
   // รูปแบบการเข้าร่วมเป็นของการประชุมหลัก — โปรแกรมที่เปิดรูปแบบเดียวใช้รูปแบบของโปรแกรมนั้น
   const baseFormat = (a: AttendeeItem): Format => (a.attendanceType === 'online' ? 'online' : 'onsite');
   const formatOf = (a: AttendeeItem, prog?: ExportProgram): Format => (prog ? programFormatOf(prog, baseFormat(a)) : baseFormat(a));
+  /** หลักสูตรเดิมที่ย้ายไปลงรายการอื่นแล้ว (คงชื่อไว้ในรายชื่อเดิมพร้อมหมายเหตุ) */
+  const movedFrom = (a: AttendeeItem, prog: ExportProgram) =>
+    a.movedPrograms?.find((m) => (!!m.id && m.id === prog.id) || (!!m.name && m.name === prog.name));
+  /** อยู่ในรายชื่อของหลักสูตรนี้: ลงทะเบียนอยู่ หรือย้ายออกไปแล้วแต่คงลำดับเดิมไว้ */
+  const listedIn = (a: AttendeeItem, prog: ExportProgram) => hasProgram(a, prog) || Boolean(movedFrom(a, prog));
+  const movedNote = (a: AttendeeItem, sel: ExportSelections) => {
+    const picked = selectedPrograms(sel);
+    const moved = (a.movedPrograms || []).filter(
+      (m) => picked.length === 0 || picked.some((p) => (!!m.id && m.id === p.id) || (!!m.name && m.name === p.name))
+    );
+    if (moved.length === 0) return '';
+    return picked.length === 1 ? moved[0].note : moved.map((m) => `${m.name}: ${m.note}`).join(', ');
+  };
   const attendeePrograms = (a: AttendeeItem) => programsOf(meetingOf(a)).filter((p) => hasProgram(a, p));
   const rowFormat = (a: AttendeeItem, prog?: ExportProgram): RowFormat => {
     if (prog) return formatOf(a, prog);
@@ -286,7 +299,7 @@ export function AttendeeExportModal({
       // เลือกหลายโปรแกรม: ตรงเมื่อมีโปรแกรมที่เลือกซึ่งลงทะเบียนไว้ในรูปแบบนั้น
       test: (a, v, sel) => {
         const progs = selectedPrograms(sel);
-        if (progs.length > 1) return progs.some((p) => hasProgram(a, p) && formatOf(a, p) === v);
+        if (progs.length > 1) return progs.some((p) => listedIn(a, p) && formatOf(a, p) === v);
         return formatOf(a, programOf(sel)) === v;
       },
     },
@@ -298,7 +311,7 @@ export function AttendeeExportModal({
       options: (sel) => programsOf(selectedMeeting(sel)).map((p) => ({ value: p.id, label: p.name })),
       test: (a, v, sel) => {
         const prog = programsOf(selectedMeeting(sel)).find((p) => p.id === v);
-        return prog ? hasProgram(a, prog) : false;
+        return prog ? listedIn(a, prog) : false;
       },
     },
     {
@@ -397,6 +410,16 @@ export function AttendeeExportModal({
       cell: (a) =>
         a.isFree ? { text: 'ฟรี' } : typeof a.amount === 'number' ? { text: a.amount.toLocaleString('th-TH'), num: a.amount } : { text: '-' },
     },
+    {
+      key: 'note',
+      label: 'หมายเหตุ',
+      width: 30,
+      wrap: true,
+      cell: (a, _, sel) => {
+        const note = movedNote(a, sel);
+        return note ? { text: note, tone: 'amber' } : { text: '' };
+      },
+    },
     { key: 'registeredDate', label: 'วันที่ลงทะเบียน', width: 18, defaultOn: false, cell: (a) => text(a.registeredDate) },
     {
       key: 'checkIn',
@@ -483,6 +506,7 @@ export function AttendeeExportModal({
     const count = (fn: (a: AttendeeItem) => boolean) => rows.filter(fn).length;
     const mixed = count((a) => rowFormat(a, prog) === 'mixed');
     const rejected = count((a) => paymentGroup(a) === 'rejected');
+    const moved = count((a) => Boolean(movedNote(a, sel)));
     return [
       { label: paymentLabel('paid'), value: count((a) => paymentGroup(a) === 'paid'), tone: 'green' as const },
       { label: paymentLabel('pending'), value: count((a) => paymentGroup(a) === 'pending'), tone: 'amber' as const },
@@ -493,6 +517,7 @@ export function AttendeeExportModal({
       { label: MEMBER_TEXT.member, value: count((a) => memberGroupOf(a) === 'member'), tone: 'blue' as const },
       { label: MEMBER_TEXT.non_member, value: count((a) => memberGroupOf(a) === 'non_member'), tone: 'slate' as const },
       { label: 'เช็คอินแล้ว', value: count((a) => checkedInFor(a, prog)), tone: 'green' as const },
+      ...(moved ? [{ label: 'ย้ายไปลงรายการอื่น', value: moved, tone: 'amber' as const }] : []),
       ...(roundsIn(rows, sel)?.groups.map((g) => ({ label: roundGroupText(g.no), value: g.count, tone: roundGroupTone(g.no) })) || []),
       ...compareStats(rows, sel),
     ];
@@ -523,7 +548,7 @@ export function AttendeeExportModal({
           const p = snapshot.get(id);
           const status = !a
             ? 'ไม่พบการลงทะเบียนในระบบแล้ว'
-            : prog && !hasProgram(a, prog)
+            : prog && !listedIn(a, prog)
               ? 'ไม่ได้ลงทะเบียนโปรแกรมนี้แล้ว'
               : `${paymentLabel(paymentGroup(a))} · ไม่ตรงกับตัวกรองที่เลือก`;
           return [a?.nameTh || p?.name || '-', a?.code || p?.code || '-', status];
@@ -543,7 +568,7 @@ export function AttendeeExportModal({
         kind: 'program' as const,
         groups: list.map((p) => ({
           name: p.name,
-          rows: rows.filter((a) => hasProgram(a, p) && (!format || formatOf(a, p) === format)),
+          rows: rows.filter((a) => listedIn(a, p) && (!format || formatOf(a, p) === format)),
           fmt: (a: AttendeeItem) => formatOf(a, p),
           checkedIn: (a: AttendeeItem) => checkedInFor(a, p),
         })),

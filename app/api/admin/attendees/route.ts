@@ -147,6 +147,18 @@ export async function GET(request: NextRequest) {
 
     const matchSlip = buildSlipMatcher(slips, sponsorGroupMembers);
 
+    // รายการที่ยกเลิกแล้วย้ายไปลงรายการใหม่ (เช่น ยกเลิก Main ไปลง WS): ผูกกับรหัสของรายการใหม่
+    // ใช้คงชื่อไว้ในรายชื่อหลักสูตรเดิมพร้อมหมายเหตุ ไม่นับรายได้และไม่ออกบัตร (สลิปเดิมเป็นสถานะยกเลิก)
+    const movedSlipsByTicket = new Map<string, typeof rawSlips>();
+    for (const s of rawSlips) {
+      if (s.status !== 'cancelled') continue;
+      const payload = parseActivities(s.selected_activities);
+      const target = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload.replacedByTicketCode : null;
+      if (!target) continue;
+      const key = `${s.meeting_id}_${target}`;
+      movedSlipsByTicket.set(key, [...(movedSlipsByTicket.get(key) || []), s]);
+    }
+
     // 3. Deduplicate attendances (Filter out ghost non-member records if a member record already exists, or if duplicate non-member rows exist)
     const memberAttendanceKeys = new Set<string>();
     const seenNonMemberKeys = new Set<string>();
@@ -309,10 +321,25 @@ export async function GET(request: NextRequest) {
         ? extractAttendanceType(matchingSlip.selected_activities, attendeeMatch)
         : 'onsite';
 
+      const sameProgram = (a: AttendeeProgram, b: AttendeeProgram) => (!!a.id && a.id === b.id) || (!!a.name && a.name === b.name);
+      const movedPrograms: Array<{ id: string; name: string; note: string }> = [];
+      const movedSlips = matchingSlip?.ticket_code ? movedSlipsByTicket.get(`${att.meeting_id}_${matchingSlip.ticket_code}`) || [] : [];
+      for (const old of movedSlips) {
+        const oldPrograms = extractAttendeePrograms(old.selected_activities, attendeeMatch);
+        const targets = programs.filter((p) => !oldPrograms.some((o) => sameProgram(o, p)));
+        const note = `ย้ายไปลง ${targets.map((p) => p.name || p.id).join(', ') || 'รายการใหม่'}`;
+        for (const prog of oldPrograms) {
+          if (!programs.some((p) => sameProgram(p, prog)) && !movedPrograms.some((p) => sameProgram(p, prog))) {
+            movedPrograms.push({ id: prog.id, name: prog.name, note });
+          }
+        }
+      }
+
       return {
         id: att.attendance_id.toString(),
         code,
         programs,
+        ...(movedPrograms.length > 0 ? { movedPrograms } : {}),
         attendanceType,
         nameTh,
         nameEn,
@@ -395,7 +422,10 @@ export async function POST(request: NextRequest) {
       slipUrl,
       isFree = false,
       attendanceType,
+      overrideSeatLimit = false,
     } = body;
+    // แอดมินลงเกินจำนวนที่นั่งของเวิร์กช็อป (รายการพิเศษที่ได้รับอนุญาต): ไม่ตรวจที่นั่งคงเหลือ
+    const seatOverride = overrideSeatLimit === true;
     const attendFormat: 'onsite' | 'online' = attendanceType === 'online' ? 'online' : 'onsite';
     // แอดมินลงทะเบียนให้ฟรี: ยอด 0 บาทและถือว่าชำระแล้วเสมอ
     const freeReg = isFree === true;
@@ -503,6 +533,7 @@ export async function POST(request: NextRequest) {
             ticketType,
             ...(isFellow ? { isFellow: true, priceTier: 'fellow' } : {}),
             ...(freeReg ? { isFree: true } : {}),
+            ...(seatOverride ? { seatOverride: true } : {}),
           }
         : null;
     const parsedAmount = Number(amount);
@@ -517,7 +548,7 @@ export async function POST(request: NextRequest) {
 
     const { attendance, ticketCode } = await prisma.$transaction(async (tx: any) => {
       // ตรวจที่นั่งเวิร์กช็อปที่จำกัดจำนวน (นับเฉพาะรายการที่มีสลิป)
-      if (canCreateSlip && selectedActivities) {
+      if (canCreateSlip && selectedActivities && !seatOverride) {
         const meeting = await tx.meetings.findUnique({ where: { meeting_id: meetingId }, select: { activities: true } });
         const requested = countSlipSeatClaims({ selected_activities: selectedActivities }, meeting?.activities);
         await lockAndAssertSeats(tx, meetingId, requested, { meetingActivities: meeting?.activities });

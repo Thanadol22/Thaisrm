@@ -128,6 +128,8 @@ export function VerifyAttendeesPanel({
     attendanceType: 'onsite' as 'onsite' | 'online',
     paymentStatus: 'pending' as 'paid' | 'pending',
     isFree: false,
+    // ลงเกินจำนวนที่นั่งของเวิร์กช็อป (รายการพิเศษที่แอดมินเพิ่มเอง)
+    overrideSeatLimit: false,
     checkInNow: false,
   });
 
@@ -319,6 +321,11 @@ export function VerifyAttendeesPanel({
   const adminRegSelectedActs = adminRegActivities.filter((a) => adminRegData.selectedPrograms.includes(String(a.id)));
   const adminRegFullTotal = adminRegSelectedActs.reduce((sum, a) => sum + getAdminRegPrice(a), 0);
   const adminRegTotal = adminRegData.isFree ? 0 : adminRegFullTotal;
+  // ที่นั่งคงเหลือของหลักสูตรที่จำกัดจำนวน (null = ไม่จำกัด)
+  const adminRegRemainingSeats = (act: { maxSeats?: unknown; remainingSeats?: unknown }): number | null =>
+    Number(act?.maxSeats) > 0 && typeof act?.remainingSeats === 'number' ? Math.max(0, act.remainingSeats) : null;
+  const adminRegHasLimitedSelection = adminRegSelectedActs.some((a) => Number(a?.maxSeats) > 0);
+  const adminRegFullSelected = adminRegSelectedActs.filter((a) => adminRegRemainingSeats(a) === 0);
 
   // เปลี่ยนรอบการประชุม: เลือกหลักสูตรหลักของรอบนั้นไว้ให้ก่อน
   const adminRegMainId = adminRegMainAct?.id;
@@ -444,6 +451,7 @@ export function VerifyAttendeesPanel({
       // ลงทะเบียนฟรีถือว่าชำระแล้ว
       paymentStatus: adminRegData.isFree ? 'paid' : adminRegData.paymentStatus,
       isFree: adminRegData.isFree,
+      overrideSeatLimit: adminRegData.overrideSeatLimit && adminRegHasLimitedSelection,
       checkInStatus: adminRegData.checkInNow ? 'checked_in' : 'not_checked_in',
       checkInTime: adminRegData.checkInNow ? new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.' : undefined,
       slipUrl: uploadedSlipUrl || undefined,
@@ -472,6 +480,7 @@ export function VerifyAttendeesPanel({
       attendanceType: 'onsite',
       paymentStatus: 'pending',
       isFree: false,
+      overrideSeatLimit: false,
       checkInNow: false,
     }));
   };
@@ -1763,6 +1772,7 @@ export function VerifyAttendeesPanel({
                         const isRegistered = Boolean(priorReg?.registeredIds.includes(id));
                         const isSelected = !isRegistered && adminRegData.selectedPrograms.includes(id);
                         const price = getAdminRegPrice(act);
+                        const remainingSeats = adminRegRemainingSeats(act);
                         return (
                           <button
                             key={id}
@@ -1799,6 +1809,15 @@ export function VerifyAttendeesPanel({
                               <p className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">{act.name || id}</p>
                             </div>
                             <div className="flex items-center gap-2.5 shrink-0">
+                              {!isRegistered && remainingSeats !== null && (
+                                <span
+                                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                    remainingSeats === 0 ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600'
+                                  }`}
+                                >
+                                  {remainingSeats === 0 ? 'ที่นั่งเต็ม' : `เหลือ ${remainingSeats} ที่`}
+                                </span>
+                              )}
                               <span className="text-xs font-extrabold text-slate-700">
                                 {isRegistered ? 'ลงไว้แล้ว' : price > 0 ? `${price.toLocaleString()} บาท` : 'ฟรี'}
                               </span>
@@ -1827,6 +1846,34 @@ export function VerifyAttendeesPanel({
                     </div>
                   )}
                 </div>
+
+                {/* ลงเกินจำนวนที่นั่ง: รายการพิเศษที่แอดมินเพิ่มเอง ไม่ตรวจที่นั่งคงเหลือของเวิร์กช็อป */}
+                {adminRegHasLimitedSelection && (
+                  <label
+                    className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition ${
+                      adminRegData.overrideSeatLimit
+                        ? 'bg-amber-50/80 border-amber-300'
+                        : adminRegFullSelected.length > 0
+                        ? 'bg-rose-50/80 border-rose-300'
+                        : 'bg-slate-50/80 border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={adminRegData.overrideSeatLimit}
+                      onChange={(e) => setAdminRegData({ ...adminRegData, overrideSeatLimit: e.target.checked })}
+                      className="mt-0.5 w-4 h-4 accent-amber-600 cursor-pointer"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-xs font-bold text-slate-800">ลงเกินจำนวนที่นั่ง</span>
+                      <span className="block text-[11px] text-slate-500">
+                        {adminRegFullSelected.length > 0 && !adminRegData.overrideSeatLimit
+                          ? `${adminRegFullSelected.map((a) => a.name || a.id).join(', ')} ที่นั่งเต็มแล้ว เลือกข้อนี้เพื่อลงเป็นรายการพิเศษเกินจำนวนที่นั่ง`
+                          : 'สำหรับรายการพิเศษที่ได้รับอนุญาต ระบบจะไม่ตรวจที่นั่งคงเหลือของเวิร์กช็อปที่เลือก'}
+                      </span>
+                    </span>
+                  </label>
+                )}
 
                 {/* ลงทะเบียนฟรี: ไม่มีค่าใช้จ่าย ไม่ต้องแนบสลิป และถือว่าชำระแล้ว */}
                 <label

@@ -143,8 +143,12 @@ export interface AttendeeItem {
   slipUrl?: string;
   // แอดมินลงทะเบียนให้ฟรี (ไม่มีค่าใช้จ่าย)
   isFree?: boolean;
+  /** แอดมินลงเกินจำนวนที่นั่งของเวิร์กช็อป (รายการพิเศษ) */
+  overrideSeatLimit?: boolean;
   rejectionReason?: string | null;
   programs?: Array<{ id: string; name: string; format?: 'onsite' | 'online' }>;
+  /** หลักสูตรที่ยกเลิกแล้วย้ายไปลงรายการอื่น: คงชื่อไว้ในรายชื่อส่งออกของหลักสูตรเดิมพร้อมหมายเหตุ (ไม่มีสิทธิ์เข้าร่วม) */
+  movedPrograms?: Array<{ id: string; name: string; note: string }>;
   attendanceType?: 'onsite' | 'online';
   amount?: number;
   position?: string;
