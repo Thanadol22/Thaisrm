@@ -143,6 +143,8 @@ export interface AttendeeItem {
   slipUrl?: string;
   // แอดมินลงทะเบียนให้ฟรี (ไม่มีค่าใช้จ่าย)
   isFree?: boolean;
+  /** แอดมินบันทึกแบบชำระภายหลัง (ยังไม่แนบสลิป แนบภายหลังได้ที่เมนูสลิป) */
+  isPayLater?: boolean;
   /** แอดมินลงเกินจำนวนที่นั่งของเวิร์กช็อป (รายการพิเศษ) */
   overrideSeatLimit?: boolean;
   rejectionReason?: string | null;

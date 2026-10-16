@@ -421,6 +421,7 @@ export async function POST(request: NextRequest) {
       isFellow = false,
       slipUrl,
       isFree = false,
+      isPayLater = false,
       attendanceType,
       overrideSeatLimit = false,
     } = body;
@@ -429,7 +430,9 @@ export async function POST(request: NextRequest) {
     const attendFormat: 'onsite' | 'online' = attendanceType === 'online' ? 'online' : 'onsite';
     // แอดมินลงทะเบียนให้ฟรี: ยอด 0 บาทและถือว่าชำระแล้วเสมอ
     const freeReg = isFree === true;
-    const finalPaymentStatus = freeReg ? 'paid' : paymentStatus;
+    // ชำระภายหลัง: ยังไม่มีสลิป อนุมัติสิทธิ์ทันทีเป็น "ลงทะเบียนแล้ว รอชำระเงิน" (สลิป approved + PAY_LATER)
+    const payLaterReg = !freeReg && isPayLater === true;
+    const finalPaymentStatus = freeReg ? 'paid' : payLaterReg ? 'pending' : paymentStatus;
 
     // แอดมินไม่บังคับกรอกข้อมูล บังคับเฉพาะรอบการประชุม
     const cleanName = String(nameTh || '').trim() || null;
@@ -542,9 +545,9 @@ export async function POST(request: NextRequest) {
     // สร้างสลิปเสมอ (ทั้งสถานะ paid และ pending) เพื่อให้การลงทะเบียนบันทึกรูปแบบเดียวกับระบบอื่นๆ
     const canCreateSlip = Boolean((prisma as any).payment_slips);
 
-    const hasUploadedSlip = !freeReg && Boolean(slipUrl && String(slipUrl).trim());
+    const hasUploadedSlip = !freeReg && !payLaterReg && Boolean(slipUrl && String(slipUrl).trim());
     // กำหนด status ของสลิปตามสถานะการชำระเงินจริง
-    const slipStatus = finalPaymentStatus === 'paid' ? 'approved' : 'pending';
+    const slipStatus = finalPaymentStatus === 'paid' || payLaterReg ? 'approved' : 'pending';
 
     const { attendance, ticketCode } = await prisma.$transaction(async (tx: any) => {
       // ตรวจที่นั่งเวิร์กช็อปที่จำกัดจำนวน (นับเฉพาะรายการที่มีสลิป)
@@ -618,13 +621,17 @@ export async function POST(request: NextRequest) {
             ticket_code: code,
             amount: slipAmount,
             selected_activities: selectedActivities ?? undefined,
-            bank: freeReg ? 'ลงทะเบียนฟรีโดยแอดมิน' : hasUploadedSlip ? 'โอนเงิน' : 'ลงทะเบียนโดยแอดมิน',
+            bank: freeReg
+              ? 'ลงทะเบียนฟรีโดยแอดมิน'
+              : payLaterReg
+                ? 'ชำระเงินภายหลัง'
+                : hasUploadedSlip ? 'โอนเงิน' : 'ลงทะเบียนโดยแอดมิน',
             transfer_date: new Date().toLocaleDateString('th-TH'),
             transfer_time: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }),
-            slip_url: hasUploadedSlip ? String(slipUrl).trim() : '/admin-registered.png',
+            slip_url: payLaterReg ? 'PAY_LATER' : hasUploadedSlip ? String(slipUrl).trim() : '/admin-registered.png',
             status: slipStatus,
-            reviewed_by: finalPaymentStatus === 'paid' ? `Admin: ${session.username || 'admin'}` : null,
-            reviewed_at: finalPaymentStatus === 'paid' ? new Date() : null,
+            reviewed_by: slipStatus === 'approved' ? `Admin: ${session.username || 'admin'}` : null,
+            reviewed_at: slipStatus === 'approved' ? new Date() : null,
           },
         });
       }

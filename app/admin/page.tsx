@@ -616,6 +616,7 @@ export default function AdminPage() {
           checkInNow: newAttendee.checkInStatus === 'checked_in',
           slipUrl: newAttendee.slipUrl || undefined,
           isFree: Boolean(newAttendee.isFree),
+          isPayLater: Boolean(newAttendee.isPayLater),
           overrideSeatLimit: Boolean(newAttendee.overrideSeatLimit),
         }),
       });

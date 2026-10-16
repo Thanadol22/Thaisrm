@@ -126,7 +126,8 @@ export function VerifyAttendeesPanel({
     positionOther: '',
     selectedPrograms: [] as string[],
     attendanceType: 'onsite' as 'onsite' | 'online',
-    paymentStatus: 'pending' as 'paid' | 'pending',
+    // pay_later = ชำระภายหลัง ยังไม่แนบสลิป (บันทึกเป็นลงทะเบียนแล้ว รอชำระเงิน)
+    paymentStatus: 'pending' as 'paid' | 'pending' | 'pay_later',
     isFree: false,
     // ลงเกินจำนวนที่นั่งของเวิร์กช็อป (รายการพิเศษที่แอดมินเพิ่มเอง)
     overrideSeatLimit: false,
@@ -401,9 +402,11 @@ export function VerifyAttendeesPanel({
 
     setIsSubmitting(true);
 
-    // Upload slip file if provided (ลงทะเบียนฟรีไม่ต้องมีสลิป)
+    const isPayLater = !adminRegData.isFree && adminRegData.paymentStatus === 'pay_later';
+
+    // Upload slip file if provided (ลงทะเบียนฟรีและชำระภายหลังไม่ต้องมีสลิป)
     let uploadedSlipUrl = '';
-    if (slipFile && !adminRegData.isFree) {
+    if (slipFile && !adminRegData.isFree && !isPayLater) {
       try {
         setIsUploading(true);
         const result = await uploadImageToStorage(slipFile, 'slips');
@@ -448,9 +451,10 @@ export function VerifyAttendeesPanel({
       meetingId: meeting?.id || '',
       meetingTitle: meeting?.titleTh || 'การประชุมวิชาการประจำปี TSRM Congress 2026',
       registeredDate: new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }),
-      // ลงทะเบียนฟรีถือว่าชำระแล้ว
-      paymentStatus: adminRegData.isFree ? 'paid' : adminRegData.paymentStatus,
+      // ลงทะเบียนฟรีถือว่าชำระแล้ว / ชำระภายหลังอนุมัติสิทธิ์แล้ว (ลงทะเบียนแล้ว รอชำระเงิน)
+      paymentStatus: adminRegData.isFree || isPayLater ? 'paid' : adminRegData.paymentStatus === 'paid' ? 'paid' : 'pending',
       isFree: adminRegData.isFree,
+      isPayLater,
       overrideSeatLimit: adminRegData.overrideSeatLimit && adminRegHasLimitedSelection,
       checkInStatus: adminRegData.checkInNow ? 'checked_in' : 'not_checked_in',
       checkInTime: adminRegData.checkInNow ? new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.' : undefined,
@@ -1903,8 +1907,21 @@ export function VerifyAttendeesPanel({
                   </span>
                 </label>
 
+                {/* ชำระภายหลัง: ยังไม่ต้องแนบสลิป */}
+                {!adminRegData.isFree && adminRegData.paymentStatus === 'pay_later' && (
+                  <div className="flex items-start gap-2.5 p-3 rounded-xl border bg-rose-50/70 border-rose-200">
+                    <Clock className="w-4 h-4 text-rose-600 mt-0.5 shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block text-xs font-bold text-rose-700">ชำระภายหลัง</span>
+                      <span className="block text-[11px] text-slate-600">
+                        ยังไม่ต้องแนบสลิป ระบบบันทึกเป็นลงทะเบียนแล้ว รอชำระเงิน แนบสลิปภายหลังได้ที่เมนูตรวจสอบสลิป
+                      </span>
+                    </span>
+                  </div>
+                )}
+
                 {/* อัพโหลดสลิปการชำระเงิน */}
-                {!adminRegData.isFree && (
+                {!adminRegData.isFree && adminRegData.paymentStatus !== 'pay_later' && (
                 <div className="space-y-2">
                   <label className="block text-xs font-bold text-slate-700">สลิปหลักฐานการชำระเงิน</label>
                   <div
@@ -2001,6 +2018,21 @@ export function VerifyAttendeesPanel({
                         className="accent-[#0026b3]"
                       />
                       <span className="text-xs font-bold text-amber-700">{paymentGroupLabel('pending')}</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="paymentStatus"
+                        checked={adminRegData.paymentStatus === 'pay_later'}
+                        onChange={() => {
+                          setAdminRegData({ ...adminRegData, paymentStatus: 'pay_later' });
+                          setSlipFile(null);
+                          setSlipPreview(null);
+                          if (slipInputRef.current) slipInputRef.current.value = '';
+                        }}
+                        className="accent-[#0026b3]"
+                      />
+                      <span className="text-xs font-bold text-rose-700">ชำระภายหลัง</span>
                     </label>
                   </div>
                   )}
