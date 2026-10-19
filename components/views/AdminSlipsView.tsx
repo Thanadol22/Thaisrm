@@ -173,6 +173,8 @@ export interface SlipRecord {
   memberNo?: string | null;
   isMember: boolean;
   isMembershipRegistration?: boolean;
+  /** ตอนสมัครพบบัญชีสมาชิกเดิม = การต่ออายุ (รหัสสมาชิกเดิม) */
+  renewMemberNo?: string | null;
   isGroupMembership?: boolean;
   isGroupConference?: boolean;
   groupPayload?: any;
@@ -1463,12 +1465,20 @@ export function AdminSlipsView({
                     {renderSlipStatusBadge(slip, lang)}
 
                     {/* Essential Participant Role Badge (แสดงเฉพาะสถานะสำคัญ) */}
-                    {slip.isMembershipRegistration ? (
+                    {slip.isMembershipRegistration && slip.renewMemberNo ? (
+                      <span className="text-[10px] font-black bg-amber-50 text-amber-800 px-2 py-0.5 rounded-md border border-amber-200 flex items-center gap-1 shadow-2xs">
+                        <RotateCw className="w-3 h-3 text-amber-600" />
+                        <span>
+                          {lang === 'th' ? 'ต่ออายุสมาชิก' : 'Membership Renewal'}
+                          {` #${slip.renewMemberNo}`}
+                        </span>
+                      </span>
+                    ) : slip.isMembershipRegistration ? (
                       <span className="text-[10px] font-black bg-purple-50 text-purple-800 px-2 py-0.5 rounded-md border border-purple-200 flex items-center gap-1 shadow-2xs">
                         <Sparkles className="w-3 h-3 text-purple-600" />
                         <span>{lang === 'th' ? 'คำขอสมัครสมาชิกใหม่' : 'New Member'}</span>
                       </span>
-                    ) : (slip.isGroupConference || slip.ticketCode?.startsWith('GRP-') || (slip.groupPayload?.attendees && slip.groupPayload.attendees.length > 0)) ? (
+                    ) :(slip.isGroupConference || slip.ticketCode?.startsWith('GRP-') || (slip.groupPayload?.attendees && slip.groupPayload.attendees.length > 0)) ? (
                       (() => {
                         const attendees = slip.groupPayload?.attendees;
                         const isMemberGroup = Boolean(
@@ -2708,6 +2718,11 @@ export function AdminSlipsView({
                         }
                         if (selectedSlip.isMember) {
                           return `สมาชิกสมาคม (#${selectedSlip.memberNo})`;
+                        }
+                        if (selectedSlip.isMembershipRegistration && selectedSlip.renewMemberNo) {
+                          return lang === 'th'
+                            ? `ต่ออายุสมาชิก #${selectedSlip.renewMemberNo}`
+                            : `Membership Renewal #${selectedSlip.renewMemberNo}`;
                         }
                         if (selectedSlip.isMembershipRegistration) {
                           return lang === 'th' ? 'คำขอสมัครสมาชิกใหม่ (รออนุมัติ)' : 'New Member Applicant (Pending)';

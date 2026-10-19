@@ -251,16 +251,19 @@ export async function GET(request: NextRequest) {
 
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.type === 'membership_registration') {
         const effectivePrice = Number(slipAmount) || Number(parsed.amount) || 1000;
+        // ตอนสมัครพบบัญชีสมาชิกเดิม -> บันทึก renewMemberNo ไว้ = การต่ออายุ
+        const renewMemberNo = parsed.renewMemberNo || null;
         return {
           activities: [{
             id: 'membership_registration',
-            name: 'ค่าสมัครสมาชิก',
+            name: renewMemberNo ? 'ค่าต่ออายุสมาชิก' : 'ค่าสมัครสมาชิก',
             type: 'membership_registration',
             price: effectivePrice,
-            rateBadgeTh: 'สมัครสมาชิกใหม่',
-            rateBadgeEn: 'New Member',
+            rateBadgeTh: renewMemberNo ? 'ต่ออายุสมาชิก' : 'สมัครสมาชิกใหม่',
+            rateBadgeEn: renewMemberNo ? 'Renewal' : 'New Member',
           }],
           isMembership: true,
+          renewMemberNo,
           isGroupMembership: false,
           isGroupConference: false,
           isFormatChange: false,
@@ -920,7 +923,7 @@ export async function GET(request: NextRequest) {
           dbId: s.id.toString(),
           meetingId: s.meeting_id,
           meetingName: parsedAct.isMembership
-            ? 'สมัครสมาชิกสมาคม'
+            ? (parsedAct.renewMemberNo ? 'ต่ออายุสมาชิกสมาคม' : 'สมัครสมาชิกสมาคม')
             : parsedAct.isFormatChange
               ? `แจ้งเปลี่ยนรูปแบบ - ${s.meetings?.meeting_name || ''}`
               : addOnPayload
@@ -936,6 +939,7 @@ export async function GET(request: NextRequest) {
           addOnPayments: mergedAddOnsByOriginal.get(s.slip_id) || [],
           isMember: Boolean(s.is_member || hasMemberAttendees),
           isMembershipRegistration: parsedAct.isMembership,
+          renewMemberNo: parsedAct.renewMemberNo || null,
           isGroupMembership: parsedAct.isGroupMembership,
           isGroupConference,
           groupPayload: parsedAct.groupPayload,
@@ -1270,10 +1274,13 @@ export async function GET(request: NextRequest) {
           id: s.slip_id,
           dbId: s.id?.toString(),
           meetingId: s.meeting_id,
-          meetingName: parsedAct.isMembership ? 'สมัครสมาชิกสมาคม' : (s.meeting_name || ''),
+          meetingName: parsedAct.isMembership
+            ? (parsedAct.renewMemberNo ? 'ต่ออายุสมาชิกสมาคม' : 'สมัครสมาชิกสมาคม')
+            : (s.meeting_name || ''),
           memberNo: s.member_no,
           isMember: Boolean(s.is_member || hasMemberAttendees),
           isMembershipRegistration: parsedAct.isMembership,
+          renewMemberNo: parsedAct.renewMemberNo || null,
           isGroupMembership: parsedAct.isGroupMembership,
           isGroupConference,
           groupPayload: parsedAct.groupPayload,
