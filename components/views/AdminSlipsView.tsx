@@ -426,6 +426,12 @@ export function getSlipStatusKind(s: SlipRecord): RegistrationStatusKind {
   return s.isMembershipRegistration || s.isGroupMembership || Boolean(s.ticketCode?.startsWith('MEM')) ? 'membership' : 'registration';
 }
 
+/** จำนวนผู้สมัครในใบสมัครกลุ่มที่ตอนสมัครพบบัญชีสมาชิกเดิม (ต่ออายุ) */
+function groupRenewalCount(s: SlipRecord): number {
+  const applicants = s.groupPayload?.applicants;
+  return Array.isArray(applicants) ? applicants.filter((a: any) => a?.renewMemberNo).length : 0;
+}
+
 function renderLifecycleBadge(s: SlipRecord, lang: 'th' | 'en') {
   const key = getSlipRegistrationStatus(s);
   return (
@@ -1501,11 +1507,19 @@ export function AdminSlipsView({
                         );
                       })()
                     ) : (slip.isGroupMembership || slip.ticketCode?.startsWith('MEMGRP') || (slip.groupPayload?.applicants && slip.groupPayload.applicants.length > 0)) ? (
-                      <span className="text-[10px] font-black bg-indigo-50 text-indigo-800 px-2 py-0.5 rounded-md border border-indigo-200 flex items-center gap-1 shadow-2xs">
-                        <Building2 className="w-3 h-3 text-indigo-600" />
-                        <span>{lang === 'th' ? `กลุ่มสมาชิก (${slip.groupPayload?.applicants?.length || 1} ท่าน)` : `Group Mem (${slip.groupPayload?.applicants?.length || 1})`}</span>
-                      </span>
-                    ) : slip.isMember ? (
+                      <>
+                        <span className="text-[10px] font-black bg-indigo-50 text-indigo-800 px-2 py-0.5 rounded-md border border-indigo-200 flex items-center gap-1 shadow-2xs">
+                          <Building2 className="w-3 h-3 text-indigo-600" />
+                          <span>{lang === 'th' ? `กลุ่มสมาชิก (${slip.groupPayload?.applicants?.length || 1} ท่าน)` : `Group Mem (${slip.groupPayload?.applicants?.length || 1})`}</span>
+                        </span>
+                        {groupRenewalCount(slip) > 0 && (
+                          <span className="text-[10px] font-black bg-amber-50 text-amber-800 px-2 py-0.5 rounded-md border border-amber-200 flex items-center gap-1 shadow-2xs">
+                            <RotateCw className="w-3 h-3 text-amber-600" />
+                            <span>{lang === 'th' ? `ต่ออายุ ${groupRenewalCount(slip)} ท่าน` : `Renewal ${groupRenewalCount(slip)}`}</span>
+                          </span>
+                        )}
+                      </>
+                    ) :slip.isMember ? (
                       <span className="text-[10px] font-black bg-blue-50 text-[#0026b3] px-2 py-0.5 rounded-md border border-blue-200 flex items-center gap-1 shadow-2xs">
                         <UserCheck className="w-3 h-3" />
                         <span>Member #{slip.memberNo}</span>
@@ -2244,6 +2258,15 @@ export function AdminSlipsView({
                               {app.full_name_en && app.full_name_th && (
                                 <span className="text-slate-400 font-normal truncate">({app.full_name_en})</span>
                               )}
+                              {app.renewMemberNo ? (
+                                <span className="text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded whitespace-nowrap">
+                                  ต่ออายุสมาชิก #{app.renewMemberNo}
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-black bg-purple-50 text-purple-800 border border-purple-200 px-1.5 py-0.5 rounded whitespace-nowrap">
+                                  สมัครใหม่
+                                </span>
+                              )}
                             </div>
                             <div className="pl-6 sm:pl-7 flex items-center gap-2 flex-wrap">
                               <span className="text-[11px] text-indigo-600 font-mono break-all">
@@ -2712,9 +2735,16 @@ export function AdminSlipsView({
                             : (isMemberGroup ? `Corporate Member Group (${count} Attendees)` : `Group Conference (${count} Attendees)`);
                         }
                         if (selectedSlip.isGroupMembership || selectedSlip.groupPayload?.applicants) {
+                          const total = selectedSlip.groupPayload?.applicants?.length || 0;
+                          const renewals = groupRenewalCount(selectedSlip);
+                          if (renewals > 0) {
+                            return lang === 'th'
+                              ? `สมาชิกสมาคมแบบกลุ่ม: สมัครใหม่ ${total - renewals} ท่าน ต่ออายุ ${renewals} ท่าน`
+                              : `Group Membership: ${total - renewals} new, ${renewals} renewal`;
+                          }
                           return lang === 'th'
-                            ? `สมัครสมาชิกสมาคมแบบกลุ่ม (${selectedSlip.groupPayload?.applicants?.length || ''} ท่าน)`
-                            : `Group Membership (${selectedSlip.groupPayload?.applicants?.length || ''})`;
+                            ? `สมัครสมาชิกสมาคมแบบกลุ่ม (${total || ''} ท่าน)`
+                            : `Group Membership (${total || ''})`;
                         }
                         if (selectedSlip.isMember) {
                           return `สมาชิกสมาคม (#${selectedSlip.memberNo})`;

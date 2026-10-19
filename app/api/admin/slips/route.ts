@@ -192,10 +192,16 @@ export async function GET(request: NextRequest) {
       ) {
         const applicantCount = parsed.applicants?.length || 1;
         const effectivePrice = Number(slipAmount) || Number(parsed.amount) || (applicantCount * 1000);
+        // ผู้สมัครที่พบบัญชีสมาชิกเดิมตอนสมัคร (renewMemberNo) = การต่ออายุ
+        const renewalCount = Array.isArray(parsed.applicants)
+          ? parsed.applicants.filter((a: any) => a?.renewMemberNo).length
+          : 0;
         return {
           activities: [{
             id: 'membership_group_registration',
-            name: `ค่าสมัครสมาชิกแบบกลุ่ม (${parsed.companyName || 'Corporate'} - ${applicantCount} ท่าน)`,
+            name: renewalCount > 0
+              ? `ค่าสมัครและต่ออายุสมาชิกแบบกลุ่ม (${parsed.companyName || 'Corporate'} - ${applicantCount} ท่าน ต่ออายุ ${renewalCount} ท่าน)`
+              : `ค่าสมัครสมาชิกแบบกลุ่ม (${parsed.companyName || 'Corporate'} - ${applicantCount} ท่าน)`,
             type: 'membership_group_registration',
             price: effectivePrice,
             rateBadgeTh: `กลุ่ม ${applicantCount} ท่าน`,
