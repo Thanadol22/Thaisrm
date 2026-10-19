@@ -334,10 +334,15 @@ export async function GET(request: NextRequest) {
           }
         }
       }
-      // หลักสูตรที่แอดมินยกเลิกในรายการกลุ่ม (เช่น โอนสิทธิ์ให้ผู้อื่น): คงชื่อไว้ในรายชื่อหลักสูตรนั้นพร้อมหมายเหตุ
+      // หลักสูตรที่แอดมินยกเลิกหรือย้ายออก (เช่น โอนสิทธิ์ให้ผู้อื่น, ย้ายไปลงหลักสูตรอื่น): คงชื่อไว้ในรายชื่อหลักสูตรนั้นพร้อมหมายเหตุ
+      // รายการกลุ่มเก็บไว้ที่ผู้เข้าร่วมแต่ละคน รายบุคคลเก็บไว้ที่ระดับบนของรายการ
       if (matchingSlip) {
         const parsed = parseActivities(matchingSlip.selected_activities);
-        const person = isGroupActivities(parsed) ? findGroupPerson(parsed, attendeeMatch) : null;
+        const person = isGroupActivities(parsed)
+          ? findGroupPerson(parsed, attendeeMatch)
+          : parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+            ? parsed
+            : null;
         for (const c of Array.isArray(person?.cancelledPrograms) ? person.cancelledPrograms : []) {
           const prog = { id: String(c?.id || ''), name: String(c?.name || '') };
           if ((prog.id || prog.name) && !programs.some((p) => sameProgram(p, prog)) && !movedPrograms.some((p) => sameProgram(p, prog))) {
