@@ -7,6 +7,7 @@ import { ExportDialog, type ExportColumn, type ExportFilter, type ExportSelectio
 import type { ExportTone } from '@/lib/export/tableExport';
 import { statusLabelTh } from '@/lib/statusLabels';
 import { normalizeRegistrationStatus, registrationStatusBadge, REGISTRATION_STATUS, type RegistrationStatusKey, type RegistrationStatusTone } from '@/lib/registrationStatus';
+import { countUniquePeople } from '@/lib/uniquePeople';
 import { getPricingTone, PRICING_KIND_LABEL_TH, PRICING_TONE_CLASSES, type AttendeePricingKind } from '@/lib/attendeePricingReason';
 
 interface RegistrationRow {
@@ -160,6 +161,8 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
       net,
       discount,
       companies: new Set(filtered.map((r) => r.company)).size,
+      // คนเดียวกันที่อยู่หลายบิล (เช่น บิลลงเพิ่มหลักสูตร) นับครั้งเดียว
+      people: countUniquePeople(filtered),
     };
   }, [filtered]);
 
@@ -232,7 +235,7 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
             ประวัติการลงทะเบียนของบริษัท
           </span>
           <span>{totals.bills.toLocaleString('th-TH')} บิล</span>
-          <span>{filtered.length.toLocaleString('th-TH')} ท่าน</span>
+          <span>{totals.people.toLocaleString('th-TH')} ท่าน</span>
           <span>{totals.companies.toLocaleString('th-TH')} บริษัท</span>
           <span className="sm:ml-auto">ยอดบิลรวม {fmtMoney(totals.billAmount)} บาท</span>
         </div>
@@ -334,7 +337,7 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
                   </td>
                   <td className="border border-slate-300 px-2 py-1.5 text-right tabular-nums">{fmtMoney(totals.billAmount)}</td>
                   <td colSpan={8} className="border border-slate-300 px-2 py-1.5">
-                    {filtered.length.toLocaleString('th-TH')} ท่าน
+                    {totals.people.toLocaleString('th-TH')} ท่าน
                   </td>
                   <td className="border border-slate-300 px-2 py-1.5 text-right tabular-nums">{fmtMoney(totals.discount)}</td>
                   <td className="border border-slate-300 px-2 py-1.5 text-right tabular-nums">{fmtMoney(totals.net)}</td>
@@ -433,21 +436,21 @@ function SponsorRegistrationsExport({
   };
 
   const tables = (list: RegistrationRow[]) => {
-    const byCompany = new Map<string, { bills: Set<string>; people: number; net: number }>();
+    const byCompany = new Map<string, { bills: Set<string>; rows: RegistrationRow[]; net: number }>();
     list.forEach((r) => {
-      const c = byCompany.get(r.company) || { bills: new Set<string>(), people: 0, net: 0 };
+      const c = byCompany.get(r.company) || { bills: new Set<string>(), rows: [], net: 0 };
       c.bills.add(r.billNo);
-      c.people += 1;
+      c.rows.push(r);
       c.net += r.netPrice;
       byCompany.set(r.company, c);
     });
-    const data = [...byCompany.entries()].map(([name, c]) => [name, c.bills.size, c.people, c.net]);
+    const data = [...byCompany.entries()].map(([name, c]) => [name, c.bills.size, countUniquePeople(c.rows), c.net]);
     return [
       {
         title: 'แยกตามบริษัท',
         headers: ['บริษัท', 'จำนวนบิล', 'ผู้เข้าร่วม คน', 'ยอดสุทธิ บาท'],
         rows: data,
-        total: ['รวม', new Set(list.map((r) => r.billNo)).size, list.length, list.reduce((s, r) => s + r.netPrice, 0)],
+        total: ['รวม', new Set(list.map((r) => r.billNo)).size, [...byCompany.values()].reduce((t, c) => t + countUniquePeople(c.rows), 0), list.reduce((s, r) => s + r.netPrice, 0)],
       },
     ];
   };
@@ -467,7 +470,7 @@ function SponsorRegistrationsExport({
       charts={(list) => {
         const companies = [...new Set(list.map((r) => r.company))];
         return [
-          { title: 'ผู้เข้าร่วมแยกตามบริษัท', unit: 'คน', bars: companies.map((c) => ({ label: c, value: list.filter((r) => r.company === c).length })) },
+          { title: 'ผู้เข้าร่วมแยกตามบริษัท', unit: 'คน', bars: companies.map((c) => ({ label: c, value: countUniquePeople(list.filter((r) => r.company === c)) })) },
           { title: 'ยอดสุทธิแยกตามบริษัท', unit: 'บาท', bars: companies.map((c) => ({ label: c, value: list.filter((r) => r.company === c).reduce((t, r) => t + r.netPrice, 0), tone: 'teal' as const })) },
         ];
       }}

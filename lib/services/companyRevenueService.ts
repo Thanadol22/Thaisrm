@@ -1,6 +1,7 @@
 import prisma from '@/lib/prisma';
 import { aggregateMeetingSlips, buildGroupAddOnIndex, isUnpaidPayLater, ProgramRevenueKind, SlipRow } from '@/lib/services/programRevenueService';
 import { getSponsorRegistrationRows, groupPeople } from '@/lib/services/sponsorRegistrationService';
+import { countUniquePeople } from '@/lib/uniquePeople';
 
 // ยอดรวมของแต่ละบริษัทแยกตามรอบประชุมและรายการที่ลงทะเบียน
 // ใช้ตัวแจกยอดลงหลักสูตรตัวเดียวกับรายงานรายได้ ยอดทุกรายการรวมกันจึงเท่ากับยอดบิลของบริษัทเสมอ
@@ -158,13 +159,23 @@ export async function getCompanyRevenue(): Promise<CompanyRevenue[]> {
         items.push({ key: 'quota', name: 'ใช้โควต้าบริษัท', kind: 'quota', people: quotaPeople, received: 0, payLater: 0, review: 0, total: 0 });
       }
       const sum = (f: 'received' | 'payLater' | 'review' | 'total') => items.reduce((acc, i) => acc + i[f], 0);
-      // นับคนไม่ซ้ำ: คนเดียวลงหลายหลักสูตรนับครั้งเดียว
       // ผู้ที่ลงเพิ่มต่อจากรายการเดิมในบิลของบริษัทเดียวกัน นับแล้วที่บิลเดิม
       const meetingSlips = c.slips.get(meetingId) || [];
       const slipIds = new Set(meetingSlips.map((s) => s.slip_id));
       const peopleOf = (s: Slip) =>
         groupPeople(parse(s.selected_activities)).filter((a: any) => !(a?.isAddOn && slipIds.has(a.addOnOriginalSlipId))).length;
-      const people = meetingSlips.reduce((acc, s) => acc + peopleOf(s), 0) + quotaPeople;
+      // นับคนไม่ซ้ำ: คนเดียวลงหลายหลักสูตรหรือหลายบิลนับครั้งเดียว (เกณฑ์เดียวกับหน้าประวัติการลงทะเบียนของบริษัท)
+      const slipPeople = meetingSlips.flatMap((s) =>
+        groupPeople(parse(s.selected_activities))
+          .filter((a: any) => a && typeof a === 'object')
+          .map((a: any) => ({
+            meetingId,
+            memberNo: a.memberNo || a.member_no,
+            email: a.email || a.attendee_email,
+            name: a.nameTh || a.fullNameTh || a.full_name_th || a.fullName || a.nameEn || a.fullNameEn || a.full_name_en,
+          }))
+      );
+      const people = countUniquePeople(slipPeople) + quotaPeople;
       const billList: CompanyBill[] = meetingSlips
         .map((s) => ({
           slipId: s.slip_id,
