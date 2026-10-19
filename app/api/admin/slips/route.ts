@@ -1995,7 +1995,7 @@ export async function POST(request: NextRequest) {
           }
 
           if (!origSlip && (slip.ticket_code || assignedMemberNo)) {
-            origSlip = await (prisma as any).payment_slips.findFirst({
+            const candidates = await (prisma as any).payment_slips.findMany({
               where: {
                 meeting_id: slip.meeting_id,
                 OR: [
@@ -2005,6 +2005,15 @@ export async function POST(request: NextRequest) {
                 slip_id: { not: slipId },
               },
             });
+            // สลิปสมัครสมาชิก/แจ้งเปลี่ยนรูปแบบผูกกับงานประชุมด้วย แต่ไม่ใช่รายการลงทะเบียนเดิม
+            origSlip = candidates.find((c: any) => {
+              const p = parseSlipPayload(c.selected_activities);
+              return !(
+                p?.isFormatChange ||
+                p?.type === 'membership_registration' ||
+                p?.type === 'membership_group_registration'
+              );
+            }) || null;
           }
 
           if (origSlip) {

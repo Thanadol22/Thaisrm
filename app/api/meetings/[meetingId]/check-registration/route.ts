@@ -44,6 +44,7 @@ export async function GET(
         WHERE meeting_id = ${meetingId} 
           AND member_no = ${memberNo} 
           AND status IN ('pending', 'approved') 
+          AND COALESCE(selected_activities->>'type', '') NOT IN ('membership_registration', 'membership_group_registration')
         LIMIT 1
       `;
       const existingSlip = slips?.[0];

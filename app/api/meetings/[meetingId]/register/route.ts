@@ -930,8 +930,9 @@ export async function POST(
         SELECT slip_id, status 
         FROM payment_slips 
         WHERE meeting_id = ${meetingId} 
-          AND member_no = ${validMemberNo} 
-          AND status IN ('pending', 'approved') 
+          AND member_no = ${validMemberNo}
+          AND status IN ('pending', 'approved')
+          AND COALESCE(selected_activities->>'type', '') NOT IN ('membership_registration', 'membership_group_registration')
         LIMIT 1
       `;
       const existingSlip = memberSlips?.[0];
