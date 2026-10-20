@@ -218,6 +218,10 @@ export const attendeeHasProgram = (a: AttendeeItem, prog: { id: string; name: st
   return a.programs.some((p) => p.id === prog.id || (!!p.name && p.name === prog.name));
 };
 
+/** เช็คอินโปรแกรมนี้แล้วหรือไม่ — นับจากบัตรของโปรแกรมนั้นที่สแกนแล้วเท่านั้น (checkInStatus เป็นสถานะรวมทั้งรายการ) */
+export const attendeeCheckedInProgram = (a: AttendeeItem, prog: { id: string }) =>
+  !!a.programCheckins?.some((c) => c.programId === prog.id);
+
 export type PaymentGroup = 'paid' | 'pending' | 'rejected';
 
 // paymentStatus ของผู้เข้าร่วมมาจากสถานะสลิป: paid = อนุมัติแล้ว, pending = ยังไม่อนุมัติ

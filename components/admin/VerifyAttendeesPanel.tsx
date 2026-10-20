@@ -7,7 +7,7 @@ import { Btn, IconBtn, EmptyState, ContextBar, StatGrid, StatCard, Toolbar, Sear
 import { createPortal } from 'react-dom';
 import { AttendeeItem, MeetingItem } from './types';
 import { AttendeeExportModal, ExportProgram } from './AttendeeExportModal';
-import { attendeeHasProgram, defaultMeetingOf, paymentGroupLabel, paymentGroupOf } from './exportHistory';
+import { attendeeCheckedInProgram, attendeeHasProgram, defaultMeetingOf, paymentGroupLabel, paymentGroupOf } from './exportHistory';
 import { PaginationControls } from '@/components/PaginationControls';
 import { SmartEmailInput } from '@/components/SmartEmailInput';
 import { PositionSelect, POSITION_CATEGORY_OPTIONS } from '@/components/PositionSelect';
@@ -621,7 +621,7 @@ export function VerifyAttendeesPanel({
           total: list.length,
           onsite: list.filter((a) => getProgramAttendanceType(a, prog) === 'onsite').length,
           online: list.filter((a) => getProgramAttendanceType(a, prog) === 'online').length,
-          checkedIn: list.filter((a) => a.checkInStatus === 'checked_in').length,
+          checkedIn: list.filter((a) => attendeeCheckedInProgram(a, prog)).length,
           paid: list.filter((a) => getPaymentGroup(a) === 'paid').length,
           pending: list.filter((a) => getPaymentGroup(a) === 'pending').length,
         };
@@ -658,7 +658,7 @@ export function VerifyAttendeesPanel({
     () =>
       meetingPrograms.map((prog) => {
         const list = roundAttendees.filter((a) => attendeeHasProgram(a, prog));
-        const checkedIn = list.filter((a) => a.checkInStatus === 'checked_in').length;
+        const checkedIn = list.filter((a) => attendeeCheckedInProgram(a, prog)).length;
         return {
           id: prog.id,
           name: prog.name.replace(/\s+/g, ' ').trim(),
