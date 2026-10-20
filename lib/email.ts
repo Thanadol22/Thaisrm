@@ -466,9 +466,9 @@ export async function sendMembershipApprovedEmail(params: SendMembershipApproved
   const qrBuffer = await generateQrCodeBuffer(qrPayload);
   const cid = `member-qr-${params.memberNo}`;
   
-  // Public HTTPS QR Code URL ensures universal display across all mobile email clients (Gmail iOS/Android, Apple Mail, Outlook)
+  // ใช้รูป QR ที่แนบในอีเมล (cid) เพื่อไม่ต้องโหลดจากเว็บภายนอก ซึ่งหลายแอปอีเมลบล็อกไว้; ใช้ลิงก์ HTTPS เฉพาะตอนสร้างไฟล์ QR ไม่ได้
   const httpsQrUrl = params.qrCodeImageUrl || `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(qrPayload)}&color=0026b3`;
-  const qrCodeUrl = httpsQrUrl;
+  const qrCodeUrl = qrBuffer ? `cid:${cid}` : httpsQrUrl;
 
   const layout = await getEmailLayoutContext();
   const member = await prisma.member
@@ -707,9 +707,9 @@ export async function sendAttendeeTicketEmail(params: SendAttendeeTicketParams):
   const qrBuffer = await generateQrCodeBuffer(qrPayload);
   const cid = `pass-qr-${params.ticketCode}`;
   
-  // Public HTTPS QR Code URL ensures universal display across all mobile email clients (Gmail iOS/Android, Apple Mail, Outlook)
+  // ใช้รูป QR ที่แนบในอีเมล (cid) เพื่อไม่ต้องโหลดจากเว็บภายนอก ซึ่งหลายแอปอีเมลบล็อกไว้; ใช้ลิงก์ HTTPS เฉพาะตอนสร้างไฟล์ QR ไม่ได้
   const httpsQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(qrPayload)}&color=0026b3`;
-  const qrCodeUrl = httpsQrUrl;
+  const qrCodeUrl = qrBuffer ? `cid:${cid}` : httpsQrUrl;
 
   const html = renderAttendeeTicketEmail({
     recipientName: params.recipientName,
@@ -757,8 +757,10 @@ export async function sendEventPassEmail(params: SendEventPassParams): Promise<E
   const { to, shortDateLabel, customConfig, ...options } = params;
   const qrBuffer = await generateQrCodeBuffer(options.passCode);
   const cid = `event-pass-${options.passCode}`;
-  // ใช้รูป QR แบบ HTTPS เพื่อให้แสดงได้ในทุกแอปอีเมล และแนบไฟล์ QR ไว้ด้วยเผื่อรูปจากลิงก์ไม่แสดง
-  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(options.passCode)}&color=0026b3`;
+  // ใช้รูป QR ที่แนบในอีเมล (cid) เพื่อไม่ต้องโหลดจากเว็บภายนอก ซึ่งหลายแอปอีเมลบล็อกไว้; ใช้ลิงก์ HTTPS เฉพาะตอนสร้างไฟล์ QR ไม่ได้
+  const qrCodeUrl = qrBuffer
+    ? `cid:${cid}`
+    : `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(options.passCode)}&color=0026b3`;
 
   return dispatchEmail({
     to,
