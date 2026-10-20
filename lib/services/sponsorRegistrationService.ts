@@ -69,6 +69,8 @@ function billStatus(s: any, kind: RegistrationStatusKind = 'registration'): { ke
   if (s.status === 'rejected') return st('rejected', 'rejected', false);
   if (Number(s.amount) === 0) return st('free', approved ? 'registered' : 'pending', false);
   if (hasActualSlip) return approved ? st('paid', 'registered', false) : st('review', 'pending_payment_review', false);
+  // อนุมัติสิทธิ์แล้วและแนบสลิปแล้ว รอเจ้าหน้าที่ตรวจยอด
+  if (approved && url.startsWith('TEMP_')) return st('review', 'pending_payment_review', false);
   if (isPayLater) return approved ? st('awaiting', 'registered_awaiting_payment', true) : st('pending', 'pending_pay_later', true);
   return approved ? st('paid', 'registered', false) : st('pending', 'pending', false);
 }

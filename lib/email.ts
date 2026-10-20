@@ -48,9 +48,12 @@ import { renderMeetingReminderEmail, type MeetingReminderEmailOptions } from './
 import {
   renderFormatChangeReceivedEmail,
   renderGroupFormatChangedEmail,
+  renderPaymentApprovedEmail,
+  renderPaymentRejectedEmail,
   renderSponsorSlipReceivedEmail,
   type FormatChangeReceivedEmailOptions,
   type GroupFormatChangedEmailOptions,
+  type PaymentResultEmailOptions,
   type SponsorSlipReceivedEmailOptions,
 } from './emailTemplates/requestNoticeTemplate';
 import {
@@ -939,6 +942,24 @@ export async function sendSponsorSlipReceivedEmail(
   const { to, ...options } = params;
   const html = renderSponsorSlipReceivedEmail({ ...options, layout: await getEmailLayoutContext({ name: options.meetingName }) });
   return dispatchEmail({ to, subject: `ได้รับสลิปการชำระเงิน ${options.companyName} - ${options.meetingName}`, html });
+}
+
+/** แจ้งผลตรวจสลิป: ชำระเงินเรียบร้อย (รายการชำระภายหลังที่อนุมัติสิทธิ์แล้ว) */
+export async function sendPaymentApprovedEmail(
+  params: Omit<PaymentResultEmailOptions, 'layout'> & { to: string }
+): Promise<EmailSendResult> {
+  const { to, ...options } = params;
+  const html = renderPaymentApprovedEmail({ ...options, layout: await getEmailLayoutContext({ name: options.meetingName }) });
+  return dispatchEmail({ to, subject: `ยืนยันการชำระเงินเรียบร้อย ${options.recipientName} - ${options.meetingName}`, html });
+}
+
+/** แจ้งผลตรวจสลิป: ไม่อนุมัติ ให้แนบสลิปใหม่ (สิทธิ์ผู้เข้าร่วมคงเดิม) */
+export async function sendPaymentRejectedEmail(
+  params: Omit<PaymentResultEmailOptions, 'layout'> & { to: string }
+): Promise<EmailSendResult> {
+  const { to, ...options } = params;
+  const html = renderPaymentRejectedEmail({ ...options, layout: await getEmailLayoutContext({ name: options.meetingName }) });
+  return dispatchEmail({ to, subject: `สลิปไม่ผ่านการตรวจสอบ กรุณาแนบสลิปใหม่ ${options.recipientName} - ${options.meetingName}`, html });
 }
 
 /** แจ้งบริษัทเมื่อผู้เข้าร่วมในรายการกลุ่มเปลี่ยนรูปแบบการเข้าร่วมสำเร็จ */

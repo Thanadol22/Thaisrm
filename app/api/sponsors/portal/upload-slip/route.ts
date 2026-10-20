@@ -2,6 +2,9 @@ import { NextRequest, NextResponse, after } from 'next/server';
 import prisma from '@/lib/prisma';
 import { sendSponsorSlipReceivedEmail } from '@/lib/email';
 import { extractOtpSessionFromRequest } from '@/lib/security/otpSessionAuth';
+import { toSponsorAttachedSlipUrl } from '@/lib/adminAttachedSlip';
+
+const NO_SLIP_URLS = new Set(['PAY_LATER', 'pay_later_pending', '/placeholder-slip.png', 'GROUP_REGISTRATION', 'GROUP_MEMBERSHIP']);
 
 export async function POST(req: NextRequest) {
   try {
@@ -103,7 +106,21 @@ export async function POST(req: NextRequest) {
 
     let updatedOrCreatedSlip: any = null;
 
-    if (targetRecord) {
+    const currentUrl: string = targetRecord?.slip_url || '';
+    const hasPaidSlip = Boolean(currentUrl) && !NO_SLIP_URLS.has(currentUrl) && !currentUrl.startsWith('TEMP_');
+
+    if (targetRecord && targetRecord.status === 'approved' && !hasPaidSlip) {
+      // อนุมัติสิทธิ์แล้ว รอชำระเงิน: คงสิทธิ์ผู้เข้าร่วมไว้ เก็บสลิปเป็นสลิปที่รออนุมัติการชำระเงิน
+      // แอดมินตรวจยอดแล้วกดอนุมัติ (ชำระเรียบร้อย) หรือไม่อนุมัติ (กลับเป็นรอชำระเงิน ให้แนบใหม่)
+      updatedOrCreatedSlip = await prisma.payment_slips.update({
+        where: { id: targetRecord.id },
+        data: {
+          slip_url: toSponsorAttachedSlipUrl(slip_url),
+          rejection_reason: null,
+          updated_at: new Date(),
+        },
+      });
+    } else if (targetRecord) {
       // อัปเดตรายการเดิม — เก็บแค่ slip_url ใหม่ + รีเซ็ตสถานะเป็น pending
       // preserve ค่าเดิมทั้งหมด (amount, bank, date, time) จาก DB โดยไม่ต้องรับจาก frontend
       updatedOrCreatedSlip = await prisma.payment_slips.update({

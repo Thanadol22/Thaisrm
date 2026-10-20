@@ -8,14 +8,16 @@ import {
   sendMembershipApprovedEmail, 
   sendCompanyGroupMembershipApprovedEmail,
   sendAttendeeSponsoredRegistrationEmail,
-  sendGroupFormatChangedEmail
+  sendGroupFormatChangedEmail,
+  sendPaymentApprovedEmail,
+  sendPaymentRejectedEmail
 } from '@/lib/email';
 import { createMember } from '@/lib/services/memberService';
 import { renewMembership } from '@/lib/services/membershipRenewalService';
 import { getSystemSettings } from '@/lib/services/settingsService';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { createReceiptForApprovedSlip } from '@/lib/services/receiptService';
-import { getAdminAttachedSlipUrl } from '@/lib/adminAttachedSlip';
+import { getAdminAttachedSlipUrl, isSponsorAttachedSlipUrl } from '@/lib/adminAttachedSlip';
 import {
   ADD_ON_MERGED_STATUS,
   AddOnMergeError,
@@ -975,6 +977,7 @@ export async function GET(request: NextRequest) {
           refNo: s.ref_no || s.slip_id,
           slipUrl: getAdminAttachedSlipUrl(s.slip_url) || s.slip_url,
           adminAttachedSlip: Boolean(getAdminAttachedSlipUrl(s.slip_url)),
+          sponsorAttachedSlip: isSponsorAttachedSlipUrl(s.slip_url),
           status: s.status as 'pending' | 'approved' | 'rejected' | 'cancelled',
           notes: s.rejection_reason || undefined,
           resubmitToken: s.resubmit_token,
@@ -1313,6 +1316,7 @@ export async function GET(request: NextRequest) {
           refNo: s.ref_no || s.slip_id,
           slipUrl: getAdminAttachedSlipUrl(s.slip_url) || s.slip_url,
           adminAttachedSlip: Boolean(getAdminAttachedSlipUrl(s.slip_url)),
+          sponsorAttachedSlip: isSponsorAttachedSlipUrl(s.slip_url),
           status: s.status as 'pending' | 'approved' | 'rejected' | 'cancelled',
           notes: s.rejection_reason || undefined,
           resubmitToken: s.resubmit_token,
@@ -1674,6 +1678,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // อนุมัติสิทธิ์แล้วและมีสลิปรออนุมัติการชำระเงิน (แอดมินหรือบริษัทแนบ): ตรวจยอดอย่างเดียว ไม่แตะสิทธิ์ผู้เข้าร่วม
+    const isPaymentReview =
+      slip.status === 'approved' &&
+      Boolean(getAdminAttachedSlipUrl(slip.slip_url)) &&
+      (action === 'approve' || action === 'reject');
+
     // สลิปที่แอดมินแนบไว้ล่วงหน้า: อนุมัติแล้วจึงนับเป็นสลิปจริง (ชำระเงินเรียบร้อย)
     const adminAttachedSlipUrl = action === 'approve' ? getAdminAttachedSlipUrl(slip.slip_url) : null;
     if (adminAttachedSlipUrl) {
@@ -1755,6 +1765,16 @@ export async function POST(request: NextRequest) {
       Boolean(slip.guest_name?.includes('ท่าน') && (slip.ticket_code?.startsWith('GRP') || slip.slip_id?.includes('GRP'))) ||
       Boolean(slip.guest_workplace && (slip.ticket_code?.startsWith('GRP') || slip.slip_id?.includes('GRP')))
     );
+
+    if (isPaymentReview) {
+      return reviewPendingPayment(slip, action as 'approve' | 'reject', {
+        reviewer: reviewer || session.username || 'Admin',
+        notes,
+        isCorporate,
+        isMembershipRegistration,
+        groupPayload: groupPayload || memberPayload,
+      });
+    }
 
     // คำขอเปลี่ยนเป็นออนไลน์: ผู้ขอต้องเป็นสมาชิกสถานะปกติตามฐานข้อมูล
     if (
@@ -2850,6 +2870,81 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+/**
+ * ตรวจยอดสลิปของรายการที่อนุมัติสิทธิ์แล้ว (ชำระภายหลัง) ซึ่งมีสลิปรออนุมัติการชำระเงิน
+ * อนุมัติ: สลิปนับเป็นชำระเงินเรียบร้อย ออกใบเสร็จ แจ้งผลถึงบริษัท/ผู้ลงทะเบียน 1 ฉบับ (ไม่ส่งบัตรซ้ำ)
+ * ไม่อนุมัติ: กลับเป็นอนุมัติสิทธิ์แล้ว รอชำระเงิน สิทธิ์ผู้เข้าร่วมคงเดิม แจ้งให้แนบสลิปใหม่
+ */
+async function reviewPendingPayment(
+  slip: any,
+  action: 'approve' | 'reject',
+  opts: { reviewer: string; notes?: string; isCorporate: boolean; isMembershipRegistration: boolean; groupPayload: any }
+) {
+  const reason = String(opts.notes || '').trim() || 'ยอดเงินในสลิปไม่ตรงกับยอดที่ต้องชำระ';
+
+  if (action === 'approve') {
+    // slip_url ถูกตัด prefix เป็นสลิปจริงไปแล้วก่อนเรียกฟังก์ชันนี้
+    await prisma.payment_slips.update({
+      where: { slip_id: slip.slip_id },
+      data: { rejection_reason: null, reviewed_by: opts.reviewer, reviewed_at: new Date() },
+    });
+    await createReceiptForApprovedSlip(slip.slip_id).catch((err) =>
+      console.error('Failed to auto-generate receipt on payment approval:', err)
+    );
+  } else {
+    await prisma.payment_slips.update({
+      where: { slip_id: slip.slip_id },
+      data: { slip_url: 'PAY_LATER', rejection_reason: reason, reviewed_by: opts.reviewer, reviewed_at: new Date() },
+    });
+  }
+
+  let recipientEmail = '';
+  let recipientName = '';
+  if (opts.isCorporate) {
+    const resolved = await resolveCorporateEmail(slip, opts.groupPayload);
+    recipientEmail = resolved.email;
+    recipientName = opts.groupPayload?.companyName?.trim() || slip.guest_workplace?.trim() || resolved.name || 'บริษัท';
+  } else {
+    const payload = parseSlipPayload(slip.selected_activities) || {};
+    recipientEmail = (slip.members?.email || slip.guest_email || payload.email || '').trim();
+    recipientName = slip.members?.fullNameTh || slip.guest_name || payload.nameTh || 'ผู้ลงทะเบียน';
+  }
+
+  if (recipientEmail) {
+    const mailParams = {
+      to: recipientEmail,
+      recipientName,
+      isCorporate: opts.isCorporate,
+      meetingName: opts.isMembershipRegistration
+        ? 'การสมัครสมาชิก สมาคมเวชศาสตร์การเจริญพันธุ์ไทย (TSRM)'
+        : slip.meetings?.meeting_name || 'การประชุมวิชาการ สมาคมเวชศาสตร์การเจริญพันธุ์ไทย (TSRM)',
+      ticketCode: slip.ticket_code || slip.slip_id,
+      amount: Number(slip.amount) || null,
+      reason: action === 'reject' ? reason : undefined,
+    };
+    after(async () => {
+      const send = action === 'approve' ? sendPaymentApprovedEmail : sendPaymentRejectedEmail;
+      await send(mailParams).catch((mailErr) =>
+        console.error(`[Payment Review] Failed to send payment ${action} email to ${mailParams.to}:`, mailErr)
+      );
+    });
+  } else {
+    console.warn(`[Payment Review] Could not find recipient email for slip ${slip.slip_id}`);
+  }
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      status: 'approved',
+      paymentReview: action === 'approve' ? 'approved' : 'rejected',
+      message:
+        action === 'approve'
+          ? 'อนุมัติการชำระเงินเรียบร้อยแล้ว'
+          : 'ไม่อนุมัติสลิป รายการกลับเป็นรอชำระเงิน และแจ้งให้แนบสลิปใหม่แล้ว',
+    },
+  });
 }
 
 async function approveAddOnSlip(slip: any, reviewer: string) {

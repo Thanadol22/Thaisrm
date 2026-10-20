@@ -17,6 +17,7 @@ interface RequestNoticeEmailOptions {
   rows: KvRow[];
   noteTitle?: string;
   noteHtml?: string;
+  noteTone?: Tone;
   preheader: string;
   meetingName?: string;
   layout?: EmailLayoutContext;
@@ -27,7 +28,7 @@ function renderRequestNoticeEmail(o: RequestNoticeEmailOptions): string {
     ${intro({ tone: o.tone || 'info', chip: o.chip, title: o.title, lead: o.lead })}
     ${greet(o.recipientName, o.withKhun !== false)}
     ${card(o.cardLabel, kv(o.rows))}
-    ${o.noteHtml ? notice(o.tone === 'success' ? 'success' : 'info', o.noteTitle || 'ขั้นตอนถัดไป', o.noteHtml) : ''}
+    ${o.noteHtml ? notice(o.noteTone || (o.tone === 'success' ? 'success' : 'info'), o.noteTitle || 'ขั้นตอนถัดไป', o.noteHtml) : ''}
   `;
 
   return renderBaseEmailLayout({
@@ -102,6 +103,74 @@ export function renderSponsorSlipReceivedEmail(o: SponsorSlipReceivedEmailOption
     ],
     noteHtml: `ติดตามสถานะได้โดย${COMPANY_MENU} หากสลิปไม่ถูกต้อง เจ้าหน้าที่จะแจ้งกลับพร้อมลิงก์แนบสลิปใหม่`,
     preheader: 'ได้รับสลิปแล้ว รอเจ้าหน้าที่ตรวจสอบ',
+    meetingName: o.meetingName,
+    layout: o.layout,
+  });
+}
+
+export interface PaymentResultEmailOptions {
+  /** ชื่อบริษัท (รายการกลุ่ม) หรือชื่อผู้ลงทะเบียน (รายบุคคล) */
+  recipientName: string;
+  isCorporate: boolean;
+  meetingName: string;
+  ticketCode?: string | null;
+  amount?: number | null;
+  /** เหตุผลที่ไม่อนุมัติ (เฉพาะอีเมลไม่อนุมัติ) */
+  reason?: string;
+  layout?: EmailLayoutContext;
+}
+
+/** แจ้งผลตรวจสลิปของรายการชำระภายหลังที่อนุมัติสิทธิ์แล้ว: ยอดถูกต้อง ชำระเงินเรียบร้อย */
+export function renderPaymentApprovedEmail(o: PaymentResultEmailOptions): string {
+  return renderRequestNoticeEmail({
+    recipientName: o.isCorporate ? `ผู้ประสานงาน ${o.recipientName}` : o.recipientName,
+    withKhun: !o.isCorporate,
+    tone: 'success',
+    chip: 'ชำระเงินเรียบร้อย',
+    title: 'ยืนยันการ|ชำระเงินเรียบร้อย',
+    lead: 'เจ้าหน้าที่ตรวจสอบสลิปแล้ว ยอดเงินถูกต้อง รายการนี้ชำระเงินเรียบร้อยแล้ว',
+    cardLabel: 'รายการที่ชำระ',
+    rows: [
+      o.isCorporate ? ['บริษัท', esc(o.recipientName)] : null,
+      o.ticketCode ? ['รหัสอ้างอิง', esc(o.ticketCode), { mono: true, color: C.brand }] : null,
+      ['งานประชุม', esc(o.meetingName)],
+      o.amount ? ['ยอดเงิน', money(o.amount)] : null,
+      ['สถานะ', '<strong>ชำระเงินเรียบร้อย</strong>'],
+    ],
+    noteTitle: 'ข้อมูลเพิ่มเติม',
+    noteHtml: o.isCorporate
+      ? `สิทธิ์ของผู้เข้าร่วมทุกท่านยังเป็นไปตามเดิม ไม่ต้องดำเนินการเพิ่มเติม ดูรายการและใบเสร็จได้โดย${COMPANY_MENU}`
+      : 'สิทธิ์การเข้าร่วมของท่านยังเป็นไปตามเดิม ไม่ต้องดำเนินการเพิ่มเติม',
+    preheader: 'ตรวจสอบสลิปแล้ว ชำระเงินเรียบร้อย',
+    meetingName: o.meetingName,
+    layout: o.layout,
+  });
+}
+
+/** แจ้งผลตรวจสลิปของรายการชำระภายหลังที่อนุมัติสิทธิ์แล้ว: ไม่อนุมัติ ให้แนบสลิปใหม่ (สิทธิ์คงเดิม) */
+export function renderPaymentRejectedEmail(o: PaymentResultEmailOptions): string {
+  return renderRequestNoticeEmail({
+    recipientName: o.isCorporate ? `ผู้ประสานงาน ${o.recipientName}` : o.recipientName,
+    withKhun: !o.isCorporate,
+    tone: 'warn',
+    chip: 'สลิปไม่ผ่านการตรวจสอบ',
+    title: 'กรุณาแนบสลิป|การชำระเงินใหม่',
+    lead: 'เจ้าหน้าที่ตรวจสอบสลิปที่แนบมาแล้ว แต่ยังอนุมัติการชำระเงินไม่ได้ รายการนี้กลับเป็นสถานะรอชำระเงิน',
+    cardLabel: 'รายการที่ต้องแนบสลิปใหม่',
+    rows: [
+      o.isCorporate ? ['บริษัท', esc(o.recipientName)] : null,
+      o.ticketCode ? ['รหัสอ้างอิง', esc(o.ticketCode), { mono: true, color: C.brand }] : null,
+      ['งานประชุม', esc(o.meetingName)],
+      o.amount ? ['ยอดเงินที่ต้องชำระ', money(o.amount)] : null,
+      ['เหตุผล', esc(o.reason || 'ยอดเงินในสลิปไม่ตรงกับยอดที่ต้องชำระ')],
+      ['สถานะ', 'รอชำระเงิน'],
+    ],
+    noteTitle: 'ขั้นตอนถัดไป',
+    noteTone: 'warn',
+    noteHtml: o.isCorporate
+      ? `สิทธิ์ของผู้เข้าร่วมยังคงอยู่ กรุณาแนบสลิปใหม่ที่ยอดเงินถูกต้องโดย${COMPANY_MENU}`
+      : 'สิทธิ์การเข้าร่วมของท่านยังคงอยู่ กรุณาส่งสลิปใหม่ที่ยอดเงินถูกต้องให้เจ้าหน้าที่',
+    preheader: 'สลิปไม่ผ่านการตรวจสอบ กรุณาแนบสลิปใหม่',
     meetingName: o.meetingName,
     layout: o.layout,
   });

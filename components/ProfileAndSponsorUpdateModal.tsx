@@ -1985,6 +1985,23 @@ export function ProfileAndSponsorUpdateModal({
                                 </p>
                               </div>
                             )}
+                            {statusKey === 'approved_awaiting_payment' && slip.rejection_reason && (
+                              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 space-y-1">
+                                <p className="font-bold flex items-center gap-1.5">
+                                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                                  {lang === 'th' ? 'สลิปที่แนบไม่ผ่านการตรวจสอบ' : 'Attached slip was not approved'}
+                                </p>
+                                <p className="break-words">
+                                  <span className="font-semibold">{lang === 'th' ? 'เหตุผล: ' : 'Reason: '}</span>
+                                  {slip.rejection_reason}
+                                </p>
+                                <p className="text-rose-700/90">
+                                  {lang === 'th'
+                                    ? 'สิทธิ์ผู้เข้าร่วมยังคงอยู่ กรุณาแนบสลิปใหม่ที่ยอดเงินถูกต้อง'
+                                    : 'Attendee rights are kept. Please attach a new slip with the correct amount.'}
+                                </p>
+                              </div>
+                            )}
                             {statusKey === 'awaiting_payment' && (
                               <p className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
                                 {lang === 'th'

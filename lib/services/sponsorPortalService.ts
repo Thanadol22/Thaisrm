@@ -164,6 +164,8 @@ export async function buildSponsorPortalData(email: string) {
     if (s.status === 'rejected') itemStatus = 'rejected';
     else if (hasActualSlip && s.status === 'pending') itemStatus = 'pending_payment_review';
     else if (hasActualSlip && s.status === 'approved') itemStatus = 'approved';
+    // อนุมัติสิทธิ์แล้วและแนบสลิปแล้ว รอเจ้าหน้าที่ตรวจยอด (สลิปยังไม่นับเป็นชำระแล้ว)
+    else if (url.startsWith('TEMP_') && s.status === 'approved') itemStatus = 'pending_payment_review';
     else if (isPayLater) itemStatus = s.status === 'approved' ? 'approved_awaiting_payment' : 'awaiting_payment';
     else if (s.amount > 0 && s.status === 'pending') itemStatus = 'pending_review';
     else if (s.amount === 0) itemStatus = s.status === 'approved' ? 'approved' : 'pending_review';

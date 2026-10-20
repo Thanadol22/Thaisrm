@@ -258,6 +258,8 @@ export interface SlipRecord {
   hasActualSlip?: boolean;
   /** แอดมินแนบสลิปไว้แล้ว รออนุมัติการชำระเงิน (slipUrl คือสลิปที่แนบ แต่ยังไม่นับเป็นชำระแล้ว) */
   adminAttachedSlip?: boolean;
+  /** สลิปที่รออนุมัติแนบโดยบริษัทในเมนูบริษัท (ไม่ใช่แอดมินแนบ) */
+  sponsorAttachedSlip?: boolean;
 }
 
 /** รายการราคา fellow: มาจากฟอร์ม fellow (ทั้งบิล) หรือแอดมินระบุรายคน/แอดมินลงทะเบียนให้ */
@@ -285,6 +287,10 @@ export const hasActualSlip = (s?: SlipRecord | null) =>
 /** รอตรวจสอบ หรืออนุมัติสิทธิ์แล้วแต่มีสลิปที่แอดมินแนบไว้รออนุมัติการชำระเงิน */
 export const canApproveSlip = (s: SlipRecord) =>
   s.status === 'pending' || (s.status === 'approved' && Boolean(s.adminAttachedSlip));
+
+/** อนุมัติสิทธิ์แล้ว และมีสลิปรออนุมัติการชำระเงิน: ตรวจยอดอย่างเดียว อนุมัติหรือไม่อนุมัติไม่กระทบสิทธิ์ผู้เข้าร่วม */
+export const isPaymentReviewSlip = (s?: SlipRecord | null) =>
+  Boolean(s && s.status === 'approved' && s.adminAttachedSlip);
 
 /** มีไฟล์สลิปให้ดาวน์โหลด (รวมสลิปที่แอดมินแนบไว้รออนุมัติ) */
 export const isDownloadableSlipUrl = (url?: string | null) =>
@@ -399,7 +405,9 @@ export function renderSlipStatusBadge(s: SlipRecord, lang: 'th' | 'en' = 'th') {
     <>
       {renderLifecycleBadge(s, lang)}
       <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 bg-sky-100 text-sky-900 border border-sky-300 shadow-2xs">
-        {lang === 'th' ? 'แอดมินแนบสลิปแล้ว รอตรวจสอบยอดเงิน' : 'Admin-attached slip, payment pending review'}
+        {s.sponsorAttachedSlip
+          ? (lang === 'th' ? 'บริษัทแนบสลิปแล้ว รอตรวจสอบยอดเงิน' : 'Company attached slip, payment pending review')
+          : (lang === 'th' ? 'แอดมินแนบสลิปแล้ว รอตรวจสอบยอดเงิน' : 'Admin-attached slip, payment pending review')}
       </span>
     </>
   );
@@ -968,7 +976,7 @@ export function AdminSlipsView({
           );
         }
         const targetSlip = slips.find((s) => s.id === id) || selectedSlip;
-        const hasSlip = hasActualSlip(targetSlip);
+        const hasSlip = hasActualSlip(targetSlip) || Boolean(json.data?.paymentReview);
         const isPayLater = isRegisteredAsPayLater(targetSlip);
         showToast(
           approvedMemberNo
@@ -995,7 +1003,10 @@ export function AdminSlipsView({
     const isMem = target?.isMembershipRegistration || target?.ticketCode?.startsWith('MEM-');
     const isCorp = target?.isGroupMembership || target?.isGroupConference || target?.ticketCode?.startsWith('GRP-') || target?.ticketCode?.startsWith('MEMGRP');
     setRejectType('info');
-    if (isMem) {
+    if (isPaymentReviewSlip(target)) {
+      setRejectType('slip');
+      setRejectReason('ยอดเงินในสลิปไม่ตรงกับยอดที่ต้องชำระ กรุณาแนบสลิปใหม่ที่ยอดเงินถูกต้อง');
+    } else if (isMem) {
       setRejectReason('ข้อมูลหรือเอกสารการสมัครสมาชิกไม่ถูกต้อง/ไม่ครบถ้วน กรุณาตรวจสอบและแก้ไขข้อมูล หรือแนบเอกสารรับรองใหม่');
     } else if (isCorp) {
       setRejectReason('ข้อมูลบริษัทหรือรายชื่อผู้ลงทะเบียนไม่ถูกต้อง กรุณาตรวจสอบและแก้ไขข้อมูลให้ถูกต้อง');
@@ -1019,7 +1030,16 @@ export function AdminSlipsView({
         }),
       });
       const json = await res.json();
-      if (json.success) {
+      if (json.success && json.data?.paymentReview) {
+        // ไม่อนุมัติสลิปของรายการที่อนุมัติสิทธิ์แล้ว: กลับเป็นรอชำระเงิน สิทธิ์คงเดิม
+        const reset = { adminAttachedSlip: false, sponsorAttachedSlip: false, slipUrl: 'PAY_LATER', notes: rejectReason };
+        setSlips((prev) => prev.map((s) => (s.id === rejectingSlipId ? { ...s, ...reset } : s)));
+        if (selectedSlip && selectedSlip.id === rejectingSlipId) {
+          setSelectedSlip((prev) => (prev ? { ...prev, ...reset } : null));
+        }
+        showToast(lang === 'th' ? 'ไม่อนุมัติสลิป รายการกลับเป็นรอชำระเงิน และส่งอีเมลแจ้งแนบสลิปใหม่แล้ว' : 'Slip rejected, back to awaiting payment');
+        setRejectingSlipId(null);
+      } else if (json.success) {
         setSlips((prev) =>
           prev.map((s) =>
             s.id === rejectingSlipId
@@ -1091,7 +1111,8 @@ export function AdminSlipsView({
       s.ticketCode?.startsWith('GRP-')
     );
 
-  const isPayLaterSlip = (s: SlipRecord) => isRegisteredAsPayLater(s);
+  // รอชำระเงิน = ชำระภายหลังที่ยังไม่มีสลิป (มีสลิปรออนุมัติแล้วไปอยู่ที่รอตรวจสอบ ชำระแล้วไปอยู่ที่ลงทะเบียนสำเร็จ)
+  const isPayLaterSlip = (s: SlipRecord) => isRegisteredAsPayLater(s) && !hasActualSlip(s) && !s.adminAttachedSlip;
 
   // รอบประชุมที่มีรายการชำระเงิน (เรียงตามรายการล่าสุด)
   const meetingOptions = React.useMemo(() => {
@@ -1141,7 +1162,7 @@ export function AdminSlipsView({
   // Scoped metrics for current category
   const categoryTotalCount = categorySlips.length;
   const categoryPendingCount = React.useMemo(
-    () => categorySlips.filter((s) => s.status === 'pending').length,
+    () => categorySlips.filter(canApproveSlip).length,
     [categorySlips]
   );
   const categoryApprovedCount = React.useMemo(
@@ -1163,7 +1184,7 @@ export function AdminSlipsView({
 
   // Total pending across all categories (for header quick badge)
   const allPendingCount = React.useMemo(
-    () => slips.filter((s) => s.status === 'pending').length,
+    () => slips.filter(canApproveSlip).length,
     [slips]
   );
 
@@ -1173,6 +1194,8 @@ export function AdminSlipsView({
       // Status filter
       if (statusFilter === 'pay_later') {
         if (s.status === 'cancelled' || !isPayLaterSlip(s)) return false;
+      } else if (statusFilter === 'pending') {
+        if (!canApproveSlip(s)) return false;
       } else if (statusFilter !== 'all' && s.status !== statusFilter) {
         return false;
       }
@@ -1822,15 +1845,15 @@ export function AdminSlipsView({
 
                 {canApproveSlip(slip) && (
                   <div className="flex items-center gap-1.5 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/70">
-                    {slip.status === 'pending' && (
+                    {(slip.status === 'pending' || isPaymentReviewSlip(slip)) && (
                       <button
                         onClick={(e) => openRejectModal(slip.id, e)}
                         disabled={isProcessing}
                         className="h-9 px-3 flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition cursor-pointer active:scale-95 disabled:opacity-60"
-                        title={lang === 'th' ? 'ปฏิเสธ' : 'Reject'}
+                        title={isPaymentReviewSlip(slip) ? (lang === 'th' ? 'ไม่อนุมัติ' : 'Not approve') : (lang === 'th' ? 'ปฏิเสธ' : 'Reject')}
                       >
                         <X className="w-4 h-4" />
-                        <span>{lang === 'th' ? 'ปฏิเสธ' : 'Reject'}</span>
+                        <span>{isPaymentReviewSlip(slip) ? (lang === 'th' ? 'ไม่อนุมัติ' : 'Not approve') : (lang === 'th' ? 'ปฏิเสธ' : 'Reject')}</span>
                       </button>
                     )}
                     <button
@@ -3078,15 +3101,15 @@ export function AdminSlipsView({
 
                 {canApproveSlip(selectedSlip) && (
                   <div className="basis-full flex items-center gap-1.5 sm:gap-2">
-                    {selectedSlip.status === 'pending' && (
+                    {(selectedSlip.status === 'pending' || isPaymentReviewSlip(selectedSlip)) && (
                       <button
                         onClick={() => openRejectModal(selectedSlip.id)}
                         disabled={isProcessing}
                         className="flex-1 justify-center px-3 sm:px-4 py-2 sm:py-2.5 bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap active:scale-95"
-                        title={lang === 'th' ? 'ปฏิเสธสลิป' : 'Reject Slip'}
+                        title={isPaymentReviewSlip(selectedSlip) ? (lang === 'th' ? 'ไม่อนุมัติ' : 'Not approve') : (lang === 'th' ? 'ปฏิเสธสลิป' : 'Reject Slip')}
                       >
                         <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                        <span className="hidden sm:inline">{lang === 'th' ? 'ปฏิเสธสลิป' : 'Reject'}</span>
+                        <span className="hidden sm:inline">{isPaymentReviewSlip(selectedSlip) ? (lang === 'th' ? 'ไม่อนุมัติ' : 'Not approve') : (lang === 'th' ? 'ปฏิเสธสลิป' : 'Reject')}</span>
                       </button>
                     )}
 
@@ -3410,11 +3433,34 @@ export function AdminSlipsView({
                 <div className="p-2 rounded-xl bg-rose-50">
                   <AlertCircle className="w-5 h-5" />
                 </div>
-                <h3 className="font-extrabold text-slate-900 text-base">ระบุเหตุผลการปฏิเสธ / ส่งกลับแก้ไข</h3>
+                <h3 className="font-extrabold text-slate-900 text-base">
+                  {isPaymentReviewSlip(slips.find((s) => s.id === rejectingSlipId) || (selectedSlip?.id === rejectingSlipId ? selectedSlip : null))
+                    ? 'ไม่อนุมัติการชำระเงิน'
+                    : 'ระบุเหตุผลการปฏิเสธ / ส่งกลับแก้ไข'}
+                </h3>
               </div>
 
               {(() => {
                 const target = slips.find((s) => s.id === rejectingSlipId) || (selectedSlip?.id === rejectingSlipId ? selectedSlip : null);
+                if (isPaymentReviewSlip(target)) {
+                  return (
+                    <div className="space-y-3">
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        รายการนี้อนุมัติสิทธิ์แล้ว เมื่อไม่อนุมัติ สถานะจะกลับเป็นลงทะเบียนสำเร็จ รอชำระเงิน สิทธิ์ผู้เข้าร่วมยังคงอยู่ ระบบจะส่งอีเมลแจ้งเหตุผลให้{target?.isGroupConference || target?.isGroupMembership ? 'บริษัท' : 'ผู้ลงทะเบียน'}แนบสลิปใหม่
+                      </p>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">เหตุผล:</label>
+                        <textarea
+                          value={rejectReason}
+                          onChange={(e) => setRejectReason(e.target.value)}
+                          rows={3}
+                          className="w-full bg-slate-50 border border-slate-300 rounded-2xl p-3 text-xs text-slate-800 outline-none focus:border-rose-500 focus:bg-white transition"
+                          placeholder="เช่น ยอดเงินในสลิปไม่ตรงกับยอดที่ต้องชำระ"
+                        />
+                      </div>
+                    </div>
+                  );
+                }
                 const isMem = target?.isMembershipRegistration || target?.ticketCode?.startsWith('MEM-');
                 const isCorp = target?.isGroupMembership || target?.isGroupConference || target?.ticketCode?.startsWith('GRP-') || target?.ticketCode?.startsWith('MEMGRP');
 
