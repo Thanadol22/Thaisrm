@@ -19,9 +19,12 @@ import {
   adminCheckInAttendance,
   adminUndoCheckInAttendance,
   buildRegistrationIndex,
+  dateKeyOf,
   formatCheckinTime,
   memberStatusOf,
+  todayKey,
 } from '@/lib/services/eventPassService';
+import { formatBangkokDate } from '@/lib/services/dailyCheckinService';
 import {
   assertActivitiesStillAvailable,
   carriedMainActivity,
@@ -220,9 +223,13 @@ export async function GET(request: NextRequest) {
       orderBy: [{ checkin_date: 'asc' }, { checkin_time: 'asc' }],
     });
     const checkinsByAttendance = new Map<string, Array<{ programId: string; programName: string; date: string; time: string }>>();
+    // เช็คอินของวันนี้แยกจากวันก่อน: คนที่ลงหลายวัน (เช่น เวิร์กช็อปเมื่อวาน การประชุมหลักวันนี้) ต้องเช็คอินได้ทุกวัน
+    const today = todayKey();
+    const todayCheckinTimes = new Map<string, Date | null>();
     for (const row of scannedPasses) {
       if (!row.attendance_id) continue;
       const key = row.attendance_id.toString();
+      if (dateKeyOf(row.checkin_date) === today && !todayCheckinTimes.has(key)) todayCheckinTimes.set(key, row.checkin_time);
       const list = checkinsByAttendance.get(key) || [];
       list.push({
         programId: row.program_id || 'main',
@@ -290,6 +297,11 @@ export async function GET(request: NextRequest) {
       const checkInTimeFormatted = att.checkin_time
         ? new Date(att.checkin_time).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' }) + ' น.'
         : undefined;
+      // เช็คอินแบบเด็ดขาด (ไม่มีบัตร) บันทึกเฉพาะเวลาเข้างาน จึงดูจากวันที่ของเวลานั้นด้วย
+      const attKey = att.attendance_id.toString();
+      const checkedInToday =
+        todayCheckinTimes.has(attKey) || (!!att.checkin_time && formatBangkokDate(att.checkin_time) === today);
+      const todayCheckinTime = todayCheckinTimes.has(attKey) ? todayCheckinTimes.get(attKey) : att.checkin_time;
 
       const attendeeMatch = {
         memberNo: att.member_no,
@@ -375,6 +387,8 @@ export async function GET(request: NextRequest) {
         paymentStatus,
         checkInStatus: (isCheckedIn ? 'checked_in' : 'not_checked_in') as 'checked_in' | 'not_checked_in',
         checkInTime: checkInTimeFormatted,
+        checkedInToday,
+        todayCheckInTime: checkedInToday ? formatCheckinTime(todayCheckinTime) || undefined : undefined,
         programCheckins: checkinsByAttendance.get(att.attendance_id.toString()) || [],
       };
     });
@@ -836,8 +850,8 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({
         success: true,
         data: undo.stillCheckedIn
-          ? { id, result: 'undone', checkInStatus: 'checked_in', checkInTime: formatCheckinTime(undo.checkinTime) || undefined, message: undo.message }
-          : { id, result: 'undone', checkInStatus: 'not_checked_in', checkInTime: undefined, message: 'ยกเลิกการเช็คอินแล้ว เช็คอินใหม่ได้' },
+          ? { id, result: 'undone', checkInStatus: 'checked_in', checkInTime: formatCheckinTime(undo.checkinTime) || undefined, checkedInToday: false, message: undo.message }
+          : { id, result: 'undone', checkInStatus: 'not_checked_in', checkInTime: undefined, checkedInToday: false, message: 'ยกเลิกการเช็คอินแล้ว เช็คอินใหม่ได้' },
       });
     }
 
@@ -856,7 +870,10 @@ export async function PATCH(request: NextRequest) {
         via: outcome.status === 'checked_in' ? outcome.via : 'pass',
         memberStatus: memberStatusOf(existing),
         checkInStatus: 'checked_in',
-        checkInTime: formatCheckinTime(outcome.checkinTime) || undefined,
+        // เวลาเข้างานครั้งแรกของรอบนี้ (อาจเป็นของวันก่อน) แยกจากเวลาเช็คอินของวันนี้
+        checkInTime: formatCheckinTime(existing.checkin_time || outcome.checkinTime) || undefined,
+        checkedInToday: true,
+        todayCheckInTime: formatCheckinTime(outcome.checkinTime) || undefined,
         documentEligible: outcome.status === 'checked_in' ? outcome.documentEligible : false,
         programNames: outcome.programNames,
         message: outcome.status === 'already' ? 'เช็คอินที่จุดลงทะเบียนไปแล้ว' : 'เช็คอินสำเร็จ',

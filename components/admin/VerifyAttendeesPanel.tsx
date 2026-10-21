@@ -5,7 +5,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
 import { Btn, IconBtn, EmptyState, ContextBar, StatGrid, StatCard, Toolbar, SearchInput, Segmented, FilterSelect } from './ui';
 import { createPortal } from 'react-dom';
-import { AttendeeItem, MeetingItem } from './types';
+import { AttendeeItem, MeetingItem, isCheckedInToday } from './types';
 import { AttendeeExportModal, ExportProgram } from './AttendeeExportModal';
 import { attendeeCheckedInProgram, attendeeHasProgram, defaultMeetingOf, paymentGroupLabel, paymentGroupOf } from './exportHistory';
 import { PaginationControls } from '@/components/PaginationControls';
@@ -552,6 +552,11 @@ export function VerifyAttendeesPanel({
       .map((prog) => ({ name: prog.name, format: getProgramAttendanceType(a, prog) }));
   const FORMAT_TEXT = { onsite: 'ออนไซต์', online: 'ออนไลน์' } as const;
   const getPaymentGroup = paymentGroupOf;
+  // วันที่ของการเช็คอินที่ผ่านมา เช่น "20 ต.ค. 69" (เช็คอินแบบเด็ดขาดไม่มีบัตร จึงใช้เวลาเข้างานแทน)
+  const earlierCheckinLabel = (a: AttendeeItem) => {
+    const dates = [...new Set((a.programCheckins || []).map((c) => c.date).filter(Boolean))];
+    return dates.length > 0 ? dates.join(', ') : a.checkInTime || '';
+  };
 
   const matchesSearch = (a: AttendeeItem) => {
     const q = search.toLowerCase().trim();
@@ -1056,12 +1061,22 @@ export function VerifyAttendeesPanel({
                       )}
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap min-w-[130px]">
-                      {a.checkInStatus === 'checked_in' ? (
+                      {isCheckedInToday(a) ? (
                         <div>
                           <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
                             <CheckCircle2 className="w-3.5 h-3.5" /> เช็คอินแล้ว
                           </span>
-                          <div className="text-xs text-slate-500 mt-0.5 whitespace-nowrap">{a.checkInTime}</div>
+                          <div className="text-xs text-slate-500 mt-0.5 whitespace-nowrap">{a.todayCheckInTime || a.checkInTime}</div>
+                        </div>
+                      ) : a.checkInStatus === 'checked_in' ? (
+                        // เช็คอินของวันก่อนแล้ว (เช่น เวิร์กช็อป) แต่ยังไม่เช็คอินรายการของวันนี้
+                        <div>
+                          <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
+                            <Clock className="w-3.5 h-3.5" /> วันนี้ยังไม่เช็คอิน
+                          </span>
+                          <div className="text-xs text-slate-500 mt-0.5 whitespace-nowrap">
+                            เช็คอินแล้ว {earlierCheckinLabel(a)}
+                          </div>
                         </div>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">
@@ -1073,12 +1088,12 @@ export function VerifyAttendeesPanel({
                       <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                         <Btn
                           size="sm"
-                          variant={a.checkInStatus === 'checked_in' ? 'secondary' : 'primary'}
-                          icon={a.checkInStatus === 'checked_in' ? XCircle : Check}
+                          variant={isCheckedInToday(a) ? 'secondary' : 'primary'}
+                          icon={isCheckedInToday(a) ? XCircle : Check}
                           onClick={() => onToggleCheckIn(a.id)}
                           className="min-w-[96px] whitespace-nowrap"
                         >
-                          {a.checkInStatus === 'checked_in' ? 'ยกเลิก' : 'เช็คอิน'}
+                          {isCheckedInToday(a) ? 'ยกเลิก' : 'เช็คอิน'}
                         </Btn>
                         <IconBtn icon={Eye} label="ดูรายละเอียด" tone="blue" onClick={() => setSelectedAttendee(a)} />
                         {onUpdatePaymentStatus && (
@@ -1418,12 +1433,12 @@ export function VerifyAttendeesPanel({
                     setSelectedAttendee(null);
                   }}
                   className={`px-4 py-2.5 rounded-xl font-bold text-sm cursor-pointer shadow-xs transition ${
-                    selectedAttendee.checkInStatus === 'checked_in'
+                    isCheckedInToday(selectedAttendee)
                       ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                       : 'bg-[#0026b3] hover:bg-[#001f94] text-white'
                   }`}
                 >
-                  {selectedAttendee.checkInStatus === 'checked_in' ? 'ยกเลิกการเช็คอิน' : 'เช็คอินผู้เข้าร่วมทันที'}
+                  {isCheckedInToday(selectedAttendee) ? 'ยกเลิกการเช็คอินของวันนี้' : 'เช็คอินผู้เข้าร่วมทันที'}
                 </button>
                 <button
                   onClick={() => setSelectedAttendee(null)}

@@ -135,8 +135,12 @@ export interface AttendeeItem {
   meetingTitle: string;
   registeredDate: string;
   paymentStatus: 'paid' | 'pending' | 'rejected' | 'unpaid';
+  /** สถานะรวมทั้งรอบ: เคยเช็คอินวันใดวันหนึ่งแล้ว */
   checkInStatus: 'checked_in' | 'not_checked_in';
   checkInTime?: string;
+  /** เช็คอินของวันนี้แล้ว — ปุ่มเช็คอิน/ยกเลิกใช้ค่านี้ เพราะคนที่ลงหลายวันต้องเช็คอินทุกวัน */
+  checkedInToday?: boolean;
+  todayCheckInTime?: string;
   /** บัตรที่เจ้าหน้าที่สแกนเช็คอินแล้ว แยกรายหลักสูตร-วันที่ */
   programCheckins?: Array<{ programId: string; programName: string; date: string; time: string }>;
   slipId?: string | null;
@@ -155,3 +159,7 @@ export interface AttendeeItem {
   amount?: number;
   position?: string;
 }
+
+/** เช็คอินของวันนี้แล้วหรือไม่ — ข้อมูลเก่าที่ไม่มีค่าวันนี้ใช้สถานะรวมแทน */
+export const isCheckedInToday = (a: Pick<AttendeeItem, 'checkedInToday' | 'checkInStatus'>) =>
+  a.checkedInToday ?? a.checkInStatus === 'checked_in';
