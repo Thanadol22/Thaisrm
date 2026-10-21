@@ -555,6 +555,7 @@ export default function AdminPage() {
                 checkInTime: d.checkInTime,
                 checkedInToday: Boolean(d.checkedInToday),
                 todayCheckInTime: d.todayCheckInTime,
+                programCheckins: d.programCheckins ?? a.programCheckins,
               }
             : a
         )

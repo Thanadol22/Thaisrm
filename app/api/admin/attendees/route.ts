@@ -46,6 +46,37 @@ import {
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+type ProgramCheckin = { programId: string; programName: string; date: string; time: string };
+
+/**
+ * บัตรที่เช็คอินแล้วของแต่ละรายการลงทะเบียน แยกรายหลักสูตร-วันที่ (คนที่ลงหลายรายการรู้ว่าเช็คอินรายการไหนแล้ว)
+ * todayTimes = เวลาเช็คอินบัตรใบแรกของวันนี้: คนที่ลงหลายวัน (เช่น เวิร์กช็อปเมื่อวาน การประชุมหลักวันนี้) ต้องเช็คอินได้ทุกวัน
+ */
+async function loadProgramCheckins(attendanceIds: bigint[]) {
+  const rows = await prisma.meeting_daily_checkins.findMany({
+    where: { attendance_id: { in: attendanceIds }, checkin_status: 'attended' },
+    select: { attendance_id: true, program_id: true, program_name: true, checkin_date: true, checkin_time: true },
+    orderBy: [{ checkin_date: 'asc' }, { checkin_time: 'asc' }],
+  });
+  const today = todayKey();
+  const byAttendance = new Map<string, ProgramCheckin[]>();
+  const todayTimes = new Map<string, Date | null>();
+  for (const row of rows) {
+    if (!row.attendance_id) continue;
+    const key = row.attendance_id.toString();
+    if (dateKeyOf(row.checkin_date) === today && !todayTimes.has(key)) todayTimes.set(key, row.checkin_time);
+    const list = byAttendance.get(key) || [];
+    list.push({
+      programId: row.program_id || 'main',
+      programName: row.program_name || '',
+      date: row.checkin_date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }),
+      time: formatCheckinTime(row.checkin_time) || '',
+    });
+    byAttendance.set(key, list);
+  }
+  return { byAttendance, todayTimes };
+}
+
 /**
  * GET /api/admin/attendees
  * ดึงรายชื่อผู้ลงทะเบียน/ผู้เข้าร่วมประชุมทั้งหมดจากฐานข้อมูลจริง
@@ -215,33 +246,10 @@ export async function GET(request: NextRequest) {
     }
 
     // บัตรที่เจ้าหน้าที่สแกนเช็คอินแล้ว (รายหลักสูตร-วันที่) ใช้ส่งออกรายชื่อผู้เข้าร่วมจริงแยกตามโปรแกรม
-    const scannedPasses = await prisma.meeting_daily_checkins.findMany({
-      where: {
-        attendance_id: { in: cleanAttendances.map((att: any) => att.attendance_id) },
-        checkin_status: 'attended',
-      },
-      select: { attendance_id: true, program_id: true, program_name: true, checkin_date: true, checkin_time: true },
-      orderBy: [{ checkin_date: 'asc' }, { checkin_time: 'asc' }],
-    });
-    const checkinsByAttendance = new Map<string, Array<{ programId: string; programName: string; date: string; time: string }>>();
-    // เช็คอินของวันนี้แยกจากวันก่อน: คนที่ลงหลายวัน (เช่น เวิร์กช็อปเมื่อวาน การประชุมหลักวันนี้) ต้องเช็คอินได้ทุกวัน
     const today = todayKey();
-    const todayCheckinTimes = new Map<string, Date | null>();
-    for (const row of scannedPasses) {
-      if (!row.attendance_id) continue;
-      const key = row.attendance_id.toString();
-      if (dateKeyOf(row.checkin_date) === today && !todayCheckinTimes.has(key)) todayCheckinTimes.set(key, row.checkin_time);
-      const list = checkinsByAttendance.get(key) || [];
-      list.push({
-        programId: row.program_id || 'main',
-        programName: row.program_name || '',
-        date: row.checkin_date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }),
-        time: row.checkin_time
-          ? row.checkin_time.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' }) + ' น.'
-          : '',
-      });
-      checkinsByAttendance.set(key, list);
-    }
+    const { byAttendance: checkinsByAttendance, todayTimes: todayCheckinTimes } = await loadProgramCheckins(
+      cleanAttendances.map((att: any) => att.attendance_id)
+    );
 
     // 4. Format attendee items
     const formattedAttendees = cleanAttendances.map((att: any) => {
@@ -837,17 +845,20 @@ export async function PATCH(request: NextRequest) {
     const isCheckIn =
       action === 'checkin' || action === 'force_checkin' ? true : action === 'checkout' ? false : existing.checkin_time === null;
     const id = attId.toString();
+    // รายการที่เช็คอินแล้วหลังกดปุ่ม ให้หน้ารายชื่ออัปเดตว่าเช็คอินรายการไหนโดยไม่ต้องโหลดใหม่
+    const programCheckinsNow = async () => (await loadProgramCheckins([attId])).byAttendance.get(id) || [];
 
     if (!isCheckIn) {
       const undo = await adminUndoCheckInAttendance(attId, existing.meeting_id);
       if (undo.status === 'refused') {
         return NextResponse.json({ success: false, error: undo.message }, { status: 409 });
       }
+      const programCheckins = await programCheckinsNow();
       return NextResponse.json({
         success: true,
         data: undo.stillCheckedIn
-          ? { id, result: 'undone', checkInStatus: 'checked_in', checkInTime: formatCheckinTime(undo.checkinTime) || undefined, checkedInToday: false, message: undo.message }
-          : { id, result: 'undone', checkInStatus: 'not_checked_in', checkInTime: undefined, checkedInToday: false, message: 'ยกเลิกการเช็คอินแล้ว เช็คอินใหม่ได้' },
+          ? { id, result: 'undone', checkInStatus: 'checked_in', checkInTime: formatCheckinTime(undo.checkinTime) || undefined, checkedInToday: false, programCheckins, message: undo.message }
+          : { id, result: 'undone', checkInStatus: 'not_checked_in', checkInTime: undefined, checkedInToday: false, programCheckins, message: 'ยกเลิกการเช็คอินแล้ว เช็คอินใหม่ได้' },
       });
     }
 
@@ -864,7 +875,6 @@ export async function PATCH(request: NextRequest) {
         id,
         result: outcome.status,
         via: outcome.status === 'checked_in' ? outcome.via : 'pass',
-        memberStatus: memberStatusOf(existing),
         checkInStatus: 'checked_in',
         // เวลาเข้างานครั้งแรกของรอบนี้ (อาจเป็นของวันก่อน) แยกจากเวลาเช็คอินของวันนี้
         checkInTime: formatCheckinTime(existing.checkin_time || outcome.checkinTime) || undefined,
@@ -872,6 +882,8 @@ export async function PATCH(request: NextRequest) {
         todayCheckInTime: formatCheckinTime(outcome.checkinTime) || undefined,
         documentEligible: outcome.status === 'checked_in' ? outcome.documentEligible : false,
         programNames: outcome.programNames,
+        programCheckins: await programCheckinsNow(),
+        memberStatus: memberStatusOf(existing),
         message: outcome.status === 'already' ? 'เช็คอินที่จุดลงทะเบียนไปแล้ว' : 'เช็คอินสำเร็จ',
       },
     });
