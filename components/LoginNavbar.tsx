@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Globe, Search, UserCheck } from 'lucide-react';
 import { TsrmLogo } from '@/components/TsrmLogo';
 import { ParticipantSearchModal } from '@/components/ParticipantSearchModal';
@@ -14,12 +15,19 @@ import { useLanguage } from '@/context/LanguageContext';
  */
 export function LoginNavbar() {
   const { lang, toggleLang, t } = useLanguage();
+  const searchParams = useSearchParams();
   const [scrolled, setScrolled] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isUpdateOpen, setIsUpdateOpen] = useState(false);
 
+  // ลิงก์ /login?search=1 (เช่น จาก QR code) เปิดหน้าต่างค้นหาข้อมูลสมาชิกทันที
+  const openSearchParam = searchParams.get('search') === '1';
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
+    if (openSearchParam) setIsSearchOpen(true);
+  }, [openSearchParam]);
+
+  useEffect(() => {
+    const onScroll =() => setScrolled(window.scrollY > 40);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
