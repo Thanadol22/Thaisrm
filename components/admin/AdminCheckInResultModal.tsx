@@ -15,10 +15,28 @@ export type AdminCheckInResult =
   | { kind: 'already'; programNames: string[]; checkInTime?: string }
   | { kind: 'blocked'; reason: string };
 
+/** สมาชิก (สถานะปกติ) / สมาชิกสถานะไม่ปกติ / บุคคลทั่วไป */
+const MEMBER_STATUS_LABEL = {
+  member: { text: 'สมาชิก', cls: 'bg-blue-100 text-blue-900 border-blue-300' },
+  inactive_member: { text: 'สมาชิกสถานะไม่ปกติ', cls: 'bg-orange-100 text-orange-800 border-orange-300' },
+  non_member: { text: 'บุคคลทั่วไป', cls: 'bg-slate-200 text-slate-800 border-slate-400' },
+} as const;
+
+function MemberStatusLabel({ status, memberNo }: { status: keyof typeof MEMBER_STATUS_LABEL; memberNo?: string }) {
+  const label = MEMBER_STATUS_LABEL[status];
+  return (
+    <p className={`inline-block text-sm font-black border px-3 py-1 rounded-lg ${label.cls}`}>
+      {label.text}
+      {status !== 'non_member' && memberNo ? ` ${memberNo}` : ''}
+    </p>
+  );
+}
+
 export interface AdminCheckInPopup {
   attendeeId: string;
   name: string;
   memberNo?: string;
+  memberStatus?: keyof typeof MEMBER_STATUS_LABEL;
   result: AdminCheckInResult;
 }
 
@@ -100,11 +118,7 @@ export function AdminCheckInResultModal({
         </div>
         <div className="px-6 py-5 space-y-3 text-center">
           {popup.name && <p className="text-xl font-black text-slate-900 leading-snug">{popup.name}</p>}
-          {popup.memberNo && (
-            <p className="inline-block font-mono text-sm font-black text-blue-900 bg-blue-100 px-3 py-1 rounded-lg tracking-wider">
-              สมาชิก {popup.memberNo}
-            </p>
-          )}
+          <MemberStatusLabel status={popup.memberStatus || (popup.memberNo ? 'member' : 'non_member')} memberNo={popup.memberNo} />
           {programNames.length > 0 && <p className="text-sm font-bold text-[#0026b3]">{programNames.join(' · ')}</p>}
           {result.kind === 'checked_in' && !result.documentEligible && (
             <p className="text-xs text-slate-500">สิทธิ์รับเอกสารให้เฉพาะสมาชิกสถานะปกติที่เช็คอินการประชุมหลักด้วยบัตรของวันนี้</p>

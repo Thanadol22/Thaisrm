@@ -548,7 +548,12 @@ export default function AdminPage() {
       setAttendees((prev) =>
         prev.map((a) => (a.id === attendeeId ? { ...a, checkInStatus: d.checkInStatus, checkInTime: d.checkInTime } : a))
       );
-      const person = { attendeeId, name: targetAttendee.nameTh || targetAttendee.nameEn, memberNo: targetAttendee.memberNo };
+      const person = {
+        attendeeId,
+        name: targetAttendee.nameTh || targetAttendee.nameEn,
+        memberNo: targetAttendee.memberNo,
+        memberStatus: d.memberStatus,
+      };
       if (d.result === 'blocked') {
         setCheckInPopup({ ...person, result: { kind: 'blocked', reason: d.reason } });
       } else if (d.result === 'already') {

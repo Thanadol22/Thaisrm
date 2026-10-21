@@ -73,9 +73,25 @@ export interface PassEntitlement {
   date: string; // YYYY-MM-DD
 }
 
+/** สถานะสมาชิกของผู้เข้าร่วม: สมาชิก (สถานะปกติ) / สมาชิกสถานะไม่ปกติ / บุคคลทั่วไป */
+export type AttendeeMemberStatus = 'member' | 'inactive_member' | 'non_member';
+
+/**
+ * ไม่มีเลขสมาชิก หรือลงทะเบียนเป็นบุคคลทั่วไป (Non-Member) = บุคคลทั่วไป
+ * ค่าว่างของ membership_status ถือเป็นสถานะปกติ (ตรงกับ membershipStatusService)
+ */
+export function memberStatusOf(att: {
+  attendance_status: string | null;
+  members?: { membership_status?: string | null } | null;
+}): AttendeeMemberStatus {
+  if (!att.members || att.attendance_status === 'Non-Member') return 'non_member';
+  return (att.members.membership_status || 'Active').trim().toLowerCase() === 'active' ? 'member' : 'inactive_member';
+}
+
 export interface EventAttendee {
   attendanceId: bigint;
   memberNo: string | null;
+  memberStatus: AttendeeMemberStatus;
   name: string;
   email: string; // '' = ไม่มีอีเมลที่ใช้ได้
   phone: string;
@@ -115,6 +131,7 @@ interface Registration {
   programs: AttendeeProgram[];
   format: 'onsite' | 'online';
   email: string;
+  ticketCode?: string | null;
 }
 
 // ตัดเลข 0 นำหน้าแต่คงไว้อย่างน้อย 1 หลัก (เลขสมาชิก 0000 ต้องไม่กลายเป็นค่าว่าง)
@@ -165,6 +182,7 @@ export function buildRegistrationIndex(slips: Array<{
           programs: groupPersonPrograms(person),
           format: groupPersonFormat(person),
           email: String(person.email || person.attendee_email || '').trim(),
+          ticketCode: s.ticket_code,
         };
         const no = normalizeNo(person.memberNo || person.member_no);
         registrants.set(ref, {
@@ -185,6 +203,7 @@ export function buildRegistrationIndex(slips: Array<{
       programs: extractAttendeePrograms(s.selected_activities, match),
       format: extractAttendanceType(s.selected_activities, match),
       email: extractSlipEmail(s.selected_activities, match) || String(s.guest_email || '').trim(),
+      ticketCode: s.ticket_code,
     };
     if (s.ticket_code) add(`t:${s.ticket_code}`, s.slip_id, reg);
     const no = normalizeNo(memberNo);
@@ -261,7 +280,7 @@ export async function computeEventAttendees(
   const [attendances, rawSlips, sponsorGroupMembers] = await Promise.all([
     prisma.meeting_attendances.findMany({
       where: { meeting_id: meetingId },
-      include: { members: { select: { member_no: true, fullNameTh: true, email: true, mobile: true } } },
+      include: { members: { select: { member_no: true, fullNameTh: true, email: true, mobile: true, membership_status: true } } },
       orderBy: { attendance_id: 'asc' },
     }),
     prisma.payment_slips.findMany({
@@ -362,6 +381,7 @@ export async function computeEventAttendees(
     attendees.push({
       attendanceId: att.attendance_id,
       memberNo: att.member_no,
+      memberStatus: memberStatusOf(att),
       name: mem?.fullNameTh || att.attendee_name || 'ผู้เข้าร่วมประชุม',
       email,
       phone: mem?.mobile || att.attendee_phone || '',
@@ -555,16 +575,15 @@ export const isActivePass = (row: { checkin_status: string }) => row.checkin_sta
 /**
  * มีสิทธิ์รับเอกสารการประชุมเมื่อเช็คอิน: สมาชิกสถานะปกติ ที่ลงการประชุมหลักแบบออนไซต์ในวันของบัตรนี้
  * ตรวจสถานะสมาชิกก่อน (เร็ว) แล้วจึงคำนวณสิทธิ์ล่าสุด — สิทธิ์บัตรมีเฉพาะหลักสูตรที่เข้าร่วมแบบออนไซต์
+ * ผู้ที่ลงทะเบียนเป็นบุคคลทั่วไป (Non-Member) ไม่มีสิทธิ์ แม้แถวผู้เข้าร่วมจะผูกเลขสมาชิกไว้
  */
 export async function isDocumentEligiblePass(pass: PassRow): Promise<boolean> {
   if (!pass.program_id || !pass.attendance_id) return false;
   const att = await prisma.meeting_attendances.findUnique({
     where: { attendance_id: pass.attendance_id },
-    select: { members: { select: { membership_status: true } } },
+    select: { attendance_status: true, members: { select: { membership_status: true } } },
   });
-  if (!att?.members) return false;
-  // ค่าว่างถือเป็นสถานะปกติ (ตรงกับ membershipStatusService)
-  if ((att.members.membership_status || 'Active').trim().toLowerCase() !== 'active') return false;
+  if (!att || memberStatusOf(att) !== 'member') return false;
 
   const { attendees } = await computeEventAttendees(pass.meeting_id, { onlyAttendanceId: pass.attendance_id });
   const date = dateKeyOf(pass.checkin_date);
@@ -926,6 +945,7 @@ export function serializeAttendeeForStaff(attendee: EventAttendee, passes: PassR
     attendanceId: attendee.attendanceId.toString(),
     name: attendee.name,
     memberNo: attendee.memberNo,
+    memberStatus: attendee.memberStatus,
     email: maskEmail(attendee.email),
     onlineOnly: attendee.onlineOnly,
     passes: passes.filter((p) => p.checkin_status !== PASS_STATUS.void).map(serializePassForStaff),
