@@ -20,6 +20,7 @@ import {
   adminUndoCheckInAttendance,
   buildRegistrationIndex,
   formatCheckinTime,
+  memberStatusOf,
 } from '@/lib/services/eventPassService';
 import {
   assertActivitiesStillAvailable,
@@ -844,7 +845,7 @@ export async function PATCH(request: NextRequest) {
     if (outcome.status === 'blocked') {
       return NextResponse.json({
         success: true,
-        data: { id, result: 'blocked', checkInStatus: 'not_checked_in', reason: outcome.reason },
+        data: { id, result: 'blocked', checkInStatus: 'not_checked_in', reason: outcome.reason, memberStatus: memberStatusOf(existing) },
       });
     }
     return NextResponse.json({
@@ -853,6 +854,7 @@ export async function PATCH(request: NextRequest) {
         id,
         result: outcome.status,
         via: outcome.status === 'checked_in' ? outcome.via : 'pass',
+        memberStatus: memberStatusOf(existing),
         checkInStatus: 'checked_in',
         checkInTime: formatCheckinTime(outcome.checkinTime) || undefined,
         documentEligible: outcome.status === 'checked_in' ? outcome.documentEligible : false,

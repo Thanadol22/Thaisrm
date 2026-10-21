@@ -41,10 +41,14 @@ interface StaffPass {
   checkinTime: string | null;
 }
 
+/** สมาชิก (สถานะปกติ) / สมาชิกสถานะไม่ปกติ / บุคคลทั่วไป */
+type MemberStatus = 'member' | 'inactive_member' | 'non_member';
+
 interface StaffPerson {
   attendanceId: string;
   name: string;
   memberNo: string | null;
+  memberStatus?: MemberStatus;
   email: string;
   onlineOnly: boolean;
   passes: StaffPass[];
@@ -58,12 +62,15 @@ interface ScanResult {
   pass?: StaffPass;
   person?: StaffPerson | null;
   candidates?: StaffPerson[];
+  /** เช็คอินสำเร็จแล้วมีสิทธิ์รับเอกสารหรือไม่ */
+  documentEligible?: boolean;
 }
 
 /** ป๊อปอัปแจ้งเจ้าหน้าที่ว่าผู้เช็คอินมีสิทธิ์รับเอกสาร (สมาชิกสถานะปกติ + บัตรการประชุมหลัก) */
 interface DocumentPopupInfo {
   name: string;
   memberNo: string | null;
+  memberStatus?: MemberStatus;
   programName: string;
   dateLabel: string;
 }
@@ -350,12 +357,14 @@ export function StaffScannerView() {
           pass: json.pass,
           person: json.person,
           candidates: json.candidates,
+          documentEligible: Boolean(json.documentEligible),
         });
         setDocumentPopup(
           json.status === 'success' && json.documentEligible && json.pass
             ? {
                 name: json.person?.name || '',
                 memberNo: json.person?.memberNo || null,
+                memberStatus: json.person?.memberStatus,
                 programName: json.pass.programName,
                 dateLabel: json.pass.dateLabel,
               }
@@ -414,6 +423,7 @@ export function StaffScannerView() {
           setDocumentPopup({
             name: owner?.name || personName,
             memberNo: owner?.memberNo || null,
+            memberStatus: owner?.memberStatus,
             programName: updated.programName,
             dateLabel: updated.dateLabel,
           });
@@ -430,7 +440,12 @@ export function StaffScannerView() {
         });
         const header =
           action === 'checkin'
-            ? { status: (json.status === 'success' ? 'success' : json.status) as ScanResult['status'], message: json.message, pass: updated }
+            ? {
+                status: (json.status === 'success' ? 'success' : json.status) as ScanResult['status'],
+                message: json.message,
+                pass: updated,
+                documentEligible: Boolean(json.documentEligible),
+              }
             : { status: 'select' as const, message: json.message || 'ยกเลิกการเช็คอินแล้ว', pass: prev.pass?.id === updated.id ? updated : prev.pass };
         return {
           ...prev,
@@ -930,6 +945,35 @@ export function StaffScannerView() {
   );
 }
 
+const MEMBER_STATUS_BADGE: Record<MemberStatus, { th: string; en: string; cls: string }> = {
+  member: { th: 'สมาชิก', en: 'Member', cls: 'bg-blue-100 text-blue-900 border-blue-300' },
+  inactive_member: { th: 'สมาชิกสถานะไม่ปกติ', en: 'Inactive member', cls: 'bg-orange-100 text-orange-800 border-orange-300' },
+  non_member: { th: 'บุคคลทั่วไป', en: 'Non-member', cls: 'bg-slate-200 text-slate-800 border-slate-400' },
+};
+
+/** ป้ายสถานะสมาชิก — ไม่มีข้อมูลสถานะ (ข้อมูลเก่า) ใช้เลขสมาชิกตัดสิน */
+function MemberStatusBadge({
+  status,
+  memberNo,
+  lang,
+  size = 'sm',
+}: {
+  status?: MemberStatus;
+  memberNo: string | null;
+  lang: string;
+  size?: 'sm' | 'lg';
+}) {
+  const key: MemberStatus = status || (memberNo ? 'member' : 'non_member');
+  const badge = MEMBER_STATUS_BADGE[key];
+  const sizeCls = size === 'lg' ? 'text-base px-3 py-1 rounded-lg' : 'text-[10px] sm:text-xs px-2 py-0.5 rounded-md';
+  return (
+    <span className={`inline-block font-black border whitespace-nowrap ${sizeCls} ${badge.cls}`}>
+      {lang === 'th' ? badge.th : badge.en}
+      {key !== 'non_member' && memberNo ? ` ${memberNo}` : ''}
+    </span>
+  );
+}
+
 /** ผลการสแกน/ค้นหา: ชื่อหลักสูตรของบัตรตัวใหญ่ และรายการบัตรให้เจ้าหน้าที่เลือกเช็คอินหรือยกเลิก */
 function ScanResultCard({
   result,
@@ -974,7 +1018,12 @@ function ScanResultCard({
           {(result.status === 'duplicate' || result.status === 'select') && <AlertTriangle className="w-6 h-6 text-amber-600 shrink-0" />}
           {result.status === 'invalid' && <XCircle className="w-6 h-6 text-rose-600 shrink-0" />}
           <div className="min-w-0">
-            {owner && <h4 className="font-extrabold text-base sm:text-lg leading-tight text-slate-900">{owner.name}</h4>}
+            {owner && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h4 className="font-extrabold text-base sm:text-lg leading-tight text-slate-900">{owner.name}</h4>
+                <MemberStatusBadge status={owner.memberStatus} memberNo={owner.memberNo} lang={lang} />
+              </div>
+            )}
             {pass && (
               <p className="text-sm sm:text-base font-black text-[#0026b3] leading-snug">
                 {pass.programName}
@@ -982,6 +1031,11 @@ function ScanResultCard({
               </p>
             )}
             <p className="text-xs sm:text-sm text-slate-700 font-semibold mt-0.5">{result.message}</p>
+            {result.status === 'success' && !result.documentEligible && (
+              <p className="mt-1 inline-block text-xs sm:text-sm font-black text-rose-700 bg-rose-100 border border-rose-300 px-2 py-0.5 rounded-md">
+                {th ? 'ไม่มีสิทธิ์รับเอกสาร' : 'Not eligible for documents'}
+              </p>
+            )}
           </div>
         </div>
         <span className={`text-[10px] sm:text-xs font-black px-2.5 py-1 rounded-full border text-white shrink-0 whitespace-nowrap ${badge.cls}`}>
@@ -992,7 +1046,6 @@ function ScanResultCard({
       {pass && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-slate-600 font-semibold">
           <span className="font-mono text-blue-900 bg-blue-100/80 font-black px-2 py-0.5 rounded-md tracking-wider">{pass.code}</span>
-          {owner?.memberNo && <span>สมาชิก {owner.memberNo}</span>}
           {pass.status === 'attended' && pass.checkinTime && <span>เวลาเช็คอิน {pass.checkinTime}</span>}
           {result.status === 'success' && (
             <button
@@ -1013,7 +1066,9 @@ function ScanResultCard({
             <div key={person.attendanceId} className="bg-white rounded-xl border border-slate-200 p-2.5 space-y-1.5">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="font-extrabold text-sm text-slate-900 truncate">{person.name}</span>
-                <span className="text-[10px] text-slate-500 shrink-0">{person.memberNo ? `สมาชิก ${person.memberNo}` : 'บุคคลทั่วไป'}</span>
+                <span className="shrink-0">
+                  <MemberStatusBadge status={person.memberStatus} memberNo={person.memberNo} lang={lang} />
+                </span>
               </div>
               {person.email && <div className="text-[10px] text-slate-400">{person.email}</div>}
               {person.passes.length === 0 && (
@@ -1118,11 +1173,7 @@ function DocumentEligiblePopup({
         </div>
         <div className="px-6 py-5 space-y-3 text-center">
           {info.name && <p className="text-xl sm:text-2xl font-black text-slate-900 leading-snug">{info.name}</p>}
-          {info.memberNo && (
-            <p className="inline-block font-mono text-base font-black text-blue-900 bg-blue-100 px-3 py-1 rounded-lg tracking-wider">
-              {th ? `สมาชิก ${info.memberNo}` : `Member ${info.memberNo}`}
-            </p>
-          )}
+          <MemberStatusBadge status={info.memberStatus} memberNo={info.memberNo} lang={lang} size="lg" />
           <p className="text-sm sm:text-base font-bold text-[#0026b3]">
             {info.programName}
             <span className="text-slate-500"> · {info.dateLabel}</span>
