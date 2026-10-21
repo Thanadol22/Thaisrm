@@ -12,6 +12,7 @@ import { PaginationControls } from '@/components/PaginationControls';
 import { SmartEmailInput } from '@/components/SmartEmailInput';
 import { PositionSelect, POSITION_CATEGORY_OPTIONS } from '@/components/PositionSelect';
 import { uploadImageToStorage } from '@/lib/blobUpload';
+import { matchesAttendeeSearch } from '@/lib/attendeeSearch';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
 import {
   UserCheck,
@@ -558,19 +559,7 @@ export function VerifyAttendeesPanel({
     return dates.length > 0 ? dates.join(', ') : a.checkInTime || '';
   };
 
-  const matchesSearch = (a: AttendeeItem) => {
-    const q = search.toLowerCase().trim();
-    if (!q) return true;
-    return (
-      a.nameTh.toLowerCase().includes(q) ||
-      a.nameEn.toLowerCase().includes(q) ||
-      a.id4Digits.includes(q) ||
-      a.code.toLowerCase().includes(q) ||
-      a.phone.includes(q) ||
-      a.workplace.toLowerCase().includes(q) ||
-      a.ticketCode.toLowerCase().includes(q)
-    );
-  };
+  const matchesSearch = (a: AttendeeItem) => matchesAttendeeSearch(a, search);
 
   // ตัวกรองทุกตัว ยกเว้นตัวที่ระบุใน skip — ใช้นับจำนวนของแต่ละตัวเลือกตามตัวกรองอื่นที่เลือกอยู่
   type FilterKey = 'search' | 'checkIn' | 'program' | 'attendanceType' | 'payment';
@@ -583,6 +572,16 @@ export function VerifyAttendeesPanel({
     if (use('payment') && filterPayment !== 'all' && getPaymentGroup(a) !== filterPayment) return false;
     if (use('search') && !matchesSearch(a)) return false;
     return true;
+  };
+
+  // ค้นหาแล้วไม่พบเพราะตัวกรอง/รอบการประชุมที่เลือกอยู่ซ่อนไว้ (ค้นในหน้าประวัติเจอแต่หน้านี้ไม่เจอ)
+  const hiddenSearchMatches = search.trim() ? attendees.filter((a) => matchesSearch(a)).length : 0;
+  const clearFiltersKeepSearch = () => {
+    setSelectedMeetingId('all');
+    setFilterProgram('all');
+    setFilterCheckIn('all');
+    setFilterAttendanceType('all');
+    setFilterPayment('all');
   };
 
   const filteredAttendees = useMemo(
@@ -876,7 +875,7 @@ export function VerifyAttendeesPanel({
       <SearchInput
         value={search}
         onChange={setSearch}
-        placeholder="ค้นหาชื่อ, เลขสมาชิก, เลข 4 ตัวท้าย, สังกัด, รหัสตั๋ว..."
+        placeholder="ค้นหาชื่อ, เลขสมาชิก, อีเมล, เบอร์โทร, สังกัด, บริษัท, รหัสการลงทะเบียน..."
         className="w-full lg:max-w-none! [&>svg]:w-5 [&>svg]:h-5 [&>svg]:left-4 [&>svg]:text-[#0026b3] [&_input]:h-12 [&_input]:pl-12 [&_input]:text-[15px] [&_input]:font-medium [&_input]:bg-white [&_input]:border-2 [&_input]:border-[#0026b3]/25 [&_input]:rounded-2xl [&_input]:shadow-md [&_input]:shadow-[#0026b3]/10 [&_input]:placeholder:text-slate-500 [&_input:hover]:border-[#0026b3]/45 [&_input:focus]:border-[#0026b3] [&_input:focus]:ring-4"
       />
       </div>
@@ -970,7 +969,12 @@ export function VerifyAttendeesPanel({
                   <EmptyState
                     icon={UserCheck}
                     title="ไม่พบผู้เข้าร่วมตามเงื่อนไขที่เลือก"
-                    description="ลองเปลี่ยนคำค้นหา ตัวกรอง หรือรอบการประชุม"
+                    description={
+                      hiddenSearchMatches > 0
+                        ? `พบ "${search.trim()}" ${hiddenSearchMatches} คน แต่ถูกซ่อนด้วยตัวกรองหรือรอบการประชุมที่เลือกอยู่`
+                        : 'ลองเปลี่ยนคำค้นหา ตัวกรอง หรือรอบการประชุม'
+                    }
+                    action={hiddenSearchMatches > 0 ? <Btn onClick={clearFiltersKeepSearch}>ล้างตัวกรองและค้นหาทุกรอบ</Btn> : undefined}
                   />
                 </td>
               </tr>

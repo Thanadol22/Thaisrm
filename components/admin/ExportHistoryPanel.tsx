@@ -207,6 +207,40 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
   const exportedInList = new Set(rounds.flatMap((b) => b.attendanceIds));
   const pendingCount = rounds.length ? current.filter((a) => !exportedInList.has(a.id)).length : 0;
 
+  // รายชื่อที่เปลี่ยนรายการหลังส่งออก (เช่น เปลี่ยนรูปแบบ ออนไลน์ ↔ ออนไซต์, เปลี่ยนหลักสูตร, เปลี่ยนเป็นสมาชิก)
+  // รายชื่อที่พิมพ์ไปแล้วจึงไม่ตรงกับการลงทะเบียน: ย้ายเข้า = ยังไม่อยู่ในไฟล์ของรายการนี้, ย้ายออก = ยังค้างอยู่ในไฟล์เดิม
+  const currentIds = new Set(current.map((a) => a.id));
+  const otherListsOf = (id: string) =>
+    [...new Set(meetingBatches.filter((b) => listKeyOf(b) !== list.key && b.attendanceIds.includes(id)).map((b) => b.listLabel || listKeyOf(b)))];
+  const leaveReason = (a: AttendeeItem | undefined) => {
+    if (!a) return 'ไม่พบการลงทะเบียนในระบบแล้ว';
+    if (paymentGroupOf(a) === 'rejected') return paymentGroupLabel('rejected');
+    if (list.progs.length && !list.progs.some((p) => attendeeHasProgram(a, p))) return 'ไม่ได้ลงทะเบียนโปรแกรมนี้แล้ว';
+    if (list.member !== 'all' && memberGroupOf(a) !== list.member) return `เปลี่ยนเป็น${MEMBER_TEXT[memberGroupOf(a)]}`;
+    if (list.format !== 'all') {
+      const f = list.progs.find((p) => attendeeHasProgram(a, p));
+      return `เปลี่ยนเป็น${FORMAT_TEXT[formatOf(a, f)]}`;
+    }
+    return 'ไม่อยู่ในรายการนี้แล้ว';
+  };
+  const movedOut = rounds.length
+    ? [...exportedInList]
+        .filter((id) => !currentIds.has(id))
+        .map((id) => {
+          const a = byId.get(id);
+          const snap = rounds.flatMap((b) => b.people || []).find((p) => p.id === id);
+          return { id, name: a?.nameTh || snap?.name || '-', code: a?.code || snap?.code || '', note: leaveReason(a) };
+        })
+    : [];
+  const movedIn = rounds.length
+    ? current
+        .filter((a) => !exportedInList.has(a.id))
+        .map((a) => {
+          const from = otherListsOf(a.id);
+          return { id: a.id, name: a.nameTh, code: a.code, note: from.length ? `เคยอยู่ใน ${from.join(', ')}` : 'ลงทะเบียนหลังส่งออก' };
+        })
+    : [];
+
   /** รายการที่เคยส่งออกในรอบการประชุมนี้ (กดเพื่อเลือกตัวกรองของรายการนั้น) */
   const savedLists = [...new Set(meetingBatches.map(listKeyOf))].map((key) => {
     const r = roundsOf(key);
@@ -438,6 +472,40 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
                       ))}
                     </div>
                     <p className="mt-2 text-[11px] text-slate-400">ไม่นับสถานะ{paymentGroupLabel('rejected')}</p>
+                    {(movedIn.length > 0 || movedOut.length > 0) && (
+                      <div className="mt-3 grid sm:grid-cols-2 gap-2">
+                        {[
+                          {
+                            title: `ยังไม่อยู่ในไฟล์ที่ส่งออก ${movedIn.length} คน`,
+                            hint: 'ส่งออกรอบใหม่ โดยเลือก "ยังไม่เคยส่งออก" เพื่อเพิ่มรายชื่อเหล่านี้',
+                            rows: movedIn,
+                            cls: 'bg-amber-50 text-amber-800',
+                          },
+                          {
+                            title: `อยู่ในไฟล์ที่ส่งออกแล้ว แต่ไม่อยู่ในรายการนี้แล้ว ${movedOut.length} คน`,
+                            hint: 'ขีดชื่อออกจากเอกสารที่พิมพ์ไว้',
+                            rows: movedOut,
+                            cls: 'bg-rose-50 text-rose-800',
+                          },
+                        ]
+                          .filter((g) => g.rows.length > 0)
+                          .map((g) => (
+                            <div key={g.title} className={`rounded-xl px-3 py-2 ${g.cls}`}>
+                              <div className="text-xs font-black">{g.title}</div>
+                              <div className="text-[11px] opacity-80">{g.hint}</div>
+                              <ul className="mt-1.5 max-h-40 overflow-y-auto space-y-0.5 text-[11px]">
+                                {g.rows.map((r) => (
+                                  <li key={r.id}>
+                                    <span className="font-bold">{r.name}</span>
+                                    {r.code && <span className="opacity-70"> · {r.code}</span>}
+                                    <span className="opacity-80"> · {r.note}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ))}
+                      </div>
+                    )}
                   </div>
                   {rounds.length === 0 ? (
                     <EmptyState

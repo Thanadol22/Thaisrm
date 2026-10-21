@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ONLINE_MEMBERS_ONLY_MESSAGE } from '@/lib/services/onlineEligibilityService';
 import { cleanNameFields } from '@/lib/personName';
+import { matchesAttendeeSearch } from '@/lib/attendeeSearch';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import {
@@ -309,7 +310,10 @@ export async function GET(request: NextRequest) {
         phone: phone || att.attendee_phone,
       };
       const programs: AttendeeProgram[] = matchingSlip ? extractAttendeePrograms(matchingSlip.selected_activities, attendeeMatch) : [];
+      // รหัสของทุกรายการที่อนุมัติแล้วของคนนี้ (รายการลงเพิ่ม / ลงแยก / หลายบริษัท) ให้ค้นด้วยรหัสใดก็เจอ เหมือนหน้าประวัติการลงทะเบียน
+      const ticketCodes = new Set<string>(matchingSlip?.ticket_code ? [matchingSlip.ticket_code] : []);
       for (const reg of registrationIndexes.get(att.meeting_id)?.find(att) || []) {
+        if (reg.ticketCode) ticketCodes.add(reg.ticketCode);
         for (const prog of reg.programs) {
           if (!programs.some((p) => (prog.id && p.id === prog.id) || (!!prog.name && p.name === prog.name))) programs.push(prog);
         }
@@ -379,6 +383,8 @@ export async function GET(request: NextRequest) {
         memberType: isMember ? (mem?.membership_type === 'Lifelong' ? 'สมาชิกตลอดชีพ' : 'สมาชิกสามัญ') : 'บุคคลทั่วไป',
         ticketType,
         ticketCode,
+        ticketCodes: [...ticketCodes],
+        companyName: att.sponsor_company_name || '',
         slipId: matchingSlip?.slip_id || null,
         rejectionReason: matchingSlip?.rejection_reason || null,
         meetingId: att.meeting_id,
@@ -396,17 +402,7 @@ export async function GET(request: NextRequest) {
     // Apply text search if requested
     let result = formattedAttendees;
     if (search) {
-      const q = search.toLowerCase().trim();
-      result = result.filter(
-        (a) =>
-          a.nameTh.toLowerCase().includes(q) ||
-          a.nameEn.toLowerCase().includes(q) ||
-          a.code.toLowerCase().includes(q) ||
-          a.phone.includes(q) ||
-          a.email.toLowerCase().includes(q) ||
-          a.workplace.toLowerCase().includes(q) ||
-          a.ticketCode.toLowerCase().includes(q)
-      );
+      result = result.filter((a) => matchesAttendeeSearch(a, search));
     }
 
     return NextResponse.json({

@@ -131,6 +131,10 @@ export interface AttendeeItem {
   memberType: string;
   ticketType: string;
   ticketCode: string;
+  /** รหัสของทุกรายการลงทะเบียนในรอบนี้ (รายการลงเพิ่ม / ลงแยก / ส่งชื่อโดยหลายบริษัท) ใช้ค้นหา */
+  ticketCodes?: string[];
+  /** บริษัทที่ส่งชื่อ */
+  companyName?: string;
   meetingId: string;
   meetingTitle: string;
   registeredDate: string;
