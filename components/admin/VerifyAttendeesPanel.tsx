@@ -591,11 +591,15 @@ export function VerifyAttendeesPanel({
   // สถานะเช็คอินตามมุมมอง: ทุกวัน = สถานะรวม, รายวัน = เฉพาะวันนั้น (และโปรแกรมที่เลือก)
   const isCheckedInView = (a: AttendeeItem) =>
     activeDay === 'all' ? a.checkInStatus === 'checked_in' : checkedInOnDay(a, activeDay, selectedProgram);
+  // การ์ดสถิตินับเฉพาะผู้มีบัตรของวันนั้น ส่วนรายชื่อแสดงทุกคน (ค้นหาแล้วเจอเสมอ) แล้วเปลี่ยนปุ่มตามสิทธิ์
   const dayAttendees = useMemo(
     () => (activeDay === 'all' ? roundAttendees : roundAttendees.filter((a) => expectedOnDay(a, activeDay))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [roundAttendees, activeDay]
   );
+  // ลงออนไลน์และไม่มีบัตรออนไซต์ของวันนี้ = ไม่ต้องเช็คอินที่หน้างาน (ปุ่มเช็คอินใช้กับบัตรของวันนี้)
+  const isOnlineNoPassToday = (a: AttendeeItem) =>
+    getAttendanceType(a) === 'online' && !hasPassOnDay(a, todayDateKey) && !isCheckedInToday(a);
 
   const matchesSearch = (a: AttendeeItem) => matchesAttendeeSearch(a, search);
 
@@ -624,19 +628,19 @@ export function VerifyAttendeesPanel({
   };
 
   const filteredAttendees = useMemo(
-    () => dayAttendees.filter((a) => matchesFilters(a)),
+    () => roundAttendees.filter((a) => matchesFilters(a)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dayAttendees, activeDay, selectedProgram, filterCheckIn, filterAttendanceType, filterPayment, search]
+    [roundAttendees, activeDay, selectedProgram, filterCheckIn, filterAttendanceType, filterPayment, search]
   );
 
   // จำนวนของแต่ละตัวเลือกในตัวกรอง (นับตามตัวกรองอื่นที่เลือกอยู่)
   const facetCounts = useMemo(() => {
-    const byCheckIn = dayAttendees.filter((a) => matchesFilters(a, 'checkIn'));
-    const byType = dayAttendees.filter((a) => matchesFilters(a, 'attendanceType'));
-    const byPayment = dayAttendees.filter((a) => matchesFilters(a, 'payment'));
-    const byProgram = dayAttendees.filter((a) => matchesFilters(a, 'program'));
+    const byCheckIn = roundAttendees.filter((a) => matchesFilters(a, 'checkIn'));
+    const byType = roundAttendees.filter((a) => matchesFilters(a, 'attendanceType'));
+    const byPayment = roundAttendees.filter((a) => matchesFilters(a, 'payment'));
+    const byProgram = roundAttendees.filter((a) => matchesFilters(a, 'program'));
     // การ์ดโปรแกรม: กรองรูปแบบตามรูปแบบของโปรแกรมนั้นเอง (Main ออนไลน์ไม่ทำให้ WS ออนไซต์ถูกนับเป็นออนไลน์)
-    const byProgramAnyFormat = dayAttendees.filter((a) => matchesFilters(a, ['program', 'attendanceType']));
+    const byProgramAnyFormat = roundAttendees.filter((a) => matchesFilters(a, ['program', 'attendanceType']));
     return {
       checkIn: {
         all: byCheckIn.length,
@@ -657,7 +661,6 @@ export function VerifyAttendeesPanel({
         const list = byProgramAnyFormat.filter(
           (a) =>
             attendeeHasProgram(a, prog) &&
-            (activeDay === 'all' || expectedOnDay(a, activeDay, prog)) &&
             (filterAttendanceType === 'all' || getProgramAttendanceType(a, prog) === filterAttendanceType)
         );
         return {
@@ -672,7 +675,7 @@ export function VerifyAttendeesPanel({
       }),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dayAttendees, activeDay, meetingPrograms, selectedProgram, filterCheckIn, filterAttendanceType, filterPayment, search]);
+  }, [roundAttendees, activeDay, meetingPrograms, selectedProgram, filterCheckIn, filterAttendanceType, filterPayment, search]);
 
   // Total pages and Paginated Slice (5 items per page default)
   const totalPages = Math.max(1, Math.ceil(filteredAttendees.length / pageSize));
@@ -1180,15 +1183,24 @@ export function VerifyAttendeesPanel({
                     </td>
                     <td className="px-5 py-4 text-right whitespace-nowrap min-w-[180px]">
                       <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                        <Btn
-                          size="sm"
-                          variant={isCheckedInToday(a) ? 'secondary' : 'primary'}
-                          icon={isCheckedInToday(a) ? XCircle : Check}
-                          onClick={() => onToggleCheckIn(a.id)}
-                          className="min-w-[96px] whitespace-nowrap"
-                        >
-                          {isCheckedInToday(a) ? 'ยกเลิก' : 'เช็คอิน'}
-                        </Btn>
+                        {isOnlineNoPassToday(a) ? (
+                          <span
+                            className="inline-flex items-center justify-center min-w-[96px] px-3 py-1.5 rounded-lg text-xs font-bold bg-violet-50 text-violet-700 border border-violet-200 whitespace-nowrap"
+                            title="ลงทะเบียนแบบออนไลน์ ไม่ต้องเช็คอินที่หน้างาน"
+                          >
+                            ออนไลน์
+                          </span>
+                        ) : (
+                          <Btn
+                            size="sm"
+                            variant={isCheckedInToday(a) ? 'secondary' : 'primary'}
+                            icon={isCheckedInToday(a) ? XCircle : Check}
+                            onClick={() => onToggleCheckIn(a.id)}
+                            className="min-w-[96px] whitespace-nowrap"
+                          >
+                            {isCheckedInToday(a) ? 'ยกเลิก' : 'เช็คอิน'}
+                          </Btn>
+                        )}
                         <IconBtn icon={Eye} label="ดูรายละเอียด" tone="blue" onClick={() => setSelectedAttendee(a)} />
                         {onUpdatePaymentStatus && (
                           <IconBtn
@@ -1548,19 +1560,25 @@ export function VerifyAttendeesPanel({
                     <span>พิมพ์ใบเสร็จ</span>
                   </button>
                 )}
-                <button
-                  onClick={() => {
-                    onToggleCheckIn(selectedAttendee.id);
-                    setSelectedAttendee(null);
-                  }}
-                  className={`px-4 py-2.5 rounded-xl font-bold text-sm cursor-pointer shadow-xs transition ${
-                    isCheckedInToday(selectedAttendee)
-                      ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                      : 'bg-[#0026b3] hover:bg-[#001f94] text-white'
-                  }`}
-                >
-                  {isCheckedInToday(selectedAttendee) ? 'ยกเลิกการเช็คอินของวันนี้' : 'เช็คอินผู้เข้าร่วมทันที'}
-                </button>
+                {isOnlineNoPassToday(selectedAttendee) ? (
+                  <span className="px-4 py-2.5 rounded-xl font-bold text-sm bg-violet-50 text-violet-700 border border-violet-200">
+                    ลงทะเบียนแบบออนไลน์ ไม่ต้องเช็คอิน
+                  </span>
+                ) : (
+                  <button
+                    onClick={() => {
+                      onToggleCheckIn(selectedAttendee.id);
+                      setSelectedAttendee(null);
+                    }}
+                    className={`px-4 py-2.5 rounded-xl font-bold text-sm cursor-pointer shadow-xs transition ${
+                      isCheckedInToday(selectedAttendee)
+                        ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                        : 'bg-[#0026b3] hover:bg-[#001f94] text-white'
+                    }`}
+                  >
+                    {isCheckedInToday(selectedAttendee) ? 'ยกเลิกการเช็คอินของวันนี้' : 'เช็คอินผู้เข้าร่วมทันที'}
+                  </button>
+                )}
                 <button
                   onClick={() => setSelectedAttendee(null)}
                   className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm cursor-pointer"
