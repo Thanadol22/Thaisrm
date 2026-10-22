@@ -610,6 +610,8 @@ export function VerifyAttendeesPanel({
     if (checkedIn) return 'checked_in';
     return (a.passDays || []).some((p) => !prog || p.programId === prog.id) ? 'not_checked_in' : 'no_pass';
   };
+  // ดูวันอื่น/โปรแกรมเดียวอยู่ แต่ปุ่มเช็คอินใช้กับบัตรทุกใบของวันนี้ จึงระบุ "วันนี้" ที่ปุ่ม
+  const viewingOtherThanToday = !!selectedProgram || (activeDay !== 'all' && activeDay !== todayDateKey);
   // ลงออนไลน์และไม่มีบัตรออนไซต์ของวันนี้ = ไม่ต้องเช็คอินที่หน้างาน (ปุ่มเช็คอินใช้กับบัตรของวันนี้)
   const isOnlineNoPassToday = (a: AttendeeItem) =>
     getAttendanceType(a) === 'online' && !hasPassOnDay(a, todayDateKey) && !isCheckedInToday(a);
@@ -1257,8 +1259,14 @@ export function VerifyAttendeesPanel({
                             icon={isCheckedInToday(a) ? XCircle : Check}
                             onClick={() => onToggleCheckIn(a.id)}
                             className="min-w-[96px] whitespace-nowrap"
+                            title={
+                              viewingOtherThanToday
+                                ? `ปุ่มนี้ใช้กับบัตรของวันนี้ (${dayLabel(todayDateKey)}) ไม่ใช่วันหรือโปรแกรมที่เลือกดูอยู่`
+                                : undefined
+                            }
                           >
                             {isCheckedInToday(a) ? 'ยกเลิก' : 'เช็คอิน'}
+                            {viewingOtherThanToday && 'วันนี้'}
                           </Btn>
                         )}
                         <IconBtn icon={Eye} label="ดูรายละเอียด" tone="blue" onClick={() => setSelectedAttendee(a)} />
