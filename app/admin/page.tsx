@@ -27,6 +27,7 @@ import {
   DEFAULT_PRICING_TIERS,
   isCheckedInToday,
 } from '@/components/admin/types';
+import { formatBangkokDate } from '@/lib/services/dailyCheckinService';
 import { DashboardOverviewPanel } from '@/components/admin/DashboardOverviewPanel';
 import { FormsHubPanel } from '@/components/admin/FormsHubPanel';
 import { RevenueReportPanel } from '@/components/admin/RevenueReportPanel';
@@ -556,6 +557,8 @@ export default function AdminPage() {
                 checkedInToday: Boolean(d.checkedInToday),
                 todayCheckInTime: d.todayCheckInTime,
                 programCheckins: d.programCheckins ?? a.programCheckins,
+                // เช็คอินแบบเด็ดขาดไม่มีบัตร ใช้วันที่ของเวลาเข้างานแยกรายวัน
+                checkInDateKey: d.checkInStatus === 'checked_in' ? a.checkInDateKey || formatBangkokDate() : undefined,
               }
             : a
         )

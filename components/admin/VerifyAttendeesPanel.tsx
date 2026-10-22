@@ -13,6 +13,7 @@ import { SmartEmailInput } from '@/components/SmartEmailInput';
 import { PositionSelect, POSITION_CATEGORY_OPTIONS } from '@/components/PositionSelect';
 import { uploadImageToStorage } from '@/lib/blobUpload';
 import { matchesAttendeeSearch } from '@/lib/attendeeSearch';
+import { formatBangkokDate, formatThaiDate } from '@/lib/services/dailyCheckinService';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
 import {
   UserCheck,
@@ -97,6 +98,8 @@ export function VerifyAttendeesPanel({
   const [filterPayment, setFilterPayment] = useState<'all' | 'paid' | 'pending' | 'rejected'>('all');
   const [filterProgram, setFilterProgram] = useState<string>('all');
   const [filterAttendanceType, setFilterAttendanceType] = useState<'all' | 'onsite' | 'online'>('all');
+  // วันที่ที่ดูการเช็คอิน (YYYY-MM-DD) — 'auto' = วันนี้ถ้าเป็นวันงาน, 'all' = รวมทุกวัน
+  const [filterDay, setFilterDay] = useState<string>('auto');
   const [selectedAttendee, setSelectedAttendee] = useState<AttendeeItem | null>(null);
   const [isExportOpen, setIsExportOpen] = useState(initialAction === 'export');
 
@@ -528,6 +531,7 @@ export function VerifyAttendeesPanel({
 
   useEffect(() => {
     setFilterProgram('all');
+    setFilterDay('auto');
   }, [activeMeetingId]);
 
   const getAttendeeProgramNames = (a: AttendeeItem): string[] => {
@@ -566,6 +570,33 @@ export function VerifyAttendeesPanel({
     return dates.length > 0 ? dates.join(', ') : a.checkInTime || '';
   };
 
+  // ─── เช็คอินแยกรายวัน: บางคนมาวันแรกแต่ไม่มาวันที่สอง จึงดู Main วันที่ 21 กับ 22 แยกกัน ───
+  const todayDateKey = formatBangkokDate();
+  const eventDays = useMemo(
+    () => (currentMeeting ? [...new Set(roundAttendees.flatMap((a) => (a.passDays || []).map((p) => p.date)))].sort() : []),
+    [roundAttendees, currentMeeting]
+  );
+  const activeDay =
+    filterDay === 'auto' ? (eventDays.includes(todayDateKey) ? todayDateKey : 'all') : eventDays.includes(filterDay) ? filterDay : 'all';
+  const dayLabel = (day: string) => formatThaiDate(day, true).replace(/\s*\d{4}$/, '');
+  const dayCheckinsOf = (a: AttendeeItem, day: string, prog?: { id: string }) =>
+    (a.programCheckins || []).filter((c) => c.dateKey === day && (!prog || c.programId === prog.id));
+  // เช็คอินแบบเด็ดขาดไม่มีบัตร นับเป็นของวันที่ตามเวลาเข้างาน
+  const checkedInOnDay = (a: AttendeeItem, day: string, prog?: { id: string }) =>
+    dayCheckinsOf(a, day, prog).length > 0 || (!prog && isUnlinkedCheckin(a) && a.checkInDateKey === day);
+  const hasPassOnDay = (a: AttendeeItem, day: string, prog?: { id: string }) =>
+    (a.passDays || []).some((p) => p.date === day && (!prog || p.programId === prog.id));
+  // ผู้ที่ต้องมาในวันนั้น = มีบัตรของวันนั้น (หรือเช็คอินไว้แล้ว)
+  const expectedOnDay = (a: AttendeeItem, day: string, prog?: { id: string }) => hasPassOnDay(a, day, prog) || checkedInOnDay(a, day, prog);
+  // สถานะเช็คอินตามมุมมอง: ทุกวัน = สถานะรวม, รายวัน = เฉพาะวันนั้น (และโปรแกรมที่เลือก)
+  const isCheckedInView = (a: AttendeeItem) =>
+    activeDay === 'all' ? a.checkInStatus === 'checked_in' : checkedInOnDay(a, activeDay, selectedProgram);
+  const dayAttendees = useMemo(
+    () => (activeDay === 'all' ? roundAttendees : roundAttendees.filter((a) => expectedOnDay(a, activeDay))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [roundAttendees, activeDay]
+  );
+
   const matchesSearch = (a: AttendeeItem) => matchesAttendeeSearch(a, search);
 
   // ตัวกรองทุกตัว ยกเว้นตัวที่ระบุใน skip — ใช้นับจำนวนของแต่ละตัวเลือกตามตัวกรองอื่นที่เลือกอยู่
@@ -574,7 +605,7 @@ export function VerifyAttendeesPanel({
     const skips = Array.isArray(skip) ? skip : skip ? [skip] : [];
     const use = (key: FilterKey) => !skips.includes(key);
     if (use('program') && selectedProgram && !attendeeHasProgram(a, selectedProgram)) return false;
-    if (use('checkIn') && filterCheckIn !== 'all' && a.checkInStatus !== filterCheckIn) return false;
+    if (use('checkIn') && filterCheckIn !== 'all' && (isCheckedInView(a) ? 'checked_in' : 'not_checked_in') !== filterCheckIn) return false;
     if (use('attendanceType') && filterAttendanceType !== 'all' && getViewAttendanceType(a) !== filterAttendanceType) return false;
     if (use('payment') && filterPayment !== 'all' && getPaymentGroup(a) !== filterPayment) return false;
     if (use('search') && !matchesSearch(a)) return false;
@@ -585,6 +616,7 @@ export function VerifyAttendeesPanel({
   const hiddenSearchMatches = search.trim() ? attendees.filter((a) => matchesSearch(a)).length : 0;
   const clearFiltersKeepSearch = () => {
     setSelectedMeetingId('all');
+    setFilterDay('all');
     setFilterProgram('all');
     setFilterCheckIn('all');
     setFilterAttendanceType('all');
@@ -592,23 +624,23 @@ export function VerifyAttendeesPanel({
   };
 
   const filteredAttendees = useMemo(
-    () => roundAttendees.filter((a) => matchesFilters(a)),
+    () => dayAttendees.filter((a) => matchesFilters(a)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [roundAttendees, selectedProgram, filterCheckIn, filterAttendanceType, filterPayment, search]
+    [dayAttendees, activeDay, selectedProgram, filterCheckIn, filterAttendanceType, filterPayment, search]
   );
 
   // จำนวนของแต่ละตัวเลือกในตัวกรอง (นับตามตัวกรองอื่นที่เลือกอยู่)
   const facetCounts = useMemo(() => {
-    const byCheckIn = roundAttendees.filter((a) => matchesFilters(a, 'checkIn'));
-    const byType = roundAttendees.filter((a) => matchesFilters(a, 'attendanceType'));
-    const byPayment = roundAttendees.filter((a) => matchesFilters(a, 'payment'));
-    const byProgram = roundAttendees.filter((a) => matchesFilters(a, 'program'));
+    const byCheckIn = dayAttendees.filter((a) => matchesFilters(a, 'checkIn'));
+    const byType = dayAttendees.filter((a) => matchesFilters(a, 'attendanceType'));
+    const byPayment = dayAttendees.filter((a) => matchesFilters(a, 'payment'));
+    const byProgram = dayAttendees.filter((a) => matchesFilters(a, 'program'));
     // การ์ดโปรแกรม: กรองรูปแบบตามรูปแบบของโปรแกรมนั้นเอง (Main ออนไลน์ไม่ทำให้ WS ออนไซต์ถูกนับเป็นออนไลน์)
-    const byProgramAnyFormat = roundAttendees.filter((a) => matchesFilters(a, ['program', 'attendanceType']));
+    const byProgramAnyFormat = dayAttendees.filter((a) => matchesFilters(a, ['program', 'attendanceType']));
     return {
       checkIn: {
         all: byCheckIn.length,
-        checked_in: byCheckIn.filter((a) => a.checkInStatus === 'checked_in').length,
+        checked_in: byCheckIn.filter((a) => isCheckedInView(a)).length,
       },
       attendanceType: {
         all: byType.length,
@@ -625,6 +657,7 @@ export function VerifyAttendeesPanel({
         const list = byProgramAnyFormat.filter(
           (a) =>
             attendeeHasProgram(a, prog) &&
+            (activeDay === 'all' || expectedOnDay(a, activeDay, prog)) &&
             (filterAttendanceType === 'all' || getProgramAttendanceType(a, prog) === filterAttendanceType)
         );
         return {
@@ -632,14 +665,14 @@ export function VerifyAttendeesPanel({
           total: list.length,
           onsite: list.filter((a) => getProgramAttendanceType(a, prog) === 'onsite').length,
           online: list.filter((a) => getProgramAttendanceType(a, prog) === 'online').length,
-          checkedIn: list.filter((a) => attendeeCheckedInProgram(a, prog)).length,
+          checkedIn: list.filter((a) => (activeDay === 'all' ? attendeeCheckedInProgram(a, prog) : checkedInOnDay(a, activeDay, prog))).length,
           paid: list.filter((a) => getPaymentGroup(a) === 'paid').length,
           pending: list.filter((a) => getPaymentGroup(a) === 'pending').length,
         };
       }),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roundAttendees, meetingPrograms, selectedProgram, filterCheckIn, filterAttendanceType, filterPayment, search]);
+  }, [dayAttendees, activeDay, meetingPrograms, selectedProgram, filterCheckIn, filterAttendanceType, filterPayment, search]);
 
   // Total pages and Paginated Slice (5 items per page default)
   const totalPages = Math.max(1, Math.ceil(filteredAttendees.length / pageSize));
@@ -647,7 +680,7 @@ export function VerifyAttendeesPanel({
   // Reset current page when filters change or if current page exceeds total pages
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedMeetingId, filterCheckIn, filterAttendanceType, filterPayment, filterProgram, search, pageSize]);
+  }, [selectedMeetingId, activeDay, filterCheckIn, filterAttendanceType, filterPayment, filterProgram, search, pageSize]);
 
   const paginatedAttendees = useMemo(() => {
     const validPage = Math.min(Math.max(1, currentPage), totalPages);
@@ -656,8 +689,9 @@ export function VerifyAttendeesPanel({
   }, [filteredAttendees, currentPage, pageSize, totalPages]);
 
   // Statistics for the selected round
-  const totalInRound = roundAttendees.length;
-  const checkedInInRound = roundAttendees.filter((a) => a.checkInStatus === 'checked_in').length;
+  // รายวัน: นับเฉพาะผู้ที่มีบัตรของวันนั้น
+  const totalInRound = dayAttendees.length;
+  const checkedInInRound = dayAttendees.filter((a) => (activeDay === 'all' ? a.checkInStatus === 'checked_in' : checkedInOnDay(a, activeDay))).length;
   const notCheckedInInRound = totalInRound - checkedInInRound;
   const rateInRound = totalInRound > 0 ? Math.round((checkedInInRound / totalInRound) * 100) : 0;
 
@@ -668,8 +702,12 @@ export function VerifyAttendeesPanel({
   const programStats = useMemo(
     () =>
       meetingPrograms.map((prog) => {
-        const list = roundAttendees.filter((a) => attendeeHasProgram(a, prog));
-        const checkedIn = list.filter((a) => attendeeCheckedInProgram(a, prog)).length;
+        const list = dayAttendees.filter(
+          (a) => attendeeHasProgram(a, prog) && (activeDay === 'all' || expectedOnDay(a, activeDay, prog))
+        );
+        const checkedIn = list.filter((a) =>
+          activeDay === 'all' ? attendeeCheckedInProgram(a, prog) : checkedInOnDay(a, activeDay, prog)
+        ).length;
         return {
           id: prog.id,
           name: prog.name.replace(/\s+/g, ' ').trim(),
@@ -680,7 +718,7 @@ export function VerifyAttendeesPanel({
         };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [roundAttendees, meetingPrograms]
+    [dayAttendees, activeDay, meetingPrograms]
   );
 
   return (
@@ -787,7 +825,7 @@ export function VerifyAttendeesPanel({
           label="เช็คอินแล้ว"
           value={checkedInInRound.toLocaleString()}
           unit="คน"
-          hint={notStarted ? 'ยังไม่ถึงวันงาน' : undefined}
+          hint={notStarted ? 'ยังไม่ถึงวันงาน' : activeDay !== 'all' ? `วันที่ ${dayLabel(activeDay)}` : undefined}
           icon={UserCheck}
           tone={notStarted ? 'slate' : 'green'}
           active={filterCheckIn === 'checked_in'}
@@ -797,7 +835,7 @@ export function VerifyAttendeesPanel({
           label="ยังไม่เช็คอิน"
           value={notCheckedInInRound.toLocaleString()}
           unit="คน"
-          hint={notStarted ? 'เช็คอินได้ในวันงาน' : undefined}
+          hint={notStarted ? 'เช็คอินได้ในวันงาน' : activeDay !== 'all' ? `วันที่ ${dayLabel(activeDay)}` : undefined}
           icon={Clock}
           tone={notStarted ? 'slate' : 'amber'}
           active={filterCheckIn === 'not_checked_in'}
@@ -829,6 +867,20 @@ export function VerifyAttendeesPanel({
       <div className="space-y-2.5">
       <Toolbar>
         <div className="flex flex-wrap items-center gap-2 w-full">
+          {eventDays.length > 1 && (
+            <Segmented
+              value={activeDay}
+              onChange={setFilterDay}
+              options={[
+                { id: 'all', label: 'ทุกวัน', icon: CalendarDays },
+                ...eventDays.map((day) => ({
+                  id: day,
+                  label: `${dayLabel(day)}${day === todayDateKey ? ' · วันนี้' : ''}`,
+                  count: roundAttendees.filter((a) => expectedOnDay(a, day, selectedProgram)).length,
+                })),
+              ]}
+            />
+          )}
           <Segmented
             value={filterCheckIn}
             onChange={setFilterCheckIn}
@@ -1073,7 +1125,26 @@ export function VerifyAttendeesPanel({
                       )}
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap min-w-[130px]">
-                      {isCheckedInToday(a) ? (
+                      {activeDay !== 'all' && activeDay !== todayDateKey ? (
+                        // ดูวันอื่นที่ไม่ใช่วันนี้: แสดงเฉพาะการเช็คอินของวันนั้น
+                        checkedInOnDay(a, activeDay, selectedProgram) ? (
+                          <div>
+                            <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                              <CheckCircle2 className="w-3.5 h-3.5" /> เช็คอินแล้ว
+                            </span>
+                            <div className="text-xs text-slate-500 mt-0.5 whitespace-nowrap">
+                              {dayCheckinsOf(a, activeDay, selectedProgram)
+                                .map((c) => c.time)
+                                .filter(Boolean)
+                                .join(', ') || a.checkInTime}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">
+                            <Clock className="w-3.5 h-3.5" /> {activeDay < todayDateKey ? 'ไม่ได้เช็คอิน' : 'ยังไม่เช็คอิน'}
+                          </span>
+                        )
+                      ) : isCheckedInToday(a) ? (
                         <div>
                           <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
                             <CheckCircle2 className="w-3.5 h-3.5" /> เช็คอินแล้ว
@@ -1082,6 +1153,14 @@ export function VerifyAttendeesPanel({
                           {isUnlinkedCheckin(a) && (
                             <div className="text-[11px] text-amber-700 mt-0.5 whitespace-nowrap">เช็คอินแบบเด็ดขาด ไม่ระบุรายการ</div>
                           )}
+                        </div>
+                      ) : a.checkInStatus === 'checked_in' && a.hasPassToday === false ? (
+                        // เช็คอินครบแล้ว ไม่มีรายการของวันนี้ (เช่น ลงแค่เวิร์กช็อปเมื่อวาน)
+                        <div>
+                          <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> เช็คอินแล้ว
+                          </span>
+                          <div className="text-xs text-slate-500 mt-0.5 whitespace-nowrap">{earlierCheckinLabel(a)}</div>
                         </div>
                       ) : a.checkInStatus === 'checked_in' ? (
                         // เช็คอินของวันก่อนแล้ว (เช่น เวิร์กช็อป) แต่ยังไม่เช็คอินรายการของวันนี้

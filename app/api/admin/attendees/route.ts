@@ -46,35 +46,46 @@ import {
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-type ProgramCheckin = { programId: string; programName: string; date: string; time: string };
+type ProgramCheckin = { programId: string; programName: string; date: string; dateKey: string; time: string };
 
 /**
  * บัตรที่เช็คอินแล้วของแต่ละรายการลงทะเบียน แยกรายหลักสูตร-วันที่ (คนที่ลงหลายรายการรู้ว่าเช็คอินรายการไหนแล้ว)
  * todayTimes = เวลาเช็คอินบัตรใบแรกของวันนี้: คนที่ลงหลายวัน (เช่น เวิร์กช็อปเมื่อวาน การประชุมหลักวันนี้) ต้องเช็คอินได้ทุกวัน
+ * withPassToday = มีบัตรที่ใช้ได้ของวันนี้ — ไม่มี = ไม่มีรายการของวันนี้ (เช่น ลงแค่เวิร์กช็อปเมื่อวาน) จึงไม่ต้องเช็คอินอีก
+ * passDays = บัตรที่ใช้ได้ทุกใบ (หลักสูตร-วันที่) ให้หน้ารายชื่อดูการเข้าร่วมแยกรายวัน เช่น Main วันที่ 21 กับ 22
  */
 async function loadProgramCheckins(attendanceIds: bigint[]) {
   const rows = await prisma.meeting_daily_checkins.findMany({
-    where: { attendance_id: { in: attendanceIds }, checkin_status: 'attended' },
-    select: { attendance_id: true, program_id: true, program_name: true, checkin_date: true, checkin_time: true },
+    where: { attendance_id: { in: attendanceIds }, checkin_status: { not: 'void' } },
+    select: { attendance_id: true, program_id: true, program_name: true, checkin_date: true, checkin_time: true, checkin_status: true },
     orderBy: [{ checkin_date: 'asc' }, { checkin_time: 'asc' }],
   });
   const today = todayKey();
   const byAttendance = new Map<string, ProgramCheckin[]>();
   const todayTimes = new Map<string, Date | null>();
+  const withPassToday = new Set<string>();
+  const passDays = new Map<string, Array<{ programId: string; date: string }>>();
   for (const row of rows) {
     if (!row.attendance_id) continue;
     const key = row.attendance_id.toString();
+    const dateKey = dateKeyOf(row.checkin_date);
+    if (dateKey === today) withPassToday.add(key);
+    const days = passDays.get(key) || [];
+    days.push({ programId: row.program_id || 'main', date: dateKey });
+    passDays.set(key, days);
+    if (row.checkin_status !== 'attended') continue;
     if (dateKeyOf(row.checkin_date) === today && !todayTimes.has(key)) todayTimes.set(key, row.checkin_time);
     const list = byAttendance.get(key) || [];
     list.push({
       programId: row.program_id || 'main',
       programName: row.program_name || '',
       date: row.checkin_date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }),
+      dateKey,
       time: formatCheckinTime(row.checkin_time) || '',
     });
     byAttendance.set(key, list);
   }
-  return { byAttendance, todayTimes };
+  return { byAttendance, todayTimes, withPassToday, passDays };
 }
 
 /**
@@ -247,7 +258,12 @@ export async function GET(request: NextRequest) {
 
     // บัตรที่เจ้าหน้าที่สแกนเช็คอินแล้ว (รายหลักสูตร-วันที่) ใช้ส่งออกรายชื่อผู้เข้าร่วมจริงแยกตามโปรแกรม
     const today = todayKey();
-    const { byAttendance: checkinsByAttendance, todayTimes: todayCheckinTimes } = await loadProgramCheckins(
+    const {
+      byAttendance: checkinsByAttendance,
+      todayTimes: todayCheckinTimes,
+      withPassToday,
+      passDays,
+    } = await loadProgramCheckins(
       cleanAttendances.map((att: any) => att.attendance_id)
     );
 
@@ -403,6 +419,9 @@ export async function GET(request: NextRequest) {
         checkInTime: checkInTimeFormatted,
         checkedInToday,
         todayCheckInTime: checkedInToday ? formatCheckinTime(todayCheckinTime) || undefined : undefined,
+        hasPassToday: withPassToday.has(attKey),
+        passDays: passDays.get(attKey) || [],
+        checkInDateKey: att.checkin_time ? formatBangkokDate(att.checkin_time) : undefined,
         programCheckins: checkinsByAttendance.get(att.attendance_id.toString()) || [],
       };
     });
