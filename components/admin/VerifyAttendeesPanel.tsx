@@ -593,6 +593,14 @@ export function VerifyAttendeesPanel({
    * no_pass = ไม่มีบัตรเข้างาน (ออนไลน์ / ยังไม่อนุมัติ / ลงวันอื่น) จึงไม่นับเป็น "ยังไม่เข้าร่วม"
    */
   type CheckInState = 'checked_in' | 'not_checked_in' | 'no_pass';
+  // บัตรที่เช็คอินแล้ว / วันที่ของบัตร ตามวันที่และโปรแกรมที่เลือก (ใช้แสดงในคอลัมน์สถานะ)
+  const viewCheckinsOf = (a: AttendeeItem, prog?: { id: string }) =>
+    (a.programCheckins || []).filter((c) => (activeDay === 'all' || c.dateKey === activeDay) && (!prog || c.programId === prog.id));
+  const viewPassDatesOf = (a: AttendeeItem, prog?: { id: string }) => [
+    ...new Set(
+      (a.passDays || []).filter((d) => (activeDay === 'all' || d.date === activeDay) && (!prog || d.programId === prog.id)).map((d) => d.date)
+    ),
+  ];
   const checkInStateOf = (a: AttendeeItem, prog?: { id: string }): CheckInState => {
     if (activeDay !== 'all') {
       if (checkedInOnDay(a, activeDay, prog)) return 'checked_in';
@@ -1168,24 +1176,36 @@ export function VerifyAttendeesPanel({
                                 ? `ไม่มีรายการวันที่ ${dayLabel(activeDay)}`
                                 : 'ไม่มีบัตรเข้างาน'}
                         </span>
-                      ) : activeDay !== 'all' && activeDay !== todayDateKey ? (
-                        // ดูวันอื่นที่ไม่ใช่วันนี้: แสดงเฉพาะการเช็คอินของวันนั้น
-                        checkedInOnDay(a, activeDay, selectedProgram) ? (
+                      ) : selectedProgram || (activeDay !== 'all' && activeDay !== todayDateKey) ? (
+                        // เลือกโปรแกรม หรือดูวันอื่น: แสดงเฉพาะการเช็คอินของโปรแกรม/วันนั้น
+                        // (ไม่ใช้การเช็คอินของวันนี้ เช่น เช็คอิน Main วันนี้ แต่ไม่ได้สแกนบัตรเวิร์กช็อปเมื่อวาน)
+                        checkInStateOf(a, selectedProgram) === 'checked_in' ? (
                           <div>
                             <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
                               <CheckCircle2 className="w-3.5 h-3.5" /> เช็คอินแล้ว
                             </span>
                             <div className="text-xs text-slate-500 mt-0.5 whitespace-nowrap">
-                              {dayCheckinsOf(a, activeDay, selectedProgram)
-                                .map((c) => c.time)
-                                .filter(Boolean)
-                                .join(', ') || a.checkInTime}
+                              {(activeDay === 'all'
+                                ? checkinText(viewCheckinsOf(a, selectedProgram))
+                                : viewCheckinsOf(a, selectedProgram)
+                                    .map((c) => c.time)
+                                    .filter(Boolean)
+                                    .join(', ')) || a.checkInTime}
                             </div>
                           </div>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">
-                            <Clock className="w-3.5 h-3.5" /> {activeDay < todayDateKey ? 'ไม่ได้เช็คอิน' : 'ยังไม่เช็คอิน'}
-                          </span>
+                          <div>
+                            <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">
+                              <Clock className="w-3.5 h-3.5" />{' '}
+                              {viewPassDatesOf(a, selectedProgram).every((d) => d < todayDateKey) ? 'ไม่ได้เช็คอิน' : 'ยังไม่เช็คอิน'}
+                            </span>
+                            <div className="text-xs text-slate-500 mt-0.5 whitespace-nowrap">
+                              บัตรวันที่ {viewPassDatesOf(a, selectedProgram).map(dayLabel).join(', ')}
+                            </div>
+                            {a.checkInStatus === 'checked_in' && (
+                              <div className="text-[11px] text-amber-700 mt-0.5 whitespace-nowrap">เช็คอินรายการอื่นแล้ว</div>
+                            )}
+                          </div>
                         )
                       ) : isCheckedInToday(a) ? (
                         <div>
