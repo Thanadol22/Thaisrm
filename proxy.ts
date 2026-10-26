@@ -5,7 +5,7 @@ import {
   RATE_LIMIT_PROFILES,
 } from '@/lib/security/rateLimiter';
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   // ป้องกันเฉพาะ Endpoint ภายใต้ /api/*
@@ -95,7 +95,7 @@ export function middleware(req: NextRequest) {
   return NextResponse.next();
 }
 
-// กำหนดขอบเขตการทำงานของ Middleware ให้ครอบคลุมทุก API route
+// กำหนดขอบเขตการทำงานของ Proxy ให้ครอบคลุมทุก API route
 export const config = {
   matcher: ['/api/:path*'],
 };
