@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { getPaymentSlipSnapshot, pickSlipFields } from '@/lib/services/paymentSlipSnapshot';
 import { resolveAttendeeActivities } from '@/lib/services/sponsorCouponService';
 import { groupPeople } from '@/lib/services/sponsorRegistrationService';
 import { addOnPersonKey, isCarriedOverActivity } from '@/lib/services/registrationAddOnService';
@@ -404,21 +405,24 @@ export function aggregateMeetingSlips(
 }
 
 const MEETING_SELECT = { meeting_id: true, activities: true, pricing_tiers: true, base_price: true } as const;
-const SLIP_SELECT = {
-  slip_id: true, meeting_id: true, amount: true, status: true, is_member: true,
-  selected_activities: true, slip_url: true, bank: true, guest_workplace: true, guest_email: true,
-  guest_name: true, ticket_code: true,
-} as const;
+const SLIP_FIELDS = [
+  'slip_id', 'meeting_id', 'amount', 'status', 'is_member',
+  'selected_activities', 'slip_url', 'bank', 'guest_workplace', 'guest_email',
+  'guest_name', 'ticket_code',
+] as const;
 
 export async function getProgramRevenue(meetingIds?: string[]): Promise<Record<string, MeetingProgramRevenue>> {
   const meetings = await prisma.meetings.findMany({
     where: meetingIds?.length ? { meeting_id: { in: meetingIds } } : undefined,
     select: MEETING_SELECT,
   });
-  const slips = await prisma.payment_slips.findMany({
-    where: { meeting_id: { in: meetings.map((m) => m.meeting_id) }, status: { in: ['approved', 'pending'] } },
-    select: SLIP_SELECT,
-  });
+  const meetingIdSet = new Set(meetings.map((m) => m.meeting_id));
+  const slips = pickSlipFields(
+    (await getPaymentSlipSnapshot()).filter(
+      (s) => meetingIdSet.has(s.meeting_id) && (s.status === 'approved' || s.status === 'pending')
+    ),
+    SLIP_FIELDS
+  );
 
   const result: Record<string, MeetingProgramRevenue> = {};
   const addOnIndex = buildGroupAddOnIndex(slips);

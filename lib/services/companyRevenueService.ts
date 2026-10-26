@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { getPaymentSlipSnapshot, pickSlipFields } from '@/lib/services/paymentSlipSnapshot';
 import { aggregateMeetingSlips, buildGroupAddOnIndex, isUnpaidPayLater, ProgramRevenueKind, SlipRow } from '@/lib/services/programRevenueService';
 import { getSponsorRegistrationRows, groupPeople } from '@/lib/services/sponsorRegistrationService';
 import { countUniquePeople } from '@/lib/uniquePeople';
@@ -83,14 +84,13 @@ export async function getCompanyRevenue(): Promise<CompanyRevenue[]> {
   const [sponsors, meetings, slips, registrationRows] = await Promise.all([
     prisma.sponsors.findMany({ select: { id: true, name: true, tier: true, contact_email: true } }),
     prisma.meetings.findMany({ select: { meeting_id: true, meeting_name: true, activities: true, pricing_tiers: true, base_price: true } }),
-    prisma.payment_slips.findMany({
-      where: { status: { in: ['approved', 'pending'] } },
-      select: {
-        slip_id: true, meeting_id: true, amount: true, status: true, is_member: true,
-        selected_activities: true, slip_url: true, bank: true, guest_workplace: true, guest_email: true,
-        ticket_code: true, created_at: true,
-      },
-    }),
+    getPaymentSlipSnapshot().then((rows) =>
+      pickSlipFields(rows.filter((s) => s.status === 'approved' || s.status === 'pending'), [
+        'slip_id', 'meeting_id', 'amount', 'status', 'is_member',
+        'selected_activities', 'slip_url', 'bank', 'guest_workplace', 'guest_email',
+        'ticket_code', 'created_at',
+      ])
+    ),
     getSponsorRegistrationRows(),
   ]);
 

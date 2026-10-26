@@ -2,6 +2,9 @@ import prisma from '@/lib/prisma';
 import { ReceiptData, ReceiptItemLine, ReceiptPaymentState, GROUP_ATTENDEE_RECEIPT_PREFIX, groupAttendeeReceiptKey } from '@/types/receipt';
 import { isUnpaidPayLater } from '@/lib/services/programRevenueService';
 import { generateReceiptNo, DEFAULT_RECEIPT_START_SEQ } from '@/lib/receiptNumber';
+import { SYSTEM_SETTING_KEYS } from '@/lib/services/settingsService';
+import { getPaymentSlipSnapshot } from '@/lib/services/paymentSlipSnapshot';
+import { createTableSnapshot } from '@/lib/services/tableSnapshot';
 
 interface DbReceiptRow {
   id: string;
@@ -99,6 +102,51 @@ function mapRowToReceiptData(row: DbReceiptRow): ReceiptData {
   };
 }
 
+/** ตาราง receipts ทั้งตารางจากแคชที่ตรวจการเปลี่ยนแปลงแล้ว (หน้าใบเสร็จอ่านทั้งตารางทุกครั้งที่เปิด) */
+const getReceiptSnapshot = createTableSnapshot<DbReceiptRow>('receipts', () =>
+  prisma.$queryRawUnsafe<DbReceiptRow[]>(`SELECT * FROM receipts`)
+);
+
+const byReceiptCreatedDesc = (a: DbReceiptRow, b: DbReceiptRow) =>
+  new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+
+/** สลิปที่อนุมัติแล้ว พร้อมข้อมูลสมาชิกและการประชุมที่ใช้ออกใบเสร็จ (เรียงเก่าสุดก่อน) */
+async function loadApprovedSlipsForReceipts(): Promise<any[]> {
+  const slips = (await getPaymentSlipSnapshot())
+    .filter((s) => s.status === 'approved')
+    .sort((a, b) => a.created_at.getTime() - b.created_at.getTime());
+  if (slips.length === 0) return [];
+  const memberNos = [...new Set(slips.map((s) => s.member_no).filter((v): v is string => Boolean(v)))];
+  const [members, meetings] = await Promise.all([
+    memberNos.length > 0
+      ? prisma.member.findMany({
+          where: { member_no: { in: memberNos } },
+          select: { member_no: true, fullNameTh: true, address: true, workplace: true },
+        })
+      : Promise.resolve([]),
+    prisma.meetings.findMany({
+      select: { meeting_id: true, meeting_name: true, meeting_date: true, location: true, start_date: true, end_date: true },
+    }),
+  ]);
+  const memberByNo = new Map(members.map((m) => [m.member_no, m]));
+  const meetingById = new Map(meetings.map((m) => [m.meeting_id, m]));
+  return slips.map((s) => {
+    const m = s.member_no ? memberByNo.get(s.member_no) : undefined;
+    const mtg = meetingById.get(s.meeting_id);
+    return {
+      ...s,
+      member_full_name_th: m?.fullNameTh ?? null,
+      member_address: m?.address ?? null,
+      member_workplace: m?.workplace ?? null,
+      meeting_name: mtg?.meeting_name ?? null,
+      meeting_date: mtg?.meeting_date ?? null,
+      meeting_location: mtg?.location ?? null,
+      meeting_start_date: mtg?.start_date ?? null,
+      meeting_end_date: mtg?.end_date ?? null,
+    };
+  });
+}
+
 function isGroupAttendeeRow(row: { attendee_id: string | null }): boolean {
   return Boolean(row.attendee_id?.startsWith(GROUP_ATTENDEE_RECEIPT_PREFIX));
 }
@@ -106,33 +154,19 @@ function isGroupAttendeeRow(row: { attendee_id: string | null }): boolean {
 /**
  * Auto-sync approved payment slips into the receipts table so that all approved payments
  * have an associated receipt record with complete relationship.
+ * คืนแถวใบเสร็จที่อ่านมาเมื่อไม่มีการแก้ไขใดๆ (ผู้เรียกใช้ต่อได้โดยไม่ต้องอ่านทั้งตารางซ้ำ) หรือ null เมื่อมีการเขียน/ผิดพลาด
  */
-export async function syncApprovedSlipsToReceipts(): Promise<void> {
+export async function syncApprovedSlipsToReceipts(): Promise<DbReceiptRow[] | null> {
+  let wrote = false;
   try {
-    const [existingReceipts, approvedSlips, meetings, dbSettings] = await Promise.all([
-      prisma.$queryRawUnsafe<DbReceiptRow[]>(`SELECT * FROM receipts`),
-      prisma.$queryRawUnsafe<any[]>(`
-        SELECT s.*, 
-               m.full_name_th as member_full_name_th, 
-               m.address as member_address, 
-               m.workplace as member_workplace,
-               mtg.meeting_name, 
-               mtg.meeting_date, 
-               mtg.location as meeting_location,
-               mtg.start_date as meeting_start_date,
-               mtg.end_date as meeting_end_date
-        FROM payment_slips s
-        LEFT JOIN members m ON s.member_no = m.member_no
-        LEFT JOIN meetings mtg ON s.meeting_id = mtg.meeting_id
-        WHERE s.status = 'approved'
-        ORDER BY s.created_at ASC
-      `),
-      prisma.$queryRawUnsafe<any[]>(`SELECT * FROM meetings`),
-      prisma.$queryRawUnsafe<any[]>(`SELECT key, value FROM system_settings WHERE key NOT LIKE 'email_log:%'`),
+    const [existingReceipts, approvedSlips, dbSettings] = await Promise.all([
+      getReceiptSnapshot(),
+      loadApprovedSlipsForReceipts(),
+      prisma.$queryRawUnsafe<any[]>(`SELECT key, value FROM system_settings WHERE key = ANY($1::text[])`, SYSTEM_SETTING_KEYS),
     ]);
 
     if (!Array.isArray(approvedSlips) || approvedSlips.length === 0) {
-      return;
+      return existingReceipts;
     }
 
     const settingsMap: Record<string, string> = {};
@@ -277,6 +311,7 @@ export async function syncApprovedSlipsToReceipts(): Promise<void> {
                 amount: Number(slip.amount) || Number(existingRow.total_amount) || 0,
               },
             ];
+            wrote = true;
             await prisma.$executeRawUnsafe(
               `UPDATE receipts SET items = $1::jsonb, payer_name = $2, purpose_text = $3, updated_at = NOW() WHERE id = $4`,
               JSON.stringify(generatedItems),
@@ -313,7 +348,13 @@ export async function syncApprovedSlipsToReceipts(): Promise<void> {
               };
             });
 
-            if (hasChanges || payerType === 'company' || isGroup) {
+            // เขียนเฉพาะเมื่อเนื้อหาต่างจากเดิมจริง (เดิมเขียนทับใบเสร็จบริษัท/กลุ่มทุกใบทุกครั้งที่เปิดดู)
+            const differs =
+              JSON.stringify(updatedItems) !== JSON.stringify(curItems) ||
+              existingRow.payer_name !== payerName ||
+              existingRow.purpose_text !== purposeText;
+            if ((hasChanges || payerType === 'company' || isGroup) && differs) {
+              wrote = true;
               await prisma.$executeRawUnsafe(
                 `UPDATE receipts SET items = $1::jsonb, payer_name = $2, purpose_text = $3, updated_at = NOW() WHERE id = $4`,
                 JSON.stringify(updatedItems),
@@ -350,6 +391,7 @@ export async function syncApprovedSlipsToReceipts(): Promise<void> {
       if (!existingSlipIds.has(slip.slip_id)) {
         maxSeq += 1;
         maxId += 1;
+        wrote = true;
         await saveReceipt({
           ...baseReceipt,
           id: String(maxId),
@@ -414,6 +456,7 @@ export async function syncApprovedSlipsToReceipts(): Promise<void> {
             Number(curItems[0]?.amount) === amount &&
             (curItems[0]?.subDetails || []).join('\n') === items[0].subDetails.join('\n');
           if (!unchanged) {
+            wrote = true;
             await prisma.$executeRawUnsafe(
               `UPDATE receipts SET payer_name = $1, payer_address_line1 = $2, payer_phone = $3, purpose_text = $4, items = $5::jsonb, total_amount = $6, status = 'issued', updated_at = NOW() WHERE id = $7`,
               personName,
@@ -430,6 +473,7 @@ export async function syncApprovedSlipsToReceipts(): Promise<void> {
 
         maxSeq += 1;
         maxId += 1;
+        wrote = true;
         const saved = await saveReceipt({
           ...baseReceipt,
           id: String(maxId),
@@ -453,11 +497,14 @@ export async function syncApprovedSlipsToReceipts(): Promise<void> {
       // ผู้ที่ถูกนำออกจากบิลหรือยอดกลายเป็น 0 ยกเลิกใบเสร็จรายคน (เก็บเลขที่ไว้ ไม่ลบ)
       for (const [key, row] of existingAttendeeRows) {
         if (row.slip_id !== slip.slip_id || activeKeys.has(key) || row.status === 'cancelled') continue;
+        wrote = true;
         await prisma.$executeRawUnsafe(`UPDATE receipts SET status = 'cancelled', updated_at = NOW() WHERE id = $1`, row.id);
       }
     }
+    return wrote ? null : existingReceipts;
   } catch (syncErr) {
     console.error('Error syncing approved slips to receipts:', syncErr);
+    return null;
   }
 }
 
@@ -487,11 +534,9 @@ export async function createReceiptForApprovedSlip(slipId: string): Promise<Rece
 export async function getAllReceipts(): Promise<ReceiptData[]> {
   try {
     // Ensure all approved slips have a corresponding receipt
-    await syncApprovedSlipsToReceipts();
+    const unchangedRows = await syncApprovedSlipsToReceipts();
 
-    const rows = await prisma.$queryRawUnsafe<DbReceiptRow[]>(
-      `SELECT * FROM receipts ORDER BY created_at DESC`
-    );
+    const rows = (unchangedRows || (await getReceiptSnapshot())).sort(byReceiptCreatedDesc);
     if (!Array.isArray(rows)) return [];
     return withPaymentState(rows.map(mapRowToReceiptData));
   } catch (error) {
@@ -503,12 +548,8 @@ export async function getAllReceipts(): Promise<ReceiptData[]> {
 /** เติมสถานะการชำระเงินจากบิลที่ผูกไว้ ใช้เกณฑ์ชำระภายหลังเดียวกับหน้าตรวจสอบการชำระเงิน */
 async function withPaymentState(receipts: ReceiptData[]): Promise<ReceiptData[]> {
   const slipIds = [...new Set(receipts.map((r) => r.slipId).filter((v): v is string => Boolean(v)))];
-  const slips = slipIds.length
-    ? await prisma.payment_slips.findMany({
-        where: { slip_id: { in: slipIds } },
-        select: { slip_id: true, status: true, amount: true, slip_url: true, bank: true },
-      })
-    : [];
+  const slipIdSet = new Set(slipIds);
+  const slips = slipIds.length ? (await getPaymentSlipSnapshot()).filter((s) => slipIdSet.has(s.slip_id)) : [];
   const bySlipId = new Map(slips.map((s) => [s.slip_id, s]));
   return receipts.map((r) => {
     const s = r.slipId ? bySlipId.get(r.slipId) : undefined;

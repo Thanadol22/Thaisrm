@@ -17,6 +17,7 @@ import { renewMembership } from '@/lib/services/membershipRenewalService';
 import { getSystemSettings } from '@/lib/services/settingsService';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { createReceiptForApprovedSlip } from '@/lib/services/receiptService';
+import { byCreatedAtDesc, getPaymentSlipSnapshot } from '@/lib/services/paymentSlipSnapshot';
 import { getAdminAttachedSlipUrl, isSponsorAttachedSlipUrl } from '@/lib/adminAttachedSlip';
 import {
   ADD_ON_MERGED_STATUS,
@@ -64,10 +65,7 @@ async function resolveGroupPaidActivities(slips: any[]): Promise<Map<string, Map
     const groupSlipIds = Array.from(new Set(Array.from(markersBySlip.values()).flat().map((m) => m.groupSlipId)));
     if (groupSlipIds.length === 0) return result;
 
-    const groupSlips = await prisma.payment_slips.findMany({
-      where: { slip_id: { in: groupSlipIds } },
-      select: { slip_id: true, ticket_code: true, guest_name: true, selected_activities: true },
-    });
+    const groupSlips = (await getPaymentSlipSnapshot()).filter((g) => groupSlipIds.includes(g.slip_id));
     const groupById = new Map(groupSlips.map((g) => [g.slip_id, g]));
     markersBySlip.forEach((markers, originalId) => {
       const paid = new Map<string, GroupPaidInfo>();
@@ -587,38 +585,39 @@ export async function GET(request: NextRequest) {
     };
 
     if (slipsModel) {
-      const whereClause: any = {};
-      if (meetingId) whereClause.meeting_id = meetingId;
+      // สลิปทั้งตารางจากแคชที่ตรวจการเปลี่ยนแปลงแล้ว (selected_activities มีขนาดใหญ่) ใช้ทั้งรายการหลักและรายการเพิ่มเติม
+      const allSlips = await getPaymentSlipSnapshot();
+      const inMeeting = (s: { meeting_id: string }) => !meetingId || s.meeting_id === meetingId;
       // รายการเพิ่มเติมที่รวมเข้ารายการเดิมแล้วจะแสดงเป็นประวัติการชำระของรายการเดิมแทน
-      if (status && status !== 'all') whereClause.status = status;
-      else whereClause.status = { not: ADD_ON_MERGED_STATUS };
+      const matchesStatus = (s: { status: string }) =>
+        status && status !== 'all' ? s.status === status : s.status !== ADD_ON_MERGED_STATUS;
+      const listed = allSlips.filter((s) => inMeeting(s) && matchesStatus(s)).sort(byCreatedAtDesc);
 
-      const slips = await slipsModel.findMany({
-        where: whereClause,
-        include: {
-          members: {
-            select: {
-              member_no: true,
-              fullNameTh: true,
-              fullNameEn: true,
-              email: true,
-              mobile: true,
-              workplace: true,
-              position: true,
-            },
-          },
-          meetings: {
-            select: {
-              meeting_id: true,
-              meeting_name: true,
-              meeting_date: true,
-            },
-          },
-        },
-        orderBy: {
-          created_at: 'desc',
-        },
-      });
+      const listedMemberNos = [...new Set(listed.map((s) => s.member_no).filter((v): v is string => Boolean(v)))];
+      const [slipMembers, slipMeetings] = await Promise.all([
+        listedMemberNos.length > 0
+          ? prisma.member.findMany({
+              where: { member_no: { in: listedMemberNos } },
+              select: {
+                member_no: true,
+                fullNameTh: true,
+                fullNameEn: true,
+                email: true,
+                mobile: true,
+                workplace: true,
+                position: true,
+              },
+            })
+          : Promise.resolve([]),
+        prisma.meetings.findMany({ select: { meeting_id: true, meeting_name: true, meeting_date: true } }),
+      ]);
+      const memberByNo = new Map(slipMembers.map((m) => [m.member_no, m]));
+      const meetingById = new Map(slipMeetings.map((m) => [m.meeting_id, m]));
+      const slips = listed.map((s) => ({
+        ...s,
+        members: (s.member_no && memberByNo.get(s.member_no)) || null,
+        meetings: meetingById.get(s.meeting_id) || null,
+      }));
 
       const allTicketCodes = slips.map((s: any) => s.ticket_code).filter(Boolean);
       const allSlipIds = slips.map((s: any) => s.slip_id).filter(Boolean);
@@ -735,15 +734,10 @@ export async function GET(request: NextRequest) {
       });
       const mergedAddOnsByOriginal = new Map<string, any[]>();
       try {
-        const [originals, mergedAddOns] = await Promise.all([
-          pendingAddOnOriginalIds.length > 0
-            ? prisma.payment_slips.findMany({ where: { slip_id: { in: pendingAddOnOriginalIds } } })
-            : Promise.resolve([]),
-          prisma.payment_slips.findMany({
-            where: { status: ADD_ON_MERGED_STATUS, ...(meetingId ? { meeting_id: meetingId } : {}) },
-            orderBy: { created_at: 'asc' },
-          }),
-        ]);
+        const originals = allSlips.filter((s) => pendingAddOnOriginalIds.includes(s.slip_id));
+        const mergedAddOns = allSlips
+          .filter((s) => s.status === ADD_ON_MERGED_STATUS && inMeeting(s))
+          .sort((a, b) => -byCreatedAtDesc(a, b));
         originals.forEach((o: any) => addOnOriginalsById.set(o.slip_id, o));
         mergedAddOns.forEach((a: any) => {
           const originalId = parseSlipPayload(a.selected_activities)?.originalSlipId;

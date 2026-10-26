@@ -16,6 +16,7 @@ import {
 } from '@/lib/services/attendeeProgramService';
 import { formatBangkokDate, getMeetingProgramsAndDates } from '@/lib/services/dailyCheckinService';
 import { parseSlipPayload } from '@/lib/services/registrationAddOnService';
+import { byCreatedAtDesc, getPaymentSlipSnapshot, pickSlipFields } from '@/lib/services/paymentSlipSnapshot';
 
 /**
  * บัตรเข้างานรายหลักสูตร (ตาราง meeting_daily_checkins)
@@ -283,21 +284,19 @@ export async function computeEventAttendees(
       include: { members: { select: { member_no: true, fullNameTh: true, email: true, mobile: true, membership_status: true } } },
       orderBy: { attendance_id: 'asc' },
     }),
-    prisma.payment_slips.findMany({
-      where: { meeting_id: meetingId },
-      orderBy: { created_at: 'desc' },
-      select: {
-        slip_id: true,
-        meeting_id: true,
-        member_no: true,
-        guest_name: true,
-        guest_email: true,
-        guest_phone: true,
-        ticket_code: true,
-        status: true,
-        selected_activities: true,
-      },
-    }),
+    getPaymentSlipSnapshot().then((rows) =>
+      pickSlipFields(rows.filter((s) => s.meeting_id === meetingId).sort(byCreatedAtDesc), [
+        'slip_id',
+        'meeting_id',
+        'member_no',
+        'guest_name',
+        'guest_email',
+        'guest_phone',
+        'ticket_code',
+        'status',
+        'selected_activities',
+      ])
+    ),
     prisma.sponsor_group_members.findMany({ where: { meeting_id: meetingId } }),
   ]);
 

@@ -61,6 +61,8 @@ export interface VerifyAttendeesPanelProps {
   ) => Promise<void>;
   /** คำสั่งที่เลือกมาจากกล่องเครื่องมือ: add | export */
   initialAction?: string;
+  /** แจ้งรอบที่กำลังแสดง ('all' = ทุกรอบ) ให้หน้าหลักโหลดรายชื่อของรอบนั้น */
+  onRequestAttendees?: (meetingId: string) => void;
 }
 
 export function VerifyAttendeesPanel({
@@ -72,6 +74,7 @@ export function VerifyAttendeesPanel({
   onPrintReceipt,
   onUpdatePaymentStatus,
   initialAction,
+  onRequestAttendees,
 }: VerifyAttendeesPanelProps) {
   // Find current ongoing meeting (or first upcoming, or fallback to first meeting)
   const currentOngoingMeeting = useMemo(() => defaultMeetingOf(meetings), [meetings]);
@@ -102,6 +105,12 @@ export function VerifyAttendeesPanel({
   const [filterDay, setFilterDay] = useState<string>('auto');
   const [selectedAttendee, setSelectedAttendee] = useState<AttendeeItem | null>(null);
   const [isExportOpen, setIsExportOpen] = useState(initialAction === 'export');
+
+  // โหลดรายชื่อของรอบที่เลือก หน้าต่างส่งออกเลือกรอบอื่นได้ จึงขอทุกรอบเมื่อเปิด
+  // (ยังไม่มีรายการประชุม = ยังไม่รู้รอบเริ่มต้น อย่าเพิ่งขอทุกรอบ)
+  useEffect(() => {
+    if (meetings.length > 0) onRequestAttendees?.(isExportOpen ? 'all' : activeMeetingId);
+  }, [meetings.length, activeMeetingId, isExportOpen, onRequestAttendees]);
 
   // Status Edit Modal State
   const [editingStatusAttendee, setEditingStatusAttendee] = useState<AttendeeItem | null>(null);
@@ -830,7 +839,10 @@ export function VerifyAttendeesPanel({
                   const isOngoing = m.status === 'ongoing';
                   const isUpcoming = m.status === 'upcoming';
                   const mAttendees = attendees.filter((a) => a.meetingId === m.id || a.meetingTitle === m.titleTh);
-                  const mChecked = mAttendees.filter((a) => a.checkInStatus === 'checked_in').length;
+                  // รอบที่ยังไม่ได้โหลดรายชื่อ ใช้ยอดสรุปจากรายการประชุม
+                  const mChecked = mAttendees.length
+                    ? mAttendees.filter((a) => a.checkInStatus === 'checked_in').length
+                    : m.attended;
                   return (
                     <option key={m.id} value={m.id}>
                       {isOngoing ? '🟢 [รอบปัจจุบัน] ' : isUpcoming ? '🟡 [เร็วๆ นี้] ' : '📅 '}
@@ -838,7 +850,7 @@ export function VerifyAttendeesPanel({
                     </option>
                   );
                 })}
-                <option value="all">🌐 รวมทุกรอบการประชุม — รวมทั้งหมด {attendees.length} คน</option>
+                <option value="all">🌐 รวมทุกรอบการประชุม</option>
               </select>
           <CalendarDays className="w-4 h-4 text-[#0026b3] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1069,7 +1081,12 @@ export function VerifyAttendeesPanel({
                         ? `พบ "${search.trim()}" ${hiddenSearchMatches} คน แต่ถูกซ่อนด้วยตัวกรองหรือรอบการประชุมที่เลือกอยู่`
                         : 'ลองเปลี่ยนคำค้นหา ตัวกรอง หรือรอบการประชุม'
                     }
-                    action={hiddenSearchMatches > 0 ? <Btn onClick={clearFiltersKeepSearch}>ล้างตัวกรองและค้นหาทุกรอบ</Btn> : undefined}
+                    action={
+                      // รอบอื่นอาจยังไม่ได้โหลดรายชื่อ จึงให้ค้นทุกรอบได้เสมอเมื่อมีคำค้นหา
+                      hiddenSearchMatches > 0 || (search.trim() && activeMeetingId !== 'all')
+                        ? <Btn onClick={clearFiltersKeepSearch}>ล้างตัวกรองและค้นหาทุกรอบ</Btn>
+                        : undefined
+                    }
                   />
                 </td>
               </tr>

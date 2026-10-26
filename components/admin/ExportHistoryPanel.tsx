@@ -81,9 +81,11 @@ const thaiCollator = new Intl.Collator('th', { sensitivity: 'base', numeric: tru
 export interface ExportHistoryPanelProps {
   attendees: AttendeeItem[];
   meetings: MeetingItem[];
+  /** แจ้งรอบที่เลือกส่งออก ('all' = ทุกรอบ) ให้หน้าหลักโหลดรายชื่อของรอบนั้น */
+  onRequestAttendees?: (meetingId: string) => void;
 }
 
-export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelProps) {
+export function ExportHistoryPanel({ attendees, meetings, onRequestAttendees }: ExportHistoryPanelProps) {
   const [batches, setBatches] = useState<PrintBatchMap | null>(null);
   const [loadError, setLoadError] = useState('');
   // ค่าที่เลือกในตัวกรองส่งออก (ยังไม่เลือก = รอบการประชุมที่กำลังจัด)
@@ -117,6 +119,14 @@ export function ExportHistoryPanel({ attendees, meetings }: ExportHistoryPanelPr
   const changeExportSel = (next: ExportSelections) => {
     setPickedSel(next);
   };
+
+  // โหลดรายชื่อของรอบที่เลือกในตัวกรอง (ไม่เลือกรอบ = ทุกรอบ)
+  const selectedMeetingKey = (exportSel.meeting || []).join('|');
+  useEffect(() => {
+    if (meetings.length === 0) return;
+    const ids = selectedMeetingKey ? selectedMeetingKey.split('|') : ['all'];
+    ids.forEach((id) => onRequestAttendees?.(id));
+  }, [meetings.length, selectedMeetingKey, onRequestAttendees]);
 
   // รายการจากตัวกรอง (ต้องเลือกรอบการประชุมเดียว) — ใช้ค่าว่างระหว่างยังไม่เลือก เพื่อให้โค้ดด้านล่างทำงานได้เสมอ
   const selected: SelectedList | null = listFromSelection(meetings, exportSel);

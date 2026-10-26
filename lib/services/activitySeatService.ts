@@ -7,6 +7,7 @@ import {
   slipActivityList,
 } from '@/lib/services/registrationAddOnService';
 import { resolveAttendeeActivities } from '@/lib/services/sponsorCouponService';
+import { getPaymentSlipSnapshot } from '@/lib/services/paymentSlipSnapshot';
 
 /**
  * ระบบตัดที่นั่งรายกิจกรรม (เวิร์กช็อปที่กำหนด maxSeats ไว้)
@@ -168,14 +169,22 @@ export async function getActivitySeatUsage(
   const limited = seatLimitedActivities(meetingActivities);
   if (limited.length === 0) return [];
 
-  const slips = await db.payment_slips.findMany({
-    where: {
-      meeting_id: meetingId,
-      status: { in: SEAT_COUNTED_STATUSES },
-      ...(options.excludeSlipId ? { slip_id: { not: options.excludeSlipId } } : {}),
-    },
-    select: { slip_id: true, status: true, ticket_code: true, selected_activities: true },
-  });
+  const slips = options.db
+    ? await db.payment_slips.findMany({
+        where: {
+          meeting_id: meetingId,
+          status: { in: SEAT_COUNTED_STATUSES },
+          ...(options.excludeSlipId ? { slip_id: { not: options.excludeSlipId } } : {}),
+        },
+        select: { slip_id: true, status: true, ticket_code: true, selected_activities: true },
+      })
+    : // แสดงผลอย่างเดียว (ไม่อยู่ใน transaction ที่ล็อกที่นั่ง) ใช้แคชที่ตรวจการเปลี่ยนแปลงแล้ว
+      (await getPaymentSlipSnapshot()).filter(
+        (s) =>
+          s.meeting_id === meetingId &&
+          SEAT_COUNTED_STATUSES.includes(s.status) &&
+          (!options.excludeSlipId || s.slip_id !== options.excludeSlipId)
+      );
 
   return summarizeSeatUsage(slips, meetingActivities);
 }

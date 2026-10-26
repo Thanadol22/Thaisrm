@@ -40,14 +40,8 @@ export async function GET(req: NextRequest) {
         include: {
           quotas: {
             include: {
-              meeting: true,
+              meeting: { select: { meeting_id: true, meeting_name: true, meeting_date: true } },
             },
-          },
-          group_members: {
-            include: {
-              meeting: true,
-            },
-            orderBy: { created_at: 'desc' },
           },
         },
       });
@@ -63,7 +57,6 @@ export async function GET(req: NextRequest) {
       data = sponsorsList.map((sp: any) => {
         const totalAllocatedQuota = (sp.quotas || []).reduce((sum: number, q: any) => sum + (q.quota_seats || 0), 0);
         const totalUsedSeats = (sp.quotas || []).reduce((sum: number, q: any) => sum + (q.used_seats || 0), 0);
-        const totalRegisteredMembers = (sp.group_members || []).length;
 
         return {
           id: sp.id,
@@ -75,7 +68,8 @@ export async function GET(req: NextRequest) {
           created_at: sp.created_at,
           total_allocated_quota: totalAllocatedQuota,
           total_used_seats: totalUsedSeats,
-          total_registered_members: totalRegisteredMembers,
+          // นับจริงจากบิลลงทะเบียนด้านล่าง
+          total_registered_members: 0,
           quotas: sp.quotas || [],
         };
       });

@@ -6,7 +6,7 @@ import {
   CreateMeetingInput,
 } from '@/lib/services/meetingService';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
-import prisma from '@/lib/prisma';
+import { getPaymentSlipSnapshot, pickSlipFields } from '@/lib/services/paymentSlipSnapshot';
 import {
   getActivitySeatUsage,
   seatLimitedActivities,
@@ -90,10 +90,12 @@ export async function GET(req: NextRequest) {
       .filter((m: any) => seatLimitedActivities(m.activities).length > 0)
       .map((m: any) => m.meeting_id);
     const seatSlips = limitedMeetingIds.length > 0
-      ? await prisma.payment_slips.findMany({
-          where: { meeting_id: { in: limitedMeetingIds }, status: { in: SEAT_COUNTED_STATUSES } },
-          select: { slip_id: true, meeting_id: true, status: true, ticket_code: true, selected_activities: true },
-        })
+      ? pickSlipFields(
+          (await getPaymentSlipSnapshot()).filter(
+            (s) => limitedMeetingIds.includes(s.meeting_id) && SEAT_COUNTED_STATUSES.includes(s.status)
+          ),
+          ['slip_id', 'meeting_id', 'status', 'ticket_code', 'selected_activities']
+        )
       : [];
     const data = result.data.map((m: any) =>
       limitedMeetingIds.includes(m.meeting_id)

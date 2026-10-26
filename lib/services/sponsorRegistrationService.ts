@@ -3,6 +3,7 @@ import { attendeeBackdatedCharges, resolveAttendeeActivities } from '@/lib/servi
 import { ADD_ON_MERGED_STATUS, isCarriedOverActivity } from '@/lib/services/registrationAddOnService';
 import { getAttendeePricingReason, type AttendeePricingKind } from '@/lib/attendeePricingReason';
 import { deriveRegistrationStatus, registrationStatusLabel, type RegistrationStatusKey, type RegistrationStatusKind } from '@/lib/registrationStatus';
+import { byCreatedAtDesc, getPaymentSlipSnapshot } from '@/lib/services/paymentSlipSnapshot';
 
 // ประวัติการลงทะเบียนของบริษัท แตกทุกบิลเป็นรายผู้เข้าร่วม
 // ใช้ร่วมกันระหว่างหน้าประวัติการลงทะเบียนของบริษัทและการส่งอีเมลประวัติ/แจ้งค้างชำระ
@@ -98,21 +99,9 @@ export function groupPeople(payload: any): any[] {
 const cleanNo = (v: unknown) => String(v ?? '').trim().replace(/^0+/, '');
 
 export async function getSponsorRegistrationRows(): Promise<SponsorRegistrationRow[]> {
-  const [slips, groupMembers, attendances] = await Promise.all([
-    prisma.payment_slips.findMany({
-      where: {
-        status: { notIn: [ADD_ON_MERGED_STATUS, 'cancelled'] },
-        OR: [
-          { ticket_code: { startsWith: 'GRP' } },
-          { ticket_code: { startsWith: 'MEMGRP' } },
-          { slip_id: { startsWith: 'SLIP-GRP' } },
-          { slip_id: { startsWith: 'SLIP-SPON' } },
-          { guest_workplace: { not: null } },
-        ],
-      },
-      include: { meetings: { select: { meeting_name: true, activities: true } } },
-      orderBy: { created_at: 'desc' },
-    }),
+  const [snapshot, meetingRows, groupMembers, attendances] = await Promise.all([
+    getPaymentSlipSnapshot(),
+    prisma.meetings.findMany({ select: { meeting_id: true, meeting_name: true, activities: true } }),
     prisma.sponsor_group_members.findMany({
       include: {
         sponsor: { select: { name: true } },
@@ -125,6 +114,22 @@ export async function getSponsorRegistrationRows(): Promise<SponsorRegistrationR
       select: { meeting_id: true, member_no: true, attendee_email: true, attendance_status: true },
     }),
   ]);
+
+  // บิลของบริษัท/กลุ่ม (ไม่รวมรายการที่รวมเข้ารายการเดิมหรือยกเลิกแล้ว)
+  const meetingById = new Map(meetingRows.map(({ meeting_id, ...m }) => [meeting_id, m]));
+  const slips = snapshot
+    .filter(
+      (s) =>
+        s.status !== ADD_ON_MERGED_STATUS &&
+        s.status !== 'cancelled' &&
+        (s.ticket_code?.startsWith('GRP') ||
+          s.ticket_code?.startsWith('MEMGRP') ||
+          s.slip_id.startsWith('SLIP-GRP') ||
+          s.slip_id.startsWith('SLIP-SPON') ||
+          s.guest_workplace !== null)
+    )
+    .sort(byCreatedAtDesc)
+    .map((s) => ({ ...s, meetings: meetingById.get(s.meeting_id) ?? null }));
 
   // สถานะเข้างานของแต่ละคน
   const attendanceByKey = new Map<string, string>();

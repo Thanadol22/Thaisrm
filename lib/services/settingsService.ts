@@ -79,6 +79,8 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
   receipt_tpl3_details: 'ด้านเทคโนโลยีช่วยการเจริญพันธุ์ทางการแพทย์',
 };
 
+export const SYSTEM_SETTING_KEYS = Object.keys(DEFAULT_SYSTEM_SETTINGS);
+
 interface SettingRow {
   key: string;
   value: string;
@@ -105,8 +107,10 @@ export async function getSystemSettings(forceFresh = false): Promise<SystemSetti
   const result: SystemSettings = { ...DEFAULT_SYSTEM_SETTINGS };
 
   try {
+    // ดึงเฉพาะคีย์การตั้งค่า ตาราง system_settings เก็บข้อมูลอื่นปนอยู่ด้วย (บันทึกอีเมล รอบพิมพ์รายชื่อ)
     const rows = await prisma.$queryRawUnsafe<SettingRow[]>(
-      "SELECT key, value FROM system_settings WHERE key NOT LIKE 'email_log:%'"
+      'SELECT key, value FROM system_settings WHERE key = ANY($1::text[])',
+      SYSTEM_SETTING_KEYS
     );
 
     if (Array.isArray(rows)) {

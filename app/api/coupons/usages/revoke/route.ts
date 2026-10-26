@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
       if (ticketCode) {
         await prisma.$executeRaw`
           UPDATE payment_slips
-          SET status = 'rejected', rejection_reason = ${reason || 'ผู้ดูแลระบบยกเลิกสิทธิ์คูปอง'}
+          SET status = 'rejected', rejection_reason = ${reason || 'ผู้ดูแลระบบยกเลิกสิทธิ์คูปอง'}, updated_at = NOW()
           WHERE meeting_id = ${meetingId} AND ticket_code = ${ticketCode}
         `;
       }

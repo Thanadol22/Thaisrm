@@ -26,6 +26,7 @@ import {
   todayKey,
 } from '@/lib/services/eventPassService';
 import { formatBangkokDate } from '@/lib/services/dailyCheckinService';
+import { byCreatedAtDesc, getPaymentSlipSnapshot, pickSlipFields } from '@/lib/services/paymentSlipSnapshot';
 import {
   assertActivitiesStillAvailable,
   carriedMainActivity,
@@ -144,27 +145,24 @@ export async function GET(request: NextRequest) {
     let slips: any[] = [];
     let rawSlips: any[] = [];
     if ((prisma as any).payment_slips) {
-      slips = await (prisma as any).payment_slips.findMany({
-        where: meetingId && meetingId !== 'all' ? { meeting_id: meetingId } : {},
-        orderBy: {
-          created_at: 'desc',
-        },
-        select: {
-          slip_id: true,
-          meeting_id: true,
-          member_no: true,
-          guest_name: true,
-          guest_email: true,
-          guest_phone: true,
-          ticket_code: true,
-          amount: true,
-          status: true,
-          rejection_reason: true,
-          transfer_date: true,
-          is_member: true,
-          selected_activities: true,
-        },
-      });
+      const snapshot = (await getPaymentSlipSnapshot())
+        .filter((s) => !meetingId || meetingId === 'all' || s.meeting_id === meetingId)
+        .sort(byCreatedAtDesc);
+      slips = pickSlipFields(snapshot, [
+        'slip_id',
+        'meeting_id',
+        'member_no',
+        'guest_name',
+        'guest_email',
+        'guest_phone',
+        'ticket_code',
+        'amount',
+        'status',
+        'rejection_reason',
+        'transfer_date',
+        'is_member',
+        'selected_activities',
+      ]);
       rawSlips = slips;
       slips = filterPrimarySlips(slips);
     }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
 import { ContextBar } from './ui';
 import { AdminTab } from '@/components/AdminNavbar';
@@ -35,6 +35,8 @@ export interface DashboardOverviewProps {
   attendees: AttendeeItem[];
   onEditMeeting?: (meeting: MeetingItem) => void;
   onShowToast?: (msg: string) => void;
+  /** แจ้งรอบที่กำลังแสดง ('all' = ทุกรอบ) ให้หน้าหลักโหลดรายชื่อของรอบนั้น */
+  onRequestAttendees?: (meetingId: string) => void;
 }
 
 export function DashboardOverviewPanel({
@@ -44,6 +46,7 @@ export function DashboardOverviewPanel({
   attendees,
   onEditMeeting,
   onShowToast,
+  onRequestAttendees,
 }: DashboardOverviewProps) {
   // Find current ongoing meeting (or first upcoming, or fallback to first meeting)
   const currentOngoingMeeting = useMemo(() => {
@@ -65,6 +68,11 @@ export function DashboardOverviewPanel({
       : selectedDashboardMeetingId;
 
   const currentSelectedMeeting = meetings.find((m) => m.id === activeMeetingId);
+
+  // ยังไม่มีรายการประชุม = ยังไม่รู้รอบเริ่มต้น อย่าเพิ่งขอทุกรอบ
+  useEffect(() => {
+    if (meetings.length > 0) onRequestAttendees?.(activeMeetingId);
+  }, [meetings.length, activeMeetingId, onRequestAttendees]);
 
   // Filter attendees & slips by the active meeting selection
   const displayedAttendees = useMemo(() => {
@@ -212,7 +220,7 @@ export function DashboardOverviewPanel({
                 </option>
               );
             })}
-            <option value="all">🌐 รวมทุกรอบการประชุม (รวม {attendees.length} คน)</option>
+            <option value="all">🌐 รวมทุกรอบการประชุม</option>
           </select>
           <CalendarDays className="w-4 h-4 text-[#0026b3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />

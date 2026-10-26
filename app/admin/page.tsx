@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { AdminNavbar, AdminTab } from '@/components/AdminNavbar';
 import { ReceiptData, groupAttendeeReceiptKey } from '@/types/receipt';
 import { generateReceiptNo, DEFAULT_RECEIPT_START_SEQ } from '@/lib/receiptNumber';
@@ -70,6 +70,18 @@ const VALID_ADMIN_TABS: AdminTab[] = [
   'emails',
   'settings',
 ];
+
+/**
+ * สลับแท็บกลับมาภายในเวลานี้ ใช้ข้อมูลที่โหลดไว้แล้ว ไม่ดึงจากฐานข้อมูลซ้ำ (รายชื่อผู้เข้าร่วมทุกรอบมีขนาดหลาย MB)
+ * ยกเว้นเพิ่งออกจากแท็บที่แก้ไขข้อมูลได้เอง เช่น ตรวจสลิป ซึ่งอาจเพิ่มหรือเปลี่ยนรายชื่อ จึงดึงใหม่ทุกครั้ง
+ */
+const TAB_REFRESH_MS = 60 * 1000;
+/** คำขอที่เพิ่งส่งไปภายในเวลานี้ถือว่าใหม่อยู่แล้ว (แผงย่อยขอรายชื่อของรอบที่เปิดก่อน effect ของหน้าจะทำงาน) */
+const JUST_FETCHED_MS = 3000;
+/** รีเฟรชแดชบอร์ดอัตโนมัติ: ระหว่างมีงานที่กำลังจัดถี่กว่า หลังจบงานแล้วห่างขึ้นเพื่อประหยัดปริมาณข้อมูล */
+const DASHBOARD_POLL_ONGOING_MS = 3 * 60 * 1000;
+const DASHBOARD_POLL_IDLE_MS = 10 * 60 * 1000;
+const TABS_KEEPING_DATA_FRESH: AdminTab[] = ['tools', 'dashboard', 'verify-attendees', 'export-history', 'revenue-report', 'receipts'];
 
 /** เวลาที่ไม่ได้ใช้งานนานเกินนี้ รีเฟรชแล้วจะกลับไปเริ่มที่กล่องเครื่องมือ */
 const ADMIN_RESUME_IDLE_MS = 30 * 60 * 1000;
@@ -282,8 +294,18 @@ export default function AdminPage() {
       .catch((err) => console.error('Failed to load system settings in admin page:', err));
   }, []);
 
+  // เวลาที่เริ่มดึงข้อมูลแต่ละชุดล่าสุด (นับตั้งแต่เริ่มส่งคำขอ เพื่อไม่ให้ดึงซ้ำระหว่างที่คำขอแรกยังไม่เสร็จ)
+  const lastFetchedAtRef = useRef<Record<'meetings' | 'slips' | 'receipts', number>>({
+    meetings: 0,
+    slips: 0,
+    receipts: 0,
+  });
+  // รายชื่อผู้เข้าร่วมโหลดเฉพาะรอบที่เปิดดู: รอบที่โหลดแล้ว ('all' = ทุกรอบ) → เวลาที่เริ่มดึงล่าสุด
+  const attendeeScopesRef = useRef<Map<string, number>>(new Map());
+
   // ─── 1. Fetch meetings from API on mount ───
   const fetchMeetings = useCallback(async () => {
+    lastFetchedAtRef.current.meetings = Date.now();
     try {
       const res = await fetch('/api/meetings?limit=100&sort_by=meeting_date&order=desc');
       const json = await res.json();
@@ -364,6 +386,7 @@ export default function AdminPage() {
 
   // ─── 2. Fetch slips from API ───
   const fetchSlips = useCallback(async () => {
+    lastFetchedAtRef.current.slips = Date.now();
     try {
       const res = await fetch('/api/admin/slips');
       const json = await res.json();
@@ -411,6 +434,7 @@ export default function AdminPage() {
   // ─── 3. Fetch attendees from real DB API ───
   // ระบุ meetingId เพื่อดึงเฉพาะรอบนั้นแล้วแทนที่เฉพาะรายการของรอบนั้น (ลดปริมาณข้อมูลจากฐานข้อมูล)
   const fetchAttendees = useCallback(async (meetingId?: string) => {
+    attendeeScopesRef.current.set(meetingId || 'all', Date.now());
     try {
       const query = meetingId ? `?meetingId=${encodeURIComponent(meetingId)}` : '';
       const res = await fetch(`/api/admin/attendees${query}`);
@@ -427,6 +451,25 @@ export default function AdminPage() {
     }
   }, []);
 
+  /** แผงที่แสดงรายชื่อขอรอบที่เปิดดู ('all' = ทุกรอบ) ดึงเฉพาะรอบที่ยังไม่เคยโหลด */
+  const requestAttendees = useCallback((meetingId: string) => {
+    const scopes = attendeeScopesRef.current;
+    if (!meetingId || scopes.has('all') || scopes.has(meetingId)) return;
+    fetchAttendees(meetingId === 'all' ? undefined : meetingId);
+  }, [fetchAttendees]);
+
+  /** ดึงรายชื่อของทุกรอบที่โหลดไว้ใหม่ (force = ไม่สนเวลาที่ดึงล่าสุด ยกเว้นคำขอที่เพิ่งส่ง) */
+  const refreshLoadedAttendees = useCallback((force: boolean) => {
+    const now = Date.now();
+    const scopes = attendeeScopesRef.current;
+    const entries = scopes.has('all') ? [['all', scopes.get('all') as number] as const] : [...scopes.entries()];
+    for (const [scope, at] of entries) {
+      const age = now - at;
+      if (age < JUST_FETCHED_MS || (!force && age < TAB_REFRESH_MS)) continue;
+      fetchAttendees(scope === 'all' ? undefined : scope);
+    }
+  }, [fetchAttendees]);
+
   // ─── 4. Fetch total members count from DB ───
   const fetchMembersCount = useCallback(async () => {
     try {
@@ -442,6 +485,7 @@ export default function AdminPage() {
 
   // ─── 4.5 Fetch Receipts from DB ───
   const fetchReceipts = useCallback(async (): Promise<ReceiptData[] | null> => {
+    lastFetchedAtRef.current.receipts = Date.now();
     try {
       const res = await fetch('/api/admin/receipts');
       const json = await res.json();
@@ -455,25 +499,32 @@ export default function AdminPage() {
     return null;
   }, []);
 
+  // รายชื่อผู้เข้าร่วมไม่โหลดที่นี่: แผงที่เปิดและตัวนับบนเมนูขอเฉพาะรอบที่ใช้ (requestAttendees)
   useEffect(() => {
     fetchMeetings();
     fetchSlips();
-    fetchAttendees();
     fetchMembersCount();
     fetchReceipts();
-  }, [fetchMeetings, fetchSlips, fetchAttendees, fetchMembersCount, fetchReceipts]);
+  }, [fetchMeetings, fetchSlips, fetchMembersCount, fetchReceipts]);
 
   // Sync data when switching tabs (e.g. between slip verification and attendee checkin)
+  const prevTabRef = useRef<AdminTab>(activeTab);
   useEffect(() => {
+    const prevTab = prevTabRef.current;
+    prevTabRef.current = activeTab;
+    const keptFresh = TABS_KEEPING_DATA_FRESH.includes(prevTab);
+    const isStale = (key: keyof typeof lastFetchedAtRef.current) =>
+      !keptFresh || Date.now() - lastFetchedAtRef.current[key] >= TAB_REFRESH_MS;
+
     if (activeTab === 'verify-attendees' || activeTab === 'export-history' || activeTab === 'dashboard') {
-      fetchAttendees();
-      fetchMeetings();
+      refreshLoadedAttendees(!keptFresh);
+      if (isStale('meetings')) fetchMeetings();
     } else if (activeTab === 'verify-slip') {
-      fetchSlips();
+      if (isStale('slips')) fetchSlips();
     } else if (activeTab === 'receipts') {
-      fetchReceipts();
+      if (isStale('receipts')) fetchReceipts();
     }
-  }, [activeTab, fetchAttendees, fetchMeetings, fetchSlips, fetchReceipts]);
+  }, [activeTab, refreshLoadedAttendees, fetchMeetings, fetchSlips, fetchReceipts]);
 
   // Global Receipt Modal for quick print from attendees/slips
   const [globalReceipt, setGlobalReceipt] = useState<ReceiptData | null>(null);
@@ -484,13 +535,19 @@ export default function AdminPage() {
     return meetings.find((m) => m.status === 'ongoing') || meetings.find((m) => m.status === 'upcoming') || meetings[0];
   }, [meetings]);
   const pollMeetingId = currentOngoingMeeting?.id;
+  const hasOngoingMeeting = meetings.some((m) => m.status === 'ongoing');
 
-  // รีเฟรชแดชบอร์ดอัตโนมัติทุก 3 นาที เฉพาะผู้เข้าร่วมรอบปัจจุบัน และหยุดเมื่อหน้าถูกซ่อน
+  // ตัวนับบนเมนูใช้รายชื่อของรอบปัจจุบัน
+  useEffect(() => {
+    if (pollMeetingId) requestAttendees(pollMeetingId);
+  }, [pollMeetingId, requestAttendees]);
+
+  // รีเฟรชแดชบอร์ดอัตโนมัติ เฉพาะผู้เข้าร่วมรอบปัจจุบัน และหยุดเมื่อหน้าถูกซ่อน
   // (สลิปไม่รีเฟรชอัตโนมัติ — ดึงใหม่เมื่อเปิดแท็บตรวจสลิป) เพื่อประหยัดปริมาณข้อมูลจาก Neon
   useEffect(() => {
     if (activeTab !== 'dashboard' || !isAuthenticated) return;
 
-    const DASHBOARD_POLL_MS = 3 * 60 * 1000;
+    const DASHBOARD_POLL_MS = hasOngoingMeeting ? DASHBOARD_POLL_ONGOING_MS : DASHBOARD_POLL_IDLE_MS;
     let lastRefresh = Date.now();
     const refresh = () => {
       lastRefresh = Date.now();
@@ -512,7 +569,7 @@ export default function AdminPage() {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [activeTab, isAuthenticated, pollMeetingId, fetchMeetings, fetchAttendees, fetchMembersCount]);
+  }, [activeTab, isAuthenticated, pollMeetingId, hasOngoingMeeting, fetchMeetings, fetchAttendees, fetchMembersCount]);
 
   const ongoingAttendees = useMemo(() => {
     if (!currentOngoingMeeting) return attendees;
@@ -643,7 +700,7 @@ export default function AdminPage() {
       });
       const json = await res.json();
       if (json.success) {
-        fetchAttendees();
+        fetchAttendees(newAttendee.meetingId || undefined);
         fetchMeetings();
         fetchSlips();
         setGlobalToastMessage(`บันทึกการลงทะเบียน "${newAttendee.nameTh}" ลงฐานข้อมูลเรียบร้อยแล้ว!`);
@@ -663,6 +720,7 @@ export default function AdminPage() {
     newPaymentStatus: 'paid' | 'pending' | 'rejected',
     reason?: string
   ) => {
+    const attendeeMeetingId = attendees.find((a) => a.id === attendeeId)?.meetingId || undefined;
     // Optimistic UI update
     setAttendees((prev) =>
       prev.map((a) =>
@@ -691,7 +749,7 @@ export default function AdminPage() {
       });
       const json = await res.json();
       if (json.success) {
-        fetchAttendees();
+        fetchAttendees(attendeeMeetingId);
         fetchSlips();
         fetchMeetings();
         setGlobalToastMessage(json.data?.message || 'ปรับปรุงสถานะการชำระเงินเรียบร้อยแล้ว');
@@ -699,11 +757,11 @@ export default function AdminPage() {
       } else {
         setGlobalToastMessage(json.error || 'เกิดข้อผิดพลาดในการปรับปรุงสถานะ');
         setTimeout(() => setGlobalToastMessage(null), 4000);
-        fetchAttendees();
+        fetchAttendees(attendeeMeetingId);
       }
     } catch (err) {
       console.error('Failed to update payment status:', err);
-      fetchAttendees();
+      fetchAttendees(attendeeMeetingId);
     }
   };
 
@@ -939,6 +997,7 @@ export default function AdminPage() {
             meetings={meetings}
             slips={slips}
             attendees={attendees}
+            onRequestAttendees={requestAttendees}
             onEditMeeting={handleEditMeeting}
             onShowToast={showGlobalToast}
           />
@@ -996,6 +1055,7 @@ export default function AdminPage() {
         return (
           <VerifyAttendeesPanel
             attendees={attendees}
+            onRequestAttendees={requestAttendees}
             meetings={meetings}
             initialMeetingId={selectedAttendeeMeetingId}
             onToggleCheckIn={handleToggleCheckIn}
@@ -1006,7 +1066,7 @@ export default function AdminPage() {
           />
         );
       case 'export-history':
-        return <ExportHistoryPanel attendees={attendees} meetings={meetings} />;
+        return <ExportHistoryPanel attendees={attendees} meetings={meetings} onRequestAttendees={requestAttendees} />;
       case 'sponsors':
       case 'coupons':
         return (
