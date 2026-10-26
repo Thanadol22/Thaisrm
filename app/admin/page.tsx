@@ -25,7 +25,9 @@ import {
   AttendeeItem,
   MeetingPricingTiers,
   DEFAULT_PRICING_TIERS,
+  isCheckedInToday,
 } from '@/components/admin/types';
+import { formatBangkokDate } from '@/lib/services/dailyCheckinService';
 import { DashboardOverviewPanel } from '@/components/admin/DashboardOverviewPanel';
 import { FormsHubPanel } from '@/components/admin/FormsHubPanel';
 import { RevenueReportPanel } from '@/components/admin/RevenueReportPanel';
@@ -546,7 +548,20 @@ export default function AdminPage() {
       }
       const d = json.data;
       setAttendees((prev) =>
-        prev.map((a) => (a.id === attendeeId ? { ...a, checkInStatus: d.checkInStatus, checkInTime: d.checkInTime } : a))
+        prev.map((a) =>
+          a.id === attendeeId && d.result !== 'blocked'
+            ? {
+                ...a,
+                checkInStatus: d.checkInStatus,
+                checkInTime: d.checkInTime,
+                checkedInToday: Boolean(d.checkedInToday),
+                todayCheckInTime: d.todayCheckInTime,
+                programCheckins: d.programCheckins ?? a.programCheckins,
+                // เช็คอินแบบเด็ดขาดไม่มีบัตร ใช้วันที่ของเวลาเข้างานแยกรายวัน
+                checkInDateKey: d.checkInStatus === 'checked_in' ? a.checkInDateKey || formatBangkokDate() : undefined,
+              }
+            : a
+        )
       );
       const person = {
         attendeeId,
@@ -590,7 +605,8 @@ export default function AdminPage() {
     if (checkInBusy) return;
     const targetAttendee = attendees.find((a) => a.id === attendeeId);
     if (!targetAttendee) return;
-    submitCheckIn(attendeeId, targetAttendee.checkInStatus === 'checked_in' ? 'checkout' : 'checkin');
+    // เช็คอินแยกรายวัน: เช็คอินวันก่อนแล้วยังเช็คอินของวันนี้ได้ ยกเลิกได้เฉพาะของวันนี้
+    submitCheckIn(attendeeId, isCheckedInToday(targetAttendee) ? 'checkout' : 'checkin');
   };
 
   const handleAddAttendee = async (newAttendee: AttendeeItem) => {

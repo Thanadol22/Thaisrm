@@ -131,14 +131,28 @@ export interface AttendeeItem {
   memberType: string;
   ticketType: string;
   ticketCode: string;
+  /** รหัสของทุกรายการลงทะเบียนในรอบนี้ (รายการลงเพิ่ม / ลงแยก / ส่งชื่อโดยหลายบริษัท) ใช้ค้นหา */
+  ticketCodes?: string[];
+  /** บริษัทที่ส่งชื่อ */
+  companyName?: string;
   meetingId: string;
   meetingTitle: string;
   registeredDate: string;
   paymentStatus: 'paid' | 'pending' | 'rejected' | 'unpaid';
+  /** สถานะรวมทั้งรอบ: เคยเช็คอินวันใดวันหนึ่งแล้ว */
   checkInStatus: 'checked_in' | 'not_checked_in';
   checkInTime?: string;
-  /** บัตรที่เจ้าหน้าที่สแกนเช็คอินแล้ว แยกรายหลักสูตร-วันที่ */
-  programCheckins?: Array<{ programId: string; programName: string; date: string; time: string }>;
+  /** เช็คอินของวันนี้แล้ว — ปุ่มเช็คอิน/ยกเลิกใช้ค่านี้ เพราะคนที่ลงหลายวันต้องเช็คอินทุกวัน */
+  checkedInToday?: boolean;
+  todayCheckInTime?: string;
+  /** มีบัตรที่ใช้ได้ของวันนี้ — ไม่มี = ไม่มีรายการของวันนี้ (เช่น ลงแค่เวิร์กช็อปเมื่อวาน) */
+  hasPassToday?: boolean;
+  /** บัตรที่ใช้ได้ทุกใบ (หลักสูตร-วันที่ YYYY-MM-DD) — ใช้ดูการเข้าร่วมแยกรายวัน */
+  passDays?: Array<{ programId: string; date: string }>;
+  /** วันที่ของเวลาเข้างาน (YYYY-MM-DD) ใช้กับเช็คอินแบบเด็ดขาดที่ไม่มีบัตร */
+  checkInDateKey?: string;
+  /** บัตรที่เจ้าหน้าที่สแกนเช็คอินแล้ว แยกรายหลักสูตร-วันที่ (dateKey = YYYY-MM-DD) */
+  programCheckins?: Array<{ programId: string; programName: string; date: string; dateKey?: string; time: string }>;
   slipId?: string | null;
   slipUrl?: string;
   // แอดมินลงทะเบียนให้ฟรี (ไม่มีค่าใช้จ่าย)
@@ -155,3 +169,7 @@ export interface AttendeeItem {
   amount?: number;
   position?: string;
 }
+
+/** เช็คอินของวันนี้แล้วหรือไม่ — ข้อมูลเก่าที่ไม่มีค่าวันนี้ใช้สถานะรวมแทน */
+export const isCheckedInToday = (a: Pick<AttendeeItem, 'checkedInToday' | 'checkInStatus'>) =>
+  a.checkedInToday ?? a.checkInStatus === 'checked_in';

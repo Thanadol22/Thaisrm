@@ -10,7 +10,11 @@ import { LoginHero } from '@/components/LoginHero';
 import { LoginNavbar } from '@/components/LoginNavbar';
 import { ProgramScheduleModal } from '@/components/ProgramScheduleModal';
 import type { ProgramImage } from '@/lib/programSchedule';
+import { MaintenanceBanner } from '@/components/MaintenanceBanner';
 import { useLanguage } from '@/context/LanguageContext';
+
+// เปิด/ปิดป้ายแจ้งระบบปิดปรับปรุงที่ด้านบนของฟอร์ม
+const SHOW_MAINTENANCE_BANNER = true;
 
 function LoginContent() {
   const router = useRouter();
@@ -192,6 +196,7 @@ function LoginContent() {
         transition={{ type: 'spring', stiffness: 220, damping: 16, mass: 0.9 }}
         className="w-full max-w-5xl xl:max-w-6xl min-h-screen bg-[#f6f8fc] shadow-2xl flex flex-col justify-between relative z-10 -mt-16 sm:-mt-24 rounded-t-[28px] sm:rounded-t-[36px] sm:border-x sm:border-slate-200/80 overflow-hidden scroll-mt-32 lg:scroll-mt-20"
       >
+        {SHOW_MAINTENANCE_BANNER && <MaintenanceBanner />}
         <LoginView
           onNavigateToSignup={handleNavigateToSignup}
           onGoogleSignIn={handleGoogleSignIn}

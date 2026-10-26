@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ONLINE_MEMBERS_ONLY_MESSAGE } from '@/lib/services/onlineEligibilityService';
 import { cleanNameFields } from '@/lib/personName';
+import { matchesAttendeeSearch } from '@/lib/attendeeSearch';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import {
@@ -19,9 +20,12 @@ import {
   adminCheckInAttendance,
   adminUndoCheckInAttendance,
   buildRegistrationIndex,
+  dateKeyOf,
   formatCheckinTime,
   memberStatusOf,
+  todayKey,
 } from '@/lib/services/eventPassService';
+import { formatBangkokDate } from '@/lib/services/dailyCheckinService';
 import {
   assertActivitiesStillAvailable,
   carriedMainActivity,
@@ -41,6 +45,48 @@ import {
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
+
+type ProgramCheckin = { programId: string; programName: string; date: string; dateKey: string; time: string };
+
+/**
+ * บัตรที่เช็คอินแล้วของแต่ละรายการลงทะเบียน แยกรายหลักสูตร-วันที่ (คนที่ลงหลายรายการรู้ว่าเช็คอินรายการไหนแล้ว)
+ * todayTimes = เวลาเช็คอินบัตรใบแรกของวันนี้: คนที่ลงหลายวัน (เช่น เวิร์กช็อปเมื่อวาน การประชุมหลักวันนี้) ต้องเช็คอินได้ทุกวัน
+ * withPassToday = มีบัตรที่ใช้ได้ของวันนี้ — ไม่มี = ไม่มีรายการของวันนี้ (เช่น ลงแค่เวิร์กช็อปเมื่อวาน) จึงไม่ต้องเช็คอินอีก
+ * passDays = บัตรที่ใช้ได้ทุกใบ (หลักสูตร-วันที่) ให้หน้ารายชื่อดูการเข้าร่วมแยกรายวัน เช่น Main วันที่ 21 กับ 22
+ */
+async function loadProgramCheckins(attendanceIds: bigint[]) {
+  const rows = await prisma.meeting_daily_checkins.findMany({
+    where: { attendance_id: { in: attendanceIds }, checkin_status: { not: 'void' } },
+    select: { attendance_id: true, program_id: true, program_name: true, checkin_date: true, checkin_time: true, checkin_status: true },
+    orderBy: [{ checkin_date: 'asc' }, { checkin_time: 'asc' }],
+  });
+  const today = todayKey();
+  const byAttendance = new Map<string, ProgramCheckin[]>();
+  const todayTimes = new Map<string, Date | null>();
+  const withPassToday = new Set<string>();
+  const passDays = new Map<string, Array<{ programId: string; date: string }>>();
+  for (const row of rows) {
+    if (!row.attendance_id) continue;
+    const key = row.attendance_id.toString();
+    const dateKey = dateKeyOf(row.checkin_date);
+    if (dateKey === today) withPassToday.add(key);
+    const days = passDays.get(key) || [];
+    days.push({ programId: row.program_id || 'main', date: dateKey });
+    passDays.set(key, days);
+    if (row.checkin_status !== 'attended') continue;
+    if (dateKeyOf(row.checkin_date) === today && !todayTimes.has(key)) todayTimes.set(key, row.checkin_time);
+    const list = byAttendance.get(key) || [];
+    list.push({
+      programId: row.program_id || 'main',
+      programName: row.program_name || '',
+      date: row.checkin_date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }),
+      dateKey,
+      time: formatCheckinTime(row.checkin_time) || '',
+    });
+    byAttendance.set(key, list);
+  }
+  return { byAttendance, todayTimes, withPassToday, passDays };
+}
 
 /**
  * GET /api/admin/attendees
@@ -211,29 +257,15 @@ export async function GET(request: NextRequest) {
     }
 
     // บัตรที่เจ้าหน้าที่สแกนเช็คอินแล้ว (รายหลักสูตร-วันที่) ใช้ส่งออกรายชื่อผู้เข้าร่วมจริงแยกตามโปรแกรม
-    const scannedPasses = await prisma.meeting_daily_checkins.findMany({
-      where: {
-        attendance_id: { in: cleanAttendances.map((att: any) => att.attendance_id) },
-        checkin_status: 'attended',
-      },
-      select: { attendance_id: true, program_id: true, program_name: true, checkin_date: true, checkin_time: true },
-      orderBy: [{ checkin_date: 'asc' }, { checkin_time: 'asc' }],
-    });
-    const checkinsByAttendance = new Map<string, Array<{ programId: string; programName: string; date: string; time: string }>>();
-    for (const row of scannedPasses) {
-      if (!row.attendance_id) continue;
-      const key = row.attendance_id.toString();
-      const list = checkinsByAttendance.get(key) || [];
-      list.push({
-        programId: row.program_id || 'main',
-        programName: row.program_name || '',
-        date: row.checkin_date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }),
-        time: row.checkin_time
-          ? row.checkin_time.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' }) + ' น.'
-          : '',
-      });
-      checkinsByAttendance.set(key, list);
-    }
+    const today = todayKey();
+    const {
+      byAttendance: checkinsByAttendance,
+      todayTimes: todayCheckinTimes,
+      withPassToday,
+      passDays,
+    } = await loadProgramCheckins(
+      cleanAttendances.map((att: any) => att.attendance_id)
+    );
 
     // 4. Format attendee items
     const formattedAttendees = cleanAttendances.map((att: any) => {
@@ -290,6 +322,11 @@ export async function GET(request: NextRequest) {
       const checkInTimeFormatted = att.checkin_time
         ? new Date(att.checkin_time).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' }) + ' น.'
         : undefined;
+      // เช็คอินแบบเด็ดขาด (ไม่มีบัตร) บันทึกเฉพาะเวลาเข้างาน จึงดูจากวันที่ของเวลานั้นด้วย
+      const attKey = att.attendance_id.toString();
+      const checkedInToday =
+        todayCheckinTimes.has(attKey) || (!!att.checkin_time && formatBangkokDate(att.checkin_time) === today);
+      const todayCheckinTime = todayCheckinTimes.has(attKey) ? todayCheckinTimes.get(attKey) : att.checkin_time;
 
       const attendeeMatch = {
         memberNo: att.member_no,
@@ -297,7 +334,10 @@ export async function GET(request: NextRequest) {
         phone: phone || att.attendee_phone,
       };
       const programs: AttendeeProgram[] = matchingSlip ? extractAttendeePrograms(matchingSlip.selected_activities, attendeeMatch) : [];
+      // รหัสของทุกรายการที่อนุมัติแล้วของคนนี้ (รายการลงเพิ่ม / ลงแยก / หลายบริษัท) ให้ค้นด้วยรหัสใดก็เจอ เหมือนหน้าประวัติการลงทะเบียน
+      const ticketCodes = new Set<string>(matchingSlip?.ticket_code ? [matchingSlip.ticket_code] : []);
       for (const reg of registrationIndexes.get(att.meeting_id)?.find(att) || []) {
+        if (reg.ticketCode) ticketCodes.add(reg.ticketCode);
         for (const prog of reg.programs) {
           if (!programs.some((p) => (prog.id && p.id === prog.id) || (!!prog.name && p.name === prog.name))) programs.push(prog);
         }
@@ -367,6 +407,8 @@ export async function GET(request: NextRequest) {
         memberType: isMember ? (mem?.membership_type === 'Lifelong' ? 'สมาชิกตลอดชีพ' : 'สมาชิกสามัญ') : 'บุคคลทั่วไป',
         ticketType,
         ticketCode,
+        ticketCodes: [...ticketCodes],
+        companyName: att.sponsor_company_name || '',
         slipId: matchingSlip?.slip_id || null,
         rejectionReason: matchingSlip?.rejection_reason || null,
         meetingId: att.meeting_id,
@@ -375,6 +417,11 @@ export async function GET(request: NextRequest) {
         paymentStatus,
         checkInStatus: (isCheckedIn ? 'checked_in' : 'not_checked_in') as 'checked_in' | 'not_checked_in',
         checkInTime: checkInTimeFormatted,
+        checkedInToday,
+        todayCheckInTime: checkedInToday ? formatCheckinTime(todayCheckinTime) || undefined : undefined,
+        hasPassToday: withPassToday.has(attKey),
+        passDays: passDays.get(attKey) || [],
+        checkInDateKey: att.checkin_time ? formatBangkokDate(att.checkin_time) : undefined,
         programCheckins: checkinsByAttendance.get(att.attendance_id.toString()) || [],
       };
     });
@@ -382,17 +429,7 @@ export async function GET(request: NextRequest) {
     // Apply text search if requested
     let result = formattedAttendees;
     if (search) {
-      const q = search.toLowerCase().trim();
-      result = result.filter(
-        (a) =>
-          a.nameTh.toLowerCase().includes(q) ||
-          a.nameEn.toLowerCase().includes(q) ||
-          a.code.toLowerCase().includes(q) ||
-          a.phone.includes(q) ||
-          a.email.toLowerCase().includes(q) ||
-          a.workplace.toLowerCase().includes(q) ||
-          a.ticketCode.toLowerCase().includes(q)
-      );
+      result = result.filter((a) => matchesAttendeeSearch(a, search));
     }
 
     return NextResponse.json({
@@ -827,17 +864,20 @@ export async function PATCH(request: NextRequest) {
     const isCheckIn =
       action === 'checkin' || action === 'force_checkin' ? true : action === 'checkout' ? false : existing.checkin_time === null;
     const id = attId.toString();
+    // รายการที่เช็คอินแล้วหลังกดปุ่ม ให้หน้ารายชื่ออัปเดตว่าเช็คอินรายการไหนโดยไม่ต้องโหลดใหม่
+    const programCheckinsNow = async () => (await loadProgramCheckins([attId])).byAttendance.get(id) || [];
 
     if (!isCheckIn) {
       const undo = await adminUndoCheckInAttendance(attId, existing.meeting_id);
       if (undo.status === 'refused') {
         return NextResponse.json({ success: false, error: undo.message }, { status: 409 });
       }
+      const programCheckins = await programCheckinsNow();
       return NextResponse.json({
         success: true,
         data: undo.stillCheckedIn
-          ? { id, result: 'undone', checkInStatus: 'checked_in', checkInTime: formatCheckinTime(undo.checkinTime) || undefined, message: undo.message }
-          : { id, result: 'undone', checkInStatus: 'not_checked_in', checkInTime: undefined, message: 'ยกเลิกการเช็คอินแล้ว เช็คอินใหม่ได้' },
+          ? { id, result: 'undone', checkInStatus: 'checked_in', checkInTime: formatCheckinTime(undo.checkinTime) || undefined, checkedInToday: false, programCheckins, message: undo.message }
+          : { id, result: 'undone', checkInStatus: 'not_checked_in', checkInTime: undefined, checkedInToday: false, programCheckins, message: 'ยกเลิกการเช็คอินแล้ว เช็คอินใหม่ได้' },
       });
     }
 
@@ -854,11 +894,15 @@ export async function PATCH(request: NextRequest) {
         id,
         result: outcome.status,
         via: outcome.status === 'checked_in' ? outcome.via : 'pass',
-        memberStatus: memberStatusOf(existing),
         checkInStatus: 'checked_in',
-        checkInTime: formatCheckinTime(outcome.checkinTime) || undefined,
+        // เวลาเข้างานครั้งแรกของรอบนี้ (อาจเป็นของวันก่อน) แยกจากเวลาเช็คอินของวันนี้
+        checkInTime: formatCheckinTime(existing.checkin_time || outcome.checkinTime) || undefined,
+        checkedInToday: true,
+        todayCheckInTime: formatCheckinTime(outcome.checkinTime) || undefined,
         documentEligible: outcome.status === 'checked_in' ? outcome.documentEligible : false,
         programNames: outcome.programNames,
+        programCheckins: await programCheckinsNow(),
+        memberStatus: memberStatusOf(existing),
         message: outcome.status === 'already' ? 'เช็คอินที่จุดลงทะเบียนไปแล้ว' : 'เช็คอินสำเร็จ',
       },
     });
