@@ -46,6 +46,7 @@ import { GoogleIcon } from '@/components/GoogleIcon';
 import { ExpiredMemberModal } from '@/components/ExpiredMemberModal';
 import { ChangeFormatModal } from '@/components/ChangeFormatModal';
 import { SignupView } from '@/components/views/SignupView';
+import { MembershipClosedBanner, MEMBERSHIP_SIGNUP_CLOSED } from '@/components/MembershipClosedBanner';
 import { SponsorAuthModal, SponsorSessionData } from '@/components/SponsorAuthModal';
 import { PositionSelect } from '@/components/PositionSelect';
 import { SmartEmailInput } from '@/components/SmartEmailInput';
@@ -2910,12 +2911,16 @@ export function LoginView({
           ) : (
             /* View 2: TSRM Membership Application Form (Embedded cleanly) */
             <div className="w-full animate-fade-in">
+              {MEMBERSHIP_SIGNUP_CLOSED && !isAdminMode ? (
+                <MembershipClosedBanner />
+              ) : (
               <SignupView
                 isEmbedded={true}
                 adminSponsorSession={adminSponsorSession}
                 onNavigateToLogin={() => handleTabChange('conference')}
                 onSubmitSignup={onAdminSubmit ? (payload) => onAdminSubmit('membership', payload) : handleMembershipComplete}
               />
+              )}
             </div>
           )}
         </div>
