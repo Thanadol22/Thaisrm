@@ -24,6 +24,15 @@ const ALLOWED_CONTENT_TYPES = [
 const PUBLIC_UPLOAD_FOLDERS = new Set(['slips', 'avatars', 'documents']);
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
+  // นอก production (dev ในเครื่อง) ห้ามอัปโหลดเข้า Blob store ของเว็บจริง เว้นแต่ตั้ง ALLOW_REAL_BLOB_IN_DEV=true อย่างจงใจ
+  if (process.env.NODE_ENV !== 'production' && process.env.ALLOW_REAL_BLOB_IN_DEV !== 'true') {
+    console.warn('[DEV BLOB GUARD] Blocked upload to production Blob store outside production');
+    return NextResponse.json(
+      { error: 'ปิดการอัปโหลดไฟล์ในโหมดทดสอบ เพื่อไม่ให้ไฟล์เข้าไปในระบบจริง' },
+      { status: 503 }
+    );
+  }
+
   // ─── Rate Limiting (สูงสุด 30 คำขอ / 1 นาที ต่อ IP) ──────────────────────
   const clientIp = getClientIp(request);
   const rateLimitRes = checkRateLimit(`upload_blob:${clientIp}`, {

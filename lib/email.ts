@@ -97,6 +97,17 @@ export function getMailTransporter(customConfig?: SmtpConfig) {
     return null; // Return null if SMTP is not fully configured to trigger fallback log mode
   }
 
+  // นอก production (dev ในเครื่อง) ห้ามส่งผ่าน SMTP จริง เพราะ Local DB อาจมีอีเมลจริงที่ดึงมาจาก Neon
+  // อนุญาตเฉพาะ SMTP sink ในเครื่อง หรือเมื่อตั้ง ALLOW_REAL_SMTP_IN_DEV=true อย่างจงใจ
+  if (
+    process.env.NODE_ENV !== 'production' &&
+    process.env.ALLOW_REAL_SMTP_IN_DEV !== 'true' &&
+    !['localhost', '127.0.0.1', '::1'].includes(host)
+  ) {
+    console.warn(`📧 [DEV EMAIL GUARD] Blocked real SMTP host "${host}" outside production — using fallback log mode`);
+    return null;
+  }
+
   // If customConfig is provided, create a dedicated instance
   if (customConfig) {
     return nodemailer.createTransport({
