@@ -45,6 +45,7 @@ import { statusLabelTh } from '@/lib/statusLabels';
 import { registrationStatusBadge, registrationStatusLabel, type RegistrationStatusKey } from '@/lib/registrationStatus';
 import { PaginationControls } from '@/components/PaginationControls';
 import NamePrefixHint from '@/components/NamePrefixHint';
+import { missingFieldsMessage, missingMemberProfileFields, requiresScientistLicense } from '@/lib/validators/memberProfileRequired';
 interface EducationItem {
   edu_id?: string;
   degree: string;
@@ -613,6 +614,15 @@ export function ProfileAndSponsorUpdateModal({
     e.preventDefault();
     if (!memberData) return;
 
+    // ทุกช่องต้องมีข้อมูล (เลขทะเบียนนักวิทย์บังคับเฉพาะตำแหน่ง 1 และ 2) — API ตรวจซ้ำอีกชั้น
+    const missing = missingMemberProfileFields(memberData);
+    if (missing.length > 0) {
+      setSaveSuccess(false);
+      setErrorMsg(missingFieldsMessage(missing));
+      setMemberData({ ...memberData, missingFields: missing, isProfileComplete: false });
+      return;
+    }
+
     setSavingMember(true);
     setErrorMsg('');
     setSaveSuccess(false);
@@ -646,28 +656,7 @@ export function ProfileAndSponsorUpdateModal({
       }
 
       setSaveSuccess(true);
-      // Re-calculate missing fields matching signup inputs
-      const fieldsToCheck = [
-        { key: 'fullNameTh', label: 'ชื่อ-นามสกุล (ภาษาไทย)' },
-        { key: 'fullNameEn', label: 'ชื่อ-นามสกุล (ภาษาอังกฤษ)' },
-        { key: 'idLast4', label: 'เลข 4 หลักท้ายบัตรประชาชน' },
-        { key: 'mobile', label: 'เบอร์โทรศัพท์มือถือ' },
-        { key: 'email', label: 'อีเมล' },
-        { key: 'workplace', label: 'สถานที่ทำงาน' },
-        { key: 'position', label: 'ตำแหน่งงาน' },
-      ];
-      const newMissing: string[] = [];
-      fieldsToCheck.forEach((f) => {
-        const val = (memberData as any)[f.key];
-        if (!val || String(val).trim() === '' || String(val).trim() === '-') {
-          newMissing.push(f.label);
-        }
-      });
-      setMemberData({
-        ...memberData,
-        missingFields: newMissing,
-        isProfileComplete: newMissing.length === 0,
-      });
+      setMemberData({ ...memberData, missingFields: [], isProfileComplete: true });
 
       setTimeout(() => setSaveSuccess(false), 4000);
     } catch (err) {
@@ -1106,7 +1095,7 @@ export function ProfileAndSponsorUpdateModal({
                   <div className="flex-1 text-center sm:text-left space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
                       <h4 className="font-extrabold text-slate-800 text-xs sm:text-sm">
-                        รูปถ่ายหน้าตรงติดบัตรสมาชิก
+                        รูปถ่ายหน้าตรงติดบัตรสมาชิก <span className="text-red-500">*</span>
                       </h4>
                       <span className="text-[10px] font-bold text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-md">
                         รูปหน้าตรงสุภาพ
@@ -1341,7 +1330,7 @@ export function ProfileAndSponsorUpdateModal({
                   {/* วันที่เริ่มปฏิบัติงาน */}
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      วันที่เริ่มปฏิบัติงาน
+                      วันที่เริ่มปฏิบัติงาน <span className="text-red-500">*</span>
                     </label>
                     <ThaiDatePicker
                       value={memberData.work_start_date}
@@ -1361,6 +1350,7 @@ export function ProfileAndSponsorUpdateModal({
                   onOtherChange={(val) => setMemberData({ ...memberData, job_category_other: val })}
                   showIcon={false}
                   showLabel={true}
+                  required
                   label="ตำแหน่งงาน"
                   otherLabel="ระบุตำแหน่งงานเพิ่มเติม"
                   otherPlaceholder="ระบุตำแหน่งงานของคุณ..."
@@ -1370,9 +1360,12 @@ export function ProfileAndSponsorUpdateModal({
                 {/* เลขทะเบียนนักวิทย์ */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
-                    <span>เลขทะเบียนนักวิทยาศาสตร์ (นว) หรือ เลขที่ใบประกอบวิชาชีพ</span>
+                    <span>
+                      เลขทะเบียนนักวิทยาศาสตร์ (นว) หรือ เลขที่ใบประกอบวิชาชีพ
+                      {requiresScientistLicense(memberData.position) && <span className="text-red-500"> *</span>}
+                    </span>
                     <span className="text-[10px] text-slate-400 font-normal">
-                      (จำเป็นสำหรับตำแหน่งแพทย์ RM และ Fellow RM หรือระบุถ้ามี)
+                      {requiresScientistLicense(memberData.position) ? 'จำเป็นสำหรับตำแหน่งแพทย์ RM และ Fellow RM' : 'ระบุถ้ามี'}
                     </span>
                   </label>
                   <input
@@ -1390,7 +1383,7 @@ export function ProfileAndSponsorUpdateModal({
                     <div className="flex items-center gap-1.5 min-w-0">
                       <Briefcase className="w-4 h-4 text-blue-600 shrink-0" />
                       <span className="text-xs sm:text-sm font-bold text-slate-800">
-                        หลักฐานใบรับรองการทำงาน
+                        หลักฐานใบรับรองการทำงาน <span className="text-red-500">*</span>
                       </span>
                     </div>
                     <span className="text-[10px] font-bold text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded-md">
@@ -1490,7 +1483,7 @@ export function ProfileAndSponsorUpdateModal({
                 <div className="flex items-center justify-between">
                   <h5 className="font-bold text-slate-800 text-sm flex items-center gap-2">
                     <GraduationCap className="w-4 h-4 text-blue-600" />
-                    <span>4. ประวัติการศึกษาและหลักฐานปริญญาบัตร</span>
+                    <span>4. ประวัติการศึกษาและหลักฐานปริญญาบัตร <span className="text-red-500">*</span></span>
                   </h5>
                   <button
                     type="button"
@@ -1509,7 +1502,7 @@ export function ProfileAndSponsorUpdateModal({
 
                 {memberData.educations.length === 0 ? (
                   <div className="p-3 bg-slate-50 border border-dashed border-slate-200 rounded-xl text-center text-xs text-slate-500">
-                    ยังไม่มีข้อมูลประวัติการศึกษา สามารถกดปุ่ม &quot;เพิ่มวุฒิการศึกษา&quot; เพื่อระบุข้อมูลได้
+                    ยังไม่มีข้อมูลประวัติการศึกษา กรุณากดปุ่ม &quot;เพิ่มวุฒิการศึกษา&quot; แล้วกรอกวุฒิ สถาบัน และปีที่จบ
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -1579,7 +1572,7 @@ export function ProfileAndSponsorUpdateModal({
                     <div className="flex items-center gap-1.5 min-w-0">
                       <GraduationCap className="w-4 h-4 text-blue-600 shrink-0" />
                       <span className="text-xs sm:text-sm font-bold text-slate-800">
-                        หลักฐานปริญญาบัตร
+                        หลักฐานปริญญาบัตร <span className="text-red-500">*</span>
                       </span>
                     </div>
                     <span className="text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-md">
@@ -1678,6 +1671,9 @@ export function ProfileAndSponsorUpdateModal({
 
               {/* Save Button */}
               <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-3 sticky bottom-0 bg-white py-2">
+                {errorMsg && (
+                  <p className="mr-auto text-[11px] sm:text-xs font-bold text-red-600 leading-snug">{errorMsg}</p>
+                )}
                 <button
                   type="button"
                   onClick={onClose}

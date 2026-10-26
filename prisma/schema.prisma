@@ -9,7 +9,7 @@ datasource db {
 
 model Member {
   id                   BigInt                @default(autoincrement())
-  member_no            String                @id @unique @default(dbgenerated("lpad((nextval('member_no_seq'::regclass))::text, 4, '0'::text)")) @db.VarChar(20)
+  member_no            String                @id @default(dbgenerated("lpad((nextval('member_no_seq'::regclass))::text, 4, '0'::text)")) @db.VarChar(20)
   fullNameTh           String                @map("full_name_th") @db.VarChar(255)
   fullNameEn           String?               @map("full_name_en") @db.VarChar(255)
   idLast4              String?               @map("id_last4") @db.VarChar(4)
@@ -136,7 +136,7 @@ model meeting_daily_checkins {
 
   @@unique([meeting_id, ticket_code, checkin_date], map: "uq_meeting_ticket_daily")
   @@index([meeting_id], map: "idx_daily_checkin_meeting")
-  @@index([daily_qr_token], map: "idx_daily_checkin_token")
+  @@index([attendance_id], map: "idx_daily_checkin_attendance")
   @@index([checkin_date], map: "idx_daily_checkin_date")
   @@map("meeting_daily_checkins")
 }
@@ -148,6 +148,8 @@ model member_educations {
   institution     String  @db.VarChar(255)
   graduation_year String? @db.VarChar(10)
   members         Member  @relation(fields: [member_no], references: [member_no], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([member_no], map: "idx_member_educations_member")
 }
 
 model payment_slips {
@@ -181,8 +183,6 @@ model payment_slips {
 
   @@index([meeting_id], map: "idx_slips_meeting")
   @@index([member_no], map: "idx_slips_member")
-  @@index([status], map: "idx_slips_status")
-  @@index([resubmit_token], map: "idx_slips_resubmit_token")
 }
 
 model system_settings {
@@ -228,10 +228,8 @@ model receipts {
   created_at              DateTime @default(now()) @db.Timestamptz(6)
   updated_at              DateTime @default(now()) @updatedAt @db.Timestamptz(6)
 
-  @@index([receipt_no], map: "idx_receipts_no")
   @@index([meeting_id], map: "idx_receipts_meeting")
   @@index([slip_id], map: "idx_receipts_slip")
-  @@index([payer_name], map: "idx_receipts_payer")
 }
 
 model coupons {
@@ -253,7 +251,6 @@ model coupons {
   usages           coupon_usages[]
   meetings         meetings        @relation(fields: [meeting_id], references: [meeting_id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@index([code], map: "idx_coupons_code")
   @@index([meeting_id], map: "idx_coupons_meeting")
 }
 
@@ -298,8 +295,6 @@ model sponsors {
   members       Member[]
   special_forms special_form_sponsors[]
 
-  @@index([name], map: "idx_sponsors_name")
-  @@index([tier], map: "idx_sponsors_tier")
   @@index([contact_email], map: "idx_sponsors_contact_email")
   @@map("sponsors")
 }
@@ -313,7 +308,6 @@ model sponsor_otp_codes {
   created_at DateTime @default(now()) @db.Timestamptz(6)
 
   @@index([email, otp_code], map: "idx_sponsor_otp_verify")
-  @@index([expires_at], map: "idx_sponsor_otp_expires")
   @@map("sponsor_otp_codes")
 }
 
@@ -332,7 +326,6 @@ model sponsor_quotas {
   meeting      meetings  @relation(fields: [meeting_id], references: [meeting_id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([sponsor_id, meeting_id], map: "uq_sponsor_meeting_quota")
-  @@index([sponsor_id], map: "idx_sponsor_quotas_sponsor")
   @@index([meeting_id], map: "idx_sponsor_quotas_meeting")
   @@map("sponsor_quotas")
 }
@@ -363,7 +356,6 @@ model sponsor_group_members {
 
   @@unique([meeting_id, member_no], map: "uq_sponsor_group_meeting_member")
   @@index([sponsor_id], map: "idx_sponsor_group_members_sponsor")
-  @@index([meeting_id], map: "idx_sponsor_group_members_meeting")
   @@index([member_no], map: "idx_sponsor_group_members_member")
   @@map("sponsor_group_members")
 }

@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import crypto from 'crypto';
 import { getClientIp, checkRateLimitAsync } from '@/lib/security/rateLimiter';
 import { extractOtpSessionFromRequest } from '@/lib/security/otpSessionAuth';
+import { missingFieldsMessage, missingMemberProfileFields } from '@/lib/validators/memberProfileRequired';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -68,6 +69,12 @@ export async function POST(req: NextRequest) {
         { success: false, message: 'สิทธิ์การเข้าใช้งานหมดอายุหรือไม่ถูกต้อง กรุณายืนยันตัวตนด้วยรหัส OTP ใหม่อีกครั้ง' },
         { status: 401 }
       );
+    }
+
+    // ─── Step 1.1: ทุกช่องในฟอร์มต้องมีข้อมูล (เลขทะเบียนนักวิทย์บังคับเฉพาะตำแหน่ง 1 และ 2) ─────────────
+    const missing = missingMemberProfileFields(body);
+    if (missing.length > 0) {
+      return NextResponse.json({ success: false, message: missingFieldsMessage(missing), missingFields: missing }, { status: 400 });
     }
 
     // ─── Step 2: ตรวจสอบข้อมูลสมาชิกในระบบจาก member_no ──────────────────────────

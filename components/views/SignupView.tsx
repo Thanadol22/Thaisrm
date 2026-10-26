@@ -47,6 +47,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { uploadImageToStorage } from '@/lib/blobUpload';
 import { CreateMemberInput } from '@/types/member';
 import NamePrefixHint from '@/components/NamePrefixHint';
+import { missingFieldsMessage, missingMemberProfileFields, requiresScientistLicense } from '@/lib/validators/memberProfileRequired';
 import {
   clearMembershipSignupDraft,
   loadMembershipSignupDraft,
@@ -611,9 +612,8 @@ export function SignupView({
         return (lang === 'th' ? `กรุณาระบุรายละเอียดตำแหน่งงานเพิ่มเติม ${personLabel}` : `Please specify position details ${personLabel}`).trim();
       }
 
-      // 1.7.1 Scientist License No. (Mandatory for Position 1 and 2)
-      const isDoctorOrFellow = app.position.startsWith('1') || app.position.startsWith('2');
-      if (isDoctorOrFellow && (!app.scientistNo || !app.scientistNo.trim())) {
+      // 1.7.1 Scientist License No. (Mandatory for Position 1 and 2) — กฎเดียวกับพอร์ทัลสมาชิก
+      if (requiresScientistLicense(app.position) && (!app.scientistNo || !app.scientistNo.trim())) {
         return (lang === 'th'
             ? `กรุณากรอกเลขทะเบียนนักวิทย์ (นว) เนื่องจากเลือกตำแหน่ง ${app.position} ${personLabel}`
             : `Please enter scientist registration number for position ${app.position} ${personLabel}`).trim();
@@ -624,6 +624,31 @@ export function SignupView({
         return (lang === 'th'
             ? `กรุณาแนบรูปหลักฐานใบรับรองการทำงาน ${personLabel}`
             : `Please upload work certificate document ${personLabel}`).trim();
+      }
+
+      // 1.7.3 ทุกช่องต้องมีข้อมูล เลขทะเบียนนักวิทย์บังคับเฉพาะตำแหน่ง 1 และ 2 (กฎเดียวกับพอร์ทัลสมาชิกและ API)
+      const formLang = lang === 'th' ? 'th' : 'en';
+      const missing = missingMemberProfileFields(
+        {
+          fullNameTh: app.nameTh,
+          fullNameEn: app.nameEn,
+          idLast4: app.id4Digits,
+          mobile: app.mobile,
+          email: app.email,
+          workplace: app.workplace,
+          work_start_date: app.startDate,
+          position: app.position,
+          job_category_other: app.positionOther,
+          scientist_license_no: app.scientistNo,
+          photo_url: app.selectedPhotoFile || app.photoPreview ? 'selected' : '',
+          work_cert_doc: app.selectedWorkCertFile || app.workCertPreview ? 'selected' : '',
+          degree_cert_doc: app.selectedDegreeCertFile || app.degreeCertPreview ? 'selected' : '',
+          educations: app.educations.map((edu) => ({ degree: edu.degree, institution: edu.institution, graduation_year: edu.year })),
+        },
+        formLang
+      );
+      if (missing.length > 0) {
+        return missingFieldsMessage(missing, formLang);
       }
 
       // 1.8 Educations Validation
@@ -753,6 +778,16 @@ export function SignupView({
           } catch (uploadErr) {
             console.warn('Work cert upload failed for applicant', i, uploadErr);
           }
+        }
+
+        // เอกสารทุกชนิดบังคับแนบ อัปโหลดไม่สำเร็จต้องแจ้งให้ลองใหม่ ไม่ส่งใบสมัครที่ไม่มีเอกสาร
+        if (!finalPhotoUrl || !finalDegreeCertUrl || !finalWorkCertUrl) {
+          const name = app.nameTh || app.nameEn || String(i + 1);
+          throw new Error(
+            lang === 'th'
+              ? `อัปโหลดรูปถ่ายหรือเอกสาร${applicantsToSubmit.length > 1 ? `ของผู้สมัคร ${name} ` : ''}ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง`
+              : `Photo or document upload failed${applicantsToSubmit.length > 1 ? ` for ${name}` : ''}. Please try again.`
+          );
         }
 
         const memberPayload: CreateMemberInput = {
@@ -1093,7 +1128,7 @@ export function SignupView({
                 <div className="flex-1 text-center sm:text-left space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
                     <h4 className="font-extrabold text-slate-800 text-xs sm:text-sm">
-                      {lang === 'th' ? 'รูปถ่ายหน้าตรงติดบัตรสมาชิก' : 'Member ID Profile Photo'}
+                      {lang === 'th' ? 'รูปถ่ายหน้าตรงติดบัตรสมาชิก' : 'Member ID Profile Photo'} <span className="text-red-500">*</span>
                     </h4>
                     <span className="text-[10px] font-bold text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-md">
                       {lang === 'th' ? 'รูปหน้าตรงสุภาพ' : 'Formal Photo'}
@@ -1261,7 +1296,7 @@ export function SignupView({
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {t.signup.startDateLabel}
+                    {t.signup.startDateLabel} <span className="text-red-500">*</span>
                   </label>
                   <ThaiDatePicker
                     value={currentApplicant.startDate}
@@ -1436,7 +1471,7 @@ export function SignupView({
               <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                 <h3 className="font-extrabold text-[#0026b3] text-xs sm:text-sm flex items-center gap-1.5 min-w-0">
                   <GraduationCap className="w-4 h-4 text-[#0026b3] shrink-0" />
-                  <span className="leading-snug">{lang === 'th' ? 'ประวัติการศึกษาและหลักฐานปริญญาบัตร' : 'Education Background & Degree Certificate'}</span>
+                  <span className="leading-snug">{lang === 'th' ? 'ประวัติการศึกษาและหลักฐานปริญญาบัตร' : 'Education Background & Degree Certificate'} <span className="text-red-500">*</span></span>
                 </h3>
                 <button
                   type="button"
@@ -1527,6 +1562,7 @@ export function SignupView({
                         <span className="text-xs sm:text-sm font-bold text-slate-800">
                           {lang === 'th' ? 'หลักฐานปริญญาบัตร' : 'Degree Certificate'}
                         </span>
+                        <span className="text-red-500 font-black shrink-0">*</span>
                       </div>
                       <span className="text-[10px] sm:text-[11px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-md whitespace-nowrap shrink-0">
                         {lang === 'th' ? 'ปริญญาบัตร' : 'Degree'}

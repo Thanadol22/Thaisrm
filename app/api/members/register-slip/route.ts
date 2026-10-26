@@ -3,6 +3,7 @@ import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
 import { CreateMemberInput } from '@/types/member';
+import { missingFieldsMessage, missingMemberProfileFields, profileFieldsFromCreateInput } from '@/lib/validators/memberProfileRequired';
 import { generateUniqueTicketCode, newSlipId } from '@/lib/services/ticketCodeService';
 import {
   checkMemberRenewal,
@@ -75,6 +76,19 @@ export async function POST(request: NextRequest) {
       const renewedInGroup = new Set<string>();
       for (let i = 0; i < applicants.length; i++) {
         const app = applicants[i];
+        // ทุกช่องต้องมีข้อมูล (เลขทะเบียนนักวิทย์บังคับเฉพาะตำแหน่ง 1 และ 2)
+        const missing = missingMemberProfileFields(profileFieldsFromCreateInput(app || {}));
+        if (missing.length > 0) {
+          return NextResponse.json(
+            {
+              success: false,
+              applicantIndex: i,
+              error: `ผู้สมัครลำดับที่ ${i + 1} (${app?.full_name_th || 'ผู้สมัคร'}): ${missingFieldsMessage(missing)}`,
+              code: 'REQUIRED_FIELDS_MISSING',
+            },
+            { status: 400 }
+          );
+        }
         const appEmail = app.email?.trim()?.toLowerCase();
         if (appEmail) {
           // 0. ห้ามใช้อีเมลองค์กร อนุญาตเฉพาะอีเมลส่วนตัว
@@ -225,6 +239,15 @@ export async function POST(request: NextRequest) {
     if (!memberPayload || !memberPayload.full_name_th || !memberPayload.full_name_th.trim()) {
       return NextResponse.json(
         { success: false, error: 'กรุณากรอกชื่อ-นามสกุล (ภาษาไทย)' },
+        { status: 400 }
+      );
+    }
+
+    // ทุกช่องต้องมีข้อมูล (เลขทะเบียนนักวิทย์บังคับเฉพาะตำแหน่ง 1 และ 2)
+    const missingIndividual = missingMemberProfileFields(profileFieldsFromCreateInput(memberPayload));
+    if (missingIndividual.length > 0) {
+      return NextResponse.json(
+        { success: false, error: missingFieldsMessage(missingIndividual), code: 'REQUIRED_FIELDS_MISSING' },
         { status: 400 }
       );
     }

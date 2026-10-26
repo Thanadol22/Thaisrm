@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { missingMemberProfileFields } from '@/lib/validators/memberProfileRequired';
 import prisma from '@/lib/prisma';
 import { consumeOtp, OTP_TOO_MANY_ATTEMPTS_MESSAGE } from '@/lib/security/otpCode';
 import { createOtpSessionToken } from '@/lib/security/otpSessionAuth';
@@ -73,22 +74,10 @@ export async function POST(req: NextRequest) {
         graduation_year: e.graduation_year || '',
       }));
 
-      // เช็คฟิลด์ที่ว่างให้ตรงกับเงื่อนไขการสมัคร
-      const fieldsToCheck = [
-        { key: 'fullNameTh', label: 'ชื่อ-นามสกุล (ภาษาไทย)' },
-        { key: 'fullNameEn', label: 'ชื่อ-นามสกุล (ภาษาอังกฤษ)' },
-        { key: 'idLast4', label: 'เลข 4 หลักท้ายบัตรประชาชน' },
-        { key: 'mobile', label: 'เบอร์โทรศัพท์มือถือ' },
-        { key: 'workplace', label: 'สถานที่ทำงาน' },
-        { key: 'position', label: 'ตำแหน่งงาน' },
-      ];
-
-      const missingFields: string[] = [];
-      fieldsToCheck.forEach((f) => {
-        const val = member[f.key];
-        if (!val || String(val).trim() === '' || String(val).trim() === '-' || String(val).trim().toLowerCase() === 'null') {
-          missingFields.push(f.label);
-        }
+      // ช่องที่ยังว่าง ใช้กฎเดียวกับการบันทึกข้อมูลในพอร์ทัล
+      const missingFields = missingMemberProfileFields({
+        ...member,
+        educations: rawEdus,
       });
 
       const sessionToken = createOtpSessionToken({
