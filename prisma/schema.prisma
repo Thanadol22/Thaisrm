@@ -175,6 +175,10 @@ model payment_slips {
   selected_activities Json?
   reviewed_by         String?   @db.VarChar(100)
   reviewed_at         DateTime? @db.Timestamptz(6)
+  /// เลขอ้างอิงรายการโอนจากธนาคาร (ผลตรวจ EasySlip) ใช้กันสลิปเดียวกันถูกใช้กับหลายรายการ
+  slip_trans_ref      String?   @unique(map: "uq_slips_trans_ref") @db.VarChar(100)
+  /// ผลตรวจสลิปอัตโนมัติล่าสุด (สถานะ เหตุผล ยอดในสลิป เวลาโอน ผู้โอน)
+  auto_verify         Json?
   created_at          DateTime  @default(now()) @db.Timestamptz(6)
   updated_at          DateTime  @updatedAt @db.Timestamptz(6)
 

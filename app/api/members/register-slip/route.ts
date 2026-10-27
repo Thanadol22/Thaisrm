@@ -10,6 +10,8 @@ import {
   renewalBlockedCode,
   renewalBlockedMessage,
 } from '@/lib/services/membershipRenewalService';
+import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
+import { autoVerifySlip } from '@/lib/services/slipAutoVerifyService';
 
 export async function POST(request: NextRequest) {
   try {
@@ -222,15 +224,22 @@ export async function POST(request: NextRequest) {
         },
       });
 
+      // แนบสลิปมาด้วย: ตรวจกับ EasySlip ผ่านแล้วอนุมัติทันที (แอดมินทำรายการแทนจะอนุมัติเองในขั้นถัดไป)
+      const autoVerify = getAdminSessionFromRequest(request) ? null : await autoVerifySlip(slip.slip_id);
+      const autoApproved = autoVerify?.status === 'approved';
+
       return NextResponse.json({
         success: true,
         data: {
           slipId: slip.slip_id,
           ticketCode,
-          status: 'pending',
+          status: autoApproved ? 'approved' : 'pending',
           isGroup: true,
           applicantCount: applicants.length,
-          message: 'ส่งใบสมัครสมาชิกแบบกลุ่มและหลักฐานการชำระเงินเรียบร้อยแล้ว กรุณารอเจ้าหน้าที่ตรวจสอบและอนุมัติ',
+          autoVerify,
+          message: autoApproved
+            ? 'ตรวจสอบสลิปเรียบร้อยแล้ว ระบบอนุมัติใบสมัครสมาชิกแบบกลุ่มและส่งอีเมลยืนยันแล้ว'
+            : 'ส่งใบสมัครสมาชิกแบบกลุ่มและหลักฐานการชำระเงินเรียบร้อยแล้ว กรุณารอเจ้าหน้าที่ตรวจสอบและอนุมัติ',
         },
       }, { status: 201 });
     }
@@ -349,13 +358,20 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    // แนบสลิปมาด้วย: ตรวจกับ EasySlip ผ่านแล้วอนุมัติทันที (แอดมินทำรายการแทนจะอนุมัติเองในขั้นถัดไป)
+    const autoVerify = getAdminSessionFromRequest(request) ? null : await autoVerifySlip(slip.slip_id);
+    const autoApproved = autoVerify?.status === 'approved';
+
     return NextResponse.json({
       success: true,
       data: {
         slipId: slip.slip_id,
         ticketCode,
-        status: 'pending',
-        message: 'ส่งใบสมัครและหลักฐานการชำระเงินเรียบร้อยแล้ว กรุณารอเจ้าหน้าที่ตรวจสอบและอนุมัติ',
+        status: autoApproved ? 'approved' : 'pending',
+        autoVerify,
+        message: autoApproved
+          ? 'ตรวจสอบสลิปเรียบร้อยแล้ว ระบบอนุมัติการสมัครสมาชิกและส่งอีเมลยืนยันแล้ว'
+          : 'ส่งใบสมัครและหลักฐานการชำระเงินเรียบร้อยแล้ว กรุณารอเจ้าหน้าที่ตรวจสอบและอนุมัติ',
       },
     }, { status: 201 });
   } catch (error: any) {

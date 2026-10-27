@@ -554,6 +554,8 @@ export function PaymentFlow({
   // แอดมิน: สถานะการชำระเงินที่เลือกเอง (ไม่ขึ้นกับการแนบสลิป)
   const [adminPaymentStatus, setAdminPaymentStatus] = useState<AdminPaymentStatus | null>(null);
   const [adminSubmittedStatus, setAdminSubmittedStatus] = useState<AdminSubmittedStatus | null>(null);
+  // ระบบตรวจสลิปอัตโนมัติผ่านและอนุมัติรายการแล้ว
+  const [autoApproved, setAutoApproved] = useState(false);
 
   // แอดมินเลือก "ชำระแล้ว" -> อนุมัติรายการทันทีด้วยขั้นตอนเดียวกับเมนูตรวจสอบการชำระเงิน
   const approveSlipAsAdmin = async (slipId: string): Promise<boolean> => {
@@ -681,6 +683,7 @@ export function PaymentFlow({
             throw new Error(data.error || 'Failed to submit group conference registration');
           }
           createdSlipId = data.data?.slipId;
+          setAutoApproved(data.data?.autoVerify?.status === 'approved');
         } else {
           // Individual Conference Registration Submission
           const isMember = calculationResult.isMemberUser;
@@ -749,6 +752,7 @@ export function PaymentFlow({
             throw new Error(data.error || 'Failed to submit conference registration');
           }
           createdSlipId = data.data?.slipId;
+          setAutoApproved(data.data?.autoVerify?.status === 'approved');
         }
 
         const adminStatus = adminMode ? await finishAdminSubmission(createdSlipId, isFreeOrSponsored) : undefined;
@@ -803,6 +807,7 @@ export function PaymentFlow({
           );
         }
         createdSlipId = data.data?.slipId;
+        setAutoApproved(data.data?.autoVerify?.status === 'approved');
 
         const adminStatus = adminMode ? await finishAdminSubmission(createdSlipId, false) : undefined;
         if (adminStatus) setAdminSubmittedStatus(adminStatus);
@@ -866,6 +871,14 @@ export function PaymentFlow({
 
   const successModalMessage = adminSuccess
     ? adminSuccess.message
+    : autoApproved
+    ? (lang === 'th'
+        ? (paymentType === 'membership'
+            ? 'ระบบตรวจสอบสลิปเรียบร้อยและอนุมัติการสมัครสมาชิกแล้ว กรุณาตรวจสอบอีเมลยืนยัน'
+            : 'ระบบตรวจสอบสลิปเรียบร้อยและอนุมัติการลงทะเบียนแล้ว บัตรเข้างานส่งไปทางอีเมลแล้ว')
+        : (paymentType === 'membership'
+            ? 'Your payment slip has been verified and your membership is approved. Please check your email.'
+            : 'Your payment slip has been verified and your registration is approved. Your e-ticket has been emailed.'))
     : isPayLaterSubmitted
     ? (lang === 'th'
         ? 'ระบบได้บันทึกข้อมูลเรียบร้อยแล้วในสถานะ "รอชำระเงิน" ท่านสามารถชำระเงินและแจ้งหลักฐานการโอนในภายหลังได้'
@@ -878,6 +891,8 @@ export function PaymentFlow({
 
   const successStatusBadge = adminSuccess
     ? adminSuccess.badge
+    : autoApproved
+    ? (lang === 'th' ? `สถานะ: ${registrationStatusLabel('registered')}` : 'Status: Approved')
     : isPayLaterSubmitted
     ? (lang === 'th' ? 'สถานะ: รอชำระเงิน (Pending Payment)' : 'Status: Pending Payment')
     : undefined;

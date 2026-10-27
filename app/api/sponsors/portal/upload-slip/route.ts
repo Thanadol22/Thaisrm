@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma';
 import { sendSponsorSlipReceivedEmail } from '@/lib/email';
 import { extractOtpSessionFromRequest } from '@/lib/security/otpSessionAuth';
 import { toSponsorAttachedSlipUrl } from '@/lib/adminAttachedSlip';
+import { Prisma } from '@prisma/client';
+import { autoVerifySlip } from '@/lib/services/slipAutoVerifyService';
 
 const NO_SLIP_URLS = new Set(['PAY_LATER', 'pay_later_pending', '/placeholder-slip.png', 'GROUP_REGISTRATION', 'GROUP_MEMBERSHIP']);
 
@@ -117,6 +119,7 @@ export async function POST(req: NextRequest) {
         data: {
           slip_url: toSponsorAttachedSlipUrl(slip_url),
           rejection_reason: null,
+          auto_verify: Prisma.DbNull,
           updated_at: new Date(),
         },
       });
@@ -129,6 +132,7 @@ export async function POST(req: NextRequest) {
           slip_url: slip_url,
           status: 'pending',
           rejection_reason: null,
+          auto_verify: Prisma.DbNull,
           updated_at: new Date(),
         },
       });
@@ -179,8 +183,13 @@ export async function POST(req: NextRequest) {
         }
       : null;
 
-    // แจ้งรับสลิปกลับไปยังอีเมลบริษัทที่ยืนยันตัวตนด้วย OTP
-    if (updatedOrCreatedSlip) {
+    // สลิปของรายการเดิม (ยอดจากระบบ): ตรวจกับ EasySlip ผ่านแล้วอนุมัติทันที
+    // รายการที่สร้างใหม่ใช้ยอดที่ส่งมาจากหน้าเว็บ จึงให้เจ้าหน้าที่ตรวจเอง
+    const autoVerify = targetRecord && updatedOrCreatedSlip ? await autoVerifySlip(updatedOrCreatedSlip.slip_id) : null;
+    const autoApproved = autoVerify?.status === 'approved';
+
+    // แจ้งรับสลิปกลับไปยังอีเมลบริษัทที่ยืนยันตัวตนด้วย OTP (อนุมัติอัตโนมัติแล้วได้อีเมลแจ้งผลแทน)
+    if (updatedOrCreatedSlip && !autoApproved) {
       const slipMeetingId = updatedOrCreatedSlip.meeting_id || meetingId;
       const [sponsor, meeting] = await Promise.all([
         prisma.sponsors.findUnique({ where: { id: sponsorId }, select: { name: true, contact_name: true } }).catch(() => null),
@@ -202,8 +211,11 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: 'แนบสลิปการโอนเงินเรียบร้อยแล้ว เจ้าหน้าที่จะทำการตรวจสอบข้อมูล',
-      slip: safeSlip,
+      message: autoApproved
+        ? 'ตรวจสอบสลิปเรียบร้อยแล้ว ระบบอนุมัติการชำระเงินและส่งอีเมลแจ้งผลแล้ว'
+        : 'แนบสลิปการโอนเงินเรียบร้อยแล้ว เจ้าหน้าที่จะทำการตรวจสอบข้อมูล',
+      slip: safeSlip ? { ...safeSlip, status: autoApproved ? 'approved' : safeSlip.status } : null,
+      autoVerify,
     });
 
   } catch (error: any) {

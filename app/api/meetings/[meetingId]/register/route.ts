@@ -46,6 +46,7 @@ import {
 import { computeMinimumRegistrationTotal } from '@/lib/services/registrationPricingService';
 import { resolveSponsorAccess } from '@/lib/security/sponsorAccess';
 import { generateUniqueTicketCode, newSlipId } from '@/lib/services/ticketCodeService';
+import { autoVerifySlip } from '@/lib/services/slipAutoVerifyService';
 
 // ส่งอีเมล (รวมงานใน after()) ทีละฉบับ — ให้เวลาพอสำหรับกลุ่มใหญ่
 export const maxDuration = 300;
@@ -845,17 +846,26 @@ export async function POST(
         }
       }
 
+      // แนบสลิปมาด้วย: ตรวจกับ EasySlip ผ่านแล้วอนุมัติทันที (แอดมินลงแทนจะอนุมัติเองในขั้นถัดไป)
+      const autoVerify = registrationStatus === 'pending' && !getAdminSessionFromRequest(request)
+        ? await autoVerifySlip(slip.slip_id)
+        : null;
+      const autoApproved = autoVerify?.status === 'approved';
+
       return NextResponse.json({
         success: true,
         data: {
           slipId: slip.slip_id,
           ticketCode: ticketCode,
-          status: registrationStatus,
+          status: autoApproved ? 'approved' : registrationStatus,
           isGroup: true,
           attendeeCount: attendees.length,
+          autoVerify,
           message: isFreeRegistration
             ? 'ลงทะเบียนแบบกลุ่มด้วยสิทธิ์สปอนเซอร์สำเร็จเรียบร้อยแล้ว'
-            : 'ลงทะเบียนแบบกลุ่มเรียบร้อยแล้ว กรุณารอเจ้าหน้าที่ตรวจสอบสลิป',
+            : autoApproved
+              ? 'ตรวจสอบสลิปเรียบร้อยแล้ว ระบบอนุมัติการลงทะเบียนแบบกลุ่มและส่งอีเมลยืนยันแล้ว'
+              : 'ลงทะเบียนแบบกลุ่มเรียบร้อยแล้ว กรุณารอเจ้าหน้าที่ตรวจสอบสลิป',
         },
       });
     }
@@ -1329,17 +1339,26 @@ export async function POST(
       if (isFreeRegistration) {
         await mergeAddOnSlip(slip.slip_id, 'SYSTEM:AUTO_FREE', { allowPendingOriginal: true });
       }
+      // ตรวจสลิปอัตโนมัติเฉพาะเมื่อรายการเดิมอนุมัติแล้ว (รายการเดิมยังรอตรวจ ให้เจ้าหน้าที่รวมทั้งสองรายการเอง)
+      const autoVerify =
+        !isFreeRegistration && registrationStatus === 'pending' && addOnOriginalSlip.status === 'approved' && !getAdminSessionFromRequest(request)
+          ? await autoVerifySlip(slip.slip_id)
+          : null;
+      const autoApproved = autoVerify?.status === 'approved';
       return NextResponse.json({
         success: true,
         data: {
           slipId: slip.slip_id,
           ticketCode: addOnOriginalSlip.ticket_code,
-          status: isFreeRegistration ? 'approved' : 'pending',
+          status: isFreeRegistration || autoApproved ? 'approved' : 'pending',
           isAddOn: true,
           isFreeRegistration,
+          autoVerify,
           message: isFreeRegistration
             ? 'เพิ่มกิจกรรมเข้ารายการลงทะเบียนเดิมเรียบร้อยแล้ว'
-            : addOnOriginalSlip.status === 'approved'
+            : autoApproved
+              ? 'ตรวจสอบสลิปเรียบร้อยแล้ว ระบบเพิ่มกิจกรรมเข้ารายการลงทะเบียนเดิมให้แล้ว'
+              : addOnOriginalSlip.status === 'approved'
               ? 'บันทึกการลงทะเบียนกิจกรรมเพิ่มเติมแล้ว เมื่อเจ้าหน้าที่ตรวจสอบการชำระเงิน ระบบจะรวมเข้ากับรายการลงทะเบียนเดิมให้อัตโนมัติ'
               : 'บันทึกการลงทะเบียนกิจกรรมเพิ่มเติมแล้ว เจ้าหน้าที่จะตรวจสอบรายการเดิมและรายการนี้ แล้วรวมเป็นรายการเดียวกันให้อัตโนมัติ',
         },
@@ -1475,17 +1494,26 @@ export async function POST(
       }).catch((mailErr) => console.error('Failed to send free individual registration confirmation email:', mailErr)));
     }
 
+    // แนบสลิปมาด้วย: ตรวจกับ EasySlip ผ่านแล้วอนุมัติทันที (แอดมินลงแทนจะอนุมัติเองในขั้นถัดไป)
+    const autoVerify = registrationStatus === 'pending' && !getAdminSessionFromRequest(request)
+      ? await autoVerifySlip(slip.slip_id)
+      : null;
+    const autoApproved = autoVerify?.status === 'approved';
+
     return NextResponse.json({
       success: true,
       data: {
         slipId: slip.slip_id,
         ticketCode: ticketCode,
-        status: registrationStatus,
+        status: autoApproved ? 'approved' : registrationStatus,
         isFreeRegistration,
         sponsorCompany: couponRecord?.company_name || null,
+        autoVerify,
         message: isFreeRegistration
           ? 'ลงทะเบียนสำเร็จด้วยสิทธิ์คูปองเรียบร้อยแล้ว ได้รับการยืนยันเข้าร่วมงานทันที!'
-          : 'Registration submitted successfully, pending staff verification.',
+          : autoApproved
+            ? 'ตรวจสอบสลิปเรียบร้อยแล้ว ระบบอนุมัติการลงทะเบียนและส่งบัตรเข้างานทางอีเมลแล้ว'
+            : 'Registration submitted successfully, pending staff verification.',
       },
     });
   } catch (error: any) {
