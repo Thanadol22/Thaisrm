@@ -5,7 +5,7 @@ import { UserX } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 
 // เปิด/ปิดการรับสมัครสมาชิกจากหน้าสาธารณะ (แอดมินยังทำรายการแทนได้)
-export const MEMBERSHIP_SIGNUP_CLOSED = true;
+export const MEMBERSHIP_SIGNUP_CLOSED = false;
 
 /**
  * ป้ายแจ้งปิดรับสมัครสมาชิก แสดงแทนฟอร์มสมัครสมาชิก
