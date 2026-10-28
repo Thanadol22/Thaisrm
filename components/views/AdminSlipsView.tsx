@@ -223,16 +223,6 @@ export interface SlipRecord {
   slipUrl: string;
   status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   notes?: string;
-  /** ผลตรวจสลิปอัตโนมัติล่าสุด (EasySlip) */
-  autoVerify?: {
-    status: 'checking' | 'approved' | 'failed' | 'error' | 'skipped';
-    reason: string;
-    checkedAt?: string;
-    amountInSlip?: number;
-    transferredAt?: string;
-    senderName?: string;
-    senderBank?: string;
-  } | null;
   resubmitToken?: string | null;
   selectedActivities?: SlipActivityItem[] | string;
   createdAt?: string;
@@ -3057,43 +3047,6 @@ export function AdminSlipsView({
                           {lang === 'th' ? 'ไม่มีรายละเอียดกิจกรรมย่อย (ลงทะเบียนแพ็กเกจรวม)' : 'Standard pass registration'}
                         </p>
                       )}
-                    </div>
-                  );
-                })()}
-
-                {/* ผลตรวจสลิปอัตโนมัติ */}
-                {selectedSlip.autoVerify && (() => {
-                  const av = selectedSlip.autoVerify;
-                  const passed = av.status === 'approved';
-                  const tone = passed
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    : av.status === 'failed'
-                      ? 'bg-amber-50 border-amber-200 text-amber-800'
-                      : 'bg-slate-50 border-slate-200 text-slate-700';
-                  const title = passed
-                    ? 'ตรวจสลิปอัตโนมัติผ่าน'
-                    : av.status === 'failed'
-                      ? 'ตรวจสลิปอัตโนมัติไม่ผ่าน กรุณาตรวจเอง'
-                      : av.status === 'checking'
-                        ? 'กำลังตรวจสลิปอัตโนมัติ'
-                        : 'ตรวจสลิปอัตโนมัติไม่ได้ กรุณาตรวจเอง';
-                  const transferredAt = av.transferredAt
-                    ? new Date(av.transferredAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })
-                    : null;
-                  return (
-                    <div className={`border rounded-2xl p-3.5 text-xs sm:text-sm flex items-start gap-2.5 ${tone}`}>
-                      <ShieldCheck className="w-5 h-5 shrink-0 mt-0.5" />
-                      <div className="space-y-0.5 min-w-0">
-                        <p className="font-bold">{title}</p>
-                        <p>{av.reason}</p>
-                        {(typeof av.amountInSlip === 'number' || transferredAt || av.senderName) && (
-                          <p className="opacity-80">
-                            {typeof av.amountInSlip === 'number' ? `ยอดในสลิป ${av.amountInSlip.toLocaleString()} บาท` : ''}
-                            {transferredAt ? ` · โอนเมื่อ ${transferredAt}` : ''}
-                            {av.senderName ? ` · ผู้โอน ${av.senderName}${av.senderBank ? ` ${av.senderBank}` : ''}` : ''}
-                          </p>
-                        )}
-                      </div>
                     </div>
                   );
                 })()}

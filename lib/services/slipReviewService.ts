@@ -1,6 +1,6 @@
 /**
  * ตรวจสลิปและเปลี่ยนสถานะรายการ (อนุมัติ / ไม่อนุมัติ / กลับเป็นรอตรวจสอบ / ยกเลิก)
- * ใช้ร่วมกันระหว่างแอดมิน (POST /api/admin/slips) และการตรวจสลิปอัตโนมัติ (slipAutoVerifyService)
+ * ใช้โดยแอดมิน (POST /api/admin/slips)
  * ผู้เรียกต้องตรวจสิทธิ์เองก่อนเรียก reviewSlip
  */
 import { NextResponse, after } from 'next/server';

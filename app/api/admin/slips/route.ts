@@ -947,8 +947,6 @@ export async function GET(request: NextRequest) {
           sponsorAttachedSlip: isSponsorAttachedSlipUrl(s.slip_url),
           status: s.status as 'pending' | 'approved' | 'rejected' | 'cancelled',
           notes: s.rejection_reason || undefined,
-          // ผลตรวจสลิปอัตโนมัติล่าสุด (EasySlip)
-          autoVerify: s.auto_verify || null,
           resubmitToken: s.resubmit_token,
           selectedActivities: tagGroupPaidActivities(parsedAct.activities, groupPaidByOriginal.get(s.slip_id)),
           createdAt: s.created_at ? new Date(s.created_at).toISOString() : new Date().toISOString(),
@@ -986,7 +984,7 @@ export async function GET(request: NextRequest) {
           s.id, s.slip_id, s.meeting_id, s.member_no, s.guest_name, s.guest_email, s.guest_phone,
           s.guest_workplace, s.is_member, s.ticket_code, s.amount, s.bank, s.transfer_date, s.transfer_time,
           s.ref_no, s.slip_url, s.status, s.rejection_reason, s.resubmit_token, s.selected_activities,
-          s.reviewed_by, s.reviewed_at, s.auto_verify, s.created_at, s.updated_at,
+          s.reviewed_by, s.reviewed_at, s.created_at, s.updated_at,
           m.full_name_th AS member_full_name_th,
           m.full_name_en AS member_full_name_en,
           m.email AS member_email,
@@ -1288,8 +1286,6 @@ export async function GET(request: NextRequest) {
           sponsorAttachedSlip: isSponsorAttachedSlipUrl(s.slip_url),
           status: s.status as 'pending' | 'approved' | 'rejected' | 'cancelled',
           notes: s.rejection_reason || undefined,
-          // ผลตรวจสลิปอัตโนมัติล่าสุด (EasySlip)
-          autoVerify: s.auto_verify || null,
           resubmitToken: s.resubmit_token,
           selectedActivities: tagGroupPaidActivities(parsedAct.activities, groupPaidByOriginal.get(s.slip_id)),
           createdAt: s.created_at ? new Date(s.created_at).toISOString() : new Date().toISOString(),

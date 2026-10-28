@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
 import { assertSeatsForReactivatedSlip, SeatUnavailableError } from '@/lib/services/activitySeatService';
-import { Prisma } from '@prisma/client';
-import { autoVerifySlip } from '@/lib/services/slipAutoVerifyService';
 
 // GET: Retrieve slip & rejection details by token with full registration details
 export async function GET(request: NextRequest) {
@@ -470,7 +468,6 @@ export async function POST(request: NextRequest) {
     }
 
     const finalSlipUrl = slipUrl || slip.slip_url;
-    const shouldRecheckSlip = slip.status === 'rejected' || finalSlipUrl !== slip.slip_url;
     if (!finalSlipUrl || (finalSlipUrl === 'PAY_LATER' && !slipUrl)) {
       return NextResponse.json(
         { success: false, error: 'กรุณาแนบรูปภาพสลิปหลักฐานการชำระเงิน' },
@@ -658,8 +655,6 @@ export async function POST(request: NextRequest) {
         selected_activities: updatedActivities,
         status: 'pending',
         rejection_reason: null,
-        // สลิปใหม่หรือส่งกลับมาหลังถูกปฏิเสธ: ล้างผลตรวจเดิมเพื่อให้ตรวจอัตโนมัติใหม่
-        ...(shouldRecheckSlip ? { auto_verify: Prisma.DbNull } : {}),
       },
     });
 
@@ -745,18 +740,11 @@ export async function POST(request: NextRequest) {
       `;
     }
 
-    // ตรวจสลิปใหม่กับ EasySlip ผ่านแล้วอนุมัติทันที
-    const autoVerify = shouldRecheckSlip ? await autoVerifySlip(slip.slip_id) : null;
-    const autoApproved = autoVerify?.status === 'approved';
-
     return NextResponse.json({
       success: true,
       data: {
-        status: autoApproved ? 'approved' : 'pending',
-        autoVerify,
-        message: autoApproved
-          ? 'ตรวจสอบสลิปเรียบร้อยแล้ว ระบบอนุมัติรายการและส่งอีเมลยืนยันแล้ว'
-          : 'แก้ไขข้อมูลและส่งหลักฐานเรียบร้อยแล้ว เจ้าหน้าที่จะทำการตรวจสอบใหม่อีกครั้ง',
+        status: 'pending',
+        message: 'แก้ไขข้อมูลและส่งหลักฐานเรียบร้อยแล้ว เจ้าหน้าที่จะทำการตรวจสอบใหม่อีกครั้ง',
       },
     });
   } catch (error: any) {
