@@ -18,7 +18,6 @@ import {
 } from '@/lib/email';
 import { createMember } from '@/lib/services/memberService';
 import { renewMembership } from '@/lib/services/membershipRenewalService';
-import { createReceiptForApprovedSlip } from '@/lib/services/receiptService';
 import { getAdminAttachedSlipUrl } from '@/lib/adminAttachedSlip';
 import {
   ADD_ON_MERGED_STATUS,
@@ -1263,11 +1262,6 @@ export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<Nex
       }
       });
 
-      // 6. Auto-generate / link receipt in receipts table for this approved transaction
-      await createReceiptForApprovedSlip(slipId).catch((err) =>
-        console.error('Failed to auto-generate receipt on approval:', err)
-      );
-
       return NextResponse.json({
         success: true,
         data: {
@@ -1570,9 +1564,6 @@ async function reviewPendingPayment(
       where: { slip_id: slip.slip_id },
       data: { rejection_reason: null, reviewed_by: opts.reviewer, reviewed_at: new Date() },
     });
-    await createReceiptForApprovedSlip(slip.slip_id).catch((err) =>
-      console.error('Failed to auto-generate receipt on payment approval:', err)
-    );
   } else {
     await prisma.payment_slips.update({
       where: { slip_id: slip.slip_id },

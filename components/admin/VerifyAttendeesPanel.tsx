@@ -41,7 +41,6 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
-  Printer,
   Pencil,
   Eye,
   RefreshCw,
@@ -67,7 +66,6 @@ export interface VerifyAttendeesPanelProps {
   /** programId = เช็คอิน/ยกเลิกเฉพาะรายการนั้น (คนที่ลงหลายรายการ) */
   onToggleCheckIn: (id: string, programId?: string) => void;
   onAddAttendee?: (newAttendee: AttendeeItem) => void;
-  onPrintReceipt?: (attendee: AttendeeItem) => void;
   onUpdatePaymentStatus?: (
     attendeeId: string,
     paymentStatus: 'paid' | 'pending' | 'rejected',
@@ -88,7 +86,6 @@ export function VerifyAttendeesPanel({
   initialMeetingId,
   onToggleCheckIn,
   onAddAttendee,
-  onPrintReceipt,
   onUpdatePaymentStatus,
   initialAction,
   onRequestAttendees,
@@ -1387,9 +1384,6 @@ export function VerifyAttendeesPanel({
                             }}
                           />
                         )}
-                        {a.paymentStatus === 'paid' && onPrintReceipt && (
-                          <IconBtn icon={Printer} label="พิมพ์ใบเสร็จรับเงิน" tone="green" onClick={() => onPrintReceipt(a)} />
-                        )}
                       </div>
                     </td>
                   </tr>
@@ -1464,7 +1458,7 @@ export function VerifyAttendeesPanel({
                           <CheckCircle2 className="w-4 h-4" /> {paymentGroupLabel('paid')}
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          อนุมัติสิทธิ์การเข้าร่วมงานและสามารถออกใบเสร็จได้
+                          อนุมัติสิทธิ์การเข้าร่วมงานแล้ว
                         </div>
                       </div>
                     </label>
@@ -1728,18 +1722,6 @@ export function VerifyAttendeesPanel({
               </div>
 
               <div className="flex flex-wrap justify-end gap-2.5 pt-2">
-                {selectedAttendee.paymentStatus === 'paid' && onPrintReceipt && (
-                  <button
-                    onClick={() => {
-                      onPrintReceipt(selectedAttendee);
-                      setSelectedAttendee(null);
-                    }}
-                    className="px-4 py-2.5 rounded-xl bg-cta text-white font-bold text-sm shadow-xs transition flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Printer className="w-4 h-4" />
-                    <span>พิมพ์ใบเสร็จ</span>
-                  </button>
-                )}
                 <button
                   onClick={() => setSelectedAttendee(null)}
                   className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm cursor-pointer"

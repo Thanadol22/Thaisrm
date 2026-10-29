@@ -15,7 +15,6 @@ import {
   ChevronRight,
   Sparkles,
   Activity,
-  FileText,
   FileClock,
   DollarSign,
   Users,
@@ -29,7 +28,7 @@ import {
   Wrench
 } from 'lucide-react';
 
-export type AdminTab = 'dashboard' | 'tools' | 'forms' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'export-history' | 'receipts' | 'receipt-requests' | 'emails' | 'settings';
+export type AdminTab = 'dashboard' | 'tools' | 'forms' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'export-history' | 'receipt-requests' | 'emails' | 'settings';
 
 interface AdminNavbarProps {
   activeTab: AdminTab;
@@ -38,7 +37,6 @@ interface AdminNavbarProps {
   pendingSlipsCount?: number;
   totalAttendeesCount?: number;
   checkedInCount?: number;
-  receiptsCount?: number;
   membersCount?: number;
   couponsCount?: number;
 }
@@ -48,7 +46,7 @@ type NavItem = {
   labelTh: string;
   labelEn: string;
   icon: React.ElementType;
-  badgeKey?: 'slips' | 'attendees' | 'receipts' | 'members' | 'coupons';
+  badgeKey?: 'slips' | 'attendees' | 'members' | 'coupons';
 };
 
 /** เมนูแยกตามประเภทงาน */
@@ -74,7 +72,6 @@ export const navGroups: { title: string; items: NavItem[] }[] = [
     title: 'การเงิน',
     items: [
       { id: 'verify-slip', labelTh: 'ตรวจสอบการชำระเงิน', labelEn: 'Payment Verification', icon: Receipt, badgeKey: 'slips' },
-      { id: 'receipts', labelTh: 'ออกใบเสร็จรับเงิน', labelEn: 'Receipts & Invoices', icon: FileText, badgeKey: 'receipts' },
       { id: 'receipt-requests', labelTh: 'คำขอใบเสร็จ', labelEn: 'Receipt Requests', icon: FileClock },
       { id: 'revenue-report', labelTh: 'รายงานรายได้', labelEn: 'Revenue Report', icon: DollarSign },
       { id: 'company-revenue', labelTh: 'ยอดรวมรายบริษัท', labelEn: 'Company Totals', icon: Building2 },
@@ -106,16 +103,14 @@ export function AdminNavbar({
   pendingSlipsCount = 0,
   totalAttendeesCount = 0,
   checkedInCount = 0,
-  receiptsCount = 0,
   membersCount,
   couponsCount,
 }: AdminNavbarProps) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
-  const getBadge = (key?: 'slips' | 'attendees' | 'receipts' | 'members' | 'coupons') => {
+  const getBadge = (key?: 'slips' | 'attendees' | 'members' | 'coupons') => {
     if (key === 'slips') return pendingSlipsCount > 0 ? pendingSlipsCount : undefined;
     if (key === 'attendees') return totalAttendeesCount > 0 ? `${checkedInCount}/${totalAttendeesCount}` : undefined;
-    if (key === 'receipts') return receiptsCount > 0 ? receiptsCount : undefined;
     if (key === 'members' && typeof membersCount === 'number') return membersCount;
     if (key === 'coupons' && typeof couponsCount === 'number') return couponsCount;
     return undefined;
@@ -185,8 +180,6 @@ export function AdminNavbar({
               switch (item.badgeKey) {
                 case 'slips':
                   return 'bg-amber-400 text-slate-950 ring-1 ring-amber-300';
-                case 'receipts':
-                  return 'bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 ring-1 ring-orange-300';
                 case 'attendees':
                   return 'bg-white text-brand-600';
                 case 'members':
@@ -320,8 +313,6 @@ export function AdminNavbar({
                     switch (item.badgeKey) {
                       case 'slips':
                         return 'bg-amber-400 text-slate-950 ring-1 ring-amber-300';
-                      case 'receipts':
-                        return 'bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 ring-1 ring-orange-300';
                       case 'attendees':
                         return 'bg-white text-brand-600';
                       case 'members':

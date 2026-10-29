@@ -1983,8 +1983,8 @@ export function AdminSlipsView({
                     </p>
                     <p className="font-medium text-emerald-800">
                       {lang === 'th'
-                        ? 'เมื่ออนุมัติ ระบบจะรวมกิจกรรมและยอดเงินเข้ากับรายการลงทะเบียนเดิม และเพิ่มรายการในใบเสร็จเดิม'
-                        : 'On approval, activities and amount are merged into the original registration and its receipt.'}
+                        ? 'เมื่ออนุมัติ ระบบจะรวมกิจกรรมและยอดเงินเข้ากับรายการลงทะเบียนเดิม'
+                        : 'On approval, activities and amount are merged into the original registration.'}
                     </p>
                     {selectedSlip.originalStatus && selectedSlip.originalStatus !== 'approved' && (
                       <p className="font-bold text-amber-700">
@@ -2396,7 +2396,7 @@ export function AdminSlipsView({
                     )}
                     {selectedSlip.status === 'pending' && hasActualSlip(selectedSlip) && (
                       <p className="text-[11px] text-emerald-950 bg-emerald-100/80 p-3 rounded-xl font-medium leading-relaxed border border-emerald-300">
-                        💳 บริษัทได้แนบหลักฐานสลิปโอนเงินเข้ามาแล้ว เมื่อกด <strong>&ldquo;อนุมัติการชำระเงิน&rdquo;</strong> ระบบจะทำการยืนยันการชำระเงินและออกใบเสร็จรับเงินสมบูรณ์
+                        💳 บริษัทได้แนบหลักฐานสลิปโอนเงินเข้ามาแล้ว เมื่อกด <strong>&ldquo;อนุมัติการชำระเงิน&rdquo;</strong> ระบบจะยืนยันการชำระเงินให้สมบูรณ์
                       </p>
                     )}
                   </div>
@@ -2714,7 +2714,7 @@ export function AdminSlipsView({
                       )}
                       {selectedSlip.status === 'pending' && hasActualSlip(selectedSlip) && (
                         <p className="text-[11px] text-emerald-950 bg-emerald-100/80 p-3 rounded-xl font-medium leading-relaxed border border-emerald-300">
-                          💳 บริษัทได้แนบหลักฐานสลิปโอนเงินเข้ามาแล้ว เมื่อกด <strong>&ldquo;อนุมัติการชำระเงิน&rdquo;</strong> ระบบจะทำการยืนยันการชำระเงินและออกใบเสร็จรับเงินสมบูรณ์
+                          💳 บริษัทได้แนบหลักฐานสลิปโอนเงินเข้ามาแล้ว เมื่อกด <strong>&ldquo;อนุมัติการชำระเงิน&rdquo;</strong> ระบบจะยืนยันการชำระเงินให้สมบูรณ์
                         </p>
                       )}
                     </div>
@@ -3315,8 +3315,8 @@ export function AdminSlipsView({
 
               <p className="text-[11px] text-slate-500">
                 {lang === 'th'
-                  ? `สถานะรายการจะคงเดิม เมื่อกดอนุมัติ ระบบจะปรับเป็น${registrationStatusLabel('registered', 'th', getSlipStatusKind(attachingSlip))} ออกใบเสร็จ และส่งอีเมลยืนยัน`
-                  : 'The status stays the same. Approving marks it as paid, issues the receipt and sends confirmation.'}
+                  ? `สถานะรายการจะคงเดิม เมื่อกดอนุมัติ ระบบจะปรับเป็น${registrationStatusLabel('registered', 'th', getSlipStatusKind(attachingSlip))} และส่งอีเมลยืนยัน`
+                  : 'The status stays the same. Approving marks it as paid and sends confirmation.'}
               </p>
 
               {attachError && (

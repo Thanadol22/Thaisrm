@@ -200,6 +200,18 @@ export type SponsorReceiptRequestDto = ReturnType<typeof serializeSponsorReceipt
 /** company = จากบัญชีบริษัท, individual / group = แจ้งพร้อมการลงทะเบียน */
 export type ReceiptRequestChannel = 'company' | 'individual' | 'group';
 
+/**
+ * แอดมินพิมพ์ใบเสร็จนอกระบบ เมนูนี้มีแค่รายชื่อผู้ขอกับเครื่องหมายว่าพิมพ์แล้ว
+ * - บริษัท: พิมพ์แล้ว = sponsor_receipt_requests.status 'issued' (บริษัทเห็นว่าออกใบเสร็จแล้ว)
+ * - ผู้ลงทะเบียน: เก็บใน system_settings เป็น JSON { [slip_id]: { at, by } } (ไม่แตะโครงสร้างตาราง)
+ */
+const PRINTED_SLIPS_KEY = 'receipt_requests_printed';
+
+interface PrintedMark {
+  at: string;
+  by: string;
+}
+
 export interface AdminReceiptRequest {
   /** company:<id> หรือ slip:<slip_id> */
   id: string;
@@ -208,7 +220,7 @@ export interface AdminReceiptRequest {
   requesterEmail: string | null;
   meetingIds: string[];
   meetingNames: string[];
-  items: { label: string; ref: string; amount: number | null; statusLabel?: string }[];
+  items: { label: string; ref: string; amount: number | null }[];
   totalAmount: number;
   payerName: string;
   branchName: string | null;
@@ -216,46 +228,27 @@ export interface AdminReceiptRequest {
   payerTaxId: string | null;
   payerPhone: string | null;
   note: string | null;
-  status: ReceiptRequestStatus;
-  statusLabel: string;
-  /** รายละเอียดสถานะเพิ่มเติม เช่น สถานะการชำระเงินของบิล */
-  statusDetail: string | null;
-  /** เลขใบเสร็จที่บันทึกไว้ (บริษัท) หรือใบเสร็จที่ระบบออกให้บิลนี้แล้ว (ผู้ลงทะเบียน) */
-  receiptNos: string[];
-  /** ใบเสร็จในระบบที่ผูกกับบิลในคำขอ (ใช้เป็นตัวช่วยตอนบันทึกว่าออกแล้ว) */
-  linkedReceiptNos: string[];
-  rejectionReason: string | null;
-  reviewedBy: string | null;
-  reviewedAt: Date | null;
+  /** บิลยังไม่ได้อนุมัติการชำระเงิน (เตือนก่อนพิมพ์) */
+  paymentNote: string | null;
+  printed: boolean;
+  printedBy: string | null;
+  printedAt: Date | string | null;
   createdAt: Date;
-  /** แอดมินเปลี่ยนสถานะได้เฉพาะคำขอจากบัญชีบริษัท */
-  editable: boolean;
 }
 
-const SLIP_STATUS_DETAIL: Record<string, string> = {
-  pending: 'บิลรอตรวจการชำระเงิน',
-  approved: 'บิลอนุมัติแล้ว',
-  rejected: 'บิลถูกปฏิเสธ',
-  cancelled: 'บิลถูกยกเลิก',
-};
-
-async function receiptNosBySlip(slipIds: string[]): Promise<Map<string, string[]>> {
-  const map = new Map<string, string[]>();
-  if (slipIds.length === 0) return map;
-  const receipts = await prisma.receipts.findMany({
-    where: { slip_id: { in: slipIds }, status: { not: 'cancelled' } },
-    select: { slip_id: true, receipt_no: true },
-    orderBy: { receipt_no: 'asc' },
-  });
-  for (const r of receipts) {
-    if (!r.slip_id) continue;
-    map.set(r.slip_id, [...(map.get(r.slip_id) || []), r.receipt_no]);
+async function getPrintedSlips(): Promise<Record<string, PrintedMark>> {
+  const row = await prisma.system_settings.findUnique({ where: { key: PRINTED_SLIPS_KEY } });
+  try {
+    const parsed = row?.value ? JSON.parse(row.value) : {};
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
   }
-  return map;
 }
 
-export function toAdminCompanyRequest(dto: SponsorReceiptRequestDto, receiptsBySlip: Map<string, string[]>): AdminReceiptRequest {
+export function toAdminCompanyRequest(dto: SponsorReceiptRequestDto): AdminReceiptRequest {
   const meetings = new Map(dto.items.map((i) => [i.meetingId, i.meetingName]));
+  const printed = dto.status === 'issued';
   return {
     id: `company:${dto.id}`,
     channel: 'company',
@@ -271,57 +264,94 @@ export function toAdminCompanyRequest(dto: SponsorReceiptRequestDto, receiptsByS
     payerTaxId: dto.payerTaxId,
     payerPhone: dto.payerPhone,
     note: dto.note,
-    status: dto.status,
-    statusLabel: dto.statusLabel,
-    statusDetail: null,
-    receiptNos: dto.receiptNo ? [dto.receiptNo] : [],
-    linkedReceiptNos: [...new Set(dto.items.flatMap((i) => (i.slipId ? receiptsBySlip.get(i.slipId) || [] : [])))],
-    rejectionReason: dto.rejectionReason,
-    reviewedBy: dto.reviewedBy,
-    reviewedAt: dto.reviewedAt,
+    paymentNote: null,
+    printed,
+    printedBy: printed ? dto.reviewedBy : null,
+    printedAt: printed ? dto.reviewedAt : null,
     createdAt: dto.createdAt,
-    editable: true,
   };
 }
 
-/** ใบเสร็จในระบบที่ผูกกับบิลของคำขอบริษัทหนึ่งรายการ */
-export async function companyRequestForAdmin(dto: SponsorReceiptRequestDto): Promise<AdminReceiptRequest> {
-  const slipIds = dto.items.map((i) => i.slipId).filter((v): v is string => Boolean(v));
-  return toAdminCompanyRequest(dto, await receiptNosBySlip(slipIds));
+/** ติ๊กหรือเอาติ๊กพิมพ์แล้วออก ของคำขอ company:<id> หรือ slip:<slip_id> คืนคำขอที่อัปเดตแล้ว */
+export async function setReceiptRequestPrinted(
+  id: string,
+  printed: boolean,
+  admin: string
+): Promise<{ ok: true; request: AdminReceiptRequest } | { ok: false; status: number; message: string }> {
+  if (id.startsWith('company:')) {
+    const requestId = id.slice('company:'.length);
+    const exists = await prisma.sponsor_receipt_requests.findUnique({ where: { id: requestId }, select: { status: true } });
+    if (!exists) return { ok: false, status: 404, message: 'ไม่พบคำขอนี้' };
+    if (exists.status === 'cancelled') return { ok: false, status: 400, message: 'บริษัทยกเลิกคำขอนี้แล้ว' };
+    const row = await prisma.sponsor_receipt_requests.update({
+      where: { id: requestId },
+      data: printed
+        ? { status: 'issued', receipt_no: null, rejection_reason: null, reviewed_by: admin, reviewed_at: new Date() }
+        : { status: 'pending', receipt_no: null, rejection_reason: null, reviewed_by: null, reviewed_at: null },
+      include: { sponsor: { select: { name: true, contact_email: true } } },
+    });
+    return { ok: true, request: toAdminCompanyRequest(serializeSponsorReceiptRequest(row)) };
+  }
+
+  if (id.startsWith('slip:')) {
+    const slipId = id.slice('slip:'.length);
+    if (!(await prisma.payment_slips.findUnique({ where: { slip_id: slipId }, select: { slip_id: true } }))) {
+      return { ok: false, status: 404, message: 'ไม่พบคำขอนี้' };
+    }
+    // รวม JSON ใน SQL คำสั่งเดียว กันการเขียนทับกันเมื่อติ๊กหลายรายการพร้อมกัน
+    if (printed) {
+      await prisma.$executeRawUnsafe(
+        `INSERT INTO system_settings (key, value, description, updated_at)
+         VALUES ($1, jsonb_build_object($2::text, $3::jsonb)::text, 'Printed receipt requests', NOW())
+         ON CONFLICT (key) DO UPDATE
+           SET value = (COALESCE(NULLIF(system_settings.value, ''), '{}')::jsonb || jsonb_build_object($2::text, $3::jsonb))::text,
+               updated_at = NOW()`,
+        PRINTED_SLIPS_KEY,
+        slipId,
+        JSON.stringify({ at: new Date().toISOString(), by: admin } satisfies PrintedMark)
+      );
+    } else {
+      await prisma.$executeRawUnsafe(
+        `UPDATE system_settings SET value = (COALESCE(NULLIF(value, ''), '{}')::jsonb - $2::text)::text, updated_at = NOW() WHERE key = $1`,
+        PRINTED_SLIPS_KEY,
+        slipId
+      );
+    }
+    const request = (await listAllReceiptRequests()).find((r) => r.id === id);
+    if (!request) return { ok: false, status: 404, message: 'ไม่พบคำขอนี้' };
+    return { ok: true, request };
+  }
+
+  return { ok: false, status: 400, message: 'รหัสคำขอไม่ถูกต้อง' };
 }
 
+/** คำขอใบเสร็จทุกช่องทาง ยังไม่พิมพ์ก่อน แล้วใหม่สุดก่อน (ไม่รวมคำขอที่บริษัทยกเลิก และบิลที่ถูกปฏิเสธหรือยกเลิก) */
 export async function listAllReceiptRequests(): Promise<AdminReceiptRequest[]> {
-  const [companyRows, slips, meetings] = await Promise.all([
+  const [companyRows, slips, meetings, printedSlips] = await Promise.all([
     prisma.sponsor_receipt_requests.findMany({
+      where: { status: { not: 'cancelled' } },
       orderBy: { created_at: 'desc' },
       include: { sponsor: { select: { name: true, contact_email: true } } },
     }),
     getPaymentSlipSnapshot(),
     prisma.meetings.findMany({ select: { meeting_id: true, meeting_name: true } }),
+    getPrintedSlips(),
   ]);
   const meetingName = new Map(meetings.map((m) => [m.meeting_id, m.meeting_name]));
 
   // คำขอที่แจ้งมาพร้อมการลงทะเบียน (ไม่นับรายการเพิ่มเติมที่รวมเข้าบิลเดิมแล้ว)
   const registrantSlips = slips.flatMap((s) => {
-    if (s.status === ADD_ON_MERGED_STATUS) return [];
+    if (s.status === ADD_ON_MERGED_STATUS || s.status === 'rejected' || s.status === 'cancelled') return [];
     const payload = parseSlipPayload(s.selected_activities);
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return [];
     const request = sanitizeReceiptRequest(payload.receiptRequest ?? payload.groupPayload?.receiptRequest);
     return request ? [{ slip: s, payload, request }] : [];
   });
 
-  const companyDtos = companyRows.map(serializeSponsorReceiptRequest);
-  const slipIds = [
-    ...registrantSlips.map((r) => r.slip.slip_id),
-    ...companyDtos.flatMap((d) => d.items.map((i) => i.slipId).filter((v): v is string => Boolean(v))),
-  ];
   const memberNos = [...new Set(registrantSlips.map((r) => r.slip.member_no).filter((v): v is string => Boolean(v)))];
-  const [receiptsBySlip, members] = await Promise.all([
-    receiptNosBySlip([...new Set(slipIds)]),
-    memberNos.length
-      ? prisma.member.findMany({ where: { member_no: { in: memberNos } }, select: { member_no: true, fullNameTh: true, email: true, address: true } })
-      : Promise.resolve([]),
-  ]);
+  const members = memberNos.length
+    ? await prisma.member.findMany({ where: { member_no: { in: memberNos } }, select: { member_no: true, fullNameTh: true, email: true, address: true } })
+    : [];
   const memberByNo = new Map(members.map((m) => [m.member_no, m]));
 
   const registrant: AdminReceiptRequest[] = registrantSlips.map(({ slip: s, payload, request }) => {
@@ -329,9 +359,7 @@ export async function listAllReceiptRequests(): Promise<AdminReceiptRequest[]> {
     const member = s.member_no ? memberByNo.get(s.member_no) : undefined;
     const requesterName = (group && payload.companyName) || member?.fullNameTh || s.guest_name || s.guest_workplace || '-';
     const other = request.issueTo === 'other';
-    const receiptNos = receiptsBySlip.get(s.slip_id) || [];
-    const status: ReceiptRequestStatus =
-      s.status === 'rejected' || s.status === 'cancelled' ? 'rejected' : receiptNos.length > 0 ? 'issued' : 'pending';
+    const mark = printedSlips[s.slip_id];
     const name = meetingName.get(s.meeting_id) || s.meeting_id;
     return {
       id: `slip:${s.slip_id}`,
@@ -348,22 +376,14 @@ export async function listAllReceiptRequests(): Promise<AdminReceiptRequest[]> {
       payerTaxId: other ? request.taxId : (group ? payload.taxId : null) || null,
       payerPhone: other ? request.phone : s.guest_phone || null,
       note: other ? 'ขอใบเสร็จในนามอื่น' : null,
-      status,
-      statusLabel: status === 'rejected' ? SLIP_STATUS_DETAIL[s.status] : RECEIPT_REQUEST_STATUS_LABEL[status],
-      statusDetail: status === 'pending' ? SLIP_STATUS_DETAIL[s.status] || null : null,
-      receiptNos,
-      linkedReceiptNos: receiptNos,
-      rejectionReason: null,
-      reviewedBy: null,
-      reviewedAt: null,
+      paymentNote: s.status === 'approved' ? null : 'บิลรอตรวจการชำระเงิน',
+      printed: Boolean(mark),
+      printedBy: mark?.by || null,
+      printedAt: mark?.at || null,
       createdAt: s.created_at,
-      editable: false,
     };
   });
 
-  const all = [...companyDtos.map((d) => toAdminCompanyRequest(d, receiptsBySlip)), ...registrant];
-  // รอดำเนินการก่อน แล้วใหม่สุดก่อน
-  return all.sort(
-    (a, b) => Number(b.status === 'pending') - Number(a.status === 'pending') || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
+  const all = [...companyRows.map((r) => toAdminCompanyRequest(serializeSponsorReceiptRequest(r))), ...registrant];
+  return all.sort((a, b) => Number(a.printed) - Number(b.printed) || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }

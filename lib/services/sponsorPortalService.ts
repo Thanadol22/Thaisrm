@@ -145,14 +145,6 @@ export async function buildSponsorPortalData(email: string) {
     (s: any) => !(s.selected_activities as any)?.adminOnly && s.status !== 'cancelled' && s.status !== 'merged'
   );
 
-  const receipts = sponsorSlipsRaw.length
-    ? await prisma.receipts.findMany({
-        where: { slip_id: { in: sponsorSlipsRaw.map((s) => s.slip_id) } },
-        select: { slip_id: true, receipt_no: true },
-      })
-    : [];
-  const receiptBySlip = new Map(receipts.map((r) => [r.slip_id, r.receipt_no]));
-
   const sponsorSlips = sponsorSlipsRaw.map((s: any) => {
     const url: string = s.slip_url || '';
     const isPayLater =
@@ -220,7 +212,6 @@ export async function buildSponsorPortalData(email: string) {
       attendeeNames: people
         .map((a: any) => a?.nameTh || a?.nameEn || a?.fullNameTh || a?.full_name_th || a?.fullName || '')
         .filter(Boolean),
-      receipt_no: receiptBySlip.get(s.slip_id) || null,
       reviewed_at: s.reviewed_at,
       updated_at: s.updated_at,
       created_at: s.created_at,

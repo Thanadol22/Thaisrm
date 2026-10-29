@@ -28,7 +28,6 @@ interface PaymentItem {
   requiresSlipUpload: boolean;
   rejectionReason: string | null;
   attendeeNames: string[];
-  receiptNo: string | null;
   createdAt: string;
 }
 
@@ -50,7 +49,6 @@ function BillSummary({ item }: { item: PaymentItem }) {
         <span>{item.meetingName}</span>
         <span>เลขที่ {item.ticketCode}</span>
         <span>{formatThaiDate(item.createdAt)}</span>
-        {item.receiptNo && <span>ใบเสร็จ {item.receiptNo}</span>}
       </div>
       {item.attendeeNames.length > 0 && <div className="text-xs text-slate-500 break-words">รายชื่อ {item.attendeeNames.join(', ')}</div>}
     </div>

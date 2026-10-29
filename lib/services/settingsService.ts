@@ -42,12 +42,7 @@ export async function getSystemSettings(forceFresh = false): Promise<SystemSetti
     if (Array.isArray(rows)) {
       for (const row of rows) {
         if (!row.key || row.value === undefined || row.value === null) continue;
-        if (
-          row.key === 'annual_membership_fee' ||
-          row.key === 'receipt_tpl1_amount' ||
-          row.key === 'receipt_tpl2_amount' ||
-          row.key === 'receipt_tpl3_amount'
-        ) {
+        if (row.key === 'annual_membership_fee') {
           const num = Number(row.value);
           if (!isNaN(num) && num >= 0) {
             (result as any)[row.key] = num;

@@ -214,32 +214,6 @@ export async function mergeAddOnSlip(
       },
     });
 
-    if (addOnAmount > 0) {
-      const receipt = await tx.receipts.findFirst({ where: { slip_id: original.slip_id } });
-      if (receipt) {
-        const items = Array.isArray(receipt.items) ? (receipt.items as any[]) : [];
-        const nextNumber = items.length + 1;
-        await tx.receipts.update({
-          where: { id: receipt.id },
-          data: {
-            items: [
-              ...items,
-              {
-                id: `item-${receipt.id}-${nextNumber}`,
-                itemNumber: nextNumber,
-                title: 'ค่าลงทะเบียนเพิ่มเติม',
-                subDetails: newActivities.map((a: any) => a?.name).filter(Boolean),
-                amount: addOnAmount,
-              },
-            ],
-            total_amount: (Number(receipt.total_amount) || 0) + addOnAmount,
-            // ให้ระบบคำนวณจำนวนเงินตัวอักษรใหม่จากยอดรวม
-            thai_baht_text_override: null,
-          },
-        });
-      }
-    }
-
     return { original: updatedOriginal, addOn, newActivities };
   });
 }

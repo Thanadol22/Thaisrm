@@ -141,7 +141,6 @@ interface SponsorSlip {
   statusKey?: PortalStatusKey;
   isMembership?: boolean;
   attendeeNames?: string[];
-  receipt_no?: string | null;
   created_at: string;
 }
 
@@ -216,8 +215,8 @@ const PORTAL_STATUS_INFO: Record<PortalStatusKey, { th: string; en: string; desc
   },
   approved_awaiting_payment: {
     ...portalStatusLabel('registered_awaiting_payment'),
-    descTh: 'เจ้าหน้าที่อนุมัติและออกใบเสร็จให้แล้ว กรุณาชำระเงินและแนบสลิปตามยอดของรายการ',
-    descEn: 'Approved and receipt issued. Please pay and attach the slip for this item.',
+    descTh: 'เจ้าหน้าที่อนุมัติแล้ว กรุณาชำระเงินและแนบสลิปตามยอดของรายการ',
+    descEn: 'Approved. Please pay and attach the slip for this item.',
     dot: 'bg-orange-500',
   },
   pending_payment_review: {
@@ -1899,8 +1898,8 @@ export function ProfileAndSponsorUpdateModal({
                   </li>
                   <li className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-100">
                     {lang === 'th'
-                      ? 'ใบเสร็จออกให้เมื่อเจ้าหน้าที่อนุมัติสิทธิ์ของรายการ หากต้องการเอกสารใบเสร็จ หรือพบข้อมูลไม่ตรงกับที่บริษัทแจ้งไว้ กรุณาติดต่อเจ้าหน้าที่สมาคมฯ พร้อมแจ้งรหัสรายการ'
-                      : 'Receipts are issued when a registration is approved. Contact the association with the reference code for receipt documents or corrections.'}
+                      ? 'หากต้องการใบเสร็จ กรุณาส่งคำขอที่เมนูขอใบเสร็จ หากพบข้อมูลไม่ตรงกับที่บริษัทแจ้งไว้ กรุณาติดต่อเจ้าหน้าที่สมาคมฯ พร้อมแจ้งรหัสรายการ'
+                      : 'To get a receipt, send a request from the receipt request menu. Contact the association with the reference code for corrections.'}
                   </li>
                 </ul>
               </details>
@@ -1945,7 +1944,6 @@ export function ProfileAndSponsorUpdateModal({
                               </h5>
                               <p className="text-[11px] text-slate-500 break-words">
                                 {slip.meeting_name}
-                                {slip.receipt_no ? ` • ${lang === 'th' ? 'ใบเสร็จเลขที่' : 'Receipt'} ${slip.receipt_no}` : ''}
                               </p>
                               {names.length > 0 && (
                                 <p className="text-[11px] text-slate-600 break-words">
@@ -2276,7 +2274,6 @@ export function ProfileAndSponsorUpdateModal({
                             <p className="text-slate-500 text-[11px] break-words">
                               {s.isPayLater && !s.hasActualSlip ? 'ชำระเงินภายหลัง' : s.bank || '-'} • ฿{s.amount.toLocaleString()}
                               {s.transfer_date ? ` • ${s.transfer_date} ${s.transfer_time || ''}` : ''}
-                              {s.receipt_no ? ` • ${lang === 'th' ? 'ใบเสร็จเลขที่' : 'Receipt'} ${s.receipt_no}` : ''}
                             </p>
                             <p className="text-slate-500 text-[11px] leading-relaxed">
                               {lang === 'th' ? PORTAL_STATUS_INFO[statusKey].descTh : PORTAL_STATUS_INFO[statusKey].descEn}

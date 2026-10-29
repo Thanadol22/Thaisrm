@@ -2,10 +2,6 @@
 
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { AdminNavbar, AdminTab } from '@/components/AdminNavbar';
-import { ReceiptData, groupAttendeeReceiptKey } from '@/types/receipt';
-import { generateReceiptNo, DEFAULT_RECEIPT_START_SEQ } from '@/lib/receiptNumber';
-import { ReceiptManagementPanel } from '@/components/ReceiptManagementPanel';
-import { ReceiptModal } from '@/components/ReceiptModal';
 import { MemberManagementPanel } from '@/components/MemberManagementPanel';
 import { ToastNotification } from '@/components/ToastNotification';
 import { MeetingEditModal } from '@/components/MeetingEditModal';
@@ -16,8 +12,6 @@ import { AdminSettingsPanel } from '@/components/AdminSettingsPanel';
 import { AdminEmailCenterPanel, type EmailSubTab } from '@/components/AdminEmailCenterPanel';
 import AdminSponsorsPanel from '@/components/AdminSponsorsPanel';
 import { TsrmLogo } from '@/components/TsrmLogo';
-import { type SystemSettings, DEFAULT_SYSTEM_SETTINGS } from '@/lib/systemSettingsDefaults';
-import { effectiveProgramFormat, programPrice } from '@/lib/registrationRules';
 
 // Extracted Sub-Panels & Types
 import {
@@ -42,7 +36,6 @@ import { ExportHistoryPanel } from '@/components/admin/ExportHistoryPanel';
 import { RegistrationHistoryPanel } from '@/components/admin/RegistrationHistoryPanel';
 import { ToolsHubPanel, ToolHintBanner } from '@/components/admin/ToolsHubPanel';
 import type { AdminTool } from '@/components/admin/adminToolsCatalog';
-import { isGroupConferenceTicket } from '@/lib/slipKind';
 
 export type { MeetingItem, SlipItem, AttendeeItem, MeetingPricingTiers };
 export { DEFAULT_PRICING_TIERS };
@@ -50,7 +43,6 @@ export { DEFAULT_PRICING_TIERS };
 const INITIAL_MEETINGS: MeetingItem[] = [];
 const INITIAL_SLIPS: SlipItem[] = [];
 const INITIAL_ATTENDEES: AttendeeItem[] = [];
-const INITIAL_RECEIPTS: ReceiptData[] = [];
 
 /* ─── MAIN ADMIN ROOT COMPONENT ───────────────────────────────────────────── */
 
@@ -69,7 +61,6 @@ const VALID_ADMIN_TABS: AdminTab[] = [
   'verify-slip',
   'verify-attendees',
   'export-history',
-  'receipts',
   'receipt-requests',
   'emails',
   'settings',
@@ -88,7 +79,7 @@ const DASHBOARD_POLL_IDLE_MS = 10 * 60 * 1000;
 /** ตรวจว่ามีสลิป/ผู้ลงทะเบียนใหม่ (ทุกแท็บ): ระหว่างมีงานที่กำลังจัดถี่ หลังจบงานห่างขึ้น — เรียกแค่ตัวนับ ข้อมูลน้อย */
 const LIVE_POLL_ONGOING_MS = 30 * 1000;
 const LIVE_POLL_IDLE_MS = 2 * 60 * 1000;
-const TABS_KEEPING_DATA_FRESH: AdminTab[] = ['tools', 'dashboard', 'verify-attendees', 'export-history', 'revenue-report', 'receipts'];
+const TABS_KEEPING_DATA_FRESH: AdminTab[] = ['tools', 'dashboard', 'verify-attendees', 'export-history', 'revenue-report'];
 
 /** เวลาที่ไม่ได้ใช้งานนานเกินนี้ รีเฟรชแล้วจะกลับไปเริ่มที่กล่องเครื่องมือ */
 const ADMIN_RESUME_IDLE_MS = 30 * 60 * 1000;
@@ -113,9 +104,7 @@ export default function AdminPage() {
   const [meetings, setMeetings] = useState<MeetingItem[]>(INITIAL_MEETINGS);
   const [slips, setSlips] = useState<SlipItem[]>(INITIAL_SLIPS);
   const [attendees, setAttendees] = useState<AttendeeItem[]>(INITIAL_ATTENDEES);
-  const [receipts, setReceipts] = useState<ReceiptData[]>(INITIAL_RECEIPTS);
   const [membersCount, setMembersCount] = useState<number>(0);
-  const [systemSettings, setSystemSettings] = useState<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
   /** เครื่องมือที่เลือกจากกล่องเครื่องมือ ใช้เปิดคำสั่งและแสดงคำแนะนำในหน้าปลายทาง */
   const [activeTool, setActiveTool] = useState<AdminTool | null>(null);
   const [showToolHint, setShowToolHint] = useState(false);
@@ -289,23 +278,10 @@ export default function AdminPage() {
     setActiveTool(null);
   };
 
-  // Fetch System Settings on mount
-  useEffect(() => {
-    fetch('/api/admin/settings')
-      .then((res) => res.json())
-      .then((json) => {
-        if (json.success && json.data) {
-          setSystemSettings(json.data);
-        }
-      })
-      .catch((err) => console.error('Failed to load system settings in admin page:', err));
-  }, []);
-
   // เวลาที่เริ่มดึงข้อมูลแต่ละชุดล่าสุด (นับตั้งแต่เริ่มส่งคำขอ เพื่อไม่ให้ดึงซ้ำระหว่างที่คำขอแรกยังไม่เสร็จ)
-  const lastFetchedAtRef = useRef<Record<'meetings' | 'slips' | 'receipts', number>>({
+  const lastFetchedAtRef = useRef<Record<'meetings' | 'slips', number>>({
     meetings: 0,
     slips: 0,
-    receipts: 0,
   });
   // รายชื่อผู้เข้าร่วมโหลดเฉพาะรอบที่เปิดดู: รอบที่โหลดแล้ว ('all' = ทุกรอบ) → เวลาที่เริ่มดึงล่าสุด
   const attendeeScopesRef = useRef<Map<string, number>>(new Map());
@@ -490,29 +466,12 @@ export default function AdminPage() {
     }
   }, []);
 
-  // ─── 4.5 Fetch Receipts from DB ───
-  const fetchReceipts = useCallback(async (): Promise<ReceiptData[] | null> => {
-    lastFetchedAtRef.current.receipts = Date.now();
-    try {
-      const res = await fetch('/api/admin/receipts');
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data)) {
-        setReceipts(json.data);
-        return json.data;
-      }
-    } catch (err) {
-      console.error('Failed to fetch receipts from DB:', err);
-    }
-    return null;
-  }, []);
-
   // รายชื่อผู้เข้าร่วมไม่โหลดที่นี่: แผงที่เปิดและตัวนับบนเมนูขอเฉพาะรอบที่ใช้ (requestAttendees)
   useEffect(() => {
     fetchMeetings();
     fetchSlips();
     fetchMembersCount();
-    fetchReceipts();
-  }, [fetchMeetings, fetchSlips, fetchMembersCount, fetchReceipts]);
+  }, [fetchMeetings, fetchSlips, fetchMembersCount]);
 
   // Sync data when switching tabs (e.g. between slip verification and attendee checkin)
   const prevTabRef = useRef<AdminTab>(activeTab);
@@ -528,14 +487,8 @@ export default function AdminPage() {
       if (isStale('meetings')) fetchMeetings();
     } else if (activeTab === 'verify-slip') {
       if (isStale('slips')) fetchSlips();
-    } else if (activeTab === 'receipts') {
-      if (isStale('receipts')) fetchReceipts();
     }
-  }, [activeTab, refreshLoadedAttendees, fetchMeetings, fetchSlips, fetchReceipts]);
-
-  // Global Receipt Modal for quick print from attendees/slips
-  const [globalReceipt, setGlobalReceipt] = useState<ReceiptData | null>(null);
-  const [isGlobalReceiptOpen, setIsGlobalReceiptOpen] = useState(false);
+  }, [activeTab, refreshLoadedAttendees, fetchMeetings, fetchSlips]);
 
   // Find current ongoing meeting for global badges
   const currentOngoingMeeting = useMemo(() => {
@@ -850,178 +803,6 @@ export default function AdminPage() {
     fetchMeetings();
   };
 
-  // Receipt Handlers
-  const handleSaveReceipt = async (receipt: ReceiptData) => {
-    try {
-      const res = await fetch('/api/admin/receipts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(receipt),
-      });
-      const json = await res.json();
-      if (json.success && json.data) {
-        await fetchReceipts();
-        setGlobalToastMessage('บันทึกใบเสร็จรับเงินลงฐานข้อมูลเรียบร้อยแล้ว');
-        setTimeout(() => setGlobalToastMessage(null), 4000);
-      } else {
-        setGlobalToastMessage(json.error || 'ไม่สามารถบันทึกใบเสร็จรับเงินได้');
-        setTimeout(() => setGlobalToastMessage(null), 4000);
-      }
-    } catch (err) {
-      console.error('Error saving receipt:', err);
-      setGlobalToastMessage('เกิดข้อผิดพลาดในการบันทึกใบเสร็จรับเงิน');
-      setTimeout(() => setGlobalToastMessage(null), 4000);
-    }
-  };
-
-  const handleDeleteReceipt = async (id: string) => {
-    try {
-      const res = await fetch(`/api/admin/receipts?id=${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-      });
-      const json = await res.json();
-      if (json.success) {
-        await fetchReceipts();
-        setGlobalToastMessage('ลบใบเสร็จรับเงินออกจากฐานข้อมูลเรียบร้อยแล้ว');
-        setTimeout(() => setGlobalToastMessage(null), 4000);
-      } else {
-        setGlobalToastMessage(json.error || 'ไม่สามารถลบใบเสร็จรับเงินได้');
-        setTimeout(() => setGlobalToastMessage(null), 4000);
-      }
-    } catch (err) {
-      console.error('Error deleting receipt:', err);
-      setGlobalToastMessage('เกิดข้อผิดพลาดในการลบใบเสร็จรับเงิน');
-      setTimeout(() => setGlobalToastMessage(null), 4000);
-    }
-  };
-
-  const handlePrintAttendeeReceipt = async (attendee: AttendeeItem) => {
-    // 1. Check if an existing receipt is linked to this attendee or slip
-    // ผู้ลงทะเบียนในบิลกลุ่มใช้ใบเสร็จรายคนของตัวเอง ไม่ใช่ใบเสร็จบริษัท
-    const slipId = attendee.slipId;
-    // รายการผู้เข้าประชุมเก็บเลขสมาชิกไว้ที่ code (บุคคลทั่วไปขึ้นต้น G-)
-    const memberNo = attendee.memberNo || (attendee.code && !attendee.code.startsWith('G-') ? attendee.code : '');
-    const ownKeys = slipId
-      ? [
-          memberNo && groupAttendeeReceiptKey(slipId, { memberNo }, 0),
-          attendee.email && groupAttendeeReceiptKey(slipId, { email: attendee.email }, 0),
-        ].filter(Boolean)
-      : [];
-    const findOwn = (list: ReceiptData[]) => list.find((r) => r.isGroupAttendee && !!r.attendeeId && ownKeys.includes(r.attendeeId));
-    let ownGroupReceipt = findOwn(receipts);
-    // รายการที่โหลดไว้อาจเก่ากว่าใบเสร็จรายคนที่เพิ่งออก ดึงใหม่ก่อนถอยไปใช้ใบเสร็จบริษัท
-    if (!ownGroupReceipt && /^(GRP|MEMGRP)/.test(attendee.ticketCode || '')) {
-      const fresh = await fetchReceipts();
-      if (fresh) ownGroupReceipt = findOwn(fresh);
-    }
-    const existing = ownGroupReceipt || receipts.find(
-      (r) =>
-        !r.isGroupAttendee &&
-        ((r.attendeeId && r.attendeeId === attendee.id) ||
-        (attendee.slipId && r.slipId === attendee.slipId) ||
-        (attendee.ticketCode && r.items?.some((it) => it.subDetails?.some((sd) => sd.includes(attendee.ticketCode)))) ||
-        (r.meetingId === attendee.meetingId && r.payerName === attendee.nameTh))
-    );
-
-    if (existing) {
-      setGlobalReceipt(existing);
-      setIsGlobalReceiptOpen(true);
-      return;
-    }
-
-    // 2. Generate a new receipt if not found
-    const m = meetings.find((mtg) => mtg.id === attendee.meetingId || mtg.titleTh === attendee.meetingTitle);
-
-    // ยอดใบเสร็จ: ยอดที่ชำระจริงของรายการ (ยอดบิล) ก่อน ถ้าไม่มีจึงคิดจากราคาที่ตั้งในงานประชุมด้วยกฎกลาง
-    const slipAmount = attendee.slipId ? slips.find((s) => s.id === attendee.slipId)?.amount : undefined;
-    const isMemberRate = !(attendee.ticketType.includes('Non-Member') || attendee.memberType?.includes('บุคคลทั่วไป'));
-    const priceFromMeeting = () => {
-      if (!m) return 0;
-      const acts: any[] = Array.isArray(m.activities) ? m.activities : [];
-      const progs = attendee.programs && attendee.programs.length > 0 ? attendee.programs : [{ id: 'main', name: '', format: attendee.attendanceType }];
-      return progs.reduce((sum, p) => {
-        const act = acts.find((a) => String(a?.id) === String(p.id)) || (p.id === 'main' ? { id: 'main', type: 'main' } : null);
-        if (!act) return sum;
-        const format = effectiveProgramFormat(act, p.format || attendee.attendanceType || 'onsite');
-        return sum + programPrice(act, m, isMemberRate, format);
-      }, 0);
-    };
-    const amount = Number(attendee.amount ?? slipAmount ?? priceFromMeeting()) || 0;
-
-    let maxSeq = DEFAULT_RECEIPT_START_SEQ - 1;
-    let maxId = 0;
-    receipts.forEach((r) => {
-      const match = r.receiptNo?.match(/-(\d+)$/);
-      if (match) {
-        const num = parseInt(match[1], 10);
-        if (num > maxSeq) maxSeq = num;
-      }
-      const numId = parseInt(r.id, 10);
-      if (!isNaN(numId) && numId > maxId) maxId = numId;
-    });
-
-    const isCompanyAttendee = isGroupConferenceTicket(attendee.ticketCode) || Boolean(attendee.workplace && (attendee.workplace.includes('บริษัท') || attendee.workplace.includes('Co.,') || attendee.workplace.includes('Ltd.')));
-    const payerName = attendee.nameTh || 'ผู้ลงทะเบียน';
-
-    const newReceipt: ReceiptData = {
-      id: String(maxId + 1),
-      receiptNo: generateReceiptNo(new Date(), maxSeq + 1),
-      receiptDate: new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }),
-      purposeText: systemSettings.receipt_tpl1_purpose || DEFAULT_SYSTEM_SETTINGS.receipt_tpl1_purpose,
-      payerType: isCompanyAttendee ? 'company' : 'individual',
-      payerName: isCompanyAttendee ? (attendee.workplace || payerName) : payerName,
-      payerAddressLine1: attendee.workplace || '',
-      payerAddressLine2: '',
-      payerPhone: attendee.phone || '',
-      payerTaxId: '',
-      items: [
-        {
-          id: `item-${Date.now()}`,
-          itemNumber: 1,
-          title: systemSettings.receipt_tpl1_title || DEFAULT_SYSTEM_SETTINGS.receipt_tpl1_title,
-          subDetails: [
-            m?.titleTh || attendee.meetingTitle || '',
-            m?.date ? `จัดขึ้นวันที่ ${m.date}` : '',
-            m?.location || '',
-            isCompanyAttendee
-              ? (attendee.workplace || payerName)
-              : `ผู้เข้าร่วม: ${attendee.nameTh}${attendee.code ? ` (รหัสสมาชิก ${attendee.code})` : ''}`,
-            !isCompanyAttendee && attendee.ticketCode ? `รหัสตั๋ว: ${attendee.ticketCode}` : '',
-          ].filter(Boolean),
-          amount: amount,
-        },
-      ],
-      totalAmount: amount,
-      payerSignerRole: 'ผู้จ่ายเงิน',
-      authorizedSignerName: systemSettings.receipt_authorized_signer || DEFAULT_SYSTEM_SETTINGS.receipt_authorized_signer,
-      authorizedSignerRole: systemSettings.receipt_authorized_role || DEFAULT_SYSTEM_SETTINGS.receipt_authorized_role,
-      preparedByName: systemSettings.receipt_prepared_by || DEFAULT_SYSTEM_SETTINGS.receipt_prepared_by,
-      preparedByRole: systemSettings.receipt_prepared_role || DEFAULT_SYSTEM_SETTINGS.receipt_prepared_role,
-      associationNameTh: systemSettings.association_name_th,
-      associationNameEn: systemSettings.association_name_en,
-      associationAddress: systemSettings.association_address,
-      associationContact: systemSettings.association_contact,
-      associationTaxId: systemSettings.association_tax_id,
-      meetingId: attendee.meetingId,
-      attendeeId: attendee.id,
-      slipId: attendee.slipId || undefined,
-      createdAt: new Date().toISOString().split('T')[0],
-      status: 'issued',
-    };
-
-    setReceipts((prev) => [newReceipt, ...prev.filter((r) => r.id !== newReceipt.id)]);
-    setGlobalReceipt(newReceipt);
-    setIsGlobalReceiptOpen(true);
-
-    fetch('/api/admin/receipts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newReceipt),
-    })
-      .then(() => fetchReceipts())
-      .catch((e) => console.warn('Could not persist attendee receipt to DB:', e));
-  };
-
   // Meeting Edit Modal State
   const [editingMeeting, setEditingMeeting] = useState<MeetingItem | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -1082,18 +863,8 @@ export default function AdminPage() {
         );
       case 'company-revenue':
         return <CompanyRevenuePanel />;
-      case 'receipts':
-        return (
-          <ReceiptManagementPanel
-            receipts={receipts}
-            meetings={meetings}
-            onSaveReceipt={handleSaveReceipt}
-            onDeleteReceipt={handleDeleteReceipt}
-            initialAction={toolAction}
-          />
-        );
       case 'receipt-requests':
-        return <ReceiptRequestsPanel onNavigateTab={handleNavigateTab} onNotification={showGlobalToast} />;
+        return <ReceiptRequestsPanel onNotification={showGlobalToast} />;
       case 'add-meeting':
         return <AddMeetingPanel meetings={meetings} onMeetingCreated={handleMeetingCreated} onNavigateTab={handleNavigateTab} />;
       case 'meeting-history':
@@ -1122,7 +893,6 @@ export default function AdminPage() {
             meetings={meetings}
             initialMeetingId={selectedAttendeeMeetingId}
             onToggleCheckIn={handleToggleCheckIn}
-            onPrintReceipt={handlePrintAttendeeReceipt}
             onAddAttendee={handleAddAttendee}
             onUpdatePaymentStatus={handleUpdatePaymentStatus}
             initialAction={toolAction}
@@ -1211,7 +981,6 @@ export default function AdminPage() {
         pendingSlipsCount={pendingSlipsCount}
         totalAttendeesCount={ongoingAttendees.length}
         checkedInCount={ongoingCheckedInCount}
-        receiptsCount={receipts.length}
         membersCount={membersCount}
         onLogout={handleLogout}
       />
@@ -1230,17 +999,6 @@ export default function AdminPage() {
           {renderActivePanel()}
         </div>
       </main>
-
-      {/* Quick Print Receipt Modal */}
-      <ReceiptModal
-        receipt={globalReceipt}
-        isOpen={isGlobalReceiptOpen}
-        onClose={() => setIsGlobalReceiptOpen(false)}
-        onEdit={() => {
-          setIsGlobalReceiptOpen(false);
-          handleTabChange('receipts');
-        }}
-      />
 
       <AdminCheckInResultModal
         popup={checkInPopup}

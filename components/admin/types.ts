@@ -1,4 +1,3 @@
-import { ReceiptData } from '@/types/receipt';
 import { AdminTab } from '@/components/AdminNavbar';
 
 /* ─── Data Types & Interfaces ─────────────────────────────────────────── */

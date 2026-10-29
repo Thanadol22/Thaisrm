@@ -188,14 +188,6 @@ export const ADMIN_FORMS: AdminFormItem[] = [
     actions: [{ kind: 'tab', label: 'จัดการบริษัทและคูปอง', tab: 'sponsors' }],
   },
   {
-    id: 'admin-receipt',
-    audience: 'admin',
-    title: 'ออกใบเสร็จรับเงิน',
-    description: 'ออกใบเสร็จจากรายการที่ชำระแล้ว หรือออกใบเสร็จแยก',
-    access: 'แอดมินเท่านั้น',
-    actions: [{ kind: 'tab', label: 'ออกใบเสร็จ', tab: 'receipts' }],
-  },
-  {
     id: 'admin-email',
     audience: 'admin',
     title: 'ส่งอีเมลถึงผู้เข้าร่วม',
