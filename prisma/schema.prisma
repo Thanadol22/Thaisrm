@@ -303,6 +303,7 @@ model sponsors {
   members       Member[]
   special_forms special_form_sponsors[]
   booth_slips   sponsor_booth_slips[]
+  receipt_requests sponsor_receipt_requests[]
 
   @@index([contact_email], map: "idx_sponsors_contact_email")
   @@map("sponsors")
@@ -328,6 +329,35 @@ model sponsor_booth_slips {
   @@index([sponsor_id], map: "idx_booth_slips_sponsor")
   @@index([status], map: "idx_booth_slips_status")
   @@map("sponsor_booth_slips")
+}
+
+/// คำขอใบเสร็จที่บริษัทส่งจากหน้า /account (เลือกบิลลงทะเบียน/สลิปค่าบูธหลายรายการรวมเป็นคำขอเดียว)
+model sponsor_receipt_requests {
+  id               String    @id @default(uuid()) @db.VarChar(50)
+  sponsor_id       String    @db.VarChar(50)
+  /// รายการที่ขอ [{ kind: 'bill' | 'booth', ref, slipId, meetingId, meetingName, label, amount }]
+  items            Json
+  total_amount     Int       @default(0)
+  payer_name       String    @db.VarChar(255)
+  branch_name      String?   @db.VarChar(255)
+  payer_address    String    @db.VarChar(500)
+  payer_tax_id     String    @db.VarChar(20)
+  payer_phone      String?   @db.VarChar(50)
+  note             String?   @db.VarChar(500)
+  /// pending = รอดำเนินการ, issued = ออกใบเสร็จแล้ว, rejected = ปฏิเสธ, cancelled = บริษัทยกเลิก
+  status           String    @default("pending") @db.VarChar(20)
+  receipt_no       String?   @db.VarChar(255)
+  rejection_reason String?   @db.VarChar(500)
+  reviewed_by      String?   @db.VarChar(100)
+  reviewed_at      DateTime? @db.Timestamptz(6)
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+
+  sponsor sponsors @relation(fields: [sponsor_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([sponsor_id], map: "idx_receipt_requests_sponsor")
+  @@index([status], map: "idx_receipt_requests_status")
+  @@map("sponsor_receipt_requests")
 }
 
 model sponsor_otp_codes {

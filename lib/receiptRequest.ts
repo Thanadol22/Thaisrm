@@ -58,3 +58,34 @@ export function sanitizeReceiptRequest(raw: unknown): ReceiptRequest | null {
     phone: clip(r.phone, 30),
   };
 }
+
+/* ─── คำขอใบเสร็จจากบัญชีบริษัท (หน้า /account) ─────────────────────── */
+
+/** ผู้รับใบเสร็จที่บริษัทกรอกตอนขอใบเสร็จ */
+export interface ReceiptPayerInput {
+  payerName: string;
+  branchName: string;
+  payerAddress: string;
+  payerTaxId: string;
+  payerPhone: string;
+  note: string;
+}
+
+export function sanitizePayer(raw: Record<string, unknown>): ReceiptPayerInput {
+  return {
+    payerName: clip(raw.payerName, 255),
+    branchName: clip(raw.branchName, 255),
+    payerAddress: clip(raw.payerAddress, 500),
+    payerTaxId: normalizeTaxId(raw.payerTaxId),
+    payerPhone: clip(raw.payerPhone, 50),
+    note: clip(raw.note, 500),
+  };
+}
+
+/** ข้อความผิดพลาดของผู้รับใบเสร็จ (null = ถูกต้อง) ใช้ทั้งหน้าเว็บและเซิร์ฟเวอร์ */
+export function payerError(p: ReceiptPayerInput): string | null {
+  if (!p.payerName) return 'กรุณากรอกชื่อที่ต้องการออกใบเสร็จ';
+  if (!p.payerAddress) return 'กรุณากรอกที่อยู่สำหรับออกใบเสร็จ';
+  if (p.payerTaxId.length !== 13) return 'เลขประจำตัวผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก';
+  return null;
+}

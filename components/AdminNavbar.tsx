@@ -16,6 +16,7 @@ import {
   Sparkles,
   Activity,
   FileText,
+  FileClock,
   DollarSign,
   Users,
   Settings,
@@ -28,7 +29,7 @@ import {
   Wrench
 } from 'lucide-react';
 
-export type AdminTab = 'dashboard' | 'tools' | 'forms' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'export-history' | 'receipts' | 'emails' | 'settings';
+export type AdminTab = 'dashboard' | 'tools' | 'forms' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'export-history' | 'receipts' | 'receipt-requests' | 'emails' | 'settings';
 
 interface AdminNavbarProps {
   activeTab: AdminTab;
@@ -74,6 +75,7 @@ export const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { id: 'verify-slip', labelTh: 'ตรวจสอบการชำระเงิน', labelEn: 'Payment Verification', icon: Receipt, badgeKey: 'slips' },
       { id: 'receipts', labelTh: 'ออกใบเสร็จรับเงิน', labelEn: 'Receipts & Invoices', icon: FileText, badgeKey: 'receipts' },
+      { id: 'receipt-requests', labelTh: 'คำขอใบเสร็จ', labelEn: 'Receipt Requests', icon: FileClock },
       { id: 'revenue-report', labelTh: 'รายงานรายได้', labelEn: 'Revenue Report', icon: DollarSign },
       { id: 'company-revenue', labelTh: 'ยอดรวมรายบริษัท', labelEn: 'Company Totals', icon: Building2 },
     ],

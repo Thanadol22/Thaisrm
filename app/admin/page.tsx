@@ -33,6 +33,7 @@ import { DashboardOverviewPanel } from '@/components/admin/DashboardOverviewPane
 import { FormsHubPanel } from '@/components/admin/FormsHubPanel';
 import { RevenueReportPanel } from '@/components/admin/RevenueReportPanel';
 import { CompanyRevenuePanel } from '@/components/admin/CompanyRevenuePanel';
+import { ReceiptRequestsPanel } from '@/components/admin/ReceiptRequestsPanel';
 import { AddMeetingPanel } from '@/components/admin/AddMeetingPanel';
 import { MeetingHistoryPanel } from '@/components/admin/MeetingHistoryPanel';
 import { VerifyAttendeesPanel } from '@/components/admin/VerifyAttendeesPanel';
@@ -69,6 +70,7 @@ const VALID_ADMIN_TABS: AdminTab[] = [
   'verify-attendees',
   'export-history',
   'receipts',
+  'receipt-requests',
   'emails',
   'settings',
 ];
@@ -1090,6 +1092,8 @@ export default function AdminPage() {
             initialAction={toolAction}
           />
         );
+      case 'receipt-requests':
+        return <ReceiptRequestsPanel onNavigateTab={handleNavigateTab} onNotification={showGlobalToast} />;
       case 'add-meeting':
         return <AddMeetingPanel meetings={meetings} onMeetingCreated={handleMeetingCreated} onNavigateTab={handleNavigateTab} />;
       case 'meeting-history':

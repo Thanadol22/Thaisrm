@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ClipboardList,
   CreditCard,
+  FileText,
   Home,
   KeyRound,
   LogOut,
@@ -29,6 +30,7 @@ import { SponsorBills } from '@/components/account/SponsorBills';
 import { SponsorBoothSlips } from '@/components/account/SponsorBoothSlips';
 import { SponsorHistory } from '@/components/account/SponsorHistory';
 import { SponsorPaymentSlips } from '@/components/account/SponsorPaymentSlips';
+import { SponsorReceiptRequests } from '@/components/account/SponsorReceiptRequests';
 import type { SponsorBill, SponsorInfo } from '@/components/account/sponsorTypes';
 
 type Me =
@@ -36,7 +38,7 @@ type Me =
   | { userType: 'sponsor'; email: string; sponsor: SponsorInfo };
 
 type MemberTab = 'profile' | 'history' | 'password';
-type SponsorTab = 'history' | 'attendees' | 'bills' | 'payment' | 'booth' | 'password';
+type SponsorTab = 'history' | 'attendees' | 'bills' | 'payment' | 'booth' | 'receipts' | 'password';
 
 const MEMBER_MENU: { id: MemberTab; label: string; icon: React.ElementType }[] = [
   { id: 'profile', label: 'ข้อมูลส่วนตัว', icon: User },
@@ -50,6 +52,7 @@ const SPONSOR_MENU: { id: SponsorTab; label: string; icon: React.ElementType }[]
   { id: 'bills', label: 'บิล', icon: Receipt },
   { id: 'payment', label: 'แนบสลิปชำระเงิน', icon: CreditCard },
   { id: 'booth', label: 'แนบสลิปค่าบูธ', icon: Store },
+  { id: 'receipts', label: 'ขอใบเสร็จ', icon: FileText },
   { id: 'password', label: 'เปลี่ยนรหัสผ่าน', icon: KeyRound },
 ];
 
@@ -175,6 +178,7 @@ export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }
     // แนบสลิปแล้วโหลดบิลใหม่ เพื่อให้สถานะในเมนูประวัติ รายชื่อ และบิลตรงกัน
     if (tab === 'payment') return <SponsorPaymentSlips onPaid={() => setBills(null)} />;
     if (tab === 'booth') return <SponsorBoothSlips />;
+    if (tab === 'receipts') return <SponsorReceiptRequests />;
     return renderSponsorData((b) => <SponsorHistory bills={b} />);
   };
 
