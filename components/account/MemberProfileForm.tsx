@@ -31,6 +31,7 @@ import {
   isBlankValue,
   missingFieldsMessage,
   missingMemberProfileFields,
+  requiresFellowProof,
   requiresScientistLicense,
 } from '@/lib/validators/memberProfileRequired';
 import type { MemberProfileData } from '@/lib/services/memberProfileService';
@@ -86,7 +87,7 @@ function SectionTitle({ icon: Icon, children }: { icon: React.ElementType; child
   );
 }
 
-/** ไฟล์หลักฐาน (ใบรับรองการทำงาน / ปริญญาบัตร) */
+/** ไฟล์หลักฐาน (ใบรับรองการทำงาน / ปริญญาบัตร / ตำแหน่ง Fellow) */
 function DocumentUpload({ label, value, uploading, onUpload, onRemove }: {
   label: string;
   value: string;
@@ -274,14 +275,14 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
   const [data, setData] = useState<MemberProfileData>(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [uploading, setUploading] = useState<'photo' | 'work' | 'degree' | null>(null);
+  const [uploading, setUploading] = useState<'photo' | 'work' | 'degree' | 'fellow' | null>(null);
   const [emailOpen, setEmailOpen] = useState(false);
 
   const set = <K extends keyof MemberProfileData>(key: K, value: MemberProfileData[K]) => setData((d) => ({ ...d, [key]: value }));
   const empty = (v: unknown) => isBlankValue(v);
   const missing = missingMemberProfileFields(data);
 
-  const upload = async (kind: 'photo' | 'work' | 'degree', file: File) => {
+  const upload = async (kind: 'photo' | 'work' | 'degree' | 'fellow', file: File) => {
     const maxMb = kind === 'photo' ? 5 : 10;
     if (file.size > maxMb * 1024 * 1024) {
       setError(`ขนาดไฟล์เกิน ${maxMb}MB`);
@@ -291,7 +292,7 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
     setError('');
     try {
       const res = await uploadImageToStorage(file, kind === 'photo' ? 'avatars' : 'documents');
-      const key = kind === 'photo' ? 'photo_url' : kind === 'work' ? 'work_cert_doc' : 'degree_cert_doc';
+      const key = kind === 'photo' ? 'photo_url' : kind === 'work' ? 'work_cert_doc' : kind === 'fellow' ? 'fellow_proof_doc' : 'degree_cert_doc';
       set(key, res.url);
     } catch {
       setError('อัปโหลดไฟล์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
@@ -413,16 +414,6 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
               />
               <NamePrefixHint script="en" />
             </Field>
-            <Field label="เลข 4 หลักท้ายบัตรประชาชน" required empty={empty(data.idLast4)}>
-              <input
-                inputMode="numeric"
-                maxLength={4}
-                value={data.idLast4}
-                onChange={(e) => set('idLast4', e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="เช่น 1234"
-                className={`${fieldClass(empty(data.idLast4))} font-mono`}
-              />
-            </Field>
           </div>
         </div>
       </Card>
@@ -509,6 +500,15 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
             onUpload={(file) => upload('work', file)}
             onRemove={() => set('work_cert_doc', '')}
           />
+          {requiresFellowProof(data.position) && (
+            <DocumentUpload
+              label="หลักฐานตำแหน่ง Fellow"
+              value={data.fellow_proof_doc}
+              uploading={uploading === 'fellow'}
+              onUpload={(file) => upload('fellow', file)}
+              onRemove={() => set('fellow_proof_doc', '')}
+            />
+          )}
         </div>
       </Card>
 

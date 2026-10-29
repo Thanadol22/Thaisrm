@@ -81,6 +81,7 @@ export function toMemberDto(member: any): Member {
     photo_path: member.photo_url ?? null,
     degree_cert_doc: member.degree_cert_doc ?? null,
     work_cert_doc: member.work_cert_doc ?? null,
+    fellow_proof_doc: member.fellow_proof_doc ?? null,
     qr_code_path: member.qr_code_image_url ?? null,
     created_at: member.applied_at ? new Date(member.applied_at).toISOString() : new Date().toISOString(),
     updated_at: member.applied_at ? new Date(member.applied_at).toISOString() : new Date().toISOString(),
@@ -283,6 +284,7 @@ export async function createMember(rawInput: CreateMemberInput): Promise<Member>
       id_card_doc: null,
       degree_cert_doc: input.degree_cert_doc || null,
       work_cert_doc: input.work_cert_doc || null,
+      fellow_proof_doc: input.fellow_proof_doc || null,
       membership_status: input.membership_status || 'Active',
       membership_type: input.membership_type || 'Regular',
       applied_at: new Date(),
@@ -631,6 +633,7 @@ export async function updateMember(id: string | number | bigint, rawInput: Updat
     if (input.photo_path !== undefined) updateData.photo_url = input.photo_path;
     if (input.degree_cert_doc !== undefined) updateData.degree_cert_doc = input.degree_cert_doc;
     if (input.work_cert_doc !== undefined) updateData.work_cert_doc = input.work_cert_doc;
+    if (input.fellow_proof_doc !== undefined) updateData.fellow_proof_doc = input.fellow_proof_doc;
 
     return await tx.member.update({
       where: { member_no },

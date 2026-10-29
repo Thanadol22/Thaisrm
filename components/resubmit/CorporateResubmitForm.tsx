@@ -54,7 +54,6 @@ export function CorporateResubmitForm({ formData, onChange }: CorporateResubmitF
   const currentApplicant = formData.applicants[activeIdx] || {
     nameTh: '',
     nameEn: '',
-    id4Digits: '',
     mobile: '',
     email: '',
     workplace: formData.companyName || '',
@@ -71,6 +70,7 @@ export function CorporateResubmitForm({ formData, onChange }: CorporateResubmitF
     selectedDegreeCertFile: null,
     workCertPreview: null,
     selectedWorkCertFile: null,
+    fellowProofDoc: null,
   };
 
   const currentAttendee = formData.attendees[activeIdx] || {
@@ -121,8 +121,7 @@ export function CorporateResubmitForm({ formData, onChange }: CorporateResubmitF
       const newApplicant: MembershipFormData = {
         nameTh: '',
         nameEn: '',
-        id4Digits: '',
-        mobile: '',
+            mobile: '',
         email: '',
         workplace: formData.companyName || '',
         startDate: '',
@@ -138,6 +137,7 @@ export function CorporateResubmitForm({ formData, onChange }: CorporateResubmitF
         selectedDegreeCertFile: null,
         workCertPreview: null,
         selectedWorkCertFile: null,
+        fellowProofDoc: null,
       };
       onChange('applicants', [...formData.applicants, newApplicant]);
       onChange('activePersonIndex', formData.applicants.length);

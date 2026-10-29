@@ -37,6 +37,7 @@ export async function GET(request: NextRequest) {
             photo_url: true,
             degree_cert_doc: true,
             work_cert_doc: true,
+            fellow_proof_doc: true,
             member_educations: {
               select: {
                 edu_id: true,
@@ -173,6 +174,7 @@ export async function GET(request: NextRequest) {
             photo_url: true,
             degree_cert_doc: true,
             work_cert_doc: true,
+            fellow_proof_doc: true,
             member_educations: {
               select: {
                 edu_id: true,
@@ -338,6 +340,7 @@ export async function GET(request: NextRequest) {
         photo_path: memberPayload?.photo_path || memberPayload?.photo_url || sourceMember?.photo_url || null,
         degree_cert_doc: memberPayload?.degree_cert_doc || sourceMember?.degree_cert_doc || null,
         work_cert_doc: memberPayload?.work_cert_doc || sourceMember?.work_cert_doc || null,
+        fellow_proof_doc: memberPayload?.fellow_proof_doc || sourceMember?.fellow_proof_doc || null,
         educations: Array.isArray(memberPayload?.educations) && memberPayload.educations.length > 0
           ? memberPayload.educations.map((e: any, idx: number) => ({
               id: String(e.id || e.edu_id || idx + 1),

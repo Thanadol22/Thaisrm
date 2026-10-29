@@ -54,8 +54,6 @@
     "nameThPlaceholder": "ชื่อ-นามสกุล (ไม่ต้องมีคำนำหน้า)",
     "nameEnLabel": "Full Name (English)",
     "nameEnPlaceholder": "Full Name (Without prefix)",
-    "id4DigitsLabel": "Last 4 Digits of Citizen ID",
-    "id4DigitsPlaceholder": "1234",
     "mobileLabel": "Mobile Phone",
     "mobilePlaceholder": "0812345678",
     "emailLabel": "Email Address",

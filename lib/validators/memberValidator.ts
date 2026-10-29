@@ -139,6 +139,10 @@ export function sanitizeMemberInput<T extends CreateMemberInput | UpdateMemberIn
     const cleaned = sanitizeString(sanitized.work_cert_doc);
     sanitized.work_cert_doc = cleaned !== '' ? cleaned : null;
   }
+  if (sanitized.fellow_proof_doc !== undefined) {
+    const cleaned = sanitizeString(sanitized.fellow_proof_doc);
+    sanitized.fellow_proof_doc = cleaned !== '' ? cleaned : null;
+  }
 
   if (sanitized.educations && Array.isArray(sanitized.educations)) {
     sanitized.educations = sanitized.educations

@@ -54,8 +54,6 @@
     "nameThPlaceholder": "ชื่อ-นามสกุล (ไม่ต้องมีคำนำหน้า)",
     "nameEnLabel": "ชื่อ-นามสกุล (ภาษาอังกฤษ)",
     "nameEnPlaceholder": "Full Name (Without prefix)",
-    "id4DigitsLabel": "เลขบัตรประชาชน (4 ตัวท้าย)",
-    "id4DigitsPlaceholder": "1234",
     "mobileLabel": "เบอร์โทรศัพท์มือถือ",
     "mobilePlaceholder": "0812345678",
     "emailLabel": "อีเมล",

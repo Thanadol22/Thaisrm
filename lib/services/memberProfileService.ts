@@ -18,7 +18,6 @@ export interface MemberProfileData {
   member_no: string;
   fullNameTh: string;
   fullNameEn: string;
-  idLast4: string;
   mobile: string;
   email: string;
   workplace: string;
@@ -29,6 +28,7 @@ export interface MemberProfileData {
   photo_url: string;
   degree_cert_doc: string;
   work_cert_doc: string;
+  fellow_proof_doc: string;
   membership_status: string;
   membership_type: string;
   applied_at: string | null;
@@ -56,7 +56,6 @@ export async function loadMemberProfile(memberNo: string): Promise<MemberProfile
     member_no: m.member_no,
     fullNameTh: m.fullNameTh || '',
     fullNameEn: m.fullNameEn || '',
-    idLast4: m.idLast4 || '',
     mobile: m.mobile || '',
     email: m.email || '',
     workplace: m.workplace || '',
@@ -67,6 +66,7 @@ export async function loadMemberProfile(memberNo: string): Promise<MemberProfile
     photo_url: m.photo_url || '',
     degree_cert_doc: m.degree_cert_doc || '',
     work_cert_doc: m.work_cert_doc || '',
+    fellow_proof_doc: m.fellow_proof_doc || '',
     membership_status: m.membership_status || '',
     membership_type: m.membership_type || '',
     applied_at: m.applied_at ? m.applied_at.toISOString() : null,
@@ -115,17 +115,6 @@ export async function updateMemberProfile(
     return { ok: false, status: 400, message: missingFieldsMessage(missing), missingFields: missing };
   }
 
-  const idLast4 = String(body.idLast4 ?? '').trim();
-  if (idLast4) {
-    const dup = await prisma.member.findFirst({
-      where: { idLast4, member_no: { not: memberNo } },
-      select: { member_no: true },
-    });
-    if (dup) {
-      return { ok: false, status: 409, message: `เลข 4 หลักท้ายบัตรประชาชน ${idLast4} ถูกใช้งานโดยสมาชิกท่านอื่นในระบบแล้ว` };
-    }
-  }
-
   let workStartDate: Date | null = null;
   if (body.work_start_date) {
     const d = new Date(String(body.work_start_date));
@@ -142,7 +131,6 @@ export async function updateMemberProfile(
         email: options.email,
         fullNameTh: body.fullNameTh ? String(body.fullNameTh).trim() : undefined,
         fullNameEn: text(body.fullNameEn),
-        idLast4: text(body.idLast4),
         mobile: text(body.mobile),
         workplace: text(body.workplace),
         work_start_date: workStartDate,
@@ -152,6 +140,7 @@ export async function updateMemberProfile(
         photo_url: text(body.photo_url),
         degree_cert_doc: text(body.degree_cert_doc),
         work_cert_doc: text(body.work_cert_doc),
+        fellow_proof_doc: text(body.fellow_proof_doc),
       },
     });
 

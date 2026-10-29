@@ -47,7 +47,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { uploadImageToStorage } from '@/lib/blobUpload';
 import { CreateMemberInput } from '@/types/member';
 import NamePrefixHint from '@/components/NamePrefixHint';
-import { missingFieldsMessage, missingMemberProfileFields, requiresScientistLicense } from '@/lib/validators/memberProfileRequired';
+import { missingFieldsMessage, missingMemberProfileFields, requiresFellowProof, requiresScientistLicense } from '@/lib/validators/memberProfileRequired';
 import {
   clearMembershipSignupDraft,
   loadMembershipSignupDraft,
@@ -97,7 +97,6 @@ export interface ApplicantFormData {
   id: string;
   nameTh: string;
   nameEn: string;
-  id4Digits: string;
   mobile: string;
   email: string;
   workplace: string;
@@ -113,13 +112,14 @@ export interface ApplicantFormData {
   selectedDegreeCertFile: File | null;
   workCertPreview: string | null;
   selectedWorkCertFile: File | null;
+  fellowProofPreview: string | null;
+  selectedFellowProofFile: File | null;
 }
 
 const createInitialApplicant = (id: string, workplace = ''): ApplicantFormData => ({
   id,
   nameTh: '',
   nameEn: '',
-  id4Digits: '',
   mobile: '',
   email: '',
   workplace,
@@ -135,6 +135,8 @@ const createInitialApplicant = (id: string, workplace = ''): ApplicantFormData =
   selectedDegreeCertFile: null,
   workCertPreview: null,
   selectedWorkCertFile: null,
+  fellowProofPreview: null,
+  selectedFellowProofFile: null,
 });
 
 /** Helper to check whether an attached file or URL is a PDF */
@@ -311,6 +313,7 @@ export function SignupView({
       selectedPhotoFile: null,
       selectedDegreeCertFile: null,
       selectedWorkCertFile: null,
+      selectedFellowProofFile: null,
     }));
     setApplicants(restored);
     setActiveApplicantIdx(0);
@@ -365,8 +368,6 @@ export function SignupView({
             sanitized = value.replace(/[^\u0E00-\u0E7F\s\.\-]/g, '');
           } else if (field === 'nameEn') {
             sanitized = value.replace(/[^a-zA-Z\s\.\-']/g, '');
-          } else if (field === 'id4Digits') {
-            sanitized = value.replace(/\D/g, '').slice(0, 4);
           } else if (field === 'mobile') {
             sanitized = value.replace(/\D/g, '').slice(0, 10);
           }
@@ -494,6 +495,22 @@ export function SignupView({
     e.target.value = '';
   };
 
+  const handleFellowProofUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      alert(lang === 'th' ? 'ขนาดไฟล์เกิน 10MB กรุณาเลือกไฟล์ใหม่' : 'File size exceeds 10MB');
+      e.target.value = '';
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    updateCurrentApplicant('fellowProofPreview', objectUrl);
+    updateCurrentApplicant('selectedFellowProofFile', file);
+    e.target.value = '';
+  };
+
   const handleClearForm = () => {
     clearMembershipSignupDraft();
     setApplicantIssues({});
@@ -542,7 +559,6 @@ export function SignupView({
 
     const THAI_NAME_REGEX = /[\u0E00-\u0E7F]/;
     const ENG_NAME_REGEX = /[a-zA-Z]/;
-    const ID_LAST4_REGEX = /^\d{4}$/;
     const THAI_MOBILE_REGEX = /^(0[2-9][0-9]{7,8}|\+66[2-9][0-9]{7,8})$/;
     const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
@@ -567,12 +583,6 @@ export function SignupView({
       }
       if (!ENG_NAME_REGEX.test(cleanNameEn) || cleanNameEn.length < 2) {
         return (lang === 'th' ? `ชื่อ-นามสกุลภาษาอังกฤษต้องประกอบด้วยตัวอักษรภาษาอังกฤษ ${personLabel}` : `English full name must contain English letters ${personLabel}`).trim();
-      }
-
-      // 1.3 ID Last 4 Digits
-      const cleanId4 = (app.id4Digits || '').trim();
-      if (!cleanId4 || !ID_LAST4_REGEX.test(cleanId4)) {
-        return (lang === 'th' ? `กรุณากรอกเลข 4 หลักท้ายบัตรประชาชนให้ครบถ้วน 4 หลักตัวเลข ${personLabel}` : `Please enter 4 numeric digits of ID card ${personLabel}`).trim();
       }
 
       // 1.4 Mobile Phone
@@ -626,13 +636,19 @@ export function SignupView({
             : `Please upload work certificate document ${personLabel}`).trim();
       }
 
-      // 1.7.3 ทุกช่องต้องมีข้อมูล เลขทะเบียนนักวิทย์บังคับเฉพาะตำแหน่ง 1 และ 2 (กฎเดียวกับพอร์ทัลสมาชิกและ API)
+      // 1.7.3 Fellow Proof Document (Mandatory for Position 2 Fellow RM)
+      if (requiresFellowProof(app.position) && !app.selectedFellowProofFile && !app.fellowProofPreview) {
+        return (lang === 'th'
+            ? `กรุณาแนบหลักฐานตำแหน่ง Fellow ${personLabel}`
+            : `Please upload fellow position proof ${personLabel}`).trim();
+      }
+
+      // 1.7.4 ทุกช่องต้องมีข้อมูล เลขทะเบียนนักวิทย์บังคับเฉพาะตำแหน่ง 1 และ 2 (กฎเดียวกับพอร์ทัลสมาชิกและ API)
       const formLang = lang === 'th' ? 'th' : 'en';
       const missing = missingMemberProfileFields(
         {
           fullNameTh: app.nameTh,
           fullNameEn: app.nameEn,
-          idLast4: app.id4Digits,
           mobile: app.mobile,
           email: app.email,
           workplace: app.workplace,
@@ -643,6 +659,7 @@ export function SignupView({
           photo_url: app.selectedPhotoFile || app.photoPreview ? 'selected' : '',
           work_cert_doc: app.selectedWorkCertFile || app.workCertPreview ? 'selected' : '',
           degree_cert_doc: app.selectedDegreeCertFile || app.degreeCertPreview ? 'selected' : '',
+          fellow_proof_doc: app.selectedFellowProofFile || app.fellowProofPreview ? 'selected' : '',
           educations: app.educations.map((edu) => ({ degree: edu.degree, institution: edu.institution, graduation_year: edu.year })),
         },
         formLang
@@ -780,8 +797,23 @@ export function SignupView({
           }
         }
 
+        // Fellow Proof Upload (เฉพาะตำแหน่ง 2 Fellow RM)
+        const needsFellowProof = requiresFellowProof(app.position);
+        let finalFellowProofUrl: string | null = null;
+        if (needsFellowProof) {
+          finalFellowProofUrl = app.fellowProofPreview && !app.fellowProofPreview.startsWith('blob:') ? app.fellowProofPreview : null;
+          if (app.selectedFellowProofFile) {
+            try {
+              const uploadRes = await uploadImageToStorage(app.selectedFellowProofFile, 'documents');
+              if (uploadRes?.url) finalFellowProofUrl = uploadRes.url;
+            } catch (uploadErr) {
+              console.warn('Fellow proof upload failed for applicant', i, uploadErr);
+            }
+          }
+        }
+
         // เอกสารทุกชนิดบังคับแนบ อัปโหลดไม่สำเร็จต้องแจ้งให้ลองใหม่ ไม่ส่งใบสมัครที่ไม่มีเอกสาร
-        if (!finalPhotoUrl || !finalDegreeCertUrl || !finalWorkCertUrl) {
+        if (!finalPhotoUrl || !finalDegreeCertUrl || !finalWorkCertUrl || (needsFellowProof && !finalFellowProofUrl)) {
           const name = app.nameTh || app.nameEn || String(i + 1);
           throw new Error(
             lang === 'th'
@@ -793,7 +825,6 @@ export function SignupView({
         const memberPayload: CreateMemberInput = {
           full_name_th: app.nameTh.trim(),
           full_name_en: app.nameEn.trim() || null,
-          id_last4: app.id4Digits.trim() || null,
           mobile: app.mobile.trim() || null,
           email: app.email.trim() || null,
           line_id: null,
@@ -811,6 +842,7 @@ export function SignupView({
           photo_path: finalPhotoUrl,
           degree_cert_doc: finalDegreeCertUrl,
           work_cert_doc: finalWorkCertUrl,
+          fellow_proof_doc: finalFellowProofUrl,
           membership_type: 'Regular',
           membership_status: 'Active',
           educations: app.educations
@@ -838,6 +870,8 @@ export function SignupView({
             selectedDegreeCertFile: null,
             workCertPreview: processedApplicants[i]?.work_cert_doc || null,
             selectedWorkCertFile: null,
+            fellowProofPreview: processedApplicants[i]?.fellow_proof_doc || null,
+            selectedFellowProofFile: null,
           })),
           sponsorSession: regMode === 'group' ? sponsorSession : null,
           savedAt: new Date().toISOString(),
@@ -1204,26 +1238,11 @@ export function SignupView({
                 </div>
               </div>
 
-              {/* ID 4 Digits & Mobile */}
+              {/* Mobile & Email */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1 leading-tight">
-                    {t.signup.id4DigitsLabel} <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    name="id4Digits"
-                    autoComplete="off"
-                    maxLength={4}
-                    placeholder={t.signup.id4DigitsPlaceholder}
-                    value={currentApplicant.id4Digits}
-                    onChange={(e) => updateCurrentApplicant('id4Digits', e.target.value.replace(/\D/g, ''))}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 transition outline-none font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1 leading-tight">
+                  {/* ขนาดเดียวกับป้ายอีเมลข้าง ๆ ให้ช่องกรอกตรงแนวกัน */}
+                  <label className="block text-[13px] sm:text-sm font-bold text-slate-700 mb-1 leading-tight">
                     {t.signup.mobileLabel} <span className="text-red-500">*</span>
                   </label>
                   <div className="relative flex items-center">
@@ -1239,29 +1258,34 @@ export function SignupView({
                     />
                   </div>
                 </div>
-              </div>
 
-              {/* Email */}
-              <div>
-                <SmartEmailInput
-                  value={currentApplicant.email}
-                  onChange={(val) => updateCurrentApplicant('email', val)}
-                  label={t.signup.emailLabel}
-                  placeholder={t.signup.emailPlaceholder}
-                  required
-                  personalOnly
-                />
-                {sponsorSession?.contactEmail &&
-                  currentApplicant.email.trim().toLowerCase() === sponsorSession.contactEmail.trim().toLowerCase() && (
-                    <div className="mt-1.5 p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-1.5 animate-fade-in font-medium">
-                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                      <span>
-                        {lang === 'th'
-                          ? 'ไม่อนุญาตให้ใช้อีเมลเดียวกับบริษัท/ผู้ประสานงานในการสมัครสมาชิก กรุณากรอกอีเมลส่วนบุคคลของผู้สมัครแต่ละท่าน'
-                          : "Cannot use the company contact email. Please provide the applicant's personal email."}
-                      </span>
-                    </div>
-                  )}
+                {/* Email */}
+                <div>
+                  <SmartEmailInput
+                    value={currentApplicant.email}
+                    onChange={(val) => updateCurrentApplicant('email', val)}
+                    label={t.signup.emailLabel}
+                    placeholder={t.signup.emailPlaceholder}
+                    required
+                    personalOnly
+                    helperText={
+                      lang === 'th'
+                        ? 'กรุณาใช้อีเมลที่ใช้งานได้จริง และกล่องจดหมายยังไม่เต็ม'
+                        : 'Use an active email whose inbox is not full.'
+                    }
+                  />
+                  {sponsorSession?.contactEmail &&
+                    currentApplicant.email.trim().toLowerCase() === sponsorSession.contactEmail.trim().toLowerCase() && (
+                      <div className="mt-1.5 p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-1.5 animate-fade-in font-medium">
+                        <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                        <span>
+                          {lang === 'th'
+                            ? 'ไม่อนุญาตให้ใช้อีเมลเดียวกับบริษัท/ผู้ประสานงานในการสมัครสมาชิก กรุณากรอกอีเมลส่วนบุคคลของผู้สมัครแต่ละท่าน'
+                            : "Cannot use the company contact email. Please provide the applicant's personal email."}
+                        </span>
+                      </div>
+                    )}
+                </div>
               </div>
             </div>
 
@@ -1451,6 +1475,115 @@ export function SignupView({
                               onClick={() => {
                                 updateCurrentApplicant('workCertPreview', null);
                                 updateCurrentApplicant('selectedWorkCertFile', null);
+                              }}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-xl border border-red-200 transition cursor-pointer min-h-[34px]"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              <span>{lang === 'th' ? 'ลบเอกสาร' : 'Remove'}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* หลักฐานตำแหน่ง Fellow: บังคับแนบเมื่อเลือกตำแหน่ง 2 Fellow RM */}
+              {(() => {
+                if (!requiresFellowProof(currentApplicant.position)) return null;
+                const isFellowProofPdf = isPdfFile(currentApplicant.selectedFellowProofFile, currentApplicant.fellowProofPreview);
+                return (
+                  <div className="p-3.5 sm:p-4 rounded-2xl border border-indigo-200 bg-indigo-50/50 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <FileCheck className="w-4 h-4 text-brand-600 shrink-0" />
+                        <span className="text-xs sm:text-sm font-bold text-slate-800">
+                          {lang === 'th' ? 'หลักฐานตำแหน่ง Fellow' : 'Fellow Position Proof'}
+                        </span>
+                        <span className="text-red-500 font-black shrink-0">*</span>
+                      </div>
+                      <span className="text-[10px] sm:text-[11px] font-bold text-red-700 bg-red-100 border border-red-200 px-2 py-0.5 rounded-md whitespace-nowrap shrink-0">
+                        {lang === 'th' ? 'บังคับแนบเอกสาร' : 'Required'}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 bg-white p-3 rounded-xl border border-slate-200/80">
+                      {currentApplicant.fellowProofPreview ? (
+                        isFellowProofPdf ? (
+                          <div className="relative w-14 h-14 rounded-xl border border-rose-200 bg-rose-50 flex flex-col items-center justify-center text-rose-600 shrink-0 shadow-2xs">
+                            <FileText className="w-6 h-6 text-rose-500" />
+                            <span className="text-[9px] font-black uppercase tracking-wider text-rose-700 mt-0.5">PDF</span>
+                          </div>
+                        ) : (
+                          <div className="relative w-14 h-14 rounded-xl overflow-hidden border border-slate-300 bg-slate-50 shrink-0 shadow-2xs">
+                            <img
+                              src={currentApplicant.fellowProofPreview}
+                              alt="Fellow Proof"
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                        )
+                      ) : (
+                        <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl border-2 border-dashed border-indigo-300 bg-indigo-50/50 flex items-center justify-center text-indigo-500 shrink-0">
+                          <FileCheck className="w-6 h-6" />
+                        </div>
+                      )}
+
+                      <div className="flex-1 space-y-1 min-w-0">
+                        {currentApplicant.fellowProofPreview ? (
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                              <span>
+                                {isFellowProofPdf
+                                  ? (lang === 'th' ? 'แนบเอกสาร PDF หลักฐานตำแหน่ง Fellow แล้ว' : 'PDF fellow proof attached')
+                                  : (lang === 'th' ? 'แนบหลักฐานตำแหน่ง Fellow เรียบร้อยแล้ว' : 'Fellow proof attached')}
+                              </span>
+                            </div>
+                            {currentApplicant.selectedFellowProofFile?.name && (
+                              <p className="text-[11px] text-slate-500 font-mono truncate max-w-xs sm:max-w-md">
+                                {currentApplicant.selectedFellowProofFile.name}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
+                            {lang === 'th' ? 'อัปโหลดหลักฐานการเป็นแพทย์ประจำบ้านต่อยอด เช่น หนังสือรับรองจากสถาบัน (JPG, PNG หรือ PDF ไม่เกิน 10MB) *จำเป็นต้องแนบ' : 'Upload proof of fellowship, e.g. a letter from your institution (JPG, PNG, PDF max 10MB) *Required'}
+                          </p>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          {currentApplicant.fellowProofPreview && (
+                            <a
+                              href={currentApplicant.fellowProofPreview}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-brand-600 text-xs font-bold border border-blue-200 shadow-2xs transition active:scale-95 min-h-[34px]"
+                              title="เปิดดูไฟล์ในแท็บใหม่"
+                            >
+                              <Eye className="w-3.5 h-3.5 text-brand-600" />
+                              <span>{isFellowProofPdf ? (lang === 'th' ? 'เปิดดู PDF' : 'View PDF') : (lang === 'th' ? 'ดูรูปภาพ' : 'View Photo')}</span>
+                            </a>
+                          )}
+
+                          <label className="relative cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 text-xs font-bold border border-indigo-200 shadow-2xs transition active:scale-95 min-h-[34px]">
+                            <Upload className="w-3.5 h-3.5 text-brand-600" />
+                            <span>{currentApplicant.fellowProofPreview ? (lang === 'th' ? 'เปลี่ยนไฟล์' : 'Change') : (lang === 'th' ? 'อัปโหลดหลักฐาน Fellow' : 'Upload Fellow Proof')}</span>
+                            <input
+                              type="file"
+                              accept="image/*,application/pdf,.pdf"
+                              onChange={handleFellowProofUpload}
+                              className="absolute inset-0 opacity-0 cursor-pointer"
+                            />
+                          </label>
+
+                          {currentApplicant.fellowProofPreview && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                updateCurrentApplicant('fellowProofPreview', null);
+                                updateCurrentApplicant('selectedFellowProofFile', null);
                               }}
                               className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-xl border border-red-200 transition cursor-pointer min-h-[34px]"
                             >

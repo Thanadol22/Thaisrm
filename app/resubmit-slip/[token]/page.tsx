@@ -72,7 +72,6 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
   const [membershipData, setMembershipData] = useState<MembershipFormData>({
     nameTh: '',
     nameEn: '',
-    id4Digits: '',
     mobile: '',
     email: '',
     workplace: '',
@@ -89,6 +88,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
     selectedDegreeCertFile: null,
     workCertPreview: null,
     selectedWorkCertFile: null,
+    fellowProofDoc: null,
   });
 
   // 2. Conference form state
@@ -149,7 +149,6 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
             setMembershipData({
               nameTh: mp.full_name_th || d.nameTh || d.applicantName || '',
               nameEn: mp.full_name_en || d.nameEn || '',
-              id4Digits: mp.id_last4 || mp.idLast4 || mp.id4Digits || '',
               mobile: mp.mobile || d.phone || '',
               email: mp.email || d.email || '',
               workplace: mp.workplace || d.workplace || '',
@@ -168,6 +167,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
               selectedDegreeCertFile: null,
               workCertPreview: mp.work_cert_doc || null,
               selectedWorkCertFile: null,
+              fellowProofDoc: mp.fellow_proof_doc || null,
             });
           }
 
@@ -200,7 +200,6 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
               return {
                 nameTh: app.full_name_th || app.nameTh || '',
                 nameEn: app.full_name_en || app.nameEn || '',
-                id4Digits: app.id_last4 || app.idLast4 || app.id4Digits || '',
                 mobile: app.mobile || app.phone || '',
                 email: app.email || '',
                 workplace: app.workplace || d.companyName || d.workplace || '',
@@ -224,6 +223,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
                 selectedDegreeCertFile: null,
                 workCertPreview: app.work_cert_doc || app.workCertPreview || null,
                 selectedWorkCertFile: null,
+                fellowProofDoc: app.fellow_proof_doc || null,
               };
             });
           }
@@ -273,7 +273,6 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
                     {
                       nameTh: d.nameTh || d.applicantName || '',
                       nameEn: d.nameEn || '',
-                      id4Digits: '',
                       mobile: d.phone || '',
                       email: d.email || '',
                       workplace: d.companyName || d.workplace || '',
@@ -290,6 +289,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
                       selectedDegreeCertFile: null,
                       workCertPreview: null,
                       selectedWorkCertFile: null,
+                      fellowProofDoc: null,
                     },
                   ],
             attendees:
@@ -499,7 +499,6 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
                 ...origApp,
                 full_name_th: app.nameTh.trim(),
                 full_name_en: app.nameEn.trim() || null,
-                id_last4: app.id4Digits.trim() || null,
                 mobile: app.mobile.trim(),
                 email: app.email.trim(),
                 workplace: app.workplace.trim() || corporateData.companyName.trim(),
@@ -624,7 +623,6 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
         const memberPayload = {
           full_name_th: membershipData.nameTh.trim(),
           full_name_en: membershipData.nameEn.trim() || null,
-          id_last4: membershipData.id4Digits.trim() || null,
           mobile: membershipData.mobile.trim() || null,
           email: membershipData.email.trim() || null,
           workplace: membershipData.workplace.trim() || null,
@@ -638,6 +636,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
           photo_path: finalPhotoUrl,
           degree_cert_doc: finalDegreeCertUrl,
           work_cert_doc: finalWorkCertUrl,
+          fellow_proof_doc: membershipData.fellowProofDoc,
           membership_type: 'Regular',
           membership_status: 'Active',
           educations: membershipData.educations

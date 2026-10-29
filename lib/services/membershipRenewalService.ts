@@ -110,6 +110,7 @@ const RENEWABLE_FIELDS = [
   'photo_path',
   'degree_cert_doc',
   'work_cert_doc',
+  'fellow_proof_doc',
 ] as const;
 
 /**
