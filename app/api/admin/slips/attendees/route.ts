@@ -19,6 +19,7 @@ import { attendeeFormatOf } from '@/lib/services/attendanceFormatService';
 import { isMainProgram, programFormatOf, programPrice } from '@/lib/registrationRules';
 import { isActiveMembershipStatus, memberNoWhere, sameMemberNo } from '@/lib/memberRules';
 import { ONLINE_MEMBERS_ONLY_MESSAGE, wantsOnlineMain } from '@/lib/services/onlineEligibilityService';
+import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -646,6 +647,8 @@ export async function POST(req: NextRequest) {
             ...(rest.mobile !== undefined ? { mobile: phone } : {}),
             workplace,
             position,
+            // แอดมินแก้ตำแหน่ง: ค่าที่เลือกเดิมในฟอร์มไม่ตรงแล้ว จึงไม่เก็บไว้ (ตีความตำแหน่งจาก position แทน)
+            ...(clean(input.position) ? { positionCode: undefined } : {}),
             dietaryPreference: clean(input.dietaryPreference),
             attendanceType: requestedFormat,
             ...(rest.selectedFormat !== undefined ? { selectedFormat: requestedFormat } : {}),
@@ -817,6 +820,9 @@ export async function POST(req: NextRequest) {
             member_no: primary ? clean(primary.memberNo) : null,
           },
         });
+
+        // ช่องที่ทะเบียนสมาชิกยังว่าง → บันทึกค่าในรายการ (ระบบกลาง)
+        if (after?.memberNo) await fillBlankMemberFieldsFromRegistration(tx, after, after.memberNo, { allowEmail: true });
 
         // ── สิทธิ์เข้าร่วมและคูปอง (รายการที่อนุมัติแล้ว) ─────────────────────
         if (isApproved) {

@@ -1,0 +1,103 @@
+/**
+ * กฎกลางของตำแหน่ง / กลุ่มวิชาชีพ — ใช้ได้ทั้งหน้าเว็บและเซิร์ฟเวอร์ (ไม่มีการเรียกฐานข้อมูล)
+ * ทุกจุดที่อ่านตำแหน่ง (ทะเบียนสมาชิก บิลลงทะเบียน รายงาน) ต้องตีความผ่านฟังก์ชันในไฟล์นี้
+ *
+ * ค่ามาตรฐานคือ JOB_CATEGORIES เช่น "1 RM", "2 Fellow RM", "0 อื่นๆ" (อื่นๆ เก็บรายละเอียดแยก)
+ * ข้อมูลเก่ามีหลายรูปแบบ เช่น "RM", "Fellow RM", "ART Nurse", "1 RM (แพทย์เวชศาสตร์การเจริญพันธุ์)"
+ */
+import { JOB_CATEGORIES, MemberType } from '@/types/member';
+
+export type PositionCode = (typeof JOB_CATEGORIES)[number];
+export const OTHER_POSITION_CODE: PositionCode = '0 อื่นๆ';
+
+/** ตำแหน่งที่ตีความแล้ว: code = ค่ามาตรฐาน, other = รายละเอียดเมื่อเป็น "0 อื่นๆ" */
+export interface ResolvedPosition {
+  type: MemberType;
+  code: PositionCode;
+  other: string;
+}
+
+const text = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim();
+
+/** คำว่า "อื่นๆ" ที่เลือกจากรายการ (ไม่ใช่รายละเอียดที่กรอกเอง) */
+export function isOtherPositionWord(value: unknown): boolean {
+  return /^(0\s*)?(อื่นๆ|other)$/i.test(text(value));
+}
+
+/**
+ * แปลงข้อความตำแหน่งเป็นกลุ่มวิชาชีพ ค่าว่างคืน null
+ * รองรับเลขนำหน้า ("1 RM", "2 Fellow RM (แพทย์ประจำบ้านต่อยอด RM)") และชื่อแบบเก่า ("RM", "ART Nurse")
+ */
+export function positionTypeOf(value: unknown): MemberType | null {
+  if (typeof value === 'number') return value in MemberType ? (value as MemberType) : MemberType.OTHER;
+  const s = text(value);
+  if (!s) return null;
+  const lead = s.match(/^(\d)(?:\s|$)/);
+  if (lead) {
+    const n = Number(lead[1]);
+    return n in MemberType ? (n as MemberType) : MemberType.OTHER;
+  }
+  const lower = s.toLowerCase();
+  if (lower.includes('fellow')) return MemberType.FELLOW_RM;
+  if (lower === 'rm' || lower.includes('ob-gyn') || lower.includes('obgyn')) return MemberType.RM;
+  if (lower.includes('embryo')) return MemberType.EMBRYOLOGIST;
+  if (lower.includes('andrology') || lower === 'technologist sa') return MemberType.TECHNOLOGIST_ANDROLOGY;
+  if (lower.includes('pgt') || lower.includes('genetic')) return MemberType.MOLECULAR_GENETICIST;
+  if (lower.includes('nurse')) return MemberType.NURSE;
+  return MemberType.OTHER;
+}
+
+/** ค่ามาตรฐานของกลุ่มวิชาชีพ เช่น MemberType.RM → "1 RM" */
+export function positionCodeOf(type: MemberType): PositionCode {
+  return JOB_CATEGORIES.find((c) => c.startsWith(`${type} `)) ?? OTHER_POSITION_CODE;
+}
+
+/** ตีความข้อความตำแหน่งหนึ่งค่า ข้อความที่ไม่ตรงกลุ่มใดเป็น "0 อื่นๆ" โดยเก็บข้อความเดิมเป็นรายละเอียด */
+export function resolvePosition(value: unknown, otherText?: unknown): ResolvedPosition | null {
+  const type = positionTypeOf(value);
+  if (type === null) return null;
+  const s = text(value);
+  const other = type === MemberType.OTHER ? text(otherText) || (isOtherPositionWord(s) ? '' : s) : '';
+  return { type, code: positionCodeOf(type), other };
+}
+
+/** ตำแหน่งในทะเบียนสมาชิก: position ก่อน ถ้าว่างใช้ job_category (ข้อมูลนำเข้าเดิม) */
+export function memberPositionOf(member: {
+  position?: string | null;
+  job_category?: string | null;
+  job_category_other?: string | null;
+} | null | undefined): ResolvedPosition | null {
+  if (!member) return null;
+  return resolvePosition(text(member.position) || text(member.job_category), member.job_category_other);
+}
+
+/**
+ * ตำแหน่งที่เลือกในฟอร์มลงทะเบียน (รายการในบิล)
+ * ฟอร์มรายบุคคลเก็บ positionCode = ค่าที่เลือก, position = ข้อความแสดงผล
+ * ฟอร์มกลุ่มรุ่นเก่าเก็บสลับกัน (position = "อื่นๆ", positionCode = รายละเอียด) จึงต้องรองรับทั้งสองแบบ
+ */
+export function registrationPositionOf(
+  entry: { position?: unknown; positionCode?: unknown; isFellow?: unknown; priceTier?: unknown } | null | undefined
+): ResolvedPosition | null {
+  if (!entry) return null;
+  // แอดมินติ๊กลงทะเบียนแบบ fellow = ตำแหน่ง 2 Fellow RM
+  if (entry.isFellow === true || entry.priceTier === 'fellow') return resolvePosition(positionCodeOf(MemberType.FELLOW_RM));
+  const code = text(entry.positionCode);
+  const shown = text(entry.position);
+  if (!code && !shown) return null;
+  // ฝั่งใดเป็นคำว่า "อื่นๆ" อีกฝั่งคือรายละเอียด
+  if (isOtherPositionWord(code)) return resolvePosition(OTHER_POSITION_CODE, isOtherPositionWord(shown) ? '' : shown);
+  if (isOtherPositionWord(shown)) return resolvePosition(OTHER_POSITION_CODE, code);
+  // ใช้ค่าที่ตรงกลุ่มวิชาชีพก่อน (ค่าที่เลือก) แล้วจึงใช้ข้อความแสดงผล
+  const fromCode = resolvePosition(code);
+  const fromShown = resolvePosition(shown);
+  if (fromCode && fromCode.type !== MemberType.OTHER) return fromCode;
+  if (fromShown && fromShown.type !== MemberType.OTHER) return fromShown;
+  return fromShown || fromCode;
+}
+
+/** ข้อความแสดงตำแหน่ง เช่น "1 RM" หรือ "0 อื่นๆ — MFM" */
+export function positionLabel(p: ResolvedPosition | null | undefined): string {
+  if (!p) return '';
+  return p.type === MemberType.OTHER && p.other ? `${p.code} — ${p.other}` : p.code;
+}

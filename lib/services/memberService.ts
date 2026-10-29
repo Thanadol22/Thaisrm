@@ -13,27 +13,14 @@ import {
   MemberStats,
 } from '@/types/member';
 import { memberNoWhere } from '@/lib/memberRules';
+import { memberPositionOf, positionTypeOf } from '@/lib/memberPosition';
 
 
 /**
- * ฟังก์ชันช่วยแปลงค่า job_category (เช่น "RM", "Embryologist", "1") เป็น MemberType Enum
+ * ฟังก์ชันช่วยแปลงค่า job_category (เช่น "RM", "1 RM", "1") เป็น MemberType Enum — ใช้กฎกลางใน lib/memberPosition
  */
 export function parseJobCategoryToMemberType(jobCat: string | number | null | undefined): MemberType | null {
-  if (jobCat === null || jobCat === undefined || jobCat === '') return null;
-  if (typeof jobCat === 'number') return jobCat as MemberType;
-  const str = String(jobCat).trim();
-  if (/^\d+$/.test(str)) {
-    const num = parseInt(str, 10);
-    return num in MEMBER_TYPE_LABELS ? (num as MemberType) : MemberType.OTHER;
-  }
-  const lower = str.toLowerCase();
-  if (lower === 'rm' || lower.includes('ob-gyn') || lower.includes('obgyn')) return MemberType.RM;
-  if (lower.includes('fellow')) return MemberType.FELLOW_RM;
-  if (lower.includes('embryo')) return MemberType.EMBRYOLOGIST;
-  if (lower.includes('andrology') || lower === 'technologist sa') return MemberType.TECHNOLOGIST_ANDROLOGY;
-  if (lower.includes('pgt') || lower.includes('genetic')) return MemberType.MOLECULAR_GENETICIST;
-  if (lower.includes('nurse')) return MemberType.NURSE;
-  return MemberType.OTHER;
+  return positionTypeOf(jobCat);
 }
 
 /**
@@ -44,7 +31,9 @@ export function toMemberDto(member: any): Member {
   const memberNo = member.member_no ? String(member.member_no).padStart(4, '0') : '';
   const memberId = member.id ? member.id.toString() : memberNo;
   const rawJobCategory = member.job_category ?? null;
-  const memberType = parseJobCategoryToMemberType(rawJobCategory);
+  // กลุ่มวิชาชีพตามกฎกลาง: position ก่อน ถ้าว่างใช้ job_category
+  const resolved = memberPositionOf(member);
+  const memberType = resolved?.type ?? null;
 
   // ตำแหน่ง: หากไม่มีค่า position ให้ดึงจาก job_category หรือประเภทสมาชิกอัตโนมัติ
   const resolvedPosition =
@@ -72,7 +61,7 @@ export function toMemberDto(member: any): Member {
     position: resolvedPosition,
     job_category: rawJobCategory,
     member_type: memberType,
-    member_type_other: member.job_category_other ?? (memberType === MemberType.OTHER ? rawJobCategory : null),
+    member_type_other: member.job_category_other ?? (memberType === MemberType.OTHER ? resolved?.other || rawJobCategory : null),
     scientist_reg_no: member.scientist_license_no ?? null,
     scientist_reg_nw: null,
     referees: member.referees ?? null,
@@ -353,65 +342,42 @@ export async function getMembers(params: MemberQueryParams = {}) {
     filterCat !== 'all'
   ) {
     const val = filterCat.trim();
-    if (val === '1' || val.toLowerCase() === 'rm') {
-      andConditions.push({
-        OR: [
-          { job_category: '1' },
-          { job_category: { equals: 'RM', mode: 'insensitive' } },
-          { job_category: { contains: 'OB-GYN', mode: 'insensitive' } },
-        ],
-      });
-    } else if (val === '2' || val.toLowerCase().includes('fellow')) {
-      andConditions.push({
-        OR: [
-          { job_category: '2' },
-          { job_category: { contains: 'Fellow', mode: 'insensitive' } },
-        ],
-      });
-    } else if (val === '3' || val.toLowerCase().includes('embryo')) {
-      andConditions.push({
-        OR: [
-          { job_category: '3' },
-          { job_category: { contains: 'Embryo', mode: 'insensitive' } },
-        ],
-      });
-    } else if (val === '4' || val.toLowerCase().includes('andrology')) {
-      andConditions.push({
-        OR: [
-          { job_category: '4' },
-          { job_category: { contains: 'Andrology', mode: 'insensitive' } },
-          { job_category: { contains: 'SA', mode: 'insensitive' } },
-        ],
-      });
-    } else if (val === '5' || val.toLowerCase().includes('genetic') || val.toLowerCase().includes('pgt')) {
-      andConditions.push({
-        OR: [
-          { job_category: '5' },
-          { job_category: { contains: 'PGT', mode: 'insensitive' } },
-          { job_category: { contains: 'Genetic', mode: 'insensitive' } },
-        ],
-      });
-    } else if (val === '6' || val.toLowerCase().includes('nurse')) {
-      andConditions.push({
-        OR: [
-          { job_category: '6' },
-          { job_category: { contains: 'Nurse', mode: 'insensitive' } },
-        ],
-      });
-    } else if (val === '0' || val.toLowerCase().includes('other')) {
-      andConditions.push({
-        OR: [
-          { job_category: '0' },
-          { job_category: { contains: 'Other', mode: 'insensitive' } },
-          { job_category: { contains: 'อื่นๆ', mode: 'insensitive' } },
-          { job_category: { contains: 'Technician', mode: 'insensitive' } },
-        ],
-      });
-    } else {
-      andConditions.push({
-        job_category: { contains: val, mode: 'insensitive' }
-      });
-    }
+    const lower = val.toLowerCase();
+    const type =
+      /^\d$/.test(val) ? Number(val)
+      : lower === 'rm' ? MemberType.RM
+      : lower.includes('fellow') ? MemberType.FELLOW_RM
+      : lower.includes('embryo') ? MemberType.EMBRYOLOGIST
+      : lower.includes('andrology') ? MemberType.TECHNOLOGIST_ANDROLOGY
+      : lower.includes('genetic') || lower.includes('pgt') ? MemberType.MOLECULAR_GENETICIST
+      : lower.includes('nurse') ? MemberType.NURSE
+      : lower.includes('other') ? MemberType.OTHER
+      : null;
+    // คำในข้อมูลเก่าของแต่ละกลุ่ม (ค่ามาตรฐาน "1 RM" ฯลฯ จับด้วยเลขนำหน้า)
+    const legacy: Record<number, Array<{ equals?: string; contains?: string }>> = {
+      [MemberType.RM]: [{ equals: 'RM' }, { contains: 'OB-GYN' }],
+      [MemberType.FELLOW_RM]: [{ contains: 'Fellow' }],
+      [MemberType.EMBRYOLOGIST]: [{ contains: 'Embryo' }],
+      [MemberType.TECHNOLOGIST_ANDROLOGY]: [{ contains: 'Andrology' }, { equals: 'Technologist SA' }],
+      [MemberType.MOLECULAR_GENETICIST]: [{ contains: 'PGT' }, { contains: 'Genetic' }],
+      [MemberType.NURSE]: [{ contains: 'Nurse' }],
+      [MemberType.OTHER]: [{ contains: 'Other' }, { contains: 'อื่นๆ' }, { contains: 'Technician' }],
+    };
+    const fieldIs = (field: 'position' | 'job_category') =>
+      type === null
+        ? [{ [field]: { contains: val, mode: 'insensitive' } }]
+        : [
+            { [field]: String(type) },
+            { [field]: { startsWith: `${type} ` } },
+            ...(legacy[type] || []).map((c) => ({ [field]: { ...c, mode: 'insensitive' } })),
+          ];
+    // ตำแหน่งตามกฎกลาง: position ก่อน ถ้าว่างใช้ job_category
+    andConditions.push({
+      OR: [
+        { OR: fieldIs('position') },
+        { AND: [{ OR: [{ position: null }, { position: '' }] }, { OR: fieldIs('job_category') }] },
+      ],
+    });
   }
 
   // กรองตามประเภทสมาชิก (Regular / Lifelong)

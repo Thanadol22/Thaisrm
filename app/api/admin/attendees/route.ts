@@ -44,6 +44,7 @@ import {
   SeatUnavailableError,
 } from '@/lib/services/activitySeatService';
 import { memberNoWhere } from '@/lib/memberRules';
+import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -687,6 +688,16 @@ export async function POST(request: NextRequest) {
             reviewed_at: slipStatus === 'approved' ? new Date() : null,
           },
         });
+      }
+
+      // ช่องที่ทะเบียนสมาชิกยังว่าง → บันทึกค่าที่แอดมินกรอก (ระบบกลาง)
+      if (linkedMember) {
+        await fillBlankMemberFieldsFromRegistration(
+          tx,
+          { nameEn: cleanNameEn, email: cleanEmail, workplace, position },
+          linkedMember.member_no,
+          { allowEmail: true }
+        );
       }
 
       return { attendance: created, ticketCode: code };

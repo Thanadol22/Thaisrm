@@ -49,6 +49,7 @@ import { resolveSponsorAccess } from '@/lib/security/sponsorAccess';
 import { generateUniqueTicketCode, newSlipId } from '@/lib/services/ticketCodeService';
 import { sanitizeReceiptRequest } from '@/lib/receiptRequest';
 import { memberNoWhere } from '@/lib/memberRules';
+import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
 
 // ส่งอีเมล (รวมงานใน after()) ทีละฉบับ — ให้เวลาพอสำหรับกลุ่มใหญ่
 export const maxDuration = 300;
@@ -557,6 +558,9 @@ export async function POST(
             reviewed_at: isFreeRegistration ? new Date() : null,
           },
         });
+
+        // ช่องที่ทะเบียนสมาชิกยังว่าง → บันทึกค่าจากฟอร์มลงทะเบียนสมาชิก (ระบบกลาง)
+        await fillBlankMemberFieldsFromRegistration(tx, groupPayload);
 
         // Create attendance records ONLY IF registration is already approved (Free 100% / Auto-Approved)
         if (isFreeRegistration) {
@@ -1334,6 +1338,9 @@ export async function POST(
           reviewed_at: registrationStatus === 'approved' ? new Date() : null,
         },
       });
+
+      // ช่องที่ทะเบียนสมาชิกยังว่าง → บันทึกค่าจากฟอร์มลงทะเบียนสมาชิก (ระบบกลาง)
+      if (isMember) await fillBlankMemberFieldsFromRegistration(tx, effectiveSelectedActivities, validMemberNo);
     }, { timeout: 30000 }); // รอคิวเมื่อมีหลายรายการส่งพร้อมกัน
 
     // กิจกรรมเพิ่มเติมที่ไม่มีค่าใช้จ่าย: รวมเข้ารายการเดิมทันที ไม่ต้องรอเจ้าหน้าที่
