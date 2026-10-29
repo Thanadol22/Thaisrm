@@ -1,7 +1,8 @@
 'use client';
 
 import React, { createContext, useCallback, useContext } from 'react';
-import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { BrandAlert, BrandCard, brandButtonVariants, brandInputClass } from '@/components/ui/brand';
 
 /* ─── การเรียก API ของหน้า /account ─────────────────────────────────── */
 
@@ -65,55 +66,16 @@ export function useAccountRequest() {
 
 /* ─── ส่วนประกอบหน้าจอ ─────────────────────────────────────────────── */
 
-export const inputClass =
-  'w-full text-sm sm:text-base py-2.5 px-3.5 rounded-xl border border-slate-300 bg-white outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-blue-100 font-medium text-slate-900 placeholder:text-slate-400 disabled:bg-slate-100';
+// ส่วนประกอบหน้าจอใช้ชุดดีไซน์กลางจาก components/ui/brand.tsx (ชื่อเดิมคงไว้ให้หน้า /account ที่เรียกใช้อยู่)
+export const inputClass = brandInputClass;
 
-export const primaryButtonClass =
-  'inline-flex items-center justify-center gap-2 px-5 min-h-[46px] rounded-xl bg-cta text-white text-sm sm:text-base font-bold transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
+export const primaryButtonClass = brandButtonVariants({ variant: 'cta', size: 'lg' });
 
-export const secondaryButtonClass =
-  'inline-flex items-center justify-center gap-2 px-4 min-h-[42px] rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-bold transition active:scale-[0.98] disabled:opacity-50 cursor-pointer';
+export const secondaryButtonClass = brandButtonVariants({ variant: 'secondary', size: 'md' });
 
-export function Card({ title, icon: Icon, actions, children, className = '' }: {
-  title?: string;
-  icon?: React.ElementType;
-  actions?: React.ReactNode;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <section className={`bg-white rounded-2xl border border-slate-200 shadow-sm ${className}`}>
-      {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-slate-100">
-          {title && (
-            <h2 className="flex items-center gap-2 text-base sm:text-lg font-extrabold text-slate-900">
-              {Icon && <Icon className="w-5 h-5 text-brand-600 shrink-0" />}
-              <span>{title}</span>
-            </h2>
-          )}
-          {actions}
-        </header>
-      )}
-      <div className="p-4 sm:p-5">{children}</div>
-    </section>
-  );
-}
+export const Card = BrandCard;
 
-export function Alert({ type, children }: { type: 'error' | 'success' | 'info'; children: React.ReactNode }) {
-  const tone =
-    type === 'error'
-      ? 'bg-rose-50 border-rose-200 text-rose-800'
-      : type === 'success'
-        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-        : 'bg-blue-50 border-blue-200 text-blue-900';
-  const Icon = type === 'success' ? CheckCircle2 : AlertCircle;
-  return (
-    <div className={`flex items-start gap-2 p-3 rounded-xl border text-sm ${tone}`} role={type === 'error' ? 'alert' : 'status'}>
-      <Icon className="w-4 h-4 shrink-0 mt-0.5" />
-      <div className="min-w-0 leading-relaxed">{children}</div>
-    </div>
-  );
-}
+export const Alert = BrandAlert;
 
 export function Spinner({ label = 'กำลังโหลดข้อมูล...' }: { label?: string }) {
   return (
