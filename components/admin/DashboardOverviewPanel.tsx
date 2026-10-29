@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
+import { AdminPageHeader } from './AdminPageHeader';
 import { ContextBar } from './ui';
 import { AdminTab } from '@/components/AdminNavbar';
 import { MeetingItem, SlipItem, AttendeeItem } from './types';
@@ -13,7 +13,6 @@ import {
   DollarSign,
   TrendingUp,
   Receipt,
-  PlusCircle,
   Filter,
   ChevronDown,
   ChevronRight,
@@ -175,16 +174,6 @@ export function DashboardOverviewPanel({
       <AdminPageHeader
         tab="dashboard"
         description="สรุปผลการจัดงาน สถิติผู้เข้าร่วมงาน ยอดชำระเงิน และการตรวจสอบการชำระเงินแบบเรียลไทม์"
-        actions={
-          <>
-            <HeaderButton variant="primary" icon={PlusCircle} onClick={() => onNavigateTab('add-meeting')}>
-              สร้างการประชุมใหม่
-            </HeaderButton>
-            <HeaderButton icon={Receipt} onClick={() => onNavigateTab('verify-slip')}>
-              ตรวจสอบการชำระเงิน ({pendingSlips.length})
-            </HeaderButton>
-          </>
-        }
       />
 
       <ContextBar
@@ -329,14 +318,8 @@ export function DashboardOverviewPanel({
         </div>
       </div>
 
-      {/* ฟอร์มลงทะเบียน ฟอร์มที่แอดมินกรอก และเมนูจัดการแยกตามประเภท */}
-      <DashboardShortcuts
-        onNavigateTab={(tab) => onNavigateTab(tab)}
-        onShowToast={onShowToast}
-        pendingSlipsCount={pendingSlips.length}
-        checkedInCount={totalAttended}
-        registeredCount={totalRegistered}
-      />
+      {/* ฟอร์มลงทะเบียน และฟอร์มที่แอดมินกรอก */}
+      <DashboardShortcuts onNavigateTab={(tab) => onNavigateTab(tab)} onShowToast={onShowToast} />
 
       {/* Main Analytics Content Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

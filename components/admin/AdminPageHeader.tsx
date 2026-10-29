@@ -1,16 +1,19 @@
 'use client';
 
-import React from 'react';
+import React, { useContext } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { navGroups, type AdminTab } from '@/components/AdminNavbar';
+import { AdminTabNavContext, navGroups, type AdminTab } from '@/components/AdminNavbar';
 import { BrandButton, BrandHeader, BrandTabs } from '@/components/ui/brand';
 import { cn } from '@/lib/utils';
 
 /** หาชื่อกลุ่มเมนู ชื่อเมนู และไอคอนจากเมนูด้านข้าง เพื่อให้ส่วนหัวตรงกับเมนูเสมอ */
 function findNavMeta(tab: AdminTab) {
   for (const group of navGroups) {
-    const item = group.items.find((i) => i.id === tab);
-    if (item) return { group: group.title, title: item.labelTh, icon: item.icon };
+    const item = group.items.find((i) => i.id === tab || i.subTabs?.some((t) => t.id === tab));
+    if (item) {
+      const sub = item.subTabs?.find((t) => t.id === tab);
+      return { group: group.title, title: sub?.labelTh || item.labelTh, section: item.labelTh, icon: sub?.icon || item.icon, subTabs: item.subTabs };
+    }
   }
   return null;
 }
@@ -31,6 +34,12 @@ export interface AdminPageHeaderProps {
 /** ส่วนหัวมาตรฐานของทุกหน้าในระบบผู้ดูแล (BrandHeader + เส้นทางหน้าจากเมนู) */
 export function AdminPageHeader({ tab, title, description, icon, actions, children }: AdminPageHeaderProps) {
   const meta = findNavMeta(tab);
+  const navigate = useContext(AdminTabNavContext);
+  // เมนูที่รวมหลายหน้า: แท็บสลับหน้าอยู่บนสุดของแถบล่าง
+  const subTabs =
+    meta?.subTabs && navigate ? (
+      <BrandTabs options={meta.subTabs.map((t) => ({ id: t.id, label: t.labelTh, icon: t.icon }))} value={tab} onChange={navigate} />
+    ) : null;
 
   return (
     <BrandHeader
@@ -45,14 +54,22 @@ export function AdminPageHeader({ tab, title, description, icon, actions, childr
             <ChevronRight className="w-3 h-3 text-white/50" />
             <span>{meta.group}</span>
             <ChevronRight className="w-3 h-3 text-white/50" />
+            {/* เมนูที่รวมหลายหน้า: หน้าย่อยดูจากแท็บด้านล่าง ไม่ต้องซ้ำในเส้นทาง */}
             <span aria-current="page" className="text-white">
-              {meta.title}
+              {meta.subTabs ? meta.section : meta.title}
             </span>
           </nav>
         )
       }
     >
-      {children}
+      {subTabs && children ? (
+        <div className="space-y-4">
+          {subTabs}
+          {children}
+        </div>
+      ) : (
+        subTabs || children
+      )}
     </BrandHeader>
   );
 }

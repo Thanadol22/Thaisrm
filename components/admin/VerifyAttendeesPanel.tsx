@@ -4,10 +4,11 @@ import { configuredProgramFormat, programFormatOf } from '@/lib/services/attenda
 import { canChooseOnline, effectiveProgramFormat, fellowTierOf, isMainProgram, programPrice, resolveAttendanceType, tierPrice } from '@/lib/registrationRules';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
-import { Btn, IconBtn, EmptyState, ContextBar, StatGrid, StatCard, Toolbar, SearchInput, Segmented, FilterSelect } from './ui';
+import { Btn, IconBtn, EmptyState, ContextBar, StatGrid, StatCard, Toolbar, SearchInput, Segmented, FilterSelect, SortSelect } from './ui';
+import { compareValues, sortCustom, sortNameAsc, useListSort, type SortOption } from '@/lib/listSort';
 import { createPortal } from 'react-dom';
 import { AttendeeItem, MeetingItem, SlipItem, isCheckedInToday } from './types';
-import { AttendeeExportModal, ExportProgram } from './AttendeeExportModal';
+import type { ExportProgram } from './AttendeeExportModal';
 import { ProgramCheckInButtons, type ProgramCheckInItem } from './ProgramCheckInButtons';
 import {
   attendeeCheckedInProgram,
@@ -31,7 +32,6 @@ import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/
 import {
   UserCheck,
   PlusCircle,
-  FileSpreadsheet,
   Filter,
   CalendarDays,
   ChevronDown,
@@ -120,13 +120,12 @@ export function VerifyAttendeesPanel({
   // วันที่ที่ดูการเช็คอิน (YYYY-MM-DD) — 'auto' = วันนี้ถ้าเป็นวันงาน, 'all' = รวมทุกวัน
   const [filterDay, setFilterDay] = useState<string>('auto');
   const [selectedAttendee, setSelectedAttendee] = useState<AttendeeItem | null>(null);
-  const [isExportOpen, setIsExportOpen] = useState(initialAction === 'export');
 
   // โหลดรายชื่อของรอบที่เลือก หน้าต่างส่งออกเลือกรอบอื่นได้ จึงขอทุกรอบเมื่อเปิด
   // (ยังไม่มีรายการประชุม = ยังไม่รู้รอบเริ่มต้น อย่าเพิ่งขอทุกรอบ)
   useEffect(() => {
-    if (meetings.length > 0) onRequestAttendees?.(isExportOpen ? 'all' : activeMeetingId);
-  }, [meetings.length, activeMeetingId, isExportOpen, onRequestAttendees]);
+    if (meetings.length > 0) onRequestAttendees?.(activeMeetingId);
+  }, [meetings.length, activeMeetingId, onRequestAttendees]);
 
   // Status Edit Modal State
   const [editingStatusAttendee, setEditingStatusAttendee] = useState<AttendeeItem | null>(null);
@@ -578,6 +577,18 @@ export function VerifyAttendeesPanel({
     return listRank(px.key) - listRank(py.key) || px.key.localeCompare(py.key) || px.no - py.no || compareListNames(x, y);
   };
 
+  // ลำดับบัญชีรายชื่อขึ้นกับโปรแกรมที่เลือกและเลขที่ล็อกไว้ (listPlaces) สร้างตัวเลือกใหม่เมื่อสองค่านี้เปลี่ยน
+  const attendeeSorts = useMemo<SortOption<AttendeeItem>[]>(
+    () => [
+      sortCustom<AttendeeItem>('list', 'ตามบัญชีรายชื่อ', compareListOrder),
+      sortNameAsc<AttendeeItem>((a) => a.nameTh),
+      sortCustom<AttendeeItem>('code', 'เลขสมาชิก', (x, y) => compareValues(x.memberNo || x.code, y.memberNo || y.code)),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [orderProgram, listPlaces]
+  );
+  const { sort: sortAttendees, sortProps } = useListSort('verify-attendees', attendeeSorts);
+
   const getAttendanceType = (a: AttendeeItem) => a.attendanceType || 'onsite';
   // รูปแบบการเข้าร่วมของผู้ลงทะเบียนเป็นค่าของการประชุมหลัก — โปรแกรมที่เปิดรูปแบบเดียวใช้รูปแบบของโปรแกรมนั้น
   const getProgramAttendanceType = (a: AttendeeItem, prog: { id: string; type?: string; format?: string }) =>
@@ -710,9 +721,9 @@ export function VerifyAttendeesPanel({
   };
 
   const filteredAttendees = useMemo(
-    () => roundAttendees.filter((a) => matchesFilters(a)).sort(compareListOrder),
+    () => sortAttendees(roundAttendees.filter((a) => matchesFilters(a))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [roundAttendees, activeDay, selectedProgram, filterCheckIn, filterAttendanceType, filterPayment, search, listPlaces]
+    [roundAttendees, activeDay, selectedProgram, filterCheckIn, filterAttendanceType, filterPayment, search, listPlaces, sortAttendees]
   );
 
   // จำนวนของแต่ละตัวเลือกในตัวกรอง (นับตามตัวกรองอื่นที่เลือกอยู่)
@@ -821,37 +832,11 @@ export function VerifyAttendeesPanel({
         title="ตรวจสอบผู้เข้าร่วมประชุม"
         description="ค้นหาข้อมูลสมาชิก ตรวจสอบการลงทะเบียน และบันทึกการเช็คอินแยกตามรอบการประชุม"
         actions={
-          <>
-            <HeaderButton variant="primary" icon={PlusCircle} onClick={() => setIsAddModalOpen(true)}>
-              ลงทะเบียนผู้เข้าร่วม
-            </HeaderButton>
-            <HeaderButton icon={FileSpreadsheet} onClick={() => setIsExportOpen(true)}>
-              ส่งออกรายชื่อ
-            </HeaderButton>
-          </>
+          <HeaderButton variant="primary" icon={PlusCircle} onClick={() => setIsAddModalOpen(true)}>
+            ลงทะเบียนผู้เข้าร่วม
+          </HeaderButton>
         }
       />
-
-      {isExportOpen && (
-      <AttendeeExportModal
-        onClose={() => setIsExportOpen(false)}
-        attendees={attendees}
-        meetings={meetings}
-        initialMeetingId={activeMeetingId}
-        initialFilters={{
-          payment: filterPayment === 'all' ? [] : [filterPayment],
-          format: filterAttendanceType,
-          program: filterProgram,
-          checkIn: filterCheckIn === 'no_pass' ? 'all' : filterCheckIn,
-        }}
-        search={search}
-        matchesSearch={matchesSearch}
-        hasProgram={attendeeHasProgram}
-        paymentGroup={getPaymentGroup}
-        paymentLabel={paymentGroupLabel}
-        onHistoryChange={setPrintBatches}
-      />
-      )}
 
       {roundPendingSlips.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
@@ -985,81 +970,81 @@ export function VerifyAttendeesPanel({
         </StatCard>
       </StatGrid>
 
-      <div className="space-y-2.5">
-      <Toolbar>
-        <div className="flex flex-wrap items-center gap-2 w-full">
-          {eventDays.length > 1 && (
+      {/* ค้นหาเด่นกว่าหน้าอื่น เพราะใช้หาคนหน้าจุดเช็คอิน */}
+      <Toolbar
+        search={
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="ค้นหาชื่อ, เลขสมาชิก, อีเมล, เบอร์โทร, สังกัด, บริษัท, รหัสการลงทะเบียน..."
+            className="[&>svg]:w-5 [&>svg]:h-5 [&>svg]:left-4 [&>svg]:text-brand-600 [&_input]:h-12 [&_input]:pl-12 [&_input]:text-[15px] [&_input]:font-medium [&_input]:bg-white [&_input]:border-2 [&_input]:border-brand-600/25 [&_input]:placeholder:text-slate-500 [&_input:hover]:border-brand-600/45 [&_input:focus]:border-brand-600"
+          />
+        }
+        sort={<SortSelect {...sortProps} />}
+        filters={
+          <>
+            {eventDays.length > 1 && (
+              <Segmented
+                value={activeDay}
+                onChange={setFilterDay}
+                options={[
+                  { id: 'all', label: 'ทุกวัน', icon: CalendarDays },
+                  ...eventDays.map((day) => ({
+                    id: day,
+                    label: `${dayLabel(day)}${day === todayDateKey ? ' · วันนี้' : ''}`,
+                    count: roundAttendees.filter((a) => expectedOnDay(a, day, selectedProgram)).length,
+                  })),
+                ]}
+              />
+            )}
             <Segmented
-              value={activeDay}
-              onChange={setFilterDay}
+              value={filterCheckIn}
+              onChange={setFilterCheckIn}
               options={[
-                { id: 'all', label: 'ทุกวัน', icon: CalendarDays },
-                ...eventDays.map((day) => ({
-                  id: day,
-                  label: `${dayLabel(day)}${day === todayDateKey ? ' · วันนี้' : ''}`,
-                  count: roundAttendees.filter((a) => expectedOnDay(a, day, selectedProgram)).length,
-                })),
+                { id: 'all', label: 'ทั้งหมด', count: facetCounts.checkIn.all },
+                { id: 'checked_in', label: 'เช็คอินแล้ว', count: facetCounts.checkIn.checked_in },
+                { id: 'not_checked_in', label: 'ยังไม่เข้าร่วม', count: facetCounts.checkIn.not_checked_in },
+                { id: 'no_pass', label: 'ออนไลน์/ไม่มีบัตร', count: facetCounts.checkIn.no_pass },
               ]}
             />
-          )}
-          <Segmented
-            value={filterCheckIn}
-            onChange={setFilterCheckIn}
-            options={[
-              { id: 'all', label: 'ทั้งหมด', count: facetCounts.checkIn.all },
-              { id: 'checked_in', label: 'เช็คอินแล้ว', count: facetCounts.checkIn.checked_in },
-              { id: 'not_checked_in', label: 'ยังไม่เข้าร่วม', count: facetCounts.checkIn.not_checked_in },
-              { id: 'no_pass', label: 'ออนไลน์/ไม่มีบัตร', count: facetCounts.checkIn.no_pass },
-            ]}
-          />
-          {meetingPrograms.length > 0 && (
+            {meetingPrograms.length > 0 && (
+              <FilterSelect
+                label="โปรแกรม"
+                value={filterProgram}
+                onChange={setFilterProgram}
+                options={[
+                  { value: 'all', label: `ทุกโปรแกรม · ${facetCounts.programAll} คน` },
+                  ...facetCounts.programs.map((prog) => ({
+                    value: prog.id,
+                    label: `${prog.name} · ${prog.total} คน`,
+                  })),
+                ]}
+              />
+            )}
             <FilterSelect
-              label="โปรแกรม"
-              value={filterProgram}
-              onChange={setFilterProgram}
-              className="flex-[2] min-w-[200px]"
+              label="รูปแบบการเข้าร่วม"
+              value={filterAttendanceType}
+              onChange={(v) => setFilterAttendanceType(v as typeof filterAttendanceType)}
               options={[
-                { value: 'all', label: `ทุกโปรแกรม · ${facetCounts.programAll} คน` },
-                ...facetCounts.programs.map((prog) => ({
-                  value: prog.id,
-                  label: `${prog.name} · ${prog.total} คน`,
-                })),
+                { value: 'all', label: `ทุกรูปแบบ · ${facetCounts.attendanceType.all} คน` },
+                { value: 'onsite', label: `ออนไซต์ · ${facetCounts.attendanceType.all - facetCounts.attendanceType.online} คน` },
+                { value: 'online', label: `ออนไลน์ · ${facetCounts.attendanceType.online} คน` },
               ]}
             />
-          )}
-          <FilterSelect
-            label="รูปแบบการเข้าร่วม"
-            className="flex-1 min-w-[160px]"
-            value={filterAttendanceType}
-            onChange={(v) => setFilterAttendanceType(v as typeof filterAttendanceType)}
-            options={[
-              { value: 'all', label: `ทุกรูปแบบ · ${facetCounts.attendanceType.all} คน` },
-              { value: 'onsite', label: `ออนไซต์ · ${facetCounts.attendanceType.all - facetCounts.attendanceType.online} คน` },
-              { value: 'online', label: `ออนไลน์ · ${facetCounts.attendanceType.online} คน` },
-            ]}
-          />
-          <FilterSelect
-            label="สถานะการลงทะเบียน"
-            className="flex-[1.4] min-w-[260px]"
-            value={filterPayment}
-            onChange={(v) => setFilterPayment(v as typeof filterPayment)}
-            options={[
-              { value: 'all', label: `ทุกสถานะการลงทะเบียน · ${facetCounts.payment.all} คน` },
-              { value: 'paid', label: `${paymentGroupLabel('paid')} · ${facetCounts.payment.paid} คน` },
-              { value: 'pending', label: `${paymentGroupLabel('pending')} · ${facetCounts.payment.pending} คน` },
-              { value: 'rejected', label: `${paymentGroupLabel('rejected')} · ${facetCounts.payment.rejected} คน` },
-            ]}
-          />
-        </div>
-      </Toolbar>
-
-      <SearchInput
-        value={search}
-        onChange={setSearch}
-        placeholder="ค้นหาชื่อ, เลขสมาชิก, อีเมล, เบอร์โทร, สังกัด, บริษัท, รหัสการลงทะเบียน..."
-        className="w-full lg:max-w-none! [&>svg]:w-5 [&>svg]:h-5 [&>svg]:left-4 [&>svg]:text-brand-600 [&_input]:h-12 [&_input]:pl-12 [&_input]:text-[15px] [&_input]:font-medium [&_input]:bg-white [&_input]:border-2 [&_input]:border-brand-600/25 [&_input]:rounded-2xl [&_input]:shadow-md [&_input]:shadow-brand-600/10 [&_input]:placeholder:text-slate-500 [&_input:hover]:border-brand-600/45 [&_input:focus]:border-brand-600 [&_input:focus]:ring-4"
+            <FilterSelect
+              label="สถานะการลงทะเบียน"
+              value={filterPayment}
+              onChange={(v) => setFilterPayment(v as typeof filterPayment)}
+              options={[
+                { value: 'all', label: `ทุกสถานะการลงทะเบียน · ${facetCounts.payment.all} คน` },
+                { value: 'paid', label: `${paymentGroupLabel('paid')} · ${facetCounts.payment.paid} คน` },
+                { value: 'pending', label: `${paymentGroupLabel('pending')} · ${facetCounts.payment.pending} คน` },
+                { value: 'rejected', label: `${paymentGroupLabel('rejected')} · ${facetCounts.payment.rejected} คน` },
+              ]}
+            />
+          </>
+        }
       />
-      </div>
 
       {/* ─── Breakdown by program / attendance type ──────────────────────── */}
       {facetCounts.programs.length > 0 && (

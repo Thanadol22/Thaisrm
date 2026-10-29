@@ -4,6 +4,7 @@ import React from 'react';
 import { ExportDialog, type ExportColumn, type ExportFilter } from './ExportDialog';
 import type { ExportTone } from '@/lib/export/tableExport';
 import { MeetingItem } from './types';
+import { sortAmountDesc, sortCountDesc, sortCustom, sortNameAsc, sortNewest, sortOldest } from '@/lib/listSort';
 
 /* ─── ส่งออกรายการการประชุม (หน้าประวัติการประชุม) ───────────────────────────── */
 
@@ -23,6 +24,19 @@ export function compareMeetings(a: MeetingItem, b: MeetingItem) {
   if (numA !== numB) return numB - numA;
   return b.id.localeCompare(a.id);
 }
+
+/** เลขรอบของรหัสการประชุม ใช้แทนวันที่ (รหัสเรียงตามลำดับการจัด) */
+const meetingSeq = (m: MeetingItem) => parseInt((m.id.match(/\d+/) || ['0'])[0], 10);
+
+/** ตัวเลือกการจัดเรียงรายการประชุม ใช้ร่วมกันทุกหน้า */
+export const MEETING_SORTS = [
+  sortCustom<MeetingItem>('status', 'กำลังจัดก่อน', compareMeetings),
+  sortNewest<MeetingItem>(meetingSeq),
+  sortOldest<MeetingItem>(meetingSeq),
+  sortNameAsc<MeetingItem>((m) => m.titleTh),
+  sortCountDesc<MeetingItem>((m) => m.registered, 'ผู้ลงทะเบียนมากสุด'),
+  sortAmountDesc<MeetingItem>((m) => m.revenue, 'รายได้มากสุด'),
+];
 
 export interface MeetingsExportDialogProps {
   onClose: () => void;

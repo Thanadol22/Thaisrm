@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
-import { Btn, StatGrid, StatCard, Toolbar, ToolbarGroup, SearchInput, Segmented, FilterSelect } from './ui';
+import { Btn, StatGrid, StatCard, Toolbar, SearchInput, Segmented, FilterSelect, SortSelect } from './ui';
+import { useListSort } from '@/lib/listSort';
+import { MEETING_SORTS } from './MeetingsExportDialog';
 import { MeetingItem, SlipItem, AttendeeItem } from './types';
 import { RevenueAnalyticsDeck, registrationSummary } from './RevenueAnalyticsDeck';
 import { RevenueExportDialog } from './RevenueExportDialog';
@@ -67,10 +69,12 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
     // คำนวณใหม่เมื่อรายการสลิปเปลี่ยน (เช่น อนุมัติสลิปแล้วกลับมาหน้านี้)
   }, [allSlips]);
 
-  // Filtered Meetings based on comprehensive filters (sorted newest first)
+  const { sort: sortMeetings, sortProps } = useListSort('revenue-meetings', MEETING_SORTS);
+
+  // Filtered Meetings based on comprehensive filters (เรียงตามที่เลือก)
   const filteredMeetings = useMemo(() => {
-    return meetings
-      .filter((m) => {
+    return sortMeetings(
+      meetings.filter((m) => {
         const matchType = filterType === 'all' || m.type === filterType;
         const matchStatus = filterStatus === 'all' || m.status === filterStatus;
         const q = searchQuery.toLowerCase().trim();
@@ -82,17 +86,8 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
           m.id.toLowerCase().includes(q);
         return matchType && matchStatus && matchSearch;
       })
-      .sort((a, b) => {
-        const STATUS_PRIORITY: Record<string, number> = { ongoing: 1, upcoming: 2, completed: 3 };
-        const pA = STATUS_PRIORITY[a.status] || 99;
-        const pB = STATUS_PRIORITY[b.status] || 99;
-        if (pA !== pB) return pA - pB;
-        const numA = parseInt((a.id.match(/\d+/) || ['0'])[0], 10);
-        const numB = parseInt((b.id.match(/\d+/) || ['0'])[0], 10);
-        if (numA !== numB) return numB - numA;
-        return b.id.localeCompare(a.id);
-      });
-  }, [meetings, filterType, filterStatus, searchQuery]);
+    );
+  }, [meetings, filterType, filterStatus, searchQuery, sortMeetings]);
 
   const hasActiveFilters =
     selectedMeetingId !== 'all' || filterType !== 'all' || filterStatus !== 'all' || searchQuery.trim() !== '';
@@ -262,7 +257,41 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
 
       {/* ─── 2. ตัวกรองและรอบการประชุม (กำหนดขอบเขตตัวเลขทั้งหน้า) ─── */}
       <Toolbar
-        bottom={
+        search={<SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="ค้นหาชื่อการประชุม, สถานที่, หรือรหัสโครงการ..." />}
+        sort={<SortSelect {...sortProps} />}
+        actions={
+          hasActiveFilters && (
+            <Btn variant="ghost" icon={RotateCcw} onClick={resetAllFilters}>
+              ล้างตัวกรอง
+            </Btn>
+          )
+        }
+        filters={
+          <>
+            <Segmented
+              value={filterType}
+              onChange={setFilterType}
+              options={[
+                { id: 'all', label: 'ทุกรูปแบบ' },
+                { id: 'hybrid', label: 'ผสมผสาน' },
+                { id: 'onsite', label: 'ที่งาน' },
+                { id: 'online', label: 'ออนไลน์' },
+              ]}
+            />
+            <FilterSelect
+              label="สถานะโครงการ"
+              value={filterStatus}
+              onChange={(v) => setFilterStatus(v as typeof filterStatus)}
+              options={[
+                { value: 'all', label: 'ทุกสถานะโครงการ' },
+                { value: 'ongoing', label: 'กำลังจัดงาน' },
+                { value: 'upcoming', label: 'รอเริ่มงาน' },
+                { value: 'completed', label: 'เสร็จสิ้นแล้ว' },
+              ]}
+            />
+          </>
+        }
+        footer={
           <div className="flex flex-col md:flex-row md:items-center gap-3">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-600 shrink-0">
               <Layers className="w-4 h-4 text-brand-600" />
@@ -304,37 +333,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
             )}
           </div>
         }
-      >
-        <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="ค้นหาชื่อการประชุม, สถานที่, หรือรหัสโครงการ..." />
-        <ToolbarGroup>
-          <Segmented
-            value={filterType}
-            onChange={setFilterType}
-            options={[
-              { id: 'all', label: 'ทุกรูปแบบ' },
-              { id: 'hybrid', label: 'Hybrid' },
-              { id: 'onsite', label: 'Onsite' },
-              { id: 'online', label: 'Online' },
-            ]}
-          />
-          <FilterSelect
-            label="สถานะโครงการ"
-            value={filterStatus}
-            onChange={(v) => setFilterStatus(v as typeof filterStatus)}
-            options={[
-              { value: 'all', label: 'ทุกสถานะโครงการ' },
-              { value: 'ongoing', label: 'กำลังจัดงาน' },
-              { value: 'upcoming', label: 'รอเริ่มงาน' },
-              { value: 'completed', label: 'เสร็จสิ้นแล้ว' },
-            ]}
-          />
-          {hasActiveFilters && (
-            <Btn variant="ghost" icon={RotateCcw} onClick={resetAllFilters}>
-              ล้างตัวกรอง
-            </Btn>
-          )}
-        </ToolbarGroup>
-      </Toolbar>
+      />
 
       {/* ─── 3. ตัวเลขการเงินหลัก ─── */}
       <StatGrid cols={4}>

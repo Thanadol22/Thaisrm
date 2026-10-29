@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2, CalendarDays, FileSpreadsheet, Filter, RotateCw, Users } from 'lucide-react';
-import { Btn, EmptyState, FilterSelect, IconBtn, SearchInput, Toolbar, ToolbarGroup } from '@/components/admin/ui';
+import { Btn, EmptyState, FilterSelect, IconBtn, SearchInput, SortSelect, Toolbar } from '@/components/admin/ui';
+import { compareValues, sortAmountDesc, sortNameAsc, sortNewest, sortOldest, timeOf, useListSort, type SortOption } from '@/lib/listSort';
 import { ExportDialog, type ExportColumn, type ExportFilter, type ExportSelections } from '@/components/admin/ExportDialog';
 import type { ExportTone } from '@/lib/export/tableExport';
 import { statusLabelTh } from '@/lib/statusLabels';
@@ -57,6 +58,19 @@ const tdWrap = 'border border-slate-200 px-2 py-1 align-top whitespace-normal mi
 const TIER_WEIGHT: Record<string, number> = { Platinum: 1, Gold: 2, Silver: 3 };
 
 /** sponsors: รายชื่อบริษัทตามลำดับในหน้าบริษัท ใช้เรียงตัวเลือกบริษัทตามเทียร์แล้วตามลำดับบริษัท */
+/** เรียงตามค่าระดับบิล แล้วเลขที่บิล แถวของบิลเดียวกันจึงอยู่ติดกัน (รวมเซลล์ได้) */
+const keepBillTogether = (o: SortOption<RegistrationRow>): SortOption<RegistrationRow> => ({
+  ...o,
+  compare: (a, b) => o.compare(a, b) || compareValues(a.billNo, b.billNo),
+});
+
+const REGISTRATION_SORTS = [
+  sortNewest<RegistrationRow>((r) => timeOf(r.billDate)),
+  sortOldest<RegistrationRow>((r) => timeOf(r.billDate)),
+  sortNameAsc<RegistrationRow>((r) => r.company, 'ชื่อบริษัท ก–ฮ'),
+  sortAmountDesc<RegistrationRow>((r) => r.billAmount, 'ยอดบิลมากสุด'),
+].map(keepBillTogether);
+
 export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?: { name: string; tier: string }[] }) {
   const [rows, setRows] = useState<RegistrationRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -123,15 +137,17 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
     [search]
   );
 
+  const { sort, sortProps } = useListSort('sponsor-registrations', REGISTRATION_SORTS);
+
   const filtered = useMemo(
     () =>
-      rows.filter((r) => {
+      sort(rows.filter((r) => {
         if (company !== 'all' && r.company !== company) return false;
         if (meeting !== 'all' && r.meetingId !== meeting) return false;
         if (status !== 'all' && r.billStatus !== status) return false;
         return matchesSearch(r);
-      }),
-    [rows, company, meeting, status, matchesSearch]
+      })),
+    [rows, company, meeting, status, matchesSearch, sort]
   );
 
   // จำนวนแถวที่ต่อเนื่องของบิลเดียวกัน สำหรับรวมเซลล์คอลัมน์ระดับบิล
@@ -183,49 +199,55 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
           search={{ text: search, match: matchesSearch }}
         />
       )}
-      <Toolbar>
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder="ค้นหาเลขที่บิล, บริษัท, ชื่อ, เลขสมาชิก หรืออีเมล..."
-        />
-        <ToolbarGroup>
-          <FilterSelect
-            value={company}
-            onChange={setCompany}
-            icon={Building2}
-            label="บริษัท"
-            className="min-w-[160px]"
-            options={[{ value: 'all', label: 'ทุกบริษัท' }, ...companyOptions.map((c) => ({ value: c, label: c }))]}
+      <Toolbar
+        search={
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="ค้นหาเลขที่บิล, บริษัท, ชื่อ, เลขสมาชิก หรืออีเมล..."
           />
-          <FilterSelect
-            value={meeting}
-            onChange={setMeeting}
-            icon={CalendarDays}
-            label="งานประชุม"
-            className="min-w-[160px]"
-            options={[{ value: 'all', label: 'ทุกงานประชุม' }, ...meetingOptions.map(([id, name]) => ({ value: id, label: name }))]}
-          />
-          <FilterSelect
-            value={status}
-            onChange={setStatus}
-            icon={Filter}
-            label="สถานะบิล"
-            className="min-w-[150px]"
-            options={[{ value: 'all', label: 'ทุกสถานะ' }, ...statusOptions.map(([k, l]) => ({ value: k, label: l }))]}
-          />
-          <Btn icon={FileSpreadsheet} variant="secondary" onClick={() => setIsExportOpen(true)} disabled={rows.length === 0}>
-            ส่งออกข้อมูล
-          </Btn>
-          <IconBtn
-            icon={RotateCw}
-            label="รีเฟรชข้อมูล"
-            tone="blue"
-            onClick={fetchRows}
-            className={`w-10 h-10 rounded-xl ${loading ? '[&_svg]:animate-spin' : ''}`}
-          />
-        </ToolbarGroup>
-      </Toolbar>
+        }
+        sort={<SortSelect {...sortProps} />}
+        actions={
+          <>
+            <Btn icon={FileSpreadsheet} variant="secondary" onClick={() => setIsExportOpen(true)} disabled={rows.length === 0}>
+              ส่งออกข้อมูล
+            </Btn>
+            <IconBtn
+              icon={RotateCw}
+              label="รีเฟรชข้อมูล"
+              tone="blue"
+              onClick={fetchRows}
+              className={`w-10 h-10 rounded-xl ${loading ? '[&_svg]:animate-spin' : ''}`}
+            />
+          </>
+        }
+        filters={
+          <>
+            <FilterSelect
+              value={company}
+              onChange={setCompany}
+              icon={Building2}
+              label="บริษัท"
+              options={[{ value: 'all', label: 'ทุกบริษัท' }, ...companyOptions.map((c) => ({ value: c, label: c }))]}
+            />
+            <FilterSelect
+              value={meeting}
+              onChange={setMeeting}
+              icon={CalendarDays}
+              label="งานประชุม"
+              options={[{ value: 'all', label: 'ทุกงานประชุม' }, ...meetingOptions.map(([id, name]) => ({ value: id, label: name }))]}
+            />
+            <FilterSelect
+              value={status}
+              onChange={setStatus}
+              icon={Filter}
+              label="สถานะบิล"
+              options={[{ value: 'all', label: 'ทุกสถานะ' }, ...statusOptions.map(([k, l]) => ({ value: k, label: l }))]}
+            />
+          </>
+        }
+      />
 
       <div className="bg-white border border-slate-300 rounded-xl overflow-hidden shadow-xs">
         {/* แถบสรุปแบบแถบสถานะของสเปรดชีต */}

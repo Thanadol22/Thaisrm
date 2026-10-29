@@ -3,7 +3,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Banknote, Building2, CalendarDays, CheckCircle2, Clock, Layers, Receipt, RotateCw } from 'lucide-react';
 import { AdminPageHeader, HeaderButton } from '@/components/admin/AdminPageHeader';
-import { EmptyState, FilterSelect, Segmented, StatCard, StatGrid, Toolbar, ToolbarGroup, SearchInput } from '@/components/admin/ui';
+import { EmptyState, FilterSelect, Segmented, SortSelect, StatCard, StatGrid, Toolbar, SearchInput } from '@/components/admin/ui';
+import { sortAmountDesc, sortCountDesc, sortCustom, sortNameAsc, useListSort } from '@/lib/listSort';
 import type { CompanyBill, CompanyRevenue, CompanyRevenueItem } from '@/lib/services/companyRevenueService';
 
 type Money = { received: number; payLater: number; review: number; total: number };
@@ -27,6 +28,15 @@ interface CompanyRow extends Money {
   billRows: BillRow[];
   quotaPeople: number;
 }
+
+const COMPANY_SORTS = [
+  // ลำดับจากระบบ: ระดับสปอนเซอร์ แล้วชื่อบริษัท
+  sortCustom<CompanyRow>('tier', 'ระดับสปอนเซอร์', () => 0),
+  sortAmountDesc<CompanyRow>((r) => r.total),
+  sortCountDesc<CompanyRow>((r) => r.people),
+  sortAmountDesc<CompanyRow>((r) => r.payLater, 'ชำระภายหลังมากสุด', 'paylater-desc'),
+  sortNameAsc<CompanyRow>((r) => r.name),
+];
 
 interface BillRow extends CompanyBill {
   meetingName: string;
@@ -113,9 +123,11 @@ export function CompanyRevenuePanel() {
     return [...map].map(([value, label]) => ({ value, label }));
   }, [data]);
 
+  const { sort, sortProps } = useListSort('company-revenue', COMPANY_SORTS);
+
   const rows = useMemo<CompanyRow[]>(() => {
     const q = search.trim().toLowerCase();
-    return data
+    return sort(data
       .filter((c) => (companyId === 'all' || c.id === companyId) && (!q || c.name.toLowerCase().includes(q)))
       .map((c) => {
         const meetings = c.meetings.filter((m) => meetingId === 'all' || m.meetingId === meetingId);
@@ -132,8 +144,8 @@ export function CompanyRevenuePanel() {
         });
         return row;
       })
-      .filter((r) => r.meetingCount > 0);
-  }, [data, meetingId, companyId, search]);
+      .filter((r) => r.meetingCount > 0));
+  }, [data, meetingId, companyId, search, sort]);
 
   const totals = useMemo(() => {
     const t = { ...zero(), bills: 0, people: 0 };
@@ -167,25 +179,10 @@ export function CompanyRevenuePanel() {
         <StatCard label="รอตรวจหรือรออนุมัติ" value={baht(totals.review)} hint="แนบสลิปแล้วรอตรวจ" icon={Clock} tone="amber" />
       </StatGrid>
 
-      <Toolbar>
-        <SearchInput value={search} onChange={setSearch} placeholder="ค้นหาชื่อบริษัท..." />
-        <ToolbarGroup>
-          <FilterSelect
-            value={meetingId}
-            onChange={setMeetingId}
-            icon={CalendarDays}
-            label="รอบประชุม"
-            className="w-full sm:w-64"
-            options={[{ value: 'all', label: 'ทุกรอบประชุม' }, ...meetingOptions]}
-          />
-          <FilterSelect
-            value={companyId}
-            onChange={setCompanyId}
-            icon={Building2}
-            label="บริษัท"
-            className="w-full sm:w-64"
-            options={[{ value: 'all', label: 'ทุกบริษัท' }, ...data.map((c) => ({ value: c.id, label: c.name }))]}
-          />
+      <Toolbar
+        search={<SearchInput value={search} onChange={setSearch} placeholder="ค้นหาชื่อบริษัท..." />}
+        sort={<SortSelect {...sortProps} />}
+        actions={
           <Segmented<ViewMode>
             value={view}
             onChange={setView}
@@ -194,8 +191,26 @@ export function CompanyRevenuePanel() {
               { id: 'program', label: 'ตามหลักสูตร', icon: Layers },
             ]}
           />
-        </ToolbarGroup>
-      </Toolbar>
+        }
+        filters={
+          <>
+            <FilterSelect
+              value={meetingId}
+              onChange={setMeetingId}
+              icon={CalendarDays}
+              label="รอบประชุม"
+              options={[{ value: 'all', label: 'ทุกรอบประชุม' }, ...meetingOptions]}
+            />
+            <FilterSelect
+              value={companyId}
+              onChange={setCompanyId}
+              icon={Building2}
+              label="บริษัท"
+              options={[{ value: 'all', label: 'ทุกบริษัท' }, ...data.map((c) => ({ value: c.id, label: c.name }))]}
+            />
+          </>
+        }
+      />
 
       <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
         {error ? (

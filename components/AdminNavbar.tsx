@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { createContext, useState } from 'react';
 import { TsrmLogo } from '@/components/TsrmLogo';
 import {
   LayoutDashboard,
@@ -41,12 +41,18 @@ interface AdminNavbarProps {
   couponsCount?: number;
 }
 
+/** หน้าย่อยในเมนูที่รวมหลายหน้า สลับด้วยแท็บบนแถบหัวของหน้า */
+export type NavSubTab = { id: AdminTab; labelTh: string; icon: React.ElementType };
+
 type NavItem = {
+  /** หน้าที่เปิดเมื่อกดเมนู */
   id: AdminTab;
   labelTh: string;
   labelEn: string;
   icon: React.ElementType;
   badgeKey?: 'slips' | 'attendees' | 'members' | 'coupons';
+  /** หน้าที่อยู่ในเมนูเดียวกัน (หน้าแรกคือ id) */
+  subTabs?: NavSubTab[];
 };
 
 /** เมนูแยกตามประเภทงาน */
@@ -62,10 +68,27 @@ export const navGroups: { title: string; items: NavItem[] }[] = [
   {
     title: 'งานประชุม',
     items: [
-      { id: 'add-meeting', labelTh: 'เพิ่มการประชุม', labelEn: 'Add Meeting', icon: PlusCircle },
-      { id: 'meeting-history', labelTh: 'ประวัติการประชุม', labelEn: 'Meeting History', icon: ClipboardList },
-      { id: 'verify-attendees', labelTh: 'ตรวจสอบผู้เข้าร่วม', labelEn: 'Verify Attendees', icon: UserCheck, badgeKey: 'attendees' },
-      { id: 'export-history', labelTh: 'ส่งออกรายชื่อ', labelEn: 'Attendee Exports', icon: FileSpreadsheet },
+      {
+        id: 'meeting-history',
+        labelTh: 'การประชุม',
+        labelEn: 'Meetings',
+        icon: ClipboardList,
+        subTabs: [
+          { id: 'meeting-history', labelTh: 'รายการประชุม', icon: ClipboardList },
+          { id: 'add-meeting', labelTh: 'เพิ่มการประชุม', icon: PlusCircle },
+        ],
+      },
+      {
+        id: 'verify-attendees',
+        labelTh: 'ผู้เข้าร่วม',
+        labelEn: 'Attendees',
+        icon: UserCheck,
+        badgeKey: 'attendees',
+        subTabs: [
+          { id: 'verify-attendees', labelTh: 'ตรวจสอบและเช็คอิน', icon: UserCheck },
+          { id: 'export-history', labelTh: 'ส่งออกรายชื่อ', icon: FileSpreadsheet },
+        ],
+      },
     ],
   },
   {
@@ -73,8 +96,16 @@ export const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { id: 'verify-slip', labelTh: 'ตรวจสอบการชำระเงิน', labelEn: 'Payment Verification', icon: Receipt, badgeKey: 'slips' },
       { id: 'receipt-requests', labelTh: 'คำขอใบเสร็จ', labelEn: 'Receipt Requests', icon: FileClock },
-      { id: 'revenue-report', labelTh: 'รายงานรายได้', labelEn: 'Revenue Report', icon: DollarSign },
-      { id: 'company-revenue', labelTh: 'ยอดรวมรายบริษัท', labelEn: 'Company Totals', icon: Building2 },
+      {
+        id: 'revenue-report',
+        labelTh: 'รายงานรายได้',
+        labelEn: 'Revenue Report',
+        icon: DollarSign,
+        subTabs: [
+          { id: 'revenue-report', labelTh: 'ตามการประชุม', icon: DollarSign },
+          { id: 'company-revenue', labelTh: 'ยอดรวมรายบริษัท', icon: Building2 },
+        ],
+      },
     ],
   },
   {
@@ -96,6 +127,15 @@ export const navGroups: { title: string; items: NavItem[] }[] = [
 
 const navItems: NavItem[] = navGroups.flatMap((g) => g.items);
 
+/** เมนูที่หน้านี้สังกัด (หน้าคูปองอยู่ในเมนูบริษัท) */
+export function navItemOf(tab: AdminTab): NavItem | undefined {
+  const target = tab === 'coupons' ? 'sponsors' : tab;
+  return navItems.find((n) => n.id === target || n.subTabs?.some((t) => t.id === target));
+}
+
+/** ตัวสลับหน้าของแอดมิน ให้แท็บหน้าย่อยบนแถบหัวเปลี่ยนหน้าได้ */
+export const AdminTabNavContext = createContext<((tab: AdminTab) => void) | null>(null);
+
 export function AdminNavbar({
   activeTab,
   onTabChange,
@@ -107,6 +147,7 @@ export function AdminNavbar({
   couponsCount,
 }: AdminNavbarProps) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const activeNavId = navItemOf(activeTab)?.id;
 
   const getBadge = (key?: 'slips' | 'attendees' | 'members' | 'coupons') => {
     if (key === 'slips') return pendingSlipsCount > 0 ? pendingSlipsCount : undefined;
@@ -169,7 +210,7 @@ export function AdminNavbar({
           </div>
           {group.items.map((item) => {
             const Icon = item.icon;
-            const isActive = activeTab === item.id || (item.id === 'sponsors' && activeTab === 'coupons');
+            const isActive = activeNavId === item.id;
             const badge = getBadge(item.badgeKey);
 
             // High-visibility badge color based on badge type
@@ -267,7 +308,7 @@ export function AdminNavbar({
           {/* Current Tab Label */}
           <div className="flex-1 min-w-0 flex justify-center px-1.5 sm:px-2">
             {(() => {
-              const current = navItems.find((n) => n.id === activeTab);
+              const current = navItemOf(activeTab);
               const Icon = current?.icon ?? LayoutDashboard;
               return (
                 <span className="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 py-1 rounded-lg bg-white text-brand-600 truncate max-w-full glass-on-light">
@@ -303,7 +344,7 @@ export function AdminNavbar({
                 </div>
                 {group.items.map((item) => {
                   const Icon = item.icon;
-                  const isActive = activeTab === item.id || (item.id === 'sponsors' && activeTab === 'coupons');
+                  const isActive = activeNavId === item.id;
                   const badge = getBadge(item.badgeKey);
 
                   const getMobileBadgeClass = () => {

@@ -2,10 +2,11 @@
 
 import React, { useState, useMemo } from 'react';
 import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
-import { Btn, IconBtn, Panel, EmptyState, StatGrid, StatCard, Toolbar, ToolbarGroup, SearchInput, Segmented } from './ui';
+import { Btn, IconBtn, Panel, EmptyState, StatGrid, StatCard, Toolbar, SearchInput, Segmented, SortSelect } from './ui';
+import { useListSort } from '@/lib/listSort';
 import { AdminTab } from '@/components/AdminNavbar';
 import { MeetingItem } from './types';
-import { MeetingsExportDialog, compareMeetings } from './MeetingsExportDialog';
+import { MeetingsExportDialog, compareMeetings, MEETING_SORTS } from './MeetingsExportDialog';
 import {
   ClipboardList,
   FileSpreadsheet,
@@ -47,13 +48,14 @@ export function MeetingHistoryPanel({
     m.location.toLowerCase().includes(search.toLowerCase()) ||
     m.id.toLowerCase().includes(search.toLowerCase());
 
-  // เรียงตามสถานะ แล้วรอบล่าสุดก่อน
+  // ลำดับมาตรฐาน (สถานะ แล้วรอบล่าสุดก่อน) ใช้กับไฟล์ส่งออก ส่วนรายการบนหน้าเรียงตามที่เลือก
   const sortedMeetings = useMemo(() => [...meetings].sort(compareMeetings), [meetings]);
+  const { sort, sortProps } = useListSort('meeting-history', MEETING_SORTS);
 
   const filteredMeetings = useMemo(
-    () => sortedMeetings.filter((m) => matchesSearch(m) && (filterStatus === 'all' || m.status === filterStatus)),
+    () => sort(meetings.filter((m) => matchesSearch(m) && (filterStatus === 'all' || m.status === filterStatus))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sortedMeetings, search, filterStatus]
+    [meetings, sort, search, filterStatus]
   );
 
   const countByStatus = (status: MeetingItem['status']) => meetings.filter((m) => m.status === status).length;
@@ -89,9 +91,10 @@ export function MeetingHistoryPanel({
         <StatCard label="เสร็จสิ้นแล้ว" value={countByStatus('completed')} unit="โครงการ" icon={CheckCircle2} tone="slate" />
       </StatGrid>
 
-      <Toolbar>
-        <SearchInput value={search} onChange={setSearch} placeholder="ค้นหาชื่อการประชุม หรือสถานที่..." />
-        <ToolbarGroup>
+      <Toolbar
+        search={<SearchInput value={search} onChange={setSearch} placeholder="ค้นหาชื่อการประชุม หรือสถานที่..." />}
+        sort={<SortSelect {...sortProps} />}
+        filters={
           <Segmented
             value={filterStatus}
             onChange={setFilterStatus}
@@ -102,8 +105,8 @@ export function MeetingHistoryPanel({
               { id: 'completed', label: 'เสร็จสิ้น', count: countByStatus('completed') },
             ]}
           />
-        </ToolbarGroup>
-      </Toolbar>
+        }
+      />
 
       {/* Meetings List */}
       <div className="space-y-4">

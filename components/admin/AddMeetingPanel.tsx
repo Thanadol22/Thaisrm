@@ -21,7 +21,6 @@ import {
   MapPin,
   ClipboardList,
   Layers,
-  ExternalLink,
   Check,
   KeyRound,
   Dices,
@@ -35,6 +34,7 @@ import {
   ChevronRight,
   AlertCircle,
 } from 'lucide-react';
+import { meetingTypeOf } from '@/lib/registrationRules';
 
 // --- Helper to parse event date range into selectable day choices ---
 interface EventDayChoice {
@@ -440,7 +440,7 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
           meeting_date: formData.date,
           meeting_time: formData.time || '08:30 - 17:00 น.',
           location: formData.location || '',
-          meeting_type: formData.type,
+          meeting_type: meetingTypeOf(activities),
           staff_code: formData.staffCode || '',
           description: formData.description || '',
           base_price: pricing.participant.onsiteMember || formData.basePrice,
@@ -469,7 +469,7 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
         date: formData.date,
         time: formData.time || '08:30 - 17:00 น.',
         location: formData.location || 'ศูนย์ประชุมสมาคม',
-        type: formData.type,
+        type: meetingTypeOf(activities),
         staffCode: formData.staffCode || '',
         maxSeats: wsSeats || 500,
         basePrice: pricing.participant.onsiteMember || formData.basePrice,
@@ -486,7 +486,7 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
         date: formData.date,
         time: formData.time || '08:30 - 17:00 น.',
         location: formData.location || 'ศูนย์ประชุมสมาคม',
-        type: formData.type,
+        type: meetingTypeOf(activities),
         staffCode: formData.staffCode || '',
         maxSeats: wsSeats || 500,
         mainCount: activities.filter((a) => a.type === 'main').length,
@@ -702,7 +702,7 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
                   <Layers className="w-4 h-4 text-brand-600" />
                   ข้อมูลและกำหนดการประชุม
                 </h3>
-              <p className="text-xs text-slate-500 mt-0.5">รหัส ชื่อการประชุม วันเวลา รูปแบบการจัดงาน สถานที่ และรหัสเจ้าหน้าที่</p>
+              <p className="text-xs text-slate-500 mt-0.5">รหัส ชื่อการประชุม วันเวลา สถานที่ และรหัสเจ้าหน้าที่</p>
               </div>
             </div>
             <span className="text-xs text-slate-500 shrink-0"><span className="text-rose-500">*</span> ข้อมูลจำเป็น</span>
@@ -776,139 +776,14 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
             </div>
           </div>
 
-          {/* รูปแบบการจัดงาน (Onsite / Online / Hybrid) */}
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <label className="text-sm font-bold text-slate-700 flex items-center gap-1.5">
-                <span>รูปแบบการจัดงาน</span>
-                <span className="text-xs font-normal text-slate-500">(เลือกได้ทั้ง 2 ตัวเลือก)</span>
-              </label>
-              <div className="text-xs font-semibold">
-                {formData.type === 'hybrid' ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700">
-                    <Sparkles className="w-3 h-3 text-indigo-600" />
-                    รูปแบบผสมผสาน
-                  </span>
-                ) : formData.type === 'onsite' ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">
-                    <MapPin className="w-3 h-3 text-emerald-600" />
-                    Onsite เท่านั้น
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-brand-600">
-                    <ExternalLink className="w-3 h-3 text-brand-600" />
-                    Online เท่านั้น
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {(() => {
-                const isOnsite = formData.type === 'onsite' || formData.type === 'hybrid';
-                const isOnline = formData.type === 'online' || formData.type === 'hybrid';
-                return (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isOnsite) {
-                          if (isOnline) {
-                            setFormData({ ...formData, type: 'online' });
-                          }
-                        } else {
-                          setFormData({ ...formData, type: isOnline ? 'hybrid' : 'onsite' });
-                        }
-                      }}
-                      className={`relative flex items-center justify-between p-3.5 rounded-xl transition border-2 text-left cursor-pointer ${
-                        isOnsite
-                          ? 'bg-emerald-50 text-emerald-900 border-emerald-400 ring-2 ring-emerald-200 shadow-xs'
-                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition ${
-                            isOnsite ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-200 text-slate-500'
-                          }`}
-                        >
-                          <MapPin className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="text-sm font-extrabold text-slate-900">Onsite (ที่งาน)</div>
-                          <div className="text-[11px] text-slate-500">เข้าร่วม ณ สถานที่จัดงานจริง</div>
-                        </div>
-                      </div>
-                      <div
-                        className={`w-5 h-5 rounded-md border flex items-center justify-center transition shrink-0 ${
-                          isOnsite ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 bg-white'
-                        }`}
-                      >
-                        {isOnsite && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isOnline) {
-                          if (isOnsite) {
-                            setFormData({ ...formData, type: 'onsite' });
-                          }
-                        } else {
-                          setFormData({ ...formData, type: isOnsite ? 'hybrid' : 'online' });
-                        }
-                      }}
-                      className={`relative flex items-center justify-between p-3.5 rounded-xl transition border-2 text-left cursor-pointer ${
-                        isOnline
-                          ? 'bg-blue-50 text-brand-600 border-brand-600/50 ring-2 ring-blue-200 shadow-xs'
-                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition ${
-                            isOnline ? 'bg-brand-600 text-white shadow-xs' : 'bg-slate-200 text-slate-500'
-                          }`}
-                        >
-                          <ExternalLink className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="text-sm font-extrabold text-slate-900">Online (ออนไลน์)</div>
-                          <div className="text-[11px] text-slate-500">รับชมผ่านระบบถ่ายทอดสด Zoom / Live</div>
-                        </div>
-                      </div>
-                      <div
-                        className={`w-5 h-5 rounded-md border flex items-center justify-center transition shrink-0 ${
-                          isOnline ? 'bg-brand-600 border-brand-600 text-white' : 'border-slate-300 bg-white'
-                        }`}
-                      >
-                        {isOnline && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                      </div>
-                    </button>
-                  </>
-                );
-              })()}
-            </div>
-            {formData.type === 'hybrid' && (
-              <div className="text-xs text-indigo-800 bg-indigo-50/70 border border-indigo-200/80 rounded-xl px-3 py-2 flex items-center gap-2 animate-fade-in">
-                <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
-                <span>
-                  <strong>การจัดงานแบบผสมผสาน:</strong> ผู้เข้าร่วมสามารถเลือกช่องทางเข้าร่วมได้ทั้งที่หน้างาน
-                  หรือรับชมออนไลน์
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* สถานที่จัดงาน (Text Input สะอาดตา ไม่มีตัวเลือกปุ่มลัด) */}
+          {/* สถานที่จัดงาน */}
           <div className="space-y-1.5">
-            <label className="text-sm font-bold text-slate-700">สถานที่จัดงาน / ลิงก์ระบบ Zoom</label>
+            <label className="text-sm font-bold text-slate-700">สถานที่จัดงาน</label>
             <input
               type="text"
               value={formData.location}
               onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-              placeholder="เช่น ห้องแกรนด์บอลรูม โรงแรม Grand Hyatt Erawan Bangkok หรือ Zoom Webinar"
+              placeholder="เช่น ห้องแกรนด์บอลรูม โรงแรม Grand Hyatt Erawan Bangkok"
               className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 transition shadow-2xs"
             />
           </div>
@@ -1571,7 +1446,7 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
                   <Coins className="w-4 h-4 text-brand-600" />
                   ค่าธรรมเนียมและเงื่อนไข
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">ค่าธรรมเนียมการเปลี่ยนรูปแบบการเข้าร่วม และสรุปราคาเวิร์กช็อป</p>
+                <p className="text-xs text-slate-500 mt-0.5">ค่าธรรมเนียมการเปลี่ยนรูปแบบการเข้าร่วม</p>
               </div>
             </div>
           </div>
@@ -1686,153 +1561,6 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
               </div>
             </div>
           </div>
-
-          {/* Workshop Registration Rates Table in Section 3 (if workshops added) */}
-          {workshopCount > 0 && (
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between">
-                <div className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-violet-600"></span>
-                  <span>อัตราค่าลงทะเบียน Pre-congress Workshop ({workshopCount} รายการ)</span>
-                </div>
-                <span className="text-[11px] text-slate-400 font-medium">ซิงค์อัตโนมัติกับรายการ Workshop ด้านบน</span>
-              </div>
-
-              <div className="overflow-x-auto rounded-xl border border-violet-200 bg-white shadow-2xs">
-                <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                  <thead>
-                    <tr className="bg-violet-50/90 border-b border-violet-200 text-violet-950 font-bold text-[11px] sm:text-xs">
-                      <th className="py-2.5 px-3 w-[40%]">ชื่อหลักสูตร / เวิร์กช็อป</th>
-                      <th className="py-2.5 px-3 text-center border-l border-violet-200 w-[24%] text-brand-600">
-                        Member<span className="text-rose-500 font-bold">*</span>
-                      </th>
-                      <th className="py-2.5 px-3 text-center border-l border-violet-200 w-[24%] text-slate-800">
-                        Non-member
-                      </th>
-                      <th className="py-2.5 px-3 text-center border-l border-violet-200 w-[12%] text-slate-600">
-                        ที่นั่ง (คน)
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-violet-100">
-                    {activities
-                      .filter((a) => a.type === 'workshop')
-                      .map((ws, wsIdx) => (
-                        <tr key={ws.id} className="hover:bg-violet-50/40 transition">
-                          <td className="py-2.5 px-3 font-bold text-slate-900">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] font-black text-violet-700 bg-violet-100 px-1.5 py-0.5 rounded shrink-0">
-                                WS {wsIdx + 1}
-                              </span>
-                              <span className="truncate max-w-[200px] sm:max-w-xs">
-                                {ws.name || `Workshop ${wsIdx + 1}`}
-                              </span>
-                            </div>
-                            {ws.date && <div className="text-[10px] text-slate-400 font-normal pl-7">{ws.date}</div>}
-                          </td>
-                          {/* Member* */}
-                          <td className="py-2 px-2.5 border-l border-violet-100">
-                            <div className="relative">
-                              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                                ฿
-                              </span>
-                              <input
-                                type="number"
-                                min={0}
-                                step={100}
-                                value={
-                                  ws.memberPrice !== undefined && ws.memberPrice !== null
-                                    ? ws.memberPrice === 0
-                                      ? ''
-                                      : ws.memberPrice
-                                    : ''
-                                }
-                                onChange={(e) =>
-                                  handleUpdateActivity(ws.id, 'memberPrice', parseInt(e.target.value) || 0)
-                                }
-                                placeholder="0"
-                                className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-brand-600 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-violet-600 text-right"
-                              />
-                            </div>
-                          </td>
-                          {/* Non-member */}
-                          <td className="py-2 px-2.5 border-l border-violet-100">
-                            <div className="relative">
-                              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                                ฿
-                              </span>
-                              <input
-                                type="number"
-                                min={0}
-                                step={100}
-                                value={
-                                  ws.nonMemberPrice !== undefined && ws.nonMemberPrice !== null
-                                    ? ws.nonMemberPrice === 0
-                                      ? ''
-                                      : ws.nonMemberPrice
-                                    : ''
-                                }
-                                onChange={(e) =>
-                                  handleUpdateActivity(ws.id, 'nonMemberPrice', parseInt(e.target.value) || 0)
-                                }
-                                placeholder="0"
-                                className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-violet-600 text-right"
-                              />
-                            </div>
-                          </td>
-                          {/* Seats */}
-                          <td className="py-2 px-2.5 border-l border-violet-100 text-center font-bold text-slate-700">
-                            <span className="inline-block px-2 py-1 rounded-md bg-slate-100 text-xs text-slate-700 font-semibold">
-                              {ws.maxSeats || 0}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* Footnote / Quick Remark */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-500 pt-0.5">
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-slate-600">* Member:</span>
-              <input
-                type="text"
-                value={pricing.remark}
-                onChange={(e) => setPricing({ ...pricing, remark: e.target.value })}
-                placeholder="หมายเหตุสถานะสมาชิก..."
-                className="bg-transparent border-b border-dashed border-slate-300 text-slate-600 focus:border-brand-600 focus:outline-none w-80 max-w-full text-xs"
-              />
-            </div>
-            <span className="text-slate-400">
-              💡 ปุ่ม &quot;ใส่ค่ามาตรฐานอัตโนมัติ&quot; อยู่ในการ์ด Main Program ในหัวข้อที่ 2
-            </span>
-          </div>
-        </section>
-
-        {/* ─── SECTION 4: หมายเหตุ / รายละเอียดเพิ่มเติม ─── */}
-        <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-          <div className="border-b border-slate-100 pb-4">
-            <div className="flex items-start gap-3 min-w-0">
-              <span className="w-8 h-8 rounded-xl bg-brand-600 text-white text-sm font-black flex items-center justify-center shrink-0">4</span>
-              <div className="min-w-0">
-                <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                  <ClipboardList className="w-4 h-4 text-brand-600" />
-                  หมายเหตุและรายละเอียดเพิ่มเติม
-                </h3>
-              <p className="text-xs text-slate-500 mt-0.5">ไม่บังคับ เช่น วิทยากรรับเชิญ หรือหมายเหตุสำหรับผู้ลงทะเบียน</p>
-              </div>
-            </div>
-          </div>
-          <textarea
-            rows={3}
-            value={formData.description}
-            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-            placeholder="ระบุรายละเอียดการประชุม วิทยากรรับเชิญ หรือหมายเหตุ..."
-            className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 transition resize-none shadow-2xs"
-          />
         </section>
 
         <FormActionBar
@@ -1843,8 +1571,10 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
             </span>
           }
         >
-          <Btn onClick={handleResetForm}>ยกเลิก</Btn>
-          <Btn type="submit" variant="primary" icon={Check} loading={isSubmitting}>
+          <Btn size="lg" variant="ghost" onClick={handleResetForm}>
+            ยกเลิก
+          </Btn>
+          <Btn type="submit" size="lg" variant="primary" icon={Check} loading={isSubmitting} className="sm:min-w-72 shadow-lg shadow-sky-600/30 hover:brightness-110">
             {isSubmitting ? 'กำลังบันทึก...' : 'บันทึกและเปิดรับลงทะเบียน'}
           </Btn>
         </FormActionBar>

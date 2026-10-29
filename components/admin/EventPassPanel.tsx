@@ -15,7 +15,8 @@ import {
   UserCheck,
   UserX,
 } from 'lucide-react';
-import { Btn, IconBtn, Panel, SearchInput, StatCard, StatGrid } from '@/components/admin/ui';
+import { Btn, IconBtn, Panel, SearchInput, SortSelect, StatCard, StatGrid } from '@/components/admin/ui';
+import { compareValues, sortCountDesc, sortCustom, sortNameAsc, useListSort } from '@/lib/listSort';
 import { PaginationControls } from '@/components/PaginationControls';
 import { EmailPreviewModal } from '@/components/EmailPreviewModal';
 import { renderEventPassEmail } from '@/lib/emailTemplates/eventPassTemplate';
@@ -63,6 +64,13 @@ interface Person {
   ticketCode: string | null;
   passes: PersonPass[];
 }
+
+const PERSON_SORTS = [
+  sortCustom<Person>('list', 'ตามลำดับรายชื่อ', () => 0),
+  sortNameAsc<Person>((p) => p.name),
+  sortCustom<Person>('code', 'เลขสมาชิก', (a, b) => compareValues(a.memberNo, b.memberNo)),
+  sortCountDesc<Person>((p) => p.passes.filter((x) => x.status !== 'void' && !x.emailSentAt).length, 'ยังไม่ส่งบัตรก่อน', 'unsent-first'),
+];
 
 interface ReminderSummary {
   dateLabel: string;
@@ -152,18 +160,20 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
     return [...map.entries()];
   }, [summary]);
 
+  const { sort: sortPeople, sortProps } = useListSort('event-pass-people', PERSON_SORTS);
+
   const filteredPeople = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = summary?.people || [];
-    if (!q) return list;
-    return list.filter(
+    if (!q) return sortPeople(list);
+    return sortPeople(list.filter(
       (p) =>
         p.name.toLowerCase().includes(q) ||
         (p.memberNo || '').includes(q) ||
         p.email.toLowerCase().includes(q) ||
         p.passes.some((x) => x.code.toLowerCase() === q || x.programName.toLowerCase().includes(q))
-    );
-  }, [summary, search]);
+    ));
+  }, [summary, search, sortPeople]);
   const pagedPeople = filteredPeople.slice((page - 1) * pageSize, page * pageSize);
 
   // ส่งบัตรของวันที่เลือกเท่านั้น (ส่งเป็นรายวัน) — 1 อีเมลต่อ 1 รายการ
@@ -551,14 +561,24 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
           title={`รายชื่อผู้ได้รับบัตร ${filteredPeople.length} คน`}
           padded={false}
           actions={
-            <SearchInput
-              value={search}
-              onChange={(v) => {
-                setSearch(v);
-                setPage(1);
-              }}
-              placeholder="ค้นหาชื่อ เลขสมาชิก อีเมล หรือรหัสบัตร"
-            />
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <SearchInput
+                value={search}
+                onChange={(v) => {
+                  setSearch(v);
+                  setPage(1);
+                }}
+                placeholder="ค้นหาชื่อ เลขสมาชิก อีเมล หรือรหัสบัตร"
+                className="sm:w-72"
+              />
+              <SortSelect
+                {...sortProps}
+                onChange={(v) => {
+                  sortProps.onChange(v);
+                  setPage(1);
+                }}
+              />
+            </div>
           }
         >
           <div className="overflow-x-auto">

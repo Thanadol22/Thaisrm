@@ -3,7 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2, CalendarDays, CheckCircle2, Clock, FileClock, Layers, RotateCw } from 'lucide-react';
 import { AdminPageHeader, HeaderButton } from '@/components/admin/AdminPageHeader';
-import { EmptyState, FilterSelect, SearchInput, Segmented, StatCard, StatGrid, Toolbar, ToolbarGroup } from '@/components/admin/ui';
+import { EmptyState, FilterSelect, SearchInput, Segmented, SortSelect, StatCard, StatGrid, Toolbar } from '@/components/admin/ui';
+import { sortAmountDesc, sortNameAsc, sortNewest, sortOldest, timeOf, useListSort } from '@/lib/listSort';
 import type { AdminReceiptRequest, ReceiptRequestChannel } from '@/lib/services/sponsorReceiptRequestService';
 
 const CHANNEL_LABEL: Record<ReceiptRequestChannel, string> = {
@@ -19,6 +20,13 @@ const CHANNEL_TONE: Record<ReceiptRequestChannel, string> = {
 };
 
 type PrintFilter = 'unprinted' | 'printed' | 'all';
+
+const REQUEST_SORTS = [
+  sortNewest<AdminReceiptRequest>((r) => timeOf(r.createdAt)),
+  sortOldest<AdminReceiptRequest>((r) => timeOf(r.createdAt)),
+  sortNameAsc<AdminReceiptRequest>((r) => r.requesterName),
+  sortAmountDesc<AdminReceiptRequest>((r) => r.totalAmount),
+];
 
 const baht = (n: number) => `${Number(n || 0).toLocaleString('th-TH')} บาท`;
 
@@ -39,6 +47,7 @@ export function ReceiptRequestsPanel({ onNotification }: { onNotification?: (msg
   const [meetingId, setMeetingId] = useState('all');
   const [printFilter, setPrintFilter] = useState<PrintFilter>('unprinted');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const { sort, sortProps } = useListSort('receipt-requests', REQUEST_SORTS);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -104,7 +113,7 @@ export function ReceiptRequestsPanel({ onNotification }: { onNotification?: (msg
     [scoped]
   );
 
-  const visible = scoped.filter((r) => printFilter === 'all' || r.printed === (printFilter === 'printed'));
+  const visible = sort(scoped.filter((r) => printFilter === 'all' || r.printed === (printFilter === 'printed')));
 
   return (
     <div className="space-y-6 animate-fade-in pb-12">
@@ -139,40 +148,39 @@ export function ReceiptRequestsPanel({ onNotification }: { onNotification?: (msg
       </StatGrid>
 
       <Toolbar
-        bottom={
-          <Segmented
-            value={printFilter}
-            onChange={setPrintFilter}
-            options={[
-              { id: 'unprinted', label: 'ยังไม่พิมพ์', count: counts.unprinted },
-              { id: 'printed', label: 'พิมพ์แล้ว', count: counts.printed },
-              { id: 'all', label: 'ทั้งหมด', count: counts.all },
-            ]}
-          />
+        search={<SearchInput value={search} onChange={setSearch} placeholder="ค้นหาชื่อ อีเมล เลขผู้เสียภาษี หรือเลขที่บิล" />}
+        sort={<SortSelect {...sortProps} />}
+        filters={
+          <>
+            <Segmented
+              value={printFilter}
+              onChange={setPrintFilter}
+              options={[
+                { id: 'unprinted', label: 'ยังไม่พิมพ์', count: counts.unprinted },
+                { id: 'printed', label: 'พิมพ์แล้ว', count: counts.printed },
+                { id: 'all', label: 'ทั้งหมด', count: counts.all },
+              ]}
+            />
+            <FilterSelect
+              value={channel}
+              onChange={(v) => setChannel(v as typeof channel)}
+              icon={Building2}
+              label="ช่องทาง"
+              options={[
+                { value: 'all', label: 'ทุกช่องทาง' },
+                ...(Object.keys(CHANNEL_LABEL) as ReceiptRequestChannel[]).map((c) => ({ value: c, label: CHANNEL_LABEL[c] })),
+              ]}
+            />
+            <FilterSelect
+              value={meetingId}
+              onChange={setMeetingId}
+              icon={CalendarDays}
+              label="การประชุม"
+              options={[{ value: 'all', label: 'ทุกการประชุม' }, ...meetingOptions]}
+            />
+          </>
         }
-      >
-        <SearchInput value={search} onChange={setSearch} placeholder="ค้นหาชื่อ อีเมล เลขผู้เสียภาษี หรือเลขที่บิล" />
-        <ToolbarGroup>
-          <FilterSelect
-            value={channel}
-            onChange={(v) => setChannel(v as typeof channel)}
-            icon={Building2}
-            label="ช่องทาง"
-            options={[
-              { value: 'all', label: 'ทุกช่องทาง' },
-              ...(Object.keys(CHANNEL_LABEL) as ReceiptRequestChannel[]).map((c) => ({ value: c, label: CHANNEL_LABEL[c] })),
-            ]}
-          />
-          <FilterSelect
-            value={meetingId}
-            onChange={setMeetingId}
-            icon={CalendarDays}
-            label="การประชุม"
-            className="sm:max-w-xs"
-            options={[{ value: 'all', label: 'ทุกการประชุม' }, ...meetingOptions]}
-          />
-        </ToolbarGroup>
-      </Toolbar>
+      />
 
       {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
 

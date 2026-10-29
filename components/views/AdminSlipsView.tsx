@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { AdminPageHeader, HeaderButton, HeaderTabs } from '@/components/admin/AdminPageHeader';
-import { Btn, EmptyState, FilterSelect, StatGrid, StatCard, Toolbar, ToolbarGroup, SearchInput } from '@/components/admin/ui';
+import { Btn, EmptyState, FilterSelect, SortSelect, StatGrid, StatCard, Toolbar, SearchInput } from '@/components/admin/ui';
+import { sortAmountAsc, sortAmountDesc, sortNameAsc, sortNewest, sortOldest, timeOf, useListSort } from '@/lib/listSort';
 import { createPortal } from 'react-dom';
 import {
   Receipt,
@@ -1207,9 +1208,22 @@ export function AdminSlipsView({
     [slips]
   );
 
+  const slipSorts = React.useMemo(() => {
+    const th = lang === 'th';
+    const name = (s: SlipRecord) => s.companyName || s.nameTh;
+    return [
+      sortNewest<SlipRecord>((s) => timeOf(s.createdAt), th ? 'ใหม่สุดก่อน' : 'Newest first'),
+      sortOldest<SlipRecord>((s) => timeOf(s.createdAt), th ? 'เก่าสุดก่อน' : 'Oldest first'),
+      sortNameAsc<SlipRecord>(name, th ? 'ชื่อ ก–ฮ' : 'Name A–Z'),
+      sortAmountDesc<SlipRecord>((s) => s.amount, th ? 'ยอดเงินมากสุด' : 'Highest amount'),
+      sortAmountAsc<SlipRecord>((s) => s.amount, th ? 'ยอดเงินน้อยสุด' : 'Lowest amount'),
+    ];
+  }, [lang]);
+  const { sort: sortSlips, sortProps } = useListSort('verify-slip', slipSorts);
+
   const filteredSlips = React.useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    return categorySlips.filter((s) => {
+    return sortSlips(categorySlips.filter((s) => {
       // Status filter
       if (statusFilter === 'pay_later') {
         if (s.status === 'cancelled' || !isPayLaterSlip(s)) return false;
@@ -1251,8 +1265,8 @@ export function AdminSlipsView({
         matchesActivities ||
         matchesApplicants
       );
-    });
-  }, [categorySlips, searchQuery, statusFilter]);
+    }));
+  }, [categorySlips, searchQuery, statusFilter, sortSlips]);
 
   // Paginated slips (5 items per page)
   const paginatedSlips = React.useMemo(() => {
@@ -1372,31 +1386,20 @@ export function AdminSlipsView({
         />
       </StatGrid>
 
-      <Toolbar>
-        <SearchInput
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder={
-            lang === 'th'
-              ? 'ค้นหาชื่อ, เลขสมาชิก, เลขอ้างอิง, รหัสบัตร, สังกัด...'
-              : 'Search by name, member no, ref, ticket code, hospital...'
-          }
-        />
-        <ToolbarGroup>
-          <FilterSelect
-            value={activeMeetingFilter}
-            onChange={setMeetingFilter}
-            icon={CalendarDays}
-            label={lang === 'th' ? 'รอบประชุม' : 'Meeting'}
-            className="w-full sm:w-72"
-            options={[
-              { value: 'all', label: lang === 'th' ? 'ทุกรอบประชุม' : 'All meetings' },
-              ...meetingOptions,
-            ]}
+      <Toolbar
+        search={
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder={
+              lang === 'th'
+                ? 'ค้นหาชื่อ, เลขสมาชิก, เลขอ้างอิง, รหัสบัตร, สังกัด...'
+                : 'Search by name, member no, ref, ticket code, hospital...'
+            }
           />
-          <span className="text-xs font-semibold text-slate-500">
-            {lang === 'th' ? `แสดง ${filteredSlips.length} รายการ` : `${filteredSlips.length} items`}
-          </span>
+        }
+        sort={<SortSelect {...sortProps} label={lang === 'th' ? 'จัดเรียง' : 'Sort'} />}
+        actions={
           <Btn
             variant="soft"
             icon={Download}
@@ -1411,8 +1414,25 @@ export function AdminSlipsView({
                 ? 'ดาวน์โหลดสลิป'
                 : 'Download slips'}
           </Btn>
-        </ToolbarGroup>
-      </Toolbar>
+        }
+        filters={
+          <>
+            <FilterSelect
+              value={activeMeetingFilter}
+              onChange={setMeetingFilter}
+              icon={CalendarDays}
+              label={lang === 'th' ? 'รอบประชุม' : 'Meeting'}
+              options={[
+                { value: 'all', label: lang === 'th' ? 'ทุกรอบประชุม' : 'All meetings' },
+                ...meetingOptions,
+              ]}
+            />
+            <span className="sm:ml-auto text-xs font-semibold text-slate-500">
+              {lang === 'th' ? `แสดง ${filteredSlips.length} รายการ` : `${filteredSlips.length} items`}
+            </span>
+          </>
+        }
+      />
 
       {/* Slip Cards List */}
       <div className="space-y-3">

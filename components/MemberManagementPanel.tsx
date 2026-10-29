@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { AdminPageHeader, HeaderButton } from '@/components/admin/AdminPageHeader';
-import { Btn, IconBtn, EmptyState, StatGrid, StatCard, SearchInput, ToolbarGroup, FilterSelect } from '@/components/admin/ui';
+import { Btn, IconBtn, EmptyState, StatGrid, StatCard, SearchInput, Toolbar, FilterSelect, SortSelect } from '@/components/admin/ui';
+import { sortCustom, sortNameAsc, sortNameDesc, sortNewest, sortOldest, useListSort } from '@/lib/listSort';
 import { createPortal } from 'react-dom';
 import {
   Member,
@@ -20,7 +21,6 @@ import { PaginationControls } from '@/components/PaginationControls';
 import { MembersExportDialog } from '@/components/admin/MembersExportDialog';
 import {
   Users,
-  ArrowUpDown,
   PlusCircle,
   Filter,
   RefreshCw,
@@ -44,6 +44,7 @@ import {
   ShieldCheck,
   ShieldAlert,
   Crown,
+  Briefcase,
   CheckCircle,
   XCircle,
   Calendar,
@@ -52,6 +53,25 @@ import {
 
 import { statusLabelTh } from '@/lib/statusLabels';
 /** initialAction: คำสั่งที่เลือกมาจากกล่องเครื่องมือ (create | export) */
+/** ตัวเลือกการจัดเรียงสมาชิก (เรียงที่เซิร์ฟเวอร์ จึงไม่ใช้ compare) */
+const noCompare = () => 0;
+const MEMBER_SORTS = [
+  sortCustom<unknown>('member-desc', 'รหัสสมาชิก มากไปน้อย', noCompare),
+  sortCustom<unknown>('member-asc', 'รหัสสมาชิก น้อยไปมาก', noCompare),
+  sortNewest<unknown>(() => null, 'สมัครล่าสุดก่อน'),
+  sortOldest<unknown>(() => null, 'สมัครก่อนสุดก่อน'),
+  sortNameAsc<unknown>(() => null),
+  sortNameDesc<unknown>(() => null),
+];
+const MEMBER_SERVER_SORT: Record<string, { sortBy: 'member_no' | 'created_at' | 'full_name_th'; order: 'asc' | 'desc' }> = {
+  'member-desc': { sortBy: 'member_no', order: 'desc' },
+  'member-asc': { sortBy: 'member_no', order: 'asc' },
+  newest: { sortBy: 'created_at', order: 'desc' },
+  oldest: { sortBy: 'created_at', order: 'asc' },
+  'name-asc': { sortBy: 'full_name_th', order: 'asc' },
+  'name-desc': { sortBy: 'full_name_th', order: 'desc' },
+};
+
 export function MemberManagementPanel({ initialAction }: { initialAction?: string } = {}) {
   const [mounted, setMounted] = useState(false);
 
@@ -73,9 +93,10 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
   const [filterMembershipStatus, setFilterMembershipStatus] = useState<string>('all');
   const [isExportOpen, setIsExportOpen] = useState(initialAction === 'export');
 
-  // Default sorting: รหัสสมาชิก ล่าสุด (มากไปน้อย) (member_no desc)
-  const [sortBy, setSortBy] = useState<'member_no' | 'created_at' | 'full_name_th'>('member_no');
-  const [order, setOrder] = useState<'asc' | 'desc'>('desc');
+  const memberSort = useListSort('members', MEMBER_SORTS);
+  // เรียงที่เซิร์ฟเวอร์ (แบ่งหน้า) ตัวเลือกจากระบบจัดเรียงกลาง ค่าเริ่มต้นรหัสสมาชิกมากไปน้อย
+  const { sortId } = memberSort;
+  const { sortBy, order } = MEMBER_SERVER_SORT[sortId] || MEMBER_SERVER_SORT['member-desc'];
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(5);
   const [pagination, setPagination] = useState({
@@ -465,15 +486,43 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
         />
       </StatGrid>
 
-      {/* Main Filter & Search Toolbar */}
-      <div className="p-3 sm:p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
+      {/* ค้นหาและตัวกรอง */}
+      <Toolbar
+        search={
           <SearchInput
             value={searchQuery}
             onChange={setSearchQuery}
             placeholder="ค้นหาชื่อ, รหัสสมาชิก, เบอร์โทร, อีเมล, ที่ทำงาน..."
           />
-          <ToolbarGroup>
+        }
+        sort={
+          <SortSelect
+            {...memberSort.sortProps}
+            onChange={(v) => {
+              memberSort.setSortId(v);
+              setPage(1);
+            }}
+          />
+        }
+        actions={
+          <>
+            {hasActiveFilters && (
+              <Btn variant="ghost" icon={X} onClick={handleResetFilters}>
+                ล้างตัวกรอง
+              </Btn>
+            )}
+            <IconBtn
+              icon={RefreshCw}
+              label="รีเฟรชข้อมูล"
+              tone="blue"
+              onClick={() => fetchMembers(false)}
+              disabled={isRefreshing || isLoading}
+              className={`w-10 h-10 rounded-xl ${isRefreshing ? '[&_svg]:animate-spin' : ''}`}
+            />
+          </>
+        }
+        filters={
+          <>
             <FilterSelect
               label="สถานะสมาชิก"
               icon={ShieldCheck}
@@ -502,84 +551,19 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
                 { value: 'Lifelong', label: 'สมาชิกตลอดชีพ' },
               ]}
             />
-            <div className="flex items-center">
-              <FilterSelect
-                label="จัดเรียง"
-                icon={ArrowUpDown}
-                value={sortBy}
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                onChange={(v) => setSortBy(v as any)}
-                className="[&_select]:rounded-r-none"
-                options={[
-                  { value: 'member_no', label: 'เรียงตามรหัสสมาชิก' },
-                  { value: 'created_at', label: 'เรียงตามวันที่สมัคร' },
-                  { value: 'full_name_th', label: 'เรียงตามชื่อ' },
-                ]}
-              />
-              <button
-                type="button"
-                onClick={() => setOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
-                className="h-10 px-3 -ml-px rounded-r-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer whitespace-nowrap"
-                title="สลับลำดับ"
-              >
-                {order === 'asc' ? 'น้อยไปมาก' : 'มากไปน้อย'}
-              </button>
-            </div>
-            {hasActiveFilters && (
-              <Btn variant="ghost" icon={X} onClick={handleResetFilters}>
-                ล้างตัวกรอง
-              </Btn>
-            )}
-            <IconBtn
-              icon={RefreshCw}
-              label="รีเฟรชข้อมูล"
-              tone="blue"
-              onClick={() => fetchMembers(false)}
-              disabled={isRefreshing || isLoading}
-              className={`w-10 h-10 rounded-xl ${isRefreshing ? '[&_svg]:animate-spin' : ''}`}
+            <FilterSelect
+              label="ตำแหน่ง"
+              icon={Briefcase}
+              value={filterJobCategory}
+              onChange={(v) => {
+                setFilterJobCategory(v);
+                setPage(1);
+              }}
+              options={[{ value: 'all', label: 'ทุกตำแหน่ง' }, ...JOB_CATEGORIES.map((cat) => ({ value: cat, label: cat }))]}
             />
-          </ToolbarGroup>
-        </div>
-
-        {/* Position Filter Chips (Clean horizontal scroll with smooth responsiveness) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs pt-3 border-t border-slate-100 scrollbar-thin">
-          <span className="text-[11px] font-extrabold text-slate-500 whitespace-nowrap mr-1 shrink-0">ตำแหน่ง</span>
-          <button
-            type="button"
-            onClick={() => {
-              setFilterJobCategory('all');
-              setPage(1);
-            }}
-            className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition cursor-pointer shrink-0 ${
-              filterJobCategory === 'all'
-                ? 'bg-brand-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            ทุกตำแหน่ง
-          </button>
-          {JOB_CATEGORIES.map((cat) => {
-            const isSelected = filterJobCategory === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => {
-                  setFilterJobCategory(cat);
-                  setPage(1);
-                }}
-                className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition cursor-pointer shrink-0 ${
-                  isSelected
-                    ? 'bg-brand-600 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {cat}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Member Table Content (Responsive Table with Fixed Widths & No Wrapping) */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">

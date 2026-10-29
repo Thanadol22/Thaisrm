@@ -9,7 +9,6 @@ import {
   Calendar,
   Clock,
   MapPin,
-  ExternalLink,
   Check,
   PlusCircle,
   Trash2,
@@ -31,7 +30,7 @@ import { ThaiDateRangePicker } from '@/components/ThaiDateRangePicker';
 import { ThaiDatePicker } from '@/components/ThaiDatePicker';
 import { ThaiTimeRangePicker } from '@/components/ThaiTimeRangePicker';
 import { MeetingPricingTiers, DEFAULT_PRICING_TIERS } from '@/app/admin/page';
-import { configuredProgramFormat } from '@/lib/registrationRules';
+import { configuredProgramFormat, meetingTypeOf } from '@/lib/registrationRules';
 
 export interface MeetingItem {
   id: string;
@@ -387,7 +386,7 @@ export function MeetingEditModal({
         meeting_date: formData.date.trim(),
         meeting_time: formData.time.trim() || '08:30 - 17:00 น.',
         location: formData.location.trim() || null,
-        meeting_type: formData.type,
+        meeting_type: meetingTypeOf(activities),
         staff_code: formData.staffCode.trim() || null,
         description: formData.description.trim() || null,
         base_price: pricing.participant.onsiteMember || formData.basePrice || 0,
@@ -420,7 +419,7 @@ export function MeetingEditModal({
         date: formData.date.trim(),
         time: formData.time.trim() || '08:30 - 17:00 น.',
         location: formData.location.trim(),
-        type: formData.type,
+        type: meetingTypeOf(activities),
         staffCode: formData.staffCode.trim(),
         basePrice: pricing.participant.onsiteMember || formData.basePrice || 0,
         pricingTiers: pricing,
@@ -593,81 +592,9 @@ export function MeetingEditModal({
                 </div>
               </div>
 
-              {/* Event Format Selection (Onsite / Online / Hybrid) */}
-              <div className="space-y-2">
-                <label className="text-xs sm:text-sm font-bold text-slate-700">รูปแบบการจัดงาน</label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {(() => {
-                    const isOnsite = formData.type === 'onsite' || formData.type === 'hybrid';
-                    const isOnline = formData.type === 'online' || formData.type === 'hybrid';
-                    return (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (isOnsite) {
-                              if (isOnline) setFormData({ ...formData, type: 'online' });
-                            } else {
-                              setFormData({ ...formData, type: isOnline ? 'hybrid' : 'onsite' });
-                            }
-                          }}
-                          className={`relative flex items-center justify-between p-3.5 rounded-xl transition border-2 text-left cursor-pointer ${
-                            isOnsite
-                              ? 'bg-emerald-50 text-emerald-900 border-emerald-400 ring-2 ring-emerald-200 shadow-xs'
-                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${isOnsite ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-500'}`}>
-                              <MapPin className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <div className="text-sm font-extrabold text-slate-900">Onsite (ที่งาน)</div>
-                              <div className="text-[11px] text-slate-500">เข้าร่วม ณ สถานที่จัดงานจริง</div>
-                            </div>
-                          </div>
-                          <div className={`w-5 h-5 rounded-md border flex items-center justify-center ${isOnsite ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 bg-white'}`}>
-                            {isOnsite && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                          </div>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (isOnline) {
-                              if (isOnsite) setFormData({ ...formData, type: 'onsite' });
-                            } else {
-                              setFormData({ ...formData, type: isOnsite ? 'hybrid' : 'online' });
-                            }
-                          }}
-                          className={`relative flex items-center justify-between p-3.5 rounded-xl transition border-2 text-left cursor-pointer ${
-                            isOnline
-                              ? 'bg-blue-50 text-brand-600 border-brand-600/50 ring-2 ring-blue-200 shadow-xs'
-                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${isOnline ? 'bg-brand-600 text-white' : 'bg-slate-200 text-slate-500'}`}>
-                              <ExternalLink className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <div className="text-sm font-extrabold text-slate-900">Online (ออนไลน์)</div>
-                              <div className="text-[11px] text-slate-500">รับชมผ่าน Zoom / Live</div>
-                            </div>
-                          </div>
-                          <div className={`w-5 h-5 rounded-md border flex items-center justify-center ${isOnline ? 'bg-brand-600 border-brand-600 text-white' : 'border-slate-300 bg-white'}`}>
-                            {isOnline && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                          </div>
-                        </button>
-                      </>
-                    );
-                  })()}
-                </div>
-              </div>
-
               {/* Location Venue */}
               <div className="space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-slate-700">สถานที่จัดงาน / ลิงก์ระบบ Zoom</label>
+                <label className="text-xs sm:text-sm font-bold text-slate-700">สถานที่จัดงาน</label>
                 <input
                   type="text"
                   value={formData.location}
@@ -1244,21 +1171,6 @@ export function MeetingEditModal({
                     </span>
                   </div>
                 </div>
-              </div>
-
-              {/* Remarks */}
-              <div className="space-y-1.5 pt-2">
-                <label className="text-xs font-bold text-slate-700">หมายเหตุ / คำอธิบายเพิ่มเติม</label>
-                <textarea
-                  rows={2}
-                  value={pricing.remark || formData.description || ''}
-                  onChange={(e) => {
-                    setPricing({ ...pricing, remark: e.target.value });
-                    setFormData({ ...formData, description: e.target.value });
-                  }}
-                  placeholder="ระบุหมายเหตุ เช่น รวมค่าอาหารกลางวันและเบรก หรือเงื่อนไขการออกใบเสร็จ"
-                  className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
-                />
               </div>
             </div>
           )}

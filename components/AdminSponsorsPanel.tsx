@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { AdminPageHeader, HeaderButton, HeaderTabs } from '@/components/admin/AdminPageHeader';
-import { Btn, IconBtn, EmptyState, StatGrid, StatCard, Toolbar, ToolbarGroup, SearchInput, Segmented } from '@/components/admin/ui';
+import { Btn, IconBtn, EmptyState, StatGrid, StatCard, Toolbar, SearchInput, Segmented, SortSelect, FilterSelect } from '@/components/admin/ui';
+import { sortCountDesc, sortCustom, sortNameAsc, sortNewest, timeOf, useListSort } from '@/lib/listSort';
 import {
   Building2,
   Users,
@@ -20,7 +21,6 @@ import {
   Calendar,
   Sparkles,
   CalendarDays,
-  ChevronDown,
   ShieldCheck,
   ChevronRight,
   Eye,
@@ -99,6 +99,20 @@ interface AdminSponsorsPanelProps {
   initialAction?: string;
   onNotification?: (msg: string) => void;
 }
+
+// ค่าเริ่มต้นคงลำดับเดิมของระบบ (ระดับสปอนเซอร์ แล้วลำดับบริษัท)
+const COUPON_SORTS = [
+  sortCustom<CouponItem>('tier', 'ระดับสปอนเซอร์', () => 0),
+  sortNewest<CouponItem>((c) => timeOf(c.created_at || c.updated_at)),
+  sortNameAsc<CouponItem>((c) => c.company_name, 'ชื่อบริษัท ก–ฮ'),
+  sortCountDesc<CouponItem>((c) => c.used_count, 'ใช้สิทธิ์มากสุด'),
+];
+const SPONSOR_SORTS = [
+  sortCustom<SponsorItem>('tier', 'ระดับสปอนเซอร์', () => 0),
+  sortNameAsc<SponsorItem>((sp) => sp.name, 'ชื่อบริษัท ก–ฮ'),
+  sortCountDesc<SponsorItem>((sp) => sp.total_allocated_quota, 'โควต้ามากสุด'),
+  sortCountDesc<SponsorItem>((sp) => sp.total_used_seats, 'ใช้สิทธิ์มากสุด', 'used-desc'),
+];
 
 export default function AdminSponsorsPanel({
   meetings: propsMeetings = [],
@@ -369,9 +383,14 @@ export default function AdminSponsorsPanel({
     return Array.from(latestMap.values());
   }, [coupons]);
 
+  const couponSort = useListSort('coupons', COUPON_SORTS);
+  const sponsorSort = useListSort('sponsors', SPONSOR_SORTS);
+  const { sort: sortCouponList } = couponSort;
+  const { sort: sortSponsorList } = sponsorSort;
+
   // Filtered Sponsors
   const filteredSponsors = useMemo(() => {
-    return sponsors.filter((sp) => {
+    return sortSponsorList(sponsors.filter((sp) => {
       const matchesTier = selectedTier === 'all' || sp.tier === selectedTier;
       const matchesSearch =
         !sponsorSearch ||
@@ -379,8 +398,8 @@ export default function AdminSponsorsPanel({
         sp.contact_email.toLowerCase().includes(sponsorSearch.toLowerCase()) ||
         (sp.contact_name && sp.contact_name.toLowerCase().includes(sponsorSearch.toLowerCase()));
       return matchesTier && matchesSearch;
-    });
-  }, [sponsors, selectedTier, sponsorSearch]);
+    }));
+  }, [sponsors, selectedTier, sponsorSearch, sortSponsorList]);
 
   // Sponsor & Quota Stats
   const sponsorStats = useMemo(() => {
@@ -416,7 +435,7 @@ export default function AdminSponsorsPanel({
       return 4;
     };
 
-    return [...latestCoupons].sort((a, b) => {
+    const byTier = [...latestCoupons].sort((a, b) => {
       const nameA = (a.company_name || '').toLowerCase().trim();
       const nameB = (b.company_name || '').toLowerCase().trim();
 
@@ -434,7 +453,8 @@ export default function AdminSponsorsPanel({
 
       return (a.company_name || '').localeCompare(b.company_name || '', 'th');
     });
-  }, [latestCoupons, sponsors]);
+    return sortCouponList(byTier);
+  }, [latestCoupons, sponsors, sortCouponList]);
 
   // Paginated Coupons
   const paginatedCoupons = useMemo(() => {
@@ -643,7 +663,8 @@ export default function AdminSponsorsPanel({
         tab="sponsors"
         description="จัดการบริษัทสปอนเซอร์ รหัสคูปองและโควต้าสิทธิ์ฟรี ที่เชื่อมโยงกับบริษัทและรอบการประชุม"
         actions={
-          <>
+          // ปุ่มคำสั่งตามแท็บที่เปิดอยู่
+          activeSubTab === 'coupons' ? (
             <HeaderButton
               variant="primary"
               icon={PlusCircle}
@@ -655,19 +676,25 @@ export default function AdminSponsorsPanel({
             >
               สร้างรหัสคูปองใหม่
             </HeaderButton>
-            <HeaderButton
-              icon={Building2}
-              onClick={() => {
-                setAddSponsorError('');
-                setAddSponsorOpen(true);
-              }}
-            >
-              เพิ่มบริษัท
-            </HeaderButton>
-            <HeaderButton icon={UserCheck} onClick={() => setCompanyMemberOpen(true)}>
-              เพิ่มสมาชิกบริษัท
-            </HeaderButton>
-          </>
+          ) : activeSubTab === 'sponsors' || activeSubTab === 'history' ? (
+            <>
+              {activeSubTab === 'sponsors' && (
+                <HeaderButton
+                  variant="primary"
+                  icon={Building2}
+                  onClick={() => {
+                    setAddSponsorError('');
+                    setAddSponsorOpen(true);
+                  }}
+                >
+                  เพิ่มบริษัท
+                </HeaderButton>
+              )}
+              <HeaderButton icon={UserCheck} onClick={() => setCompanyMemberOpen(true)}>
+                เพิ่มสมาชิกบริษัท
+              </HeaderButton>
+            </>
+          ) : undefined
         }
       >
         <HeaderTabs
@@ -722,41 +749,27 @@ export default function AdminSponsorsPanel({
             />
           </StatGrid>
 
-          <Toolbar>
-            <SearchInput
-              value={couponSearchQuery}
-              onChange={(v) => {
-                setCouponSearchQuery(v);
-                setCouponPage(1);
-              }}
-              placeholder="ค้นหารหัสคูปอง หรือชื่อบริษัท..."
-            />
-            <ToolbarGroup>
-              <div className="relative w-full sm:w-80">
-                <CalendarDays className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <select
-                  value={selectedCouponMeeting}
-                  onChange={(e) => {
-                    setSelectedCouponMeeting(e.target.value);
-                    setCouponPage(1);
-                  }}
-                  aria-label="งานประชุม"
-                  className="w-full h-10 appearance-none pl-9 pr-9 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 cursor-pointer"
-                >
-                  <option value="all">🌐 ทุกงานประชุม ({meetings.length})</option>
-                  {sortedMeetings.map((m) => {
-                    const mId = m.meeting_id || m.id || '';
-                    const mName = m.meeting_name || m.titleTh || mId;
-                    const isUpcoming = m.status === 'upcoming' || mId.includes('34');
-                    return (
-                      <option key={mId} value={mId}>
-                        {isUpcoming ? '🔥 [รอบล่าสุด] ' : ''}{mName} ({mId})
-                      </option>
-                    );
-                  })}
-                </select>
-                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+          <Toolbar
+            search={
+              <SearchInput
+                value={couponSearchQuery}
+                onChange={(v) => {
+                  setCouponSearchQuery(v);
+                  setCouponPage(1);
+                }}
+                placeholder="ค้นหารหัสคูปอง หรือชื่อบริษัท..."
+              />
+            }
+            sort={
+              <SortSelect
+                {...couponSort.sortProps}
+                onChange={(v) => {
+                  couponSort.setSortId(v);
+                  setCouponPage(1);
+                }}
+              />
+            }
+            actions={
               <IconBtn
                 icon={RotateCw}
                 label="รีเฟรชข้อมูล"
@@ -764,8 +777,28 @@ export default function AdminSponsorsPanel({
                 onClick={fetchCoupons}
                 className={`w-10 h-10 rounded-xl ${couponsLoading ? '[&_svg]:animate-spin' : ''}`}
               />
-            </ToolbarGroup>
-          </Toolbar>
+            }
+            filters={
+              <FilterSelect
+                value={selectedCouponMeeting}
+                onChange={(v) => {
+                  setSelectedCouponMeeting(v);
+                  setCouponPage(1);
+                }}
+                icon={CalendarDays}
+                label="งานประชุม"
+                options={[
+                  { value: 'all', label: `ทุกงานประชุม (${meetings.length})` },
+                  ...sortedMeetings.map((m) => {
+                    const mId = m.meeting_id || m.id || '';
+                    const mName = m.meeting_name || m.titleTh || mId;
+                    const isUpcoming = m.status === 'upcoming' || mId.includes('34');
+                    return { value: mId, label: `${isUpcoming ? 'รอบล่าสุด · ' : ''}${mName} (${mId})` };
+                  }),
+                ]}
+              />
+            }
+          />
 
           {/* Coupons Table */}
           <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
@@ -1065,9 +1098,19 @@ export default function AdminSponsorsPanel({
             </StatCard>
           </StatGrid>
 
-          <Toolbar>
-            <SearchInput value={sponsorSearch} onChange={setSponsorSearch} placeholder="ค้นหาชื่อบริษัท, ผู้ประสานงาน, หรืออีเมล..." />
-            <ToolbarGroup>
+          <Toolbar
+            search={<SearchInput value={sponsorSearch} onChange={setSponsorSearch} placeholder="ค้นหาชื่อบริษัท, ผู้ประสานงาน, หรืออีเมล..." />}
+            sort={<SortSelect {...sponsorSort.sortProps} />}
+            actions={
+              <IconBtn
+                icon={RotateCw}
+                label="รีเฟรชข้อมูล"
+                tone="blue"
+                onClick={fetchSponsors}
+                className={`w-10 h-10 rounded-xl ${sponsorsLoading ? '[&_svg]:animate-spin' : ''}`}
+              />
+            }
+            filters={
               <Segmented
                 value={selectedTier}
                 onChange={setSelectedTier}
@@ -1078,15 +1121,8 @@ export default function AdminSponsorsPanel({
                   { id: 'Silver', label: 'Silver', count: sponsorStats.silver },
                 ]}
               />
-              <IconBtn
-                icon={RotateCw}
-                label="รีเฟรชข้อมูล"
-                tone="blue"
-                onClick={fetchSponsors}
-                className={`w-10 h-10 rounded-xl ${sponsorsLoading ? '[&_svg]:animate-spin' : ''}`}
-              />
-            </ToolbarGroup>
-          </Toolbar>
+            }
+          />
 
           {/* Sponsors Table */}
           <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">

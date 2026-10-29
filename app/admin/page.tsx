@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { AdminNavbar, AdminTab } from '@/components/AdminNavbar';
+import { AdminNavbar, AdminTab, AdminTabNavContext } from '@/components/AdminNavbar';
 import { MemberManagementPanel } from '@/components/MemberManagementPanel';
 import { ToastNotification } from '@/components/ToastNotification';
 import { MeetingEditModal } from '@/components/MeetingEditModal';
@@ -996,7 +996,7 @@ export default function AdminPage() {
               onClose={() => setShowToolHint(false)}
             />
           )}
-          {renderActivePanel()}
+          <AdminTabNavContext.Provider value={handleTabChange}>{renderActivePanel()}</AdminTabNavContext.Provider>
         </div>
       </main>
 

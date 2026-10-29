@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { AdminPageHeader, HeaderButton } from '@/components/admin/AdminPageHeader';
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { Btn, FormActionBar } from '@/components/admin/ui';
 import {
   CreditCard,
@@ -125,17 +125,6 @@ export function AdminSettingsPanel({ onShowToast, initialSection }: AdminSetting
         tab="settings"
         title="ตั้งค่าระบบทั่วไป"
         description="จัดการข้อมูลบัญชีธนาคารรับโอนเงิน ค่าสมัครสมาชิก และข้อมูลสมาคม"
-        actions={
-          <>
-            <HeaderButton variant="primary" icon={saving ? undefined : Save} onClick={handleSave} disabled={saving}>
-              {saving && <span className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />}
-              {saving ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า'}
-            </HeaderButton>
-            <HeaderButton icon={RotateCcw} onClick={handleResetDefaults}>
-              คืนค่าเริ่มต้น
-            </HeaderButton>
-          </>
-        }
       />
 
       {/* Alert Notices */}
@@ -452,10 +441,10 @@ export function AdminSettingsPanel({ onShowToast, initialSection }: AdminSetting
         </div>
 
         <FormActionBar note="การตั้งค่าจะมีผลกับหน้าชำระเงินและอีเมลอัตโนมัติทันทีหลังบันทึก">
-          <Btn icon={RotateCcw} onClick={handleResetDefaults}>
+          <Btn size="lg" variant="ghost" icon={RotateCcw} onClick={handleResetDefaults}>
             คืนค่าเริ่มต้น
           </Btn>
-          <Btn type="submit" variant="primary" icon={Save} loading={saving}>
+          <Btn type="submit" size="lg" variant="primary" icon={Save} loading={saving} className="sm:min-w-64 shadow-lg shadow-sky-600/30 hover:brightness-110">
             {saving ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า'}
           </Btn>
         </FormActionBar>

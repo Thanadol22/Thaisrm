@@ -101,7 +101,6 @@ export function ToolsHubPanel({ onOpenTool, pendingSlipsCount = 0 }: ToolsHubPan
           value={search}
           onChange={setSearch}
           placeholder="พิมพ์สิ่งที่ต้องการทำ เช่น แก้ไขสมาชิก ลบคูปอง ส่งออก"
-          className="lg:max-w-none"
         />
       </div>
 

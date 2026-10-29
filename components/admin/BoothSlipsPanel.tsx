@@ -3,8 +3,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, ExternalLink, RotateCcw, Store, Undo2, X, XCircle } from 'lucide-react';
-import { Btn, EmptyState, Panel, Segmented } from '@/components/admin/ui';
+import { Btn, EmptyState, Panel, Segmented, SortSelect } from '@/components/admin/ui';
+import { sortNameAsc, sortNewest, sortOldest, timeOf, useListSort } from '@/lib/listSort';
 import type { BoothSlipDto } from '@/lib/services/boothSlipService';
+
+const BOOTH_SORTS = [
+  sortNewest<BoothSlipDto>((s) => timeOf(s.createdAt)),
+  sortOldest<BoothSlipDto>((s) => timeOf(s.createdAt)),
+  sortNameAsc<BoothSlipDto>((s) => s.sponsorName, 'ชื่อบริษัท ก–ฮ'),
+];
 
 const STATUS_TONE: Record<BoothSlipDto['status'], string> = {
   pending: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -128,7 +135,8 @@ export function BoothSlipsPanel({ onNotification, onChanged }: { onNotification?
     return c;
   }, [slips]);
 
-  const visible = (slips || []).filter((s) => filter === 'all' || s.status === filter);
+  const { sort, sortProps } = useListSort('booth-slips', BOOTH_SORTS);
+  const visible = sort((slips || []).filter((s) => filter === 'all' || s.status === filter));
 
   return (
     <Panel
@@ -142,16 +150,19 @@ export function BoothSlipsPanel({ onNotification, onChanged }: { onNotification?
       }
     >
       <div className="space-y-4">
-        <Segmented
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { id: 'pending', label: 'รอตรวจสอบ', count: counts.pending },
-            { id: 'approved', label: 'อนุมัติแล้ว', count: counts.approved },
-            { id: 'rejected', label: 'ส่งกลับแล้ว', count: counts.rejected },
-            { id: 'all', label: 'ทั้งหมด', count: counts.all },
-          ]}
-        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Segmented
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { id: 'pending', label: 'รอตรวจสอบ', count: counts.pending },
+              { id: 'approved', label: 'อนุมัติแล้ว', count: counts.approved },
+              { id: 'rejected', label: 'ส่งกลับแล้ว', count: counts.rejected },
+              { id: 'all', label: 'ทั้งหมด', count: counts.all },
+            ]}
+          />
+          <SortSelect {...sortProps} />
+        </div>
         {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
         {!slips && !error ? (
           <p className="text-sm text-slate-500 py-6 text-center">กำลังโหลด...</p>

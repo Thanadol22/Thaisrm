@@ -35,6 +35,15 @@ export function configuredProgramFormat(program: any): ProgramFormatSetting {
   return program?.type === 'workshop' ? 'onsite' : 'both';
 }
 
+/** รูปแบบการจัดงาน (meetings.meeting_type) คิดจากรูปแบบของทุกหลักสูตร: มีทั้งที่งานและออนไลน์ = hybrid */
+export function meetingTypeOf(programs: readonly unknown[]): 'onsite' | 'online' | 'hybrid' {
+  const formats = new Set((programs || []).map(configuredProgramFormat));
+  const onsite = formats.has('onsite') || formats.has('both');
+  const online = formats.has('online') || formats.has('both');
+  if (onsite && online) return 'hybrid';
+  return online ? 'online' : 'onsite';
+}
+
 /**
  * รูปแบบการเข้าร่วมของผู้ลงทะเบียนในหลักสูตรหนึ่ง
  * รูปแบบที่ผู้ลงทะเบียนเลือก (attendanceType) ใช้กับหลักสูตรที่เปิดทั้งสองแบบ — หลักสูตรที่เปิดรูปแบบเดียว
