@@ -43,6 +43,7 @@ import {
   UserCheck,
   FileCheck2,
   KeyRound,
+  Store,
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { CouponModal, CouponItem } from '@/components/CouponModal';
@@ -51,6 +52,7 @@ import { SponsorCouponHistoryModal } from '@/components/SponsorCouponHistoryModa
 import { PaginationControls } from '@/components/PaginationControls';
 import { AdminCompanyMemberModal } from '@/components/AdminCompanyMemberModal';
 import SponsorRegistrationsSheet from '@/components/admin/SponsorRegistrationsSheet';
+import { BoothSlipsPanel } from '@/components/admin/BoothSlipsPanel';
 
 import { deriveRegistrationStatus, registrationStatusBadge, registrationStatusLabel } from '@/lib/registrationStatus';
 interface SponsorQuota {
@@ -104,8 +106,8 @@ export default function AdminSponsorsPanel({
   initialAction,
   onNotification,
 }: AdminSponsorsPanelProps) {
-  // ─── Sub-Tab State: 'coupons' | 'sponsors' | 'history' ───
-  const [activeSubTab, setActiveSubTab] = useState<'coupons' | 'sponsors' | 'history'>(initialTab);
+  // ─── Sub-Tab State: 'coupons' | 'sponsors' | 'history' | 'booth' ───
+  const [activeSubTab, setActiveSubTab] = useState<'coupons' | 'sponsors' | 'history' | 'booth'>(initialTab);
 
   // ─── Shared States ───
   const [sponsors, setSponsors] = useState<SponsorItem[]>([]);
@@ -675,6 +677,7 @@ export default function AdminSponsorsPanel({
             { id: 'coupons', label: 'รายการรหัสคูปอง', icon: Ticket, count: couponStats.total },
             { id: 'sponsors', label: 'บริษัทสปอนเซอร์', icon: Building2, count: sponsorStats.total },
             { id: 'history', label: 'ประวัติการลงทะเบียนของบริษัท', icon: History },
+            { id: 'booth', label: 'สลิปค่าบูธ', icon: Store },
           ]}
         />
       </AdminPageHeader>
@@ -1239,6 +1242,8 @@ export default function AdminSponsorsPanel({
       {/* 3. SUB-TAB: ALL COMPANY REGISTRATIONS (EVERY BILL IN ONE SHEET) */}
       {/* ========================================================================= */}
       {activeSubTab === 'history' && <SponsorRegistrationsSheet sponsors={sponsors} />}
+
+      {activeSubTab === 'booth' && <BoothSlipsPanel onNotification={onNotification} />}
 
       {/* ======================================================= */}
       {/* MODAL: MEMBER HISTORY OF SPONSOR */}

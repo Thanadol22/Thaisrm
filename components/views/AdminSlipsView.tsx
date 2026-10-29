@@ -39,8 +39,10 @@ import {
   Loader2,
   Ban,
   ShieldCheck,
+  Store,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { BoothSlipsPanel } from '@/components/admin/BoothSlipsPanel';
 import { uploadImageToStorage } from '@/lib/blobUpload';
 import { buildZip, type ZipEntry } from '@/lib/zipStore';
 import { PaginationControls } from '@/components/PaginationControls';
@@ -522,7 +524,8 @@ export function parseSlipActivities(raw?: SlipActivityItem[] | string | any, fal
 
 type SlipStatusFilter = 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled' | 'pay_later';
 
-type SlipCategoryFilter = 'all' | 'individual' | 'corporate' | 'corporate_pay_later';
+/** booth = สลิปค่าบูธจากหน้า /account ของบริษัท (ตาราง sponsor_booth_slips แยกจาก payment_slips) */
+type SlipCategoryFilter = 'all' | 'individual' | 'corporate' | 'corporate_pay_later' | 'booth';
 
 export function AdminSlipsView({
   initialStatusFilter = 'all',
@@ -579,6 +582,26 @@ export function AdminSlipsView({
 
   // Admin add / edit / remove attendees of a group conference slip
   const [attendeeEditor, setAttendeeEditor] = useState<GroupAttendeeEditorTarget | null>(null);
+
+  // จำนวนสลิปค่าบูธ (แสดงในแท็บและนับรวมในป้ายรอตรวจสอบ)
+  const [boothCounts, setBoothCounts] = useState({ total: 0, pending: 0 });
+  const fetchBoothCounts = React.useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/booth-slips', { cache: 'no-store' });
+      const json = await res.json();
+      if (json.success && Array.isArray(json.slips)) {
+        setBoothCounts({
+          total: json.slips.length,
+          pending: json.slips.filter((s: { status: string }) => s.status === 'pending').length,
+        });
+      }
+    } catch {
+      // ไม่กระทบการตรวจสลิปค่าลงทะเบียน
+    }
+  }, []);
+  useEffect(() => {
+    fetchBoothCounts();
+  }, [fetchBoothCounts]);
 
   useEffect(() => {
     setMounted(true);
@@ -1268,9 +1291,17 @@ export function AdminSlipsView({
           <>
             <span className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 text-amber-950 text-xs sm:text-sm font-black shadow-sm">
               <Clock className="w-4 h-4" />
-              {registrationStatusLabel('pending', lang)} {allPendingCount}
+              {registrationStatusLabel('pending', lang)} {allPendingCount + boothCounts.pending}
             </span>
-            <HeaderButton icon={RotateCw} onClick={fetchSlips} disabled={loading} title="รีเฟรชข้อมูล">
+            <HeaderButton
+              icon={RotateCw}
+              onClick={() => {
+                fetchSlips();
+                fetchBoothCounts();
+              }}
+              disabled={loading}
+              title="รีเฟรชข้อมูล"
+            >
               {lang === 'th' ? 'รีเฟรช' : 'Refresh'}
             </HeaderButton>
           </>
@@ -1284,10 +1315,15 @@ export function AdminSlipsView({
             { id: 'individual', label: lang === 'th' ? 'บุคคลทั่วไปและสมาชิก' : 'Individual & Member', icon: User, count: individualSlips.length },
             { id: 'corporate', label: lang === 'th' ? 'กลุ่มบริษัททั้งหมด' : 'Corporate Group', icon: Building2, count: corporateSlips.length },
             { id: 'corporate_pay_later', label: lang === 'th' ? 'กลุ่มรอชำระเงิน' : 'Corporate Pay Later', icon: CreditCard, count: corporatePayLaterSlips.length },
+            { id: 'booth', label: lang === 'th' ? 'ค่าบูธ' : 'Booth fees', icon: Store, count: boothCounts.total },
           ]}
         />
       </AdminPageHeader>
 
+      {categoryFilter === 'booth' ? (
+        <BoothSlipsPanel onNotification={showToast} onChanged={fetchBoothCounts} />
+      ) : (
+      <>
       {/* สรุปสถานะในหมวดที่เลือก กดเพื่อกรอง */}
       <StatGrid cols={6}>
         <StatCard
@@ -1903,6 +1939,8 @@ export function AdminSlipsView({
         pageSizeOptions={[5, 10, 20, 50]}
         itemLabel={lang === 'th' ? 'สลิป' : 'slips'}
       />
+      </>
+      )}
 
       {/* High Resolution Slip Preview & Action Modal */}
       {mounted &&

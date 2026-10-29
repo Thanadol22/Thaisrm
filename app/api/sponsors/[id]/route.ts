@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { getSponsorRegistrationRows, sponsorMemberHistory } from '@/lib/services/sponsorRegistrationService';
+import { sponsorEmailMemberConflict } from '@/lib/validators/accountEmail';
 
 // GET /api/sponsors/[id] - ดึงข้อมูลบริษัทสปอนเซอร์รายบริษัท
 export async function GET(
@@ -136,6 +137,11 @@ export async function PUT(
     }
 
     const prismaAny = prisma as any;
+
+    const memberConflict = await sponsorEmailMemberConflict(contactEmail);
+    if (memberConflict) {
+      return NextResponse.json({ success: false, message: memberConflict }, { status: 400 });
+    }
 
     // ตรวจสอบชื่อ/อีเมลซ้ำกับบริษัทอื่น
     if (prismaAny.sponsors) {

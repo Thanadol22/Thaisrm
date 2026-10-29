@@ -1,5 +1,6 @@
 import { CreateMemberInput, UpdateMemberInput } from '@/types/member';
 import prisma from '@/lib/prisma';
+import { memberEmailConflict, sponsorContactEmailConflict } from '@/lib/validators/accountEmail';
 
 export interface ValidationError {
   field: string;
@@ -241,31 +242,9 @@ export async function validateCreateMember(
     if (!EMAIL_REGEX.test(input.email)) {
       errors.push({ field: 'email', message: 'รูปแบบอีเมลไม่ถูกต้อง (เช่น user@example.com)' });
     } else if (options.checkDuplicates) {
-      // ตรวจสอบว่าไม่ใช่อีเมลของบริษัทสปอนเซอร์
-      const sponsorWithEmail = await (prisma as any).sponsors.findFirst({
-        where: { contact_email: { equals: input.email, mode: 'insensitive' } },
-        select: { name: true },
-      });
-
-      if (sponsorWithEmail) {
-        errors.push({
-          field: 'email',
-          message: `ไม่สามารถใช้อีเมลนี้สมัครสมาชิกได้ เนื่องจากเป็นอีเมลของบริษัท (${sponsorWithEmail.name}) กรุณาใช้อีเมลส่วนตัวของผู้สมัคร`,
-        });
-      }
-
-      // ตรวจสอบอีเมลซ้ำในระบบ (ใช้ Prisma Parameterized Query ปลอดภัยจาก SQLi)
-      const existingEmail = await prisma.member.findFirst({
-        where: { email: { equals: input.email, mode: 'insensitive' } },
-        select: { member_no: true },
-      });
-
-      if (existingEmail) {
-        errors.push({
-          field: 'email',
-          message: `อีเมลนี้ (${input.email}) มีผู้ใช้งานในระบบแล้ว (รหัสสมาชิก: ${existingEmail.member_no})`,
-        });
-      }
+      // ห้ามซ้ำกับอีเมลผู้ติดต่อบริษัทและสมาชิกคนอื่น
+      const conflict = await memberEmailConflict(input.email);
+      if (conflict) errors.push({ field: 'email', message: conflict });
     }
   }
 
@@ -447,6 +426,10 @@ export async function validateUpdateMember(
           field: 'email',
           message: `อีเมลนี้ (${input.email}) มีสมาชิกคนอื่นใช้งานแล้ว (รหัส: ${duplicateMember.member_no})`,
         });
+      } else {
+        // ห้ามใช้อีเมลผู้ติดต่อบริษัท (ตรวจสมาชิกซ้ำแล้วด้านบน จึงไม่ต้องตัดตัวเองออก)
+        const sponsorConflict = await sponsorContactEmailConflict(input.email);
+        if (sponsorConflict) errors.push({ field: 'email', message: sponsorConflict });
       }
     }
   }

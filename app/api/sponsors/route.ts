@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { getSponsorRegistrationRows, sponsorMemberHistory } from '@/lib/services/sponsorRegistrationService';
+import { sponsorEmailMemberConflict } from '@/lib/validators/accountEmail';
 
 // GET /api/sponsors - ดึงรายชื่อบริษัททั้งหมด พร้อมข้อมูลโควต้าและสถิติการลงทะเบียน
 export async function GET(req: NextRequest) {
@@ -221,6 +222,11 @@ export async function POST(req: NextRequest) {
         { success: false, message: 'มีบริษัทหรืออีเมลนี้อยู่ในระบบแล้ว' },
         { status: 400 }
       );
+    }
+
+    const memberConflict = await sponsorEmailMemberConflict(contactEmail);
+    if (memberConflict) {
+      return NextResponse.json({ success: false, message: memberConflict }, { status: 400 });
     }
 
     let sponsor: any = null;

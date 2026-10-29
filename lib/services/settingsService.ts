@@ -176,3 +176,9 @@ export async function updateSystemSettings(
     };
   }
 }
+
+/** บัญชีรับเงินของสมาคม สำหรับแสดงช่องทางการชำระเงินในหน้า /account */
+export async function getPaymentChannel() {
+  const s = await getSystemSettings();
+  return { bankName: s.bank_name, accountName: s.bank_account_name, accountNo: s.bank_account_no };
+}

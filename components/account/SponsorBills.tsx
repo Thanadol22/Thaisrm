@@ -1,0 +1,238 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { Receipt } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
+import { Card, EmptyNote, baht, formatThaiDate, inputClass } from '@/components/account/accountUi';
+import { BILL_STATUS_TONE, meetingsOf, type SponsorBill, type SponsorInfo } from '@/components/account/sponsorTypes';
+
+/** ยอดที่ชำระครบแล้ว (อนุมัติแล้วหรือไม่มีค่าใช้จ่าย) */
+const isSettled = (b: SponsorBill) => b.billStatus === 'paid' || b.billStatus === 'free';
+
+function AttendeeTable({ bill, showRound }: { bill: SponsorBill; showRound?: number }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm min-w-[560px]">
+        <thead>
+          <tr className="text-left text-xs text-slate-500 border-b border-slate-200">
+            <th className="py-2 pr-2 w-10">ลำดับ</th>
+            <th className="py-2 pr-2">ชื่อ-นามสกุล</th>
+            <th className="py-2 pr-2">หลักสูตร</th>
+            <th className="py-2 pr-2 text-right">ราคา</th>
+            <th className="py-2 pr-2 text-right">ส่วนลด</th>
+            <th className="py-2 text-right">สุทธิ</th>
+          </tr>
+        </thead>
+        <tbody>
+          {bill.attendees.map((a) => (
+            <tr key={a.key} className="border-b border-slate-100 align-top">
+              <td className="py-2 pr-2 text-slate-500">{showRound ? `${showRound}.${a.seq}` : a.seq}</td>
+              <td className="py-2 pr-2">
+                <div className="font-semibold text-slate-900">{a.name}</div>
+                {a.memberNo && <div className="text-xs text-slate-500">เลขสมาชิก {a.memberNo}</div>}
+                {a.pricingReason && <div className="text-xs text-amber-700">{a.pricingReason}</div>}
+              </td>
+              <td className="py-2 pr-2 text-slate-700">{a.programs || 'การประชุมหลัก'}</td>
+              <td className="py-2 pr-2 text-right tabular-nums">{a.originalPrice.toLocaleString('th-TH')}</td>
+              <td className="py-2 pr-2 text-right tabular-nums text-rose-700">{a.discount ? `-${a.discount.toLocaleString('th-TH')}` : '-'}</td>
+              <td className="py-2 text-right tabular-nums font-semibold">{a.netPrice.toLocaleString('th-TH')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function BillHeader({ sponsor, meetingName, title, sub }: { sponsor: SponsorInfo; meetingName: string; title: string; sub: string }) {
+  const { t } = useLanguage();
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 pb-3 border-b border-slate-200">
+      <div>
+        <div className="text-xs font-semibold text-slate-500">{t.associationName}</div>
+        <div className="text-lg font-black text-slate-900">{title}</div>
+        <div className="text-sm text-slate-700">{meetingName}</div>
+      </div>
+      <div className="sm:text-right text-sm">
+        <div className="font-bold text-slate-900">{sponsor.name}</div>
+        <div className="text-slate-600">{sub}</div>
+      </div>
+    </div>
+  );
+}
+
+function StatusChip({ bill }: { bill: SponsorBill }) {
+  return (
+    <span className={`px-2 py-0.5 rounded-md border text-xs font-bold ${BILL_STATUS_TONE[bill.billStatus] || BILL_STATUS_TONE.pending}`}>
+      {bill.billStatusLabel}
+    </span>
+  );
+}
+
+/**
+ * บิลของบริษัท
+ * - แยกรายรอบ: บิลของการส่งรายชื่อแต่ละรอบ
+ * - รวมทุกรอบ: รวมทุกบิลของการประชุมที่เลือกเป็นบิลเดียว (ไม่นับบิลที่ถูกส่งกลับ)
+ * ดูยอดได้อย่างเดียว ไม่มีการพิมพ์ (เอกสารที่ออกให้บริษัทคือใบเสร็จจากสมาคม)
+ */
+export function SponsorBills({ bills, sponsor }: { bills: SponsorBill[]; sponsor: SponsorInfo }) {
+  const meetings = useMemo(() => meetingsOf(bills), [bills]);
+  const [meetingId, setMeetingId] = useState(meetings[0]?.id || '');
+  const [mode, setMode] = useState<'separate' | 'combined'>('separate');
+  const [statusFilter, setStatusFilter] = useState('all');
+
+  const meetingBills = useMemo(
+    () => bills.filter((b) => b.meetingId === meetingId).sort((a, b) => new Date(a.billDate).getTime() - new Date(b.billDate).getTime()),
+    [bills, meetingId]
+  );
+  // เลขรอบนับจากบิลทั้งหมดของการประชุม จึงคงเดิมแม้กรองสถานะ
+  const roundOf = (bill: SponsorBill) => meetingBills.indexOf(bill) + 1;
+
+  // ตัวเลือกสถานะเฉพาะที่มีในการประชุมนี้ พร้อมจำนวนบิล
+  const statusOptions = useMemo(() => {
+    const map = new Map<string, { label: string; count: number }>();
+    for (const b of meetingBills) {
+      const cur = map.get(b.billStatus);
+      map.set(b.billStatus, { label: cur?.label || b.billStatusLabel, count: (cur?.count || 0) + 1 });
+    }
+    return [...map].map(([key, v]) => ({ key, ...v }));
+  }, [meetingBills]);
+  const activeStatus = statusOptions.some((o) => o.key === statusFilter) ? statusFilter : 'all';
+
+  const visibleBills = meetingBills.filter((b) => activeStatus === 'all' || b.billStatus === activeStatus);
+  // รวมทุกรอบ: ไม่นับบิลที่ถูกส่งกลับ เว้นแต่เลือกดูสถานะนั้นโดยตรง
+  const activeBills = activeStatus === 'all' ? visibleBills.filter((b) => b.billStatus !== 'rejected') : visibleBills;
+  const meetingName = meetings.find((m) => m.id === meetingId)?.name || '';
+  const total = activeBills.reduce((s, b) => s + b.billAmount, 0);
+  const settled = activeBills.filter(isSettled).reduce((s, b) => s + b.billAmount, 0);
+
+  if (bills.length === 0) {
+    return (
+      <Card title="บิล" icon={Receipt}>
+        <EmptyNote>บริษัทยังไม่มีบิล</EmptyNote>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card title="บิล" icon={Receipt}>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <select value={meetingId} onChange={(e) => setMeetingId(e.target.value)} className={`${inputClass} sm:flex-1`} aria-label="เลือกการประชุม">
+            {meetings.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+          <select value={activeStatus} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} sm:w-64`} aria-label="กรองตามสถานะบิล">
+            <option value="all">ทุกสถานะ ({meetingBills.length})</option>
+            {statusOptions.map((o) => (
+              <option key={o.key} value={o.key}>
+                {o.label} ({o.count})
+              </option>
+            ))}
+          </select>
+          <div className="inline-flex rounded-xl border border-slate-300 p-1 bg-slate-50 shrink-0" role="tablist">
+            {(
+              [
+                ['separate', 'แยกรายรอบ'],
+                ['combined', 'รวมทุกรอบ'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={mode === key}
+                onClick={() => setMode(key)}
+                className={`px-4 py-2 rounded-lg text-sm font-bold cursor-pointer transition ${mode === key ? 'bg-[#0026b3] text-white shadow' : 'text-slate-600 hover:bg-white'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </Card>
+
+      {mode === 'separate' && visibleBills.length === 0 && (
+        <Card>
+          <EmptyNote>ไม่มีบิลในสถานะนี้</EmptyNote>
+        </Card>
+      )}
+
+      {mode === 'separate' &&
+        visibleBills.map((bill) => (
+          <Card key={bill.billNo}>
+            <div className="space-y-3">
+              <BillHeader
+                sponsor={sponsor}
+                meetingName={meetingName}
+                title={`บิลรอบที่ ${roundOf(bill)}`}
+                sub={`เลขที่ ${bill.billNo} วันที่ ${formatThaiDate(bill.billDate)}`}
+              />
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <StatusChip bill={bill} />
+                <span className="text-slate-600">{bill.billType}</span>
+                {bill.couponCode && <span className="text-slate-600">คูปอง {bill.couponCode}</span>}
+                <span className="ml-auto text-base font-black text-slate-900">
+                  ยอดรวม {baht(bill.billAmount)} <span className="text-sm font-semibold text-slate-500">({bill.attendees.length} คน)</span>
+                </span>
+              </div>
+              <AttendeeTable bill={bill} />
+            </div>
+          </Card>
+        ))}
+
+      {mode === 'combined' && (
+        <Card>
+          <div className="space-y-4">
+            <BillHeader
+              sponsor={sponsor}
+              meetingName={meetingName}
+              title="บิลรวมทุกรอบ"
+              sub={`${activeBills.length} รอบ ${activeBills.reduce((s, b) => s + b.attendees.length, 0)} คน`}
+            />
+            {/* ยอดสรุปอยู่บนสุด ไม่ต้องเลื่อนลงไปท้ายรายการ */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div className="text-xs font-semibold text-slate-500">ยอดรวมทั้งหมด</div>
+                <div className="text-lg font-black text-slate-900">{baht(total)}</div>
+              </div>
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+                <div className="text-xs font-semibold text-emerald-700">ชำระแล้ว</div>
+                <div className="text-lg font-black text-emerald-800">{baht(settled)}</div>
+              </div>
+              <div className="rounded-xl border border-orange-200 bg-orange-50 p-3">
+                <div className="text-xs font-semibold text-orange-700">รอชำระหรือรอตรวจสอบ</div>
+                <div className="text-lg font-black text-orange-800">{baht(total - settled)}</div>
+              </div>
+            </div>
+            {visibleBills.length > activeBills.length && (
+              <p className="text-xs text-slate-500">ไม่รวมบิลที่ถูกส่งกลับให้แก้ไข {visibleBills.length - activeBills.length} รายการ</p>
+            )}
+            {activeBills.length === 0 ? (
+              <EmptyNote>{activeStatus === 'all' ? 'ไม่มีบิลในการประชุมนี้' : 'ไม่มีบิลในสถานะนี้'}</EmptyNote>
+            ) : (
+              activeBills.map((bill) => (
+                <div key={bill.billNo} className="space-y-2 pt-2 border-t border-slate-100">
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="font-bold text-slate-900">รอบที่ {roundOf(bill)}</span>
+                    <span className="text-slate-600">
+                      {formatThaiDate(bill.billDate)} เลขที่ {bill.billNo}
+                    </span>
+                    <StatusChip bill={bill} />
+                    <span className="ml-auto font-bold text-slate-800">
+                      รวมรอบที่ {roundOf(bill)} {baht(bill.billAmount)}
+                    </span>
+                  </div>
+                  <AttendeeTable bill={bill} showRound={roundOf(bill)} />
+                </div>
+              ))
+            )}
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}

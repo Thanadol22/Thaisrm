@@ -68,6 +68,11 @@ import {
   renderMemberOtpEmail,
   MemberOtpEmailOptions,
 } from './emailTemplates/memberOtpTemplate';
+import {
+  renderAccountOtpEmail,
+  accountOtpSubject,
+  type AccountOtpEmailOptions,
+} from './emailTemplates/accountOtpTemplate';
 
 export interface SmtpConfig {
   host?: string;
@@ -1054,3 +1059,11 @@ export async function sendMemberOtpEmail(
 }
 
 
+
+/**
+ * Send OTP Email for the /account login system (first login, password reset, email change)
+ */
+export async function sendAccountOtpEmail(to: string, options: AccountOtpEmailOptions, customConfig?: SmtpConfig) {
+  const html = renderAccountOtpEmail({ ...options, layout: options.layout || (await getEmailLayoutContext()) });
+  return dispatchEmail({ to, subject: accountOtpSubject(options.purpose, options.otpCode), html, customConfig });
+}

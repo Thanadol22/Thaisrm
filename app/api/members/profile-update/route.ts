@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import { getClientIp, checkRateLimitAsync } from '@/lib/security/rateLimiter';
 import { extractOtpSessionFromRequest } from '@/lib/security/otpSessionAuth';
 import { missingFieldsMessage, missingMemberProfileFields } from '@/lib/validators/memberProfileRequired';
+import { memberEmailConflict } from '@/lib/validators/accountEmail';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -108,19 +109,9 @@ export async function POST(req: NextRequest) {
       }
 
       if (cleanEmail !== (memberCheck.email || '').toLowerCase()) {
-        const dupMember = await prisma.member.findFirst({
-          where: {
-            email: { equals: cleanEmail, mode: 'insensitive' },
-            member_no: { not: verifiedMemberNo },
-          },
-          select: { member_no: true },
-        });
-
-        if (dupMember) {
-          return NextResponse.json(
-            { success: false, message: 'อีเมลนี้ถูกใช้งานโดยสมาชิกท่านอื่นในระบบแล้ว กรุณาใช้อีเมลอื่น' },
-            { status: 409 }
-          );
+        const conflict = await memberEmailConflict(cleanEmail, verifiedMemberNo);
+        if (conflict) {
+          return NextResponse.json({ success: false, message: conflict }, { status: 409 });
         }
 
         newEmailToSet = cleanEmail;

@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Globe, Search, UserCheck } from 'lucide-react';
 import { TsrmLogo } from '@/components/TsrmLogo';
 import { ParticipantSearchModal } from '@/components/ParticipantSearchModal';
-import { ProfileAndSponsorUpdateModal } from '@/components/ProfileAndSponsorUpdateModal';
 import { useLanguage } from '@/context/LanguageContext';
 
 /**
@@ -18,7 +18,6 @@ export function LoginNavbar() {
   const searchParams = useSearchParams();
   const [scrolled, setScrolled] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [isUpdateOpen, setIsUpdateOpen] = useState(false);
 
   // ลิงก์ /login?search=1 (เช่น จาก QR code) เปิดหน้าต่างค้นหาข้อมูลสมาชิกทันที
   const openSearchParam = searchParams.get('search') === '1';
@@ -38,10 +37,10 @@ export function LoginNavbar() {
 
   const actionButtons = (
     <>
-      <button type="button" onClick={() => setIsUpdateOpen(true)} className={actionButtonClass}>
+      <Link href="/account" className={actionButtonClass}>
         <UserCheck className="w-5 h-5 text-blue-100 shrink-0" />
-        <span className="leading-tight min-[380px]:whitespace-nowrap">{lang === 'th' ? 'อัปเดตข้อมูล' : 'Update Info'}</span>
-      </button>
+        <span className="leading-tight min-[380px]:whitespace-nowrap">{lang === 'th' ? 'เข้าสู่ระบบ' : 'Sign In'}</span>
+      </Link>
       <button type="button" onClick={() => setIsSearchOpen(true)} className={actionButtonClass}>
         <Search className="w-5 h-5 text-[#4ade80] shrink-0" />
         <span className="leading-tight min-[380px]:whitespace-nowrap">{lang === 'th' ? 'ค้นหาข้อมูลสมาชิก' : 'Search Members'}</span>
@@ -112,7 +111,6 @@ export function LoginNavbar() {
       </header>
 
       <ParticipantSearchModal isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
-      <ProfileAndSponsorUpdateModal isOpen={isUpdateOpen} onClose={() => setIsUpdateOpen(false)} lang={lang} />
     </>
   );
 }
