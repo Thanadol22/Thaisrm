@@ -3,7 +3,7 @@ import { Anuphan, Geist_Mono, Sarabun } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { SessionProvider } from "@/components/SessionProvider";
-import { Analytics } from "@vercel/analytics/next";
+import { CookieConsent } from "@/components/privacy/CookieConsent";
 
 const anuphan = Anuphan({
   weight: ["300", "400", "500", "600", "700"],
@@ -51,9 +51,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SessionProvider>
           <LanguageProvider>
             {children}
+            {/* แถบขอความยินยอมคุกกี้ และเปิด Vercel Analytics เมื่อผู้ใช้ยินยอมเท่านั้น */}
+            <CookieConsent />
           </LanguageProvider>
         </SessionProvider>
-        <Analytics />
       </body>
     </html>
   );

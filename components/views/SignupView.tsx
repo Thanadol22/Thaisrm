@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
+import { PrivacyConsentCheckbox } from '@/components/privacy/PrivacyConsentCheckbox';
 import {
   User,
   Users,
@@ -1806,20 +1807,11 @@ export function SignupView({
               </div>
 
               {/* Consent Checkbox */}
-              <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200 shadow-2xs">
-                <label className="flex items-start gap-2.5 sm:gap-3 cursor-pointer group">
-                  <input
-                    type="checkbox"
-                    name="consent"
-                    checked={consentChecked}
-                    onChange={(e) => setConsentChecked(e.target.checked)}
-                    className="w-4 h-4 text-brand-600 focus:ring-brand-600 rounded border-slate-300 mt-0.5 shrink-0 cursor-pointer"
-                  />
-                  <span className="text-[11px] sm:text-xs text-slate-700 font-medium leading-relaxed group-hover:text-slate-900 transition">
-                    {t.signup.consentCheckboxLabel} <span className="text-red-500">*</span>
-                  </span>
-                </label>
-              </div>
+              <PrivacyConsentCheckbox
+                checked={consentChecked}
+                onChange={setConsentChecked}
+                label={t.signup.consentCheckboxLabel}
+              />
             </div>
 
             {/* Error Banner if any */}

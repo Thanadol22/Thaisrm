@@ -33,6 +33,7 @@ import { SmartEmailInput } from '@/components/SmartEmailInput';
 
 import { deriveRegistrationStatus, registrationStatusBadge, registrationStatusLabel } from '@/lib/registrationStatus';
 import NamePrefixHint from '@/components/NamePrefixHint';
+import { PrivacyConsentCheckbox, PRIVACY_CONSENT_REQUIRED } from '@/components/privacy/PrivacyConsentCheckbox';
 interface SponsorSession {
   sponsorId: string;
   sponsorName: string;
@@ -90,6 +91,7 @@ export default function SponsorGroupRegisterPage() {
   const [emailInput, setEmailInput] = useState('');
   const [otpInput, setOtpInput] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
+  const [privacyConsent, setPrivacyConsent] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authSuccessMsg, setAuthSuccessMsg] = useState('');
   const [devOtpCode, setDevOtpCode] = useState('');
@@ -519,6 +521,11 @@ export default function SponsorGroupRegisterPage() {
 
     if (!session || !selectedMeetingId) {
       alert('ข้อมูลเซสชันไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่');
+      return;
+    }
+
+    if (!privacyConsent) {
+      alert(PRIVACY_CONSENT_REQUIRED.th);
       return;
     }
 
@@ -1285,6 +1292,8 @@ export default function SponsorGroupRegisterPage() {
                   )}
                 </div>
               )}
+
+              <PrivacyConsentCheckbox checked={privacyConsent} onChange={setPrivacyConsent} onBehalf tone="dark" />
 
               {/* Submit Button Section */}
               <div className="pt-4 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">

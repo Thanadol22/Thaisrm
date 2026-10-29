@@ -231,3 +231,39 @@ export function BrandAlert({ type, children }: { type: 'error' | 'success' | 'in
     </div>
   );
 }
+
+/* ─── สวิตช์เปิด/ปิด ─────────────────────────────────────────────── */
+
+/** สวิตช์เปิด/ปิดบนพื้นขาว (เปิด = ชมพู); locked = เปิดค้างไว้ เปลี่ยนไม่ได้ เช่น คุกกี้ที่จำเป็น */
+export function BrandSwitch({
+  checked,
+  onChange,
+  locked = false,
+  label,
+}: {
+  checked: boolean;
+  onChange?: (checked: boolean) => void;
+  locked?: boolean;
+  /** ชื่อสำหรับโปรแกรมอ่านหน้าจอ */
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={locked}
+      onClick={() => onChange?.(!checked)}
+      className={cn(
+        'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition cursor-pointer disabled:cursor-not-allowed',
+        checked ? 'bg-brand-600' : 'bg-slate-300',
+        locked && 'opacity-60'
+      )}
+    >
+      <span
+        className={cn('inline-block h-5 w-5 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-6' : 'translate-x-1')}
+      />
+    </button>
+  );
+}

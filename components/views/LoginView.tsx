@@ -59,6 +59,8 @@ import { PositionSelect } from '@/components/PositionSelect';
 import { SmartEmailInput } from '@/components/SmartEmailInput';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
 import { useLanguage } from '@/context/LanguageContext';
+import { PrivacyConsentCheckbox, PRIVACY_CONSENT_REQUIRED } from '@/components/privacy/PrivacyConsentCheckbox';
+import { PrivacyLinks } from '@/components/privacy/CookieConsent';
 import { parseGoogleName } from '@/lib/utils';
 import NamePrefixHint from '@/components/NamePrefixHint';
 
@@ -1226,6 +1228,8 @@ export function LoginView({
   } | null>(null);
   const [pendingRegPayload, setPendingRegPayload] = useState<any | null>(null);
   const [verifyingMember, setVerifyingMember] = useState(false);
+  // ยินยอมนโยบายความเป็นส่วนตัวก่อนส่งข้อมูล (แอดมินลงแทนไม่ต้องติ๊ก)
+  const [privacyConsent, setPrivacyConsent] = useState(false);
 
   // Change Format Modal state
   const [isChangeFormatOpen, setIsChangeFormatOpen] = useState(false);
@@ -1306,6 +1310,11 @@ export function LoginView({
           ? 'กรุณายืนยันตัวตนบริษัทด้วยรหัสผ่านชั่วคราวก่อนดำเนินการต่อ ข้อมูลผู้ลงทะเบียนที่กรอกไว้ยังอยู่'
           : 'Please verify your company with an OTP before continuing. Your attendee details are kept.'
       );
+      return;
+    }
+
+    if (!isAdminMode && !privacyConsent) {
+      alert(PRIVACY_CONSENT_REQUIRED[lang]);
       return;
     }
 
@@ -2965,6 +2974,16 @@ export function LoginView({
                         );
                       })()}
 
+                      {!isAdminMode && (
+                        <div className="mt-3 sm:mt-4">
+                          <PrivacyConsentCheckbox
+                            checked={privacyConsent}
+                            onChange={setPrivacyConsent}
+                            onBehalf={regMode === 'group'}
+                          />
+                        </div>
+                      )}
+
                       {/* High-Impact Call to Action Button to Payment Page */}
                       <button
                         type="submit"
@@ -3076,6 +3095,7 @@ export function LoginView({
                 )}
               </div>
             </div>
+            <PrivacyLinks className="max-w-5xl xl:max-w-6xl mx-auto relative z-10 mt-4 pt-3 border-t border-white/20 text-xs sm:text-sm" linkClassName="text-white/85 hover:text-white font-semibold" />
           </footer>
         );
       })()}
