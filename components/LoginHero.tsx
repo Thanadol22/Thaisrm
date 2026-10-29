@@ -65,7 +65,7 @@ export function LoginHero({ meetingName, description, location, dateText, timeTe
               variants={item}
               initial="hidden"
               animate="show"
-              className="font-black text-white tracking-tight leading-[0.95] text-[2.6rem] sm:text-7xl lg:text-8xl [text-shadow:0_4px_24px_rgba(0,0,0,0.55)]"
+              className="font-black text-white tracking-tight leading-[1.1] text-[2.6rem] sm:text-7xl lg:text-8xl [text-shadow:0_4px_24px_rgba(0,0,0,0.55)]"
             >
               {title.number && (
                 <>
@@ -73,7 +73,7 @@ export function LoginHero({ meetingName, description, location, dateText, timeTe
                     {title.number}
                     <motion.span
                       aria-hidden="true"
-                      className="absolute right-0 top-[0.08em] text-[0.36em] font-extrabold text-[#4ade80]"
+                      className="absolute right-0 top-[0.08em] text-[0.36em] font-extrabold text-blossom-300"
                       animate={reduceMotion ? undefined : { y: [0, -6, 0] }}
                       transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
                     >
@@ -87,7 +87,7 @@ export function LoginHero({ meetingName, description, location, dateText, timeTe
               {title.version && (
                 <>
                   {' '}
-                  <span className="text-blue-200/90">{title.version}</span>
+                  <span className="text-white/85">{title.version}</span>
                 </>
               )}
             </motion.h1>
@@ -118,7 +118,7 @@ export function LoginHero({ meetingName, description, location, dateText, timeTe
             >
               {dateText && (
                 <li className="flex items-start gap-2">
-                  <CalendarDays className="w-5 h-5 mt-0.5 text-[#4ade80] shrink-0" />
+                  <CalendarDays className="w-5 h-5 mt-0.5 text-blossom-300 shrink-0" />
                   <span>
                     <span className="sr-only">{lang === 'th' ? 'วันที่จัดงาน ' : 'Date '}</span>
                     {dateText}
@@ -127,7 +127,7 @@ export function LoginHero({ meetingName, description, location, dateText, timeTe
               )}
               {timeText && (
                 <li className="flex items-start gap-2">
-                  <Clock className="w-5 h-5 mt-0.5 text-[#4ade80] shrink-0" />
+                  <Clock className="w-5 h-5 mt-0.5 text-blossom-300 shrink-0" />
                   <span>
                     <span className="sr-only">{lang === 'th' ? 'เวลา ' : 'Time '}</span>
                     {timeText}
@@ -136,7 +136,7 @@ export function LoginHero({ meetingName, description, location, dateText, timeTe
               )}
               {location && (
                 <li className="flex items-start gap-2">
-                  <MapPin className="w-5 h-5 mt-0.5 text-[#4ade80] shrink-0" />
+                  <MapPin className="w-5 h-5 mt-0.5 text-blossom-300 shrink-0" />
                   <span>
                     <span className="sr-only">{lang === 'th' ? 'สถานที่จัดงาน ' : 'Venue '}</span>
                     {location}
@@ -150,7 +150,7 @@ export function LoginHero({ meetingName, description, location, dateText, timeTe
             <button
               type="button"
               onClick={onViewActivities}
-              className="inline-flex items-center justify-center gap-2 bg-[#4ade80] hover:bg-[#3fcf73] text-slate-950 font-black text-lg w-full sm:w-auto px-6 sm:px-7 py-3 rounded-2xl shadow-lg shadow-emerald-950/30 transition active:scale-95 cursor-pointer min-h-[54px]"
+              className="inline-flex items-center justify-center gap-2 bg-cta text-white font-black text-lg w-full sm:w-auto px-6 sm:px-7 py-3 rounded-2xl transition active:scale-95 cursor-pointer min-h-[54px]"
             >
               <ListChecks className="w-5 h-5 shrink-0" />
               <span>{lang === 'th' ? 'โปรแกรมการประชุม' : 'Conference Program'}</span>
@@ -159,9 +159,9 @@ export function LoginHero({ meetingName, description, location, dateText, timeTe
               href={VENUE_MAP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 bg-white/15 hover:bg-white/25 text-white font-bold text-lg w-full sm:w-auto px-6 sm:px-7 py-3 rounded-2xl border border-white/30 backdrop-blur-md transition active:scale-95 min-h-[54px]"
+              className="inline-flex items-center justify-center gap-2 glass-on-color hover:bg-white/25 text-white font-bold text-lg w-full sm:w-auto px-6 sm:px-7 py-3 rounded-2xl transition active:scale-95 min-h-[54px]"
             >
-              <MapPin className="w-5 h-5 shrink-0 text-[#4ade80]" />
+              <MapPin className="w-5 h-5 shrink-0 text-blossom-300" />
               <span>{lang === 'th' ? 'เปิดแผนที่' : 'Open Map'}</span>
             </a>
           </motion.div>

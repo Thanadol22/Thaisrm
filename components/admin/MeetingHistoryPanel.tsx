@@ -126,13 +126,13 @@ export function MeetingHistoryPanel({
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="space-y-2 flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-mono font-bold text-[#0026b3] bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
+                      <span className="text-xs font-mono font-bold text-brand-600 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
                         {m.id}
                       </span>
                       <span
                         className={`text-xs font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap ${
                           m.status === 'ongoing'
-                            ? 'bg-[#4ade80]/15 text-emerald-800 border-[#4ade80]/40'
+                            ? 'bg-blossom-300/15 text-emerald-800 border-blossom-300/40'
                             : m.status === 'upcoming'
                               ? 'bg-amber-50 text-amber-700 border-amber-200'
                               : 'bg-slate-100 text-slate-700 border-slate-200'
@@ -140,7 +140,7 @@ export function MeetingHistoryPanel({
                       >
                         {m.status === 'ongoing' ? '● กำลังดำเนินการ' : m.status === 'upcoming' ? 'รอเริ่มงาน' : 'เสร็จสิ้น'}
                       </span>
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-50 text-[#0026b3] border border-blue-200 uppercase">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-50 text-brand-600 border border-blue-200 uppercase">
                         {m.type}
                       </span>
                       {m.staffCode ? (
@@ -158,10 +158,10 @@ export function MeetingHistoryPanel({
                     <div className="text-xs text-slate-500 font-medium">{m.titleEn}</div>
                     <div className="flex items-center gap-4 text-xs sm:text-sm text-slate-600 flex-wrap pt-1">
                       <span className="flex items-center gap-1.5">
-                        <CalendarDays className="w-4 h-4 text-[#0026b3]" /> {m.date} ({m.time})
+                        <CalendarDays className="w-4 h-4 text-brand-600" /> {m.date} ({m.time})
                       </span>
                       <span className="flex items-center gap-1.5">
-                        <MapPin className="w-4 h-4 text-[#0026b3]" /> {m.location}
+                        <MapPin className="w-4 h-4 text-brand-600" /> {m.location}
                       </span>
                     </div>
 
@@ -176,7 +176,7 @@ export function MeetingHistoryPanel({
                               key={act.id || aIdx}
                               className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md border ${
                                 isOnline
-                                  ? 'bg-blue-50 text-[#0026b3] border-blue-200'
+                                  ? 'bg-blue-50 text-brand-600 border-blue-200'
                                   : isBoth
                                     ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
                                     : 'bg-emerald-50 text-emerald-800 border-emerald-200'
@@ -234,7 +234,7 @@ export function MeetingHistoryPanel({
                   </div>
                   <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
                     <div
-                      className="h-full bg-[#4ade80] rounded-full transition-all duration-500"
+                      className="h-full bg-blossom-300 rounded-full transition-all duration-500"
                       style={{ width: `${attendancePercent}%` }}
                     ></div>
                   </div>
@@ -247,7 +247,7 @@ export function MeetingHistoryPanel({
                     <select
                       value={m.status}
                       onChange={(e) => onUpdateStatus?.(m.id, e.target.value as any)}
-                      className="text-xs font-bold bg-white border border-slate-200 rounded-lg pl-2.5 pr-7 py-1.5 text-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3]"
+                      className="text-xs font-bold bg-white border border-slate-200 rounded-lg pl-2.5 pr-7 py-1.5 text-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600"
                     >
                       <option value="upcoming">รอเริ่มงาน</option>
                       <option value="ongoing">กำลังดำเนินการ</option>

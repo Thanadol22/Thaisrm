@@ -415,9 +415,9 @@ export function ReceiptFormModal({
       <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl overflow-hidden my-auto flex flex-col max-h-[92vh] border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
 
         {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-800 text-white flex items-center justify-between">
+        <div className="px-6 py-4 bg-brand-500 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded-2xl glass-on-color flex items-center justify-center font-bold">
               <FileText className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -434,7 +434,7 @@ export function ReceiptFormModal({
             <button
               type="button"
               onClick={() => setIsPreviewOpen(true)}
-              className="px-3 py-1.5 text-xs font-bold text-white bg-white/15 hover:bg-white/25 border border-white/20 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-3 py-1.5 text-xs font-bold text-white glass-on-color hover:bg-white/25 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
               title="ดูตัวอย่างใบเสร็จ"
             >
               <Eye className="w-4 h-4" />
@@ -478,7 +478,7 @@ export function ReceiptFormModal({
                 type="button"
                 onClick={() => applyTemplate(1)}
                 className={`py-3 px-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${selectedTemplate === 1
-                    ? 'bg-[#4338ca] border-[#4338ca] text-white shadow-xs'
+                    ? 'bg-brand-700 border-brand-700 text-white shadow-xs'
                     : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                   }`}
               >
@@ -501,7 +501,7 @@ export function ReceiptFormModal({
                 type="button"
                 onClick={() => applyTemplate(2)}
                 className={`py-3 px-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${selectedTemplate === 2
-                    ? 'bg-[#4338ca] border-[#4338ca] text-white shadow-xs'
+                    ? 'bg-brand-700 border-brand-700 text-white shadow-xs'
                     : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                   }`}
               >
@@ -524,7 +524,7 @@ export function ReceiptFormModal({
                 type="button"
                 onClick={() => applyTemplate(3)}
                 className={`py-3 px-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${selectedTemplate === 3
-                    ? 'bg-[#4338ca] border-[#4338ca] text-white shadow-xs'
+                    ? 'bg-brand-700 border-brand-700 text-white shadow-xs'
                     : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
                   }`}
               >
@@ -547,7 +547,7 @@ export function ReceiptFormModal({
                 type="button"
                 onClick={() => applyTemplate(4)}
                 className={`py-3 px-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${selectedTemplate === 4
-                    ? 'bg-[#4338ca] border-[#4338ca] text-white shadow-xs ring-2 ring-indigo-300/40'
+                    ? 'bg-brand-700 border-brand-700 text-white shadow-xs ring-2 ring-indigo-300/40'
                     : 'bg-white hover:bg-indigo-50/50 border-indigo-200/80 text-indigo-900'
                   }`}
               >
@@ -665,7 +665,7 @@ export function ReceiptFormModal({
                     setFormData({ ...formData, payerType: 'individual', branchName: '' });
                   }}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${formData.payerType === 'individual'
-                      ? 'bg-[#4338ca] text-white shadow-xs'
+                      ? 'bg-brand-700 text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                     }`}
                 >
@@ -677,7 +677,7 @@ export function ReceiptFormModal({
                     setFormData({ ...formData, payerType: 'company', branchName: formData.branchName || 'สำนักงานแห่งใหญ่' });
                   }}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${formData.payerType === 'company'
-                      ? 'bg-[#4338ca] text-white shadow-xs'
+                      ? 'bg-brand-700 text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                     }`}
                 >
@@ -947,7 +947,7 @@ export function ReceiptFormModal({
             <button
               type="button"
               onClick={() => handleSubmit(true)}
-              className="px-5 py-2.5 text-sm font-bold text-white bg-[#0026b3] hover:bg-[#001f94] shadow-md shadow-blue-500/20 rounded-xl flex items-center gap-2 transition-all cursor-pointer"
+              className="px-5 py-2.5 text-sm font-bold text-white bg-cta shadow-md shadow-blue-500/20 rounded-xl flex items-center gap-2 transition-all cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               <span>บันทึกและสั่งพิมพ์ทันที</span>

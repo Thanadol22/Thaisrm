@@ -83,7 +83,7 @@ export function SlipRejectionPreviewModal({
             onClick={() => setActiveTab('email')}
             className={`px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all flex items-center gap-2 border-t-2 border-x border-b-0 whitespace-nowrap cursor-pointer ${
               activeTab === 'email'
-                ? 'bg-white text-[#0026b3] border-t-[#0026b3] border-x-slate-200 shadow-2xs font-extrabold -mb-[1px]'
+                ? 'bg-white text-brand-600 border-t-brand-600 border-x-slate-200 shadow-2xs font-extrabold -mb-[1px]'
                 : 'text-slate-500 border-transparent hover:text-slate-800 hover:bg-white/50'
             }`}
           >
@@ -96,7 +96,7 @@ export function SlipRejectionPreviewModal({
             onClick={() => setActiveTab('resubmit')}
             className={`px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all flex items-center gap-2 border-t-2 border-x border-b-0 whitespace-nowrap cursor-pointer ${
               activeTab === 'resubmit'
-                ? 'bg-white text-[#0026b3] border-t-[#0026b3] border-x-slate-200 shadow-2xs font-extrabold -mb-[1px]'
+                ? 'bg-white text-brand-600 border-t-brand-600 border-x-slate-200 shadow-2xs font-extrabold -mb-[1px]'
                 : 'text-slate-500 border-transparent hover:text-slate-800 hover:bg-white/50'
             }`}
           >
@@ -109,7 +109,7 @@ export function SlipRejectionPreviewModal({
             onClick={() => setActiveTab('admin_dialog')}
             className={`px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all flex items-center gap-2 border-t-2 border-x border-b-0 whitespace-nowrap cursor-pointer ${
               activeTab === 'admin_dialog'
-                ? 'bg-white text-[#0026b3] border-t-[#0026b3] border-x-slate-200 shadow-2xs font-extrabold -mb-[1px]'
+                ? 'bg-white text-brand-600 border-t-brand-600 border-x-slate-200 shadow-2xs font-extrabold -mb-[1px]'
                 : 'text-slate-500 border-transparent hover:text-slate-800 hover:bg-white/50'
             }`}
           >
@@ -191,7 +191,7 @@ export function SlipRejectionPreviewModal({
                     </div>
                     <div className="flex justify-between text-slate-600">
                       <span>ยอดเงิน:</span>
-                      <span className="font-bold text-[#0026b3]">฿ 4,000</span>
+                      <span className="font-bold text-brand-600">฿ 4,000</span>
                     </div>
                   </div>
 
@@ -201,7 +201,7 @@ export function SlipRejectionPreviewModal({
                       ท่านสามารถกดปุ่มด้านล่างเพื่อเข้าสู่หน้าระบบ เพื่อ<strong>ตรวจสอบ แก้ไขข้อมูลที่ไม่ถูกต้อง และแนบหลักฐานการโอนเงินใหม่</strong>ได้ทันที:
                     </p>
                     <div className="flex justify-center py-2">
-                      <div className="px-6 py-3 rounded-xl bg-[#0026b3] text-white text-xs font-bold shadow-md flex items-center gap-2">
+                      <div className="px-6 py-3 rounded-xl bg-brand-600 text-white text-xs font-bold shadow-md flex items-center gap-2">
                         <UploadCloud className="w-4 h-4 text-emerald-400" />
                         <span>คลิกเพื่อตรวจสอบ แก้ไขข้อมูล และแนบสลิปใหม่</span>
                       </div>
@@ -273,7 +273,7 @@ export function SlipRejectionPreviewModal({
                   </div>
 
                   <div className="flex justify-end">
-                    <div className="px-5 py-2.5 rounded-xl bg-[#0026b3] text-white text-xs font-bold">
+                    <div className="px-5 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold">
                       ส่งหลักฐานสลิปใหม่
                     </div>
                   </div>

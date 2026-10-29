@@ -110,7 +110,7 @@ export function EmailLogPanel({ notify }: { notify: (msg: string) => void }) {
     <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-xs border border-slate-200/90 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-blue-50 text-[#0026b3]">
+          <div className="p-2 rounded-xl bg-blue-50 text-brand-600">
             <History className="w-5 h-5" />
           </div>
           <div>
@@ -124,7 +124,7 @@ export function EmailLogPanel({ notify }: { notify: (msg: string) => void }) {
               type="button"
               disabled={resending !== null}
               onClick={() => resend(resendableIds, 'all')}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#0026b3] hover:bg-[#001f94] disabled:opacity-60 text-white rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-cta disabled:opacity-60 text-white rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap"
             >
               <Send className={`w-3.5 h-3.5 ${resending === 'all' ? 'animate-pulse' : ''}`} />
               <span>ส่งซ้ำทั้งหมด {resendableIds.length} ฉบับ</span>
@@ -251,7 +251,7 @@ export function EmailLogPanel({ notify }: { notify: (msg: string) => void }) {
                         type="button"
                         disabled={resending !== null}
                         onClick={() => resend([r.id], r.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 hover:bg-blue-100 disabled:opacity-60 text-[#0026b3] rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 hover:bg-blue-100 disabled:opacity-60 text-brand-600 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap"
                       >
                         <Send className={`w-3 h-3 ${resending === r.id ? 'animate-pulse' : ''}`} />
                         ส่งซ้ำ

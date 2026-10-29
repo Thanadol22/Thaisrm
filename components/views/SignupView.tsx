@@ -901,7 +901,7 @@ export function SignupView({
               }}
               className={`flex items-center justify-center gap-1.5 py-2.5 px-3.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer min-h-[42px] ${
                 regMode === 'individual'
-                  ? 'bg-[#0026b3] text-white shadow-sm ring-1 ring-blue-900'
+                  ? 'bg-brand-600 text-white shadow-sm ring-1 ring-blue-900'
                   : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
               }`}
             >
@@ -921,7 +921,7 @@ export function SignupView({
               }}
               className={`flex items-center justify-center gap-1.5 py-2.5 px-3.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer min-h-[42px] ${
                 regMode === 'group'
-                  ? 'bg-[#0026b3] text-white shadow-sm ring-1 ring-blue-900'
+                  ? 'bg-brand-600 text-white shadow-sm ring-1 ring-blue-900'
                   : 'bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200'
               }`}
             >
@@ -959,7 +959,7 @@ export function SignupView({
 
         {/* Corporate Sponsor Active Banner */}
         {regMode === 'group' && sponsorSession && (
-          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-3 flex items-center justify-between gap-3 animate-fade-in">
+          <div className="bg-brand-50 border border-blue-200 rounded-xl p-3 flex items-center justify-between gap-3 animate-fade-in">
             <div className="flex items-center gap-2.5">
               <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs">
                 🏢
@@ -967,7 +967,7 @@ export function SignupView({
               <div>
                 <p className="text-xs font-bold text-slate-800">
                   {isAdminMode ? 'แอดมินทำรายการในนาม:' : lang === 'th' ? 'สมัครสมาชิกในนาม:' : 'Registering as:'}{' '}
-                  <span className="text-[#0026b3]">{sponsorSession.sponsorName}</span>
+                  <span className="text-brand-600">{sponsorSession.sponsorName}</span>
                   <span className="ml-1 text-[11px] font-normal text-slate-500">({sponsorSession.tier} Sponsor)</span>
                 </p>
                 <p className="text-[11px] text-slate-500">
@@ -992,7 +992,7 @@ export function SignupView({
           <div className="space-y-2 pt-1 border-b border-slate-200/80 pb-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-[#0026b3]" />
+                <Layers className="w-3.5 h-3.5 text-brand-600" />
                 <span>{lang === 'th' ? 'รายชื่อผู้สมัครสมาชิก (คลิกเพื่อสลับฟอร์ม):' : 'Applicant Roster (Click to switch):'}</span>
               </span>
 
@@ -1022,20 +1022,20 @@ export function SignupView({
                     type="button"
                     onClick={() => triggerPersonSwitch(idx)}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 border ${isActive
-                      ? `bg-gradient-to-r from-[#0026b3] to-[#001c8c] text-white shadow-md ring-2 scale-105 ${hasIssue ? 'border-rose-500 ring-rose-400/60' : 'border-blue-900 ring-blue-400/40'}`
+                      ? `bg-brand-500 text-white shadow-md ring-2 scale-105 ${hasIssue ? 'border-rose-500 ring-rose-400/60' : 'border-blue-900 ring-blue-400/40'}`
                       : hasIssue
                         ? 'bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-300'
                         : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
                       }`}
                   >
-                    <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black ${isActive ? 'bg-white text-[#0026b3]' : 'bg-slate-300 text-slate-700'}`}>
+                    <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black ${isActive ? 'bg-white text-brand-600' : 'bg-slate-300 text-slate-700'}`}>
                       {idx + 1}
                     </span>
                     <span className="truncate">{displayName}</span>
                     {hasIssue ? (
                       <AlertCircle className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-rose-300' : 'text-rose-600'}`} />
                     ) : isComplete && (
-                      <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-[#4ade80]' : 'text-emerald-600'}`} />
+                      <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-blossom-300' : 'text-emerald-600'}`} />
                     )}
                   </button>
                 );
@@ -1058,8 +1058,8 @@ export function SignupView({
           {/* Fast Switch Pulse & Flash Overlay */}
           {isSwitchingPerson && (
             <div className="absolute inset-0 z-40 bg-white/75 backdrop-blur-[2px] rounded-3xl flex items-center justify-center animate-fade-in pointer-events-none transition-all">
-              <div className="bg-[#0026b3] text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-black ring-4 ring-blue-300/50 scale-105 transition-transform animate-pulse">
-                <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-[#4ade80] animate-spin" />
+              <div className="bg-brand-600 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-black ring-4 ring-blue-300/50 scale-105 transition-transform animate-pulse">
+                <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-blossom-300 animate-spin" />
                 <span>{lang === 'th' ? `สลับข้อมูลไปยัง ${switchingLabel}...` : `Switching to ${switchingLabel}...`}</span>
               </div>
             </div>
@@ -1070,7 +1070,7 @@ export function SignupView({
             {regMode === 'group' && (
               <div className="flex items-center justify-between bg-blue-50/70 border border-blue-100 rounded-2xl px-4 py-2.5 text-xs text-blue-900 font-bold shadow-2xs">
                 <span className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[#0026b3] animate-pulse" />
+                  <span className="w-2 h-2 rounded-full bg-brand-600 animate-pulse" />
                   {lang === 'th' ? `ข้อมูลผู้สมัครคนที่ ${activeApplicantIdx + 1} จากทั้งหมด ${applicants.length} ท่าน` : `Applicant #${activeApplicantIdx + 1} of ${applicants.length}`}
                 </span>
                 <span className="text-[11px] text-blue-700 font-medium">({currentApplicant.nameTh || (lang === 'th' ? 'ยังไม่ได้ระบุชื่อ' : 'No name specified')})</span>
@@ -1089,15 +1089,15 @@ export function SignupView({
 
             {/* 1. ข้อมูลส่วนบุคคลและรูปถ่ายสมาชิก (Personal Info & Photo) */}
             <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200/90 shadow-2xs space-y-4">
-              <h3 className="font-extrabold text-[#0026b3] text-xs sm:text-sm flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                <User className="w-4 h-4 text-[#0026b3] shrink-0" />
+              <h3 className="font-extrabold text-brand-600 text-xs sm:text-sm flex items-center gap-2 border-b border-slate-100 pb-2.5">
+                <User className="w-4 h-4 text-brand-600 shrink-0" />
                 <span>{lang === 'th' ? 'ข้อมูลส่วนบุคคลและรูปถ่ายสมาชิก' : 'Personal Information & Profile Photo'}</span>
               </h3>
 
               {/* Profile Photo Upload Row */}
               <div className="bg-gradient-to-r from-blue-50/70 via-slate-50 to-white rounded-2xl p-3.5 sm:p-4 border border-blue-100 flex flex-col sm:flex-row items-center gap-3.5 sm:gap-5">
                 <div className="relative group shrink-0">
-                  <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-dashed border-blue-300 bg-white flex flex-col items-center justify-center overflow-hidden shadow-2xs group-hover:border-[#0026b3] transition-all relative">
+                  <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-dashed border-blue-300 bg-white flex flex-col items-center justify-center overflow-hidden shadow-2xs group-hover:border-brand-600 transition-all relative">
                     {currentApplicant.photoPreview ? (
                       <img
                         src={currentApplicant.photoPreview}
@@ -1106,7 +1106,7 @@ export function SignupView({
                         referrerPolicy="no-referrer"
                       />
                     ) : (
-                      <div className="flex flex-col items-center justify-center p-2 text-center text-slate-400 group-hover:text-[#0026b3] transition-colors">
+                      <div className="flex flex-col items-center justify-center p-2 text-center text-slate-400 group-hover:text-brand-600 transition-colors">
                         <User className="w-7 h-7 sm:w-8 sm:h-8 stroke-[1.5] mb-0.5" />
                         <span className="text-[9px] font-bold text-slate-500">{lang === 'th' ? 'รูปถ่าย' : 'Photo'}</span>
                       </div>
@@ -1120,7 +1120,7 @@ export function SignupView({
                     />
                   </div>
 
-                  <div className="absolute -bottom-1 -right-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#0026b3] text-white flex items-center justify-center shadow-md border-2 border-white pointer-events-none group-hover:scale-110 transition-transform">
+                  <div className="absolute -bottom-1 -right-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-brand-600 text-white flex items-center justify-center shadow-md border-2 border-white pointer-events-none group-hover:scale-110 transition-transform">
                     <Camera className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                   </div>
                 </div>
@@ -1139,8 +1139,8 @@ export function SignupView({
                   </p>
 
                   <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
-                    <label className="relative cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold border border-slate-300 shadow-2xs hover:border-[#0026b3] transition active:scale-95">
-                      <Upload className="w-3.5 h-3.5 text-[#0026b3]" />
+                    <label className="relative cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold border border-slate-300 shadow-2xs hover:border-brand-600 transition active:scale-95">
+                      <Upload className="w-3.5 h-3.5 text-brand-600" />
                       <span>{currentApplicant.photoPreview ? (lang === 'th' ? 'เปลี่ยนรูปถ่าย' : 'Change Photo') : (lang === 'th' ? 'เลือกรูปถ่าย' : 'Choose Photo')}</span>
                       <input
                         type="file"
@@ -1181,7 +1181,7 @@ export function SignupView({
                     placeholder={t.signup.nameThPlaceholder}
                     value={currentApplicant.nameTh}
                     onChange={(e) => updateCurrentApplicant('nameTh', e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-[#0026b3] focus:ring-2 focus:ring-[#0026b3]/20 transition outline-none font-medium"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 transition outline-none font-medium"
                   />
                   <NamePrefixHint script="th" />
                 </div>
@@ -1198,7 +1198,7 @@ export function SignupView({
                     placeholder={t.signup.nameEnPlaceholder}
                     value={currentApplicant.nameEn}
                     onChange={(e) => updateCurrentApplicant('nameEn', e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-[#0026b3] focus:ring-2 focus:ring-[#0026b3]/20 transition outline-none font-medium"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 transition outline-none font-medium"
                   />
                   <NamePrefixHint script="en" />
                 </div>
@@ -1218,7 +1218,7 @@ export function SignupView({
                     placeholder={t.signup.id4DigitsPlaceholder}
                     value={currentApplicant.id4Digits}
                     onChange={(e) => updateCurrentApplicant('id4Digits', e.target.value.replace(/\D/g, ''))}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-[#0026b3] focus:ring-2 focus:ring-[#0026b3]/20 transition outline-none font-mono"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 transition outline-none font-mono"
                   />
                 </div>
 
@@ -1235,7 +1235,7 @@ export function SignupView({
                       placeholder={t.signup.mobilePlaceholder}
                       value={currentApplicant.mobile}
                       onChange={(e) => updateCurrentApplicant('mobile', e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-[#0026b3] focus:ring-2 focus:ring-[#0026b3]/20 transition outline-none font-medium"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 transition outline-none font-medium"
                     />
                   </div>
                 </div>
@@ -1267,8 +1267,8 @@ export function SignupView({
 
             {/* 2. สถานที่ทำงาน ตำแหน่ง และหลักฐานการทำงาน (Workplace & Position) */}
             <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200/90 shadow-2xs space-y-4">
-              <h3 className="font-extrabold text-[#0026b3] text-xs sm:text-sm flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                <Building className="w-4 h-4 text-[#0026b3] shrink-0" />
+              <h3 className="font-extrabold text-brand-600 text-xs sm:text-sm flex items-center gap-2 border-b border-slate-100 pb-2.5">
+                <Building className="w-4 h-4 text-brand-600 shrink-0" />
                 <span>{lang === 'th' ? 'ข้อมูลสถานที่ทำงาน ตำแหน่ง และหลักฐานการทำงาน' : 'Workplace, Position & Work Proof'}</span>
               </h3>
 
@@ -1289,7 +1289,7 @@ export function SignupView({
                       placeholder={t.signup.workplacePlaceholder}
                       value={currentApplicant.workplace}
                       onChange={(e) => updateCurrentApplicant('workplace', e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-[#0026b3] focus:ring-2 focus:ring-[#0026b3]/20 transition outline-none font-medium"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 transition outline-none font-medium"
                     />
                   </div>
                 </div>
@@ -1349,7 +1349,7 @@ export function SignupView({
                       }
                       value={currentApplicant.scientistNo}
                       onChange={(e) => updateCurrentApplicant('scientistNo', e.target.value)}
-                      className={`w-full bg-white border rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0026b3] font-medium placeholder:text-slate-400 ${
+                      className={`w-full bg-white border rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-600 font-medium placeholder:text-slate-400 ${
                         isDoctorOrFellow && !currentApplicant.scientistNo.trim() ? 'border-amber-300 bg-amber-50/20' : 'border-slate-200'
                       }`}
                     />
@@ -1364,7 +1364,7 @@ export function SignupView({
                   <div className="p-3.5 sm:p-4 rounded-2xl border border-indigo-200 bg-indigo-50/50 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <Building className="w-4 h-4 text-[#0026b3] shrink-0" />
+                        <Building className="w-4 h-4 text-brand-600 shrink-0" />
                         <span className="text-xs sm:text-sm font-bold text-slate-800">
                           {lang === 'th' ? 'หลักฐานใบรับรองการทำงาน' : 'Work Certificate'}
                         </span>
@@ -1426,16 +1426,16 @@ export function SignupView({
                               href={currentApplicant.workCertPreview}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0026b3] text-xs font-bold border border-blue-200 shadow-2xs transition active:scale-95 min-h-[34px]"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-brand-600 text-xs font-bold border border-blue-200 shadow-2xs transition active:scale-95 min-h-[34px]"
                               title="เปิดดูไฟล์ในแท็บใหม่"
                             >
-                              <Eye className="w-3.5 h-3.5 text-[#0026b3]" />
+                              <Eye className="w-3.5 h-3.5 text-brand-600" />
                               <span>{isWorkCertPdf ? (lang === 'th' ? 'เปิดดู PDF' : 'View PDF') : (lang === 'th' ? 'ดูรูปภาพ' : 'View Photo')}</span>
                             </a>
                           )}
 
                           <label className="relative cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 text-xs font-bold border border-indigo-200 shadow-2xs transition active:scale-95 min-h-[34px]">
-                            <Upload className="w-3.5 h-3.5 text-[#0026b3]" />
+                            <Upload className="w-3.5 h-3.5 text-brand-600" />
                             <span>{currentApplicant.workCertPreview ? (lang === 'th' ? 'เปลี่ยนไฟล์' : 'Change') : (lang === 'th' ? 'อัปโหลดใบรับรองการทำงาน' : 'Upload Work Cert')}</span>
                             <input
                               type="file"
@@ -1469,14 +1469,14 @@ export function SignupView({
             {/* 3. ประวัติการศึกษาและหลักฐานปริญญาบัตร (Education Background & Degree Certificate) */}
             <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200/90 shadow-2xs space-y-4">
               <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                <h3 className="font-extrabold text-[#0026b3] text-xs sm:text-sm flex items-center gap-1.5 min-w-0">
-                  <GraduationCap className="w-4 h-4 text-[#0026b3] shrink-0" />
+                <h3 className="font-extrabold text-brand-600 text-xs sm:text-sm flex items-center gap-1.5 min-w-0">
+                  <GraduationCap className="w-4 h-4 text-brand-600 shrink-0" />
                   <span className="leading-snug">{lang === 'th' ? 'ประวัติการศึกษาและหลักฐานปริญญาบัตร' : 'Education Background & Degree Certificate'} <span className="text-red-500">*</span></span>
                 </h3>
                 <button
                   type="button"
                   onClick={addEducationRow}
-                  className="text-[11px] sm:text-xs font-bold text-[#0026b3] hover:bg-blue-50 px-2.5 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer border border-[#0026b3]/20 shrink-0 whitespace-nowrap shadow-2xs min-h-[34px]"
+                  className="text-[11px] sm:text-xs font-bold text-brand-600 hover:bg-blue-50 px-2.5 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer border border-brand-600/20 shrink-0 whitespace-nowrap shadow-2xs min-h-[34px]"
                 >
                   <Plus className="w-3.5 h-3.5 shrink-0" />
                   <span className="whitespace-nowrap">{t.signup.educationAddRow}</span>
@@ -1485,7 +1485,7 @@ export function SignupView({
 
               {/* Table Rows */}
               <div className="space-y-2.5 sm:space-y-3">
-                <div className="hidden sm:grid sm:grid-cols-12 gap-3 bg-blue-50/70 p-2.5 rounded-xl border border-blue-100 text-xs font-bold text-[#0026b3]">
+                <div className="hidden sm:grid sm:grid-cols-12 gap-3 bg-blue-50/70 p-2.5 rounded-xl border border-blue-100 text-xs font-bold text-brand-600">
                   <div className="col-span-4">{t.signup.degreeHeader}</div>
                   <div className="col-span-5">{t.signup.institutionHeader}</div>
                   <div className="col-span-2">{t.signup.yearHeader}</div>
@@ -1506,7 +1506,7 @@ export function SignupView({
                         placeholder={t.signup.degreePlaceholder}
                         value={row.degree}
                         onChange={(e) => handleEducationChange(row.id, 'degree', e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#0026b3] font-medium"
+                        className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-brand-600 font-medium"
                       />
                     </div>
 
@@ -1519,7 +1519,7 @@ export function SignupView({
                         placeholder={t.signup.institutionPlaceholder}
                         value={row.institution}
                         onChange={(e) => handleEducationChange(row.id, 'institution', e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#0026b3] font-medium"
+                        className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-brand-600 font-medium"
                       />
                     </div>
 
@@ -1532,7 +1532,7 @@ export function SignupView({
                         placeholder={t.signup.yearPlaceholder}
                         value={row.year}
                         onChange={(e) => handleEducationChange(row.id, 'year', e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#0026b3] font-medium"
+                        className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-brand-600 font-medium"
                       />
                     </div>
 
@@ -1558,7 +1558,7 @@ export function SignupView({
                   <div className="p-3.5 sm:p-4 rounded-2xl border border-blue-100 bg-blue-50/40 space-y-2.5 pt-3">
                     <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <GraduationCap className="w-4 h-4 text-[#0026b3] shrink-0" />
+                        <GraduationCap className="w-4 h-4 text-brand-600 shrink-0" />
                         <span className="text-xs sm:text-sm font-bold text-slate-800">
                           {lang === 'th' ? 'หลักฐานปริญญาบัตร' : 'Degree Certificate'}
                         </span>
@@ -1620,16 +1620,16 @@ export function SignupView({
                               href={currentApplicant.degreeCertPreview}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0026b3] text-xs font-bold border border-blue-200 shadow-2xs transition active:scale-95 min-h-[34px]"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-brand-600 text-xs font-bold border border-blue-200 shadow-2xs transition active:scale-95 min-h-[34px]"
                               title="เปิดดูไฟล์ในแท็บใหม่"
                             >
-                              <Eye className="w-3.5 h-3.5 text-[#0026b3]" />
+                              <Eye className="w-3.5 h-3.5 text-brand-600" />
                               <span>{isDegreeCertPdf ? (lang === 'th' ? 'เปิดดู PDF' : 'View PDF') : (lang === 'th' ? 'ดูรูปภาพ' : 'View Photo')}</span>
                             </a>
                           )}
 
                           <label className="relative cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-bold border border-blue-200 shadow-2xs transition active:scale-95 min-h-[34px]">
-                            <Upload className="w-3.5 h-3.5 text-[#0026b3]" />
+                            <Upload className="w-3.5 h-3.5 text-brand-600" />
                             <span>{currentApplicant.degreeCertPreview ? (lang === 'th' ? 'เปลี่ยนไฟล์' : 'Change') : (lang === 'th' ? 'อัปโหลดปริญญาบัตร' : 'Upload Degree')}</span>
                             <input
                               type="file"
@@ -1680,7 +1680,7 @@ export function SignupView({
                     name="consent"
                     checked={consentChecked}
                     onChange={(e) => setConsentChecked(e.target.checked)}
-                    className="w-4 h-4 text-[#0026b3] focus:ring-[#0026b3] rounded border-slate-300 mt-0.5 shrink-0 cursor-pointer"
+                    className="w-4 h-4 text-brand-600 focus:ring-brand-600 rounded border-slate-300 mt-0.5 shrink-0 cursor-pointer"
                   />
                   <span className="text-[11px] sm:text-xs text-slate-700 font-medium leading-relaxed group-hover:text-slate-900 transition">
                     {t.signup.consentCheckboxLabel} <span className="text-red-500">*</span>
@@ -1702,14 +1702,14 @@ export function SignupView({
               <button
                 type="submit"
                 disabled={submitting}
-                className={`w-full bg-gradient-to-r from-[#4ade80] via-[#38d172] to-[#22c55e] hover:brightness-105 text-[#061d08] font-black text-xs xs:text-sm sm:text-base py-3.5 sm:py-4 px-4 rounded-xl sm:rounded-2xl shadow-xl shadow-emerald-500/20 hover:shadow-emerald-500/30 transition-all active:scale-[0.99] flex items-center justify-center gap-2.5 sm:gap-3 border border-emerald-300/80 relative overflow-hidden group ${
+                className={`w-full bg-cta text-white font-black text-xs xs:text-sm sm:text-base py-3.5 sm:py-4 px-4 rounded-xl sm:rounded-2xl transition-all active:scale-[0.99] flex items-center justify-center gap-2.5 sm:gap-3 relative overflow-hidden group ${
                   submitting ? 'opacity-75 cursor-wait' : 'cursor-pointer'
                 }`}
               >
                 <div className="absolute top-0 left-0 right-0 h-[2px] bg-white/70 opacity-90" />
                 {submitting ? (
                   <>
-                    <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin text-[#061d08]" />
+                    <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin text-brand-950" />
                     <span className="tracking-wide whitespace-nowrap">
                       {lang === 'th' ? 'กำลังบันทึกข้อมูลสมาชิก...' : 'Submitting Application...'}
                     </span>
@@ -1722,7 +1722,7 @@ export function SignupView({
                         : t.signup.submitButton}
                     </span>
                     <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg sm:rounded-xl bg-emerald-950/15 flex items-center justify-center group-hover:scale-110 transition-transform shrink-0">
-                      <Check className="w-3.5 h-3.5 sm:w-4.5 sm:h-4.5 stroke-[3] text-[#061d08]" />
+                      <Check className="w-3.5 h-3.5 sm:w-4.5 sm:h-4.5 stroke-[3] text-brand-950" />
                     </div>
                   </>
                 )}
@@ -1749,7 +1749,7 @@ export function SignupView({
               {t.signup.alreadyHaveAccount}{' '}
               <button
                 onClick={onNavigateToLogin}
-                className="text-[#0026b3] font-bold hover:underline cursor-pointer ml-1"
+                className="text-brand-600 font-bold hover:underline cursor-pointer ml-1"
               >
                 {t.signup.loginLink}
               </button>

@@ -229,8 +229,8 @@ export default function SpecialFormPage() {
   const title = session?.form.title || info?.title || 'ฟอร์มลงทะเบียน';
 
   return (
-    <div className="min-h-screen bg-[#f6f8fc] text-slate-900 flex flex-col">
-      <header className="bg-gradient-to-b from-[#0026b3] via-[#0022a1] to-[#001c8c] text-white px-4 sm:px-8 pt-5 pb-7 rounded-b-[28px] shadow-xl">
+    <div className="min-h-screen app-canvas text-slate-900 flex flex-col">
+      <header className="bg-brand-500 text-white px-4 sm:px-8 pt-5 pb-7 rounded-b-[28px] shadow-xl">
         <div className="max-w-5xl mx-auto space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -246,7 +246,7 @@ export default function SpecialFormPage() {
               <button
                 type="button"
                 onClick={endSession}
-                className="shrink-0 inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 cursor-pointer"
+                className="shrink-0 inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl glass-on-color hover:bg-white/25 cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 ออกจากระบบ
@@ -255,7 +255,7 @@ export default function SpecialFormPage() {
           </div>
           {info?.meeting && (
             <p className="text-xs sm:text-sm text-blue-100 flex items-center gap-1.5">
-              <Ticket className="w-4 h-4 text-[#4ade80] shrink-0" />
+              <Ticket className="w-4 h-4 text-blossom-300 shrink-0" />
               <span className="truncate">{info.meeting.meeting_name}</span>
             </p>
           )}
@@ -267,7 +267,7 @@ export default function SpecialFormPage() {
           <div className="max-w-md mx-auto bg-white border border-slate-200 rounded-2xl p-6 text-center text-sm font-bold text-slate-600">{infoError}</div>
         ) : !info && !session ? (
           <div className="flex justify-center py-16">
-            <Loader2 className="w-8 h-8 text-[#0026b3] animate-spin" />
+            <Loader2 className="w-8 h-8 text-brand-600 animate-spin" />
           </div>
         ) : info && !info.isOpen && !session ? (
           <div className="max-w-md mx-auto bg-white border border-slate-200 rounded-2xl p-6 text-center space-y-1">
@@ -277,7 +277,7 @@ export default function SpecialFormPage() {
         ) : step !== 'portal' || !specialForm ? (
           <div className="max-w-md mx-auto bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm space-y-5">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-blue-50 text-[#0026b3] flex items-center justify-center">
+              <div className="w-11 h-11 rounded-2xl bg-blue-50 text-brand-600 flex items-center justify-center">
                 <Building2 className="w-5 h-5" />
               </div>
               <div>
@@ -299,13 +299,13 @@ export default function SpecialFormPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@company.com"
-                    className="w-full pl-9 pr-3 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3]"
+                    className="w-full pl-9 pr-3 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-3 rounded-xl bg-[#0026b3] hover:bg-[#001c8c] text-white text-sm font-black disabled:opacity-60 cursor-pointer"
+                  className="w-full py-3 rounded-xl bg-cta text-white text-sm font-black disabled:opacity-60 cursor-pointer"
                 >
                   {busy ? 'กำลังส่ง...' : 'ขอรหัสผ่านชั่วคราว'}
                 </button>
@@ -322,13 +322,13 @@ export default function SpecialFormPage() {
                     required
                     value={otp}
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                    className="w-full pl-9 pr-3 py-3 rounded-xl border border-slate-300 text-lg tracking-[0.4em] font-mono focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3]"
+                    className="w-full pl-9 pr-3 py-3 rounded-xl border border-slate-300 text-lg tracking-[0.4em] font-mono focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={busy || otp.length !== 6}
-                  className="w-full py-3 rounded-xl bg-[#0026b3] hover:bg-[#001c8c] text-white text-sm font-black disabled:opacity-60 cursor-pointer"
+                  className="w-full py-3 rounded-xl bg-cta text-white text-sm font-black disabled:opacity-60 cursor-pointer"
                 >
                   {busy ? 'กำลังตรวจสอบ...' : 'ยืนยันและเข้าสู่ฟอร์ม'}
                 </button>
@@ -336,7 +336,7 @@ export default function SpecialFormPage() {
                   <button type="button" onClick={() => setStep('email')} className="text-slate-500 hover:underline cursor-pointer">
                     เปลี่ยนอีเมล
                   </button>
-                  <button type="button" onClick={() => requestOtp()} disabled={busy} className="text-[#0026b3] hover:underline cursor-pointer">
+                  <button type="button" onClick={() => requestOtp()} disabled={busy} className="text-brand-600 hover:underline cursor-pointer">
                     ขอรหัสใหม่
                   </button>
                 </div>
@@ -360,7 +360,7 @@ export default function SpecialFormPage() {
                   type="button"
                   onClick={() => setTab(t.id)}
                   className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold border cursor-pointer ${
-                    tab === t.id ? 'bg-[#0026b3] text-white border-[#0026b3]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    tab === t.id ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
                   <t.icon className="w-4 h-4" />
@@ -373,7 +373,7 @@ export default function SpecialFormPage() {
               <LoginView onNavigateToSignup={() => {}} onGoogleSignIn={() => {}} specialForm={specialForm} />
             ) : history === null ? (
               <div className="flex justify-center py-12">
-                <Loader2 className="w-7 h-7 text-[#0026b3] animate-spin" />
+                <Loader2 className="w-7 h-7 text-brand-600 animate-spin" />
               </div>
             ) : history.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center text-sm text-slate-500">
@@ -403,7 +403,7 @@ export default function SpecialFormPage() {
                         <li key={i} className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                           <span className="font-bold text-slate-800">
                             {a.name}
-                            {a.memberNo && <span className="ml-1.5 text-[#0026b3]">#{a.memberNo}</span>}
+                            {a.memberNo && <span className="ml-1.5 text-brand-600">#{a.memberNo}</span>}
                           </span>
                           <span className="text-slate-500">
                             {a.attendanceType === 'online' ? 'ออนไลน์' : 'ออนไซต์'} • {a.programs.join(' + ')} •{' '}

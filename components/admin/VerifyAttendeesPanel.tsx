@@ -915,10 +915,10 @@ export function VerifyAttendeesPanel({
           currentMeeting ? (
             <span className="inline-flex items-center gap-3 flex-wrap">
               <span className="inline-flex items-center gap-1">
-                <CalendarDays className="w-3.5 h-3.5 text-[#0026b3]" /> {currentMeeting.date} ({currentMeeting.time})
+                <CalendarDays className="w-3.5 h-3.5 text-brand-600" /> {currentMeeting.date} ({currentMeeting.time})
               </span>
               <span className="inline-flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-[#0026b3]" /> {currentMeeting.location}
+                <MapPin className="w-3.5 h-3.5 text-brand-600" /> {currentMeeting.location}
               </span>
             </span>
           ) : (
@@ -930,7 +930,7 @@ export function VerifyAttendeesPanel({
               <select
                 value={activeMeetingId}
                 onChange={(e) => setSelectedMeetingId(e.target.value)}
-                className="w-full appearance-none bg-slate-50 border border-slate-300 text-slate-900 text-xs sm:text-sm font-bold rounded-xl pl-10 pr-10 py-2.5 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] transition cursor-pointer shadow-xs"
+                className="w-full appearance-none bg-slate-50 border border-slate-300 text-slate-900 text-xs sm:text-sm font-bold rounded-xl pl-10 pr-10 py-2.5 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 transition cursor-pointer shadow-xs"
               >
                 {meetings.map((m) => {
                   const isOngoing = m.status === 'ongoing';
@@ -949,7 +949,7 @@ export function VerifyAttendeesPanel({
                 })}
                 <option value="all">🌐 รวมทุกรอบการประชุม</option>
               </select>
-          <CalendarDays className="w-4 h-4 text-[#0026b3] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <CalendarDays className="w-4 h-4 text-brand-600 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         </div>
       </ContextBar>
@@ -994,7 +994,7 @@ export function VerifyAttendeesPanel({
             <>
               <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden mt-2.5">
                 <div
-                  className="h-full bg-gradient-to-r from-[#0026b3] to-[#4ade80] rounded-full transition-all duration-500"
+                  className="h-full bg-gradient-to-r from-brand-600 to-blossom-300 rounded-full transition-all duration-500"
                   style={{ width: `${rateInRound}%` }}
                 />
               </div>
@@ -1078,7 +1078,7 @@ export function VerifyAttendeesPanel({
         value={search}
         onChange={setSearch}
         placeholder="ค้นหาชื่อ, เลขสมาชิก, อีเมล, เบอร์โทร, สังกัด, บริษัท, รหัสการลงทะเบียน..."
-        className="w-full lg:max-w-none! [&>svg]:w-5 [&>svg]:h-5 [&>svg]:left-4 [&>svg]:text-[#0026b3] [&_input]:h-12 [&_input]:pl-12 [&_input]:text-[15px] [&_input]:font-medium [&_input]:bg-white [&_input]:border-2 [&_input]:border-[#0026b3]/25 [&_input]:rounded-2xl [&_input]:shadow-md [&_input]:shadow-[#0026b3]/10 [&_input]:placeholder:text-slate-500 [&_input:hover]:border-[#0026b3]/45 [&_input:focus]:border-[#0026b3] [&_input:focus]:ring-4"
+        className="w-full lg:max-w-none! [&>svg]:w-5 [&>svg]:h-5 [&>svg]:left-4 [&>svg]:text-brand-600 [&_input]:h-12 [&_input]:pl-12 [&_input]:text-[15px] [&_input]:font-medium [&_input]:bg-white [&_input]:border-2 [&_input]:border-brand-600/25 [&_input]:rounded-2xl [&_input]:shadow-md [&_input]:shadow-brand-600/10 [&_input]:placeholder:text-slate-500 [&_input:hover]:border-brand-600/45 [&_input:focus]:border-brand-600 [&_input:focus]:ring-4"
       />
       </div>
 
@@ -1089,7 +1089,7 @@ export function VerifyAttendeesPanel({
             <h3 className="text-sm font-bold text-slate-800">สรุปผู้ลงทะเบียนแยกตามโปรแกรม</h3>
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
               {([
-                { id: 'onsite', label: 'ออนไซต์', count: facetCounts.attendanceType.all - facetCounts.attendanceType.online, cls: 'bg-blue-50 text-[#0026b3] border-blue-200' },
+                { id: 'onsite', label: 'ออนไซต์', count: facetCounts.attendanceType.all - facetCounts.attendanceType.online, cls: 'bg-blue-50 text-brand-600 border-blue-200' },
                 { id: 'online', label: 'ออนไลน์', count: facetCounts.attendanceType.online, cls: 'bg-violet-50 text-violet-700 border-violet-200' },
               ] as const).map((t) => (
                 <button
@@ -1097,7 +1097,7 @@ export function VerifyAttendeesPanel({
                   type="button"
                   onClick={() => setFilterAttendanceType(filterAttendanceType === t.id ? 'all' : t.id)}
                   className={`px-2.5 py-1 rounded-full border transition cursor-pointer ${t.cls} ${
-                    filterAttendanceType === t.id ? 'ring-2 ring-offset-1 ring-[#0026b3]/40' : 'hover:shadow-sm'
+                    filterAttendanceType === t.id ? 'ring-2 ring-offset-1 ring-brand-600/40' : 'hover:shadow-sm'
                   }`}
                 >
                   {t.label} {t.count} คน
@@ -1115,14 +1115,14 @@ export function VerifyAttendeesPanel({
                   type="button"
                   onClick={() => setFilterProgram(active ? 'all' : prog.id)}
                   className={`text-left rounded-xl border p-3 transition cursor-pointer ${
-                    active ? 'border-[#0026b3] bg-blue-50/60 ring-2 ring-[#0026b3]/15' : 'border-slate-200 hover:border-slate-300 hover:shadow-sm'
+                    active ? 'border-brand-600 bg-blue-50/60 ring-2 ring-brand-600/15' : 'border-slate-200 hover:border-slate-300 hover:shadow-sm'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span className="text-xs sm:text-[13px] font-bold text-slate-800 leading-snug line-clamp-2">{prog.name}</span>
                     <span
                       className={`shrink-0 text-lg font-black tabular-nums leading-none ${
-                        prog.maxSeats && prog.total > prog.maxSeats ? 'text-rose-600' : 'text-[#0026b3]'
+                        prog.maxSeats && prog.total > prog.maxSeats ? 'text-rose-600' : 'text-brand-600'
                       }`}
                     >
                       {prog.total}
@@ -1132,7 +1132,7 @@ export function VerifyAttendeesPanel({
                     </span>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1 text-[10px] font-bold">
-                    <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-[#0026b3]">ออนไซต์ {prog.onsite}</span>
+                    <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-brand-600">ออนไซต์ {prog.onsite}</span>
                     <span className="px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-700">ออนไลน์ {prog.online}</span>
                     <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700">
                       เช็คอิน{activeDay !== 'all' ? ` ${dayLabel(activeDay)}` : ''} {prog.checkedIn}/{prog.passHolders}
@@ -1220,7 +1220,7 @@ export function VerifyAttendeesPanel({
                       })()}
                     </td>
                     <td className="px-5 py-4 min-w-[220px]">
-                      <div className="leading-snug font-bold text-slate-900 group-hover:text-[#0026b3] transition whitespace-nowrap">{a.nameTh}</div>
+                      <div className="leading-snug font-bold text-slate-900 group-hover:text-brand-600 transition whitespace-nowrap">{a.nameTh}</div>
                       <div className="text-xs font-mono font-bold text-slate-600 whitespace-nowrap mt-0.5">
                         {a.code}
                         {a.id4Digits && <span className="font-normal text-slate-400"> · ID4: {a.id4Digits}</span>}
@@ -1228,8 +1228,8 @@ export function VerifyAttendeesPanel({
                       <div className="text-xs text-slate-500 truncate max-w-[240px]" title={a.workplace}>{a.workplace}</div>
                     </td>
                     <td className="px-5 py-4 min-w-[200px]">
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-50 text-[#0026b3] border border-blue-200 whitespace-nowrap max-w-full">
-                        <CalendarDays className="w-3 h-3 shrink-0 text-[#0026b3]" />
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-50 text-brand-600 border border-blue-200 whitespace-nowrap max-w-full">
+                        <CalendarDays className="w-3 h-3 shrink-0 text-brand-600" />
                         <span className="truncate">{meeting ? meeting.titleTh : a.meetingTitle}</span>
                       </span>
                       {getAttendeeProgramNames(a).length > 0 && (
@@ -1244,7 +1244,7 @@ export function VerifyAttendeesPanel({
                                 checkins.length > 0
                                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                   : 'bg-slate-50 text-slate-600 border-slate-200'
-                              } ${selectedProgram?.name === name ? 'ring-2 ring-[#0026b3]/30' : ''}`}
+                              } ${selectedProgram?.name === name ? 'ring-2 ring-brand-600/30' : ''}`}
                               title={checkins.length > 0 ? `${name} · เช็คอินแล้ว ${checkinText(checkins)}` : `${name} · ยังไม่เช็คอิน`}
                             >
                               {checkins.length > 0 && <CheckCircle2 className="w-3 h-3 shrink-0" />}
@@ -1261,7 +1261,7 @@ export function VerifyAttendeesPanel({
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap min-w-[150px]">
                       <div className="text-slate-700 font-semibold whitespace-nowrap">{a.memberType}</div>
-                      <div className="text-xs text-[#0026b3] font-mono font-medium whitespace-nowrap tracking-wide mt-0.5">{a.ticketCode}</div>
+                      <div className="text-xs text-brand-600 font-mono font-medium whitespace-nowrap tracking-wide mt-0.5">{a.ticketCode}</div>
                       <div className="flex items-center gap-1.5 whitespace-nowrap mt-1.5">
                         <span
                           className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap ${
@@ -1437,7 +1437,7 @@ export function VerifyAttendeesPanel({
             <div className="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
-                  <Pencil className="w-5 h-5 text-[#0026b3]" />
+                  <Pencil className="w-5 h-5 text-brand-600" />
                   <h3 className="text-base sm:text-lg font-extrabold text-slate-900">แก้ไขสถานะการลงทะเบียน</h3>
                 </div>
                 <button
@@ -1451,7 +1451,7 @@ export function VerifyAttendeesPanel({
               <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-1 text-xs">
                 <div className="font-bold text-sm text-slate-900">{editingStatusAttendee.nameTh}</div>
                 <div className="text-slate-500">
-                  รหัสสมาชิก: <span className="font-bold text-[#0026b3]">{editingStatusAttendee.code}</span> |
+                  รหัสสมาชิก: <span className="font-bold text-brand-600">{editingStatusAttendee.code}</span> |
                   รหัสตั๋ว: <span className="font-mono">{editingStatusAttendee.ticketCode}</span>
                 </div>
                 <div className="text-slate-500 truncate">รอบ: {editingStatusAttendee.meetingTitle}</div>
@@ -1548,7 +1548,7 @@ export function VerifyAttendeesPanel({
                       value={editRejectionReason}
                       onChange={(e) => setEditRejectionReason(e.target.value)}
                       placeholder="เช่น ยอดเงินไม่ถูกต้อง, สลิปไม่ชัดเจน, วันที่โอนไม่ตรง..."
-                      className="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-[#0026b3] resize-none h-20"
+                      className="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600 resize-none h-20"
                     />
                   </div>
                 )}
@@ -1564,7 +1564,7 @@ export function VerifyAttendeesPanel({
                   <button
                     type="submit"
                     disabled={isSavingStatus}
-                    className="px-4 py-2 rounded-xl bg-[#0026b3] hover:bg-[#001f94] text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="px-4 py-2 rounded-xl bg-cta text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     {isSavingStatus ? (
                       <>
@@ -1593,7 +1593,7 @@ export function VerifyAttendeesPanel({
             <div className="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
-                  <UserCheck className="w-5 h-5 text-[#0026b3]" />
+                  <UserCheck className="w-5 h-5 text-brand-600" />
                   <h3 className="text-base sm:text-lg font-extrabold text-slate-900">รายละเอียดข้อมูลผู้เข้าร่วม</h3>
                 </div>
                 <button
@@ -1611,7 +1611,7 @@ export function VerifyAttendeesPanel({
                   <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 text-xs sm:text-sm">
                     <div>
                       <span className="text-slate-500">รหัสสมาชิก:</span>{' '}
-                      <span className="font-bold text-[#0026b3]">{selectedAttendee.code}</span>
+                      <span className="font-bold text-brand-600">{selectedAttendee.code}</span>
                     </div>
                     <div>
                       <span className="text-slate-500">ID 4 ตัวท้าย:</span>{' '}
@@ -1631,7 +1631,7 @@ export function VerifyAttendeesPanel({
                 <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2">
                   <div className="flex justify-between">
                     <span className="text-slate-500">รอบการประชุม:</span>
-                    <span className="text-[#0026b3] font-bold text-right max-w-[260px]">
+                    <span className="text-brand-600 font-bold text-right max-w-[260px]">
                       {selectedAttendee.meetingTitle}
                     </span>
                   </div>
@@ -1686,7 +1686,7 @@ export function VerifyAttendeesPanel({
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">รหัสตั๋ว:</span>
-                    <span className="font-mono font-bold text-[#0026b3]">{selectedAttendee.ticketCode}</span>
+                    <span className="font-mono font-bold text-brand-600">{selectedAttendee.ticketCode}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-slate-500">สถานะการลงทะเบียน:</span>
@@ -1717,7 +1717,7 @@ export function VerifyAttendeesPanel({
                             );
                             setEditRejectionReason(target.rejectionReason || '');
                           }}
-                          className="text-xs text-[#0026b3] hover:underline font-bold"
+                          className="text-xs text-brand-600 hover:underline font-bold"
                         >
                           แก้ไขสถานะ
                         </button>
@@ -1752,7 +1752,7 @@ export function VerifyAttendeesPanel({
                       onPrintReceipt(selectedAttendee);
                       setSelectedAttendee(null);
                     }}
-                    className="px-4 py-2.5 rounded-xl bg-[#0026b3] hover:bg-[#001f94] text-white font-bold text-sm shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2.5 rounded-xl bg-cta text-white font-bold text-sm shadow-xs transition flex items-center gap-1.5 cursor-pointer"
                   >
                     <Printer className="w-4 h-4" />
                     <span>พิมพ์ใบเสร็จ</span>
@@ -1778,7 +1778,7 @@ export function VerifyAttendeesPanel({
             <div className="bg-white rounded-2xl sm:rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center text-[#0026b3]">
+                  <div className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center text-brand-600">
                     <PlusCircle className="w-5 h-5" />
                   </div>
                   <h3 className="text-base sm:text-lg font-extrabold text-slate-900">ลงทะเบียนผู้เข้าร่วม</h3>
@@ -1800,7 +1800,7 @@ export function VerifyAttendeesPanel({
                       setAdminRegData({ ...adminRegData, meetingId: e.target.value });
                       if (linkedMember) checkAdminRegRegistration(e.target.value, { memberNo: linkedMember.memberNo });
                     }}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 font-medium focus:bg-white focus:outline-none focus:border-[#0026b3]"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 font-medium focus:bg-white focus:outline-none focus:border-brand-600"
                     required
                   >
                     {meetings.map((m) => (
@@ -1833,7 +1833,7 @@ export function VerifyAttendeesPanel({
                         }
                       }}
                       placeholder="เช่น 0123"
-                      className="flex-1 min-w-0 bg-white border border-slate-300 rounded-xl px-3 py-2 font-mono font-bold text-slate-800 focus:outline-none focus:border-[#0026b3] disabled:bg-slate-100 disabled:text-slate-500"
+                      className="flex-1 min-w-0 bg-white border border-slate-300 rounded-xl px-3 py-2 font-mono font-bold text-slate-800 focus:outline-none focus:border-brand-600 disabled:bg-slate-100 disabled:text-slate-500"
                     />
                     {linkedMember ? (
                       <Btn variant="secondary" icon={X} onClick={unlinkAdminRegMember}>
@@ -1887,7 +1887,7 @@ export function VerifyAttendeesPanel({
                         })
                       }
                       placeholder="ชื่อ-นามสกุล"
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-none focus:border-[#0026b3]"
+                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-none focus:border-brand-600"
                     />
                     <NamePrefixHint script="th" />
                   </div>
@@ -1902,7 +1902,7 @@ export function VerifyAttendeesPanel({
                         setAdminRegData({ ...adminRegData, nameEn: e.target.value.replace(/[^a-zA-Z\s\.\-']/g, '') })
                       }
                       placeholder="Full Name (English)"
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-none focus:border-[#0026b3]"
+                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-none focus:border-brand-600"
                     />
                     <NamePrefixHint script="en" />
                   </div>
@@ -1976,7 +1976,7 @@ export function VerifyAttendeesPanel({
                       value={adminRegData.workplace}
                       onChange={(e) => setAdminRegData({ ...adminRegData, workplace: e.target.value })}
                       placeholder="โรงพยาบาล / คลินิก / บริษัท"
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-none focus:border-[#0026b3]"
+                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-none focus:border-brand-600"
                     />
                   </div>
                 </div>
@@ -1993,7 +1993,7 @@ export function VerifyAttendeesPanel({
                           onClick={() => setAdminRegData({ ...adminRegData, memberType: type })}
                           className={`px-2 py-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
                             isActive
-                              ? 'bg-blue-50 border-[#0026b3] text-[#0026b3] ring-1 ring-[#0026b3]/30'
+                              ? 'bg-blue-50 border-brand-600 text-brand-600 ring-1 ring-brand-600/30'
                               : 'bg-slate-50 border-slate-300 text-slate-600 hover:border-slate-400'
                           }`}
                         >
@@ -2023,7 +2023,7 @@ export function VerifyAttendeesPanel({
                               : isActive
                               ? fmt === 'online'
                                 ? 'bg-violet-50 border-violet-500 text-violet-700 ring-1 ring-violet-300 cursor-pointer'
-                                : 'bg-blue-50 border-[#0026b3] text-[#0026b3] ring-1 ring-[#0026b3]/30 cursor-pointer'
+                                : 'bg-blue-50 border-brand-600 text-brand-600 ring-1 ring-brand-600/30 cursor-pointer'
                               : 'bg-slate-50 border-slate-300 text-slate-600 hover:border-slate-400 cursor-pointer'
                           }`}
                         >
@@ -2076,7 +2076,7 @@ export function VerifyAttendeesPanel({
                     value={adminRegData.positionOther}
                     onChange={(e) => setAdminRegData({ ...adminRegData, positionOther: e.target.value })}
                     placeholder="โปรดระบุตำแหน่งอื่นๆ..."
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-none focus:border-[#0026b3]"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-none focus:border-brand-600"
                   />
                 )}
 
@@ -2124,7 +2124,7 @@ export function VerifyAttendeesPanel({
                               isRegistered
                                 ? ''
                                 : isSelected
-                                ? 'bg-blue-50/90 border-[#0026b3] ring-1 ring-[#0026b3]/30'
+                                ? 'bg-blue-50/90 border-brand-600 ring-1 ring-brand-600/30'
                                 : 'bg-slate-50/80 border-slate-200 hover:border-slate-300'
                             }`}
                           >
@@ -2134,7 +2134,7 @@ export function VerifyAttendeesPanel({
                                   className={`text-[10px] font-black px-2 py-0.5 rounded shrink-0 ${
                                     isSelected
                                       ? act.type === 'main'
-                                        ? 'bg-[#0026b3] text-white'
+                                        ? 'bg-brand-600 text-white'
                                         : 'bg-indigo-600 text-white'
                                       : 'bg-slate-200 text-slate-700'
                                   }`}
@@ -2160,7 +2160,7 @@ export function VerifyAttendeesPanel({
                               </span>
                               <div
                                 className={`w-5 h-5 rounded-full flex items-center justify-center ${
-                                  isSelected ? 'bg-[#0026b3] text-white' : 'border border-slate-300 bg-white'
+                                  isSelected ? 'bg-brand-600 text-white' : 'border border-slate-300 bg-white'
                                 }`}
                               >
                                 {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -2171,7 +2171,7 @@ export function VerifyAttendeesPanel({
                       })}
                       <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
                         <span className="text-xs font-bold text-slate-600">ยอดชำระรวม</span>
-                        <span className="text-sm font-extrabold text-[#0026b3]">
+                        <span className="text-sm font-extrabold text-brand-600">
                           {adminRegData.isFree && adminRegFullTotal > 0 && (
                             <span className="mr-2 text-xs font-bold text-slate-400 line-through">
                               {adminRegFullTotal.toLocaleString()} บาท
@@ -2261,7 +2261,7 @@ export function VerifyAttendeesPanel({
                     className={`relative rounded-xl border-2 border-dashed transition p-4 ${
                       slipFile
                         ? 'border-emerald-300 bg-emerald-50/40'
-                        : 'border-slate-300 bg-slate-50/60 hover:border-[#0026b3]/40 hover:bg-blue-50/30'
+                        : 'border-slate-300 bg-slate-50/60 hover:border-brand-600/40 hover:bg-blue-50/30'
                     }`}
                     onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
                     onDrop={(e) => {
@@ -2319,7 +2319,7 @@ export function VerifyAttendeesPanel({
                     />
                   </div>
                   {isUploading && (
-                    <div className="flex items-center gap-2 text-xs text-[#0026b3] font-bold">
+                    <div className="flex items-center gap-2 text-xs text-brand-600 font-bold">
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                       <span>กำลังอัพโหลดสลิป...</span>
                     </div>
@@ -2338,7 +2338,7 @@ export function VerifyAttendeesPanel({
                         name="paymentStatus"
                         checked={adminRegData.paymentStatus === 'paid'}
                         onChange={() => setAdminRegData({ ...adminRegData, paymentStatus: 'paid' })}
-                        className="accent-[#0026b3]"
+                        className="accent-brand-600"
                       />
                       <span className="text-xs font-bold text-emerald-700">{paymentGroupLabel('paid')}</span>
                     </label>
@@ -2348,7 +2348,7 @@ export function VerifyAttendeesPanel({
                         name="paymentStatus"
                         checked={adminRegData.paymentStatus === 'pending'}
                         onChange={() => setAdminRegData({ ...adminRegData, paymentStatus: 'pending' })}
-                        className="accent-[#0026b3]"
+                        className="accent-brand-600"
                       />
                       <span className="text-xs font-bold text-amber-700">{paymentGroupLabel('pending')}</span>
                     </label>
@@ -2363,7 +2363,7 @@ export function VerifyAttendeesPanel({
                           setSlipPreview(null);
                           if (slipInputRef.current) slipInputRef.current.value = '';
                         }}
-                        className="accent-[#0026b3]"
+                        className="accent-brand-600"
                       />
                       <span className="text-xs font-bold text-rose-700">ชำระภายหลัง</span>
                     </label>
@@ -2375,9 +2375,9 @@ export function VerifyAttendeesPanel({
                       type="checkbox"
                       checked={adminRegData.checkInNow}
                       onChange={(e) => setAdminRegData({ ...adminRegData, checkInNow: e.target.checked })}
-                      className="rounded accent-[#0026b3] w-4 h-4"
+                      className="rounded accent-brand-600 w-4 h-4"
                     />
-                    <span className="text-xs font-bold text-[#0026b3]">เช็คอินเข้างานทันที</span>
+                    <span className="text-xs font-bold text-brand-600">เช็คอินเข้างานทันที</span>
                   </label>
                 </div>
 
@@ -2392,7 +2392,7 @@ export function VerifyAttendeesPanel({
                   <button
                     type="submit"
                     disabled={isSubmitting || isUploading}
-                    className="px-5 py-2.5 rounded-xl bg-[#0026b3] hover:bg-[#001f94] text-white font-bold text-xs sm:text-sm shadow-md shadow-[#0026b3]/20 transition cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-5 py-2.5 rounded-xl bg-cta text-white font-bold text-xs sm:text-sm shadow-md shadow-brand-600/20 transition cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isSubmitting ? (
                       <>
@@ -2401,7 +2401,7 @@ export function VerifyAttendeesPanel({
                       </>
                     ) : (
                       <>
-                        <Check className="w-4 h-4 text-[#4ade80]" />
+                        <Check className="w-4 h-4 text-blossom-300" />
                         <span>บันทึกการลงทะเบียน</span>
                       </>
                     )}

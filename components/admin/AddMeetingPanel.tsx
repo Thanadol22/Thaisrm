@@ -516,9 +516,9 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
 
               {/* Icon Badge with Glow */}
               <div className="relative mx-auto w-20 h-20 flex items-center justify-center">
-                <div className="absolute inset-0 bg-[#4ade80]/30 rounded-full blur-xl animate-pulse" />
-                <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#0026b3] to-[#0044ff] text-white flex items-center justify-center shadow-lg ring-4 ring-[#4ade80]/40">
-                  <CheckCircle2 className="w-9 h-9 text-[#4ade80] stroke-[2.5]" />
+                <div className="absolute inset-0 bg-blossom-300/30 rounded-full blur-xl animate-pulse" />
+                <div className="relative w-16 h-16 rounded-2xl bg-brand-500 text-white flex items-center justify-center shadow-lg ring-4 ring-blossom-300/40">
+                  <CheckCircle2 className="w-9 h-9 text-blossom-300 stroke-[2.5]" />
                 </div>
               </div>
 
@@ -540,7 +540,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
               <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-4 text-left space-y-2.5 text-xs text-slate-700">
                 <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
                   <span className="font-bold text-slate-500">รหัสการประชุม</span>
-                  <span className="font-mono font-black text-[#0026b3] bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-200 text-xs">
+                  <span className="font-mono font-black text-brand-600 bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-200 text-xs">
                     {savedMeetingDetails.id}
                   </span>
                 </div>
@@ -548,11 +548,11 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                   <div className="font-black text-sm text-slate-900">{savedMeetingDetails.title}</div>
                   <div className="flex flex-wrap items-center gap-2 text-slate-600 text-[11px] pt-1">
                     <span className="inline-flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5 text-[#0026b3]" /> {savedMeetingDetails.date}
+                      <Calendar className="w-3.5 h-3.5 text-brand-600" /> {savedMeetingDetails.date}
                     </span>
                     <span>•</span>
                     <span className="inline-flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-[#0026b3]" /> {savedMeetingDetails.time}
+                      <Clock className="w-3.5 h-3.5 text-brand-600" /> {savedMeetingDetails.time}
                     </span>
                   </div>
                   {savedMeetingDetails.location && (
@@ -594,9 +594,9 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                       setShowSuccessModal(false);
                       onNavigateTab('meeting-history');
                     }}
-                    className="w-full sm:flex-1 flex items-center justify-center gap-2 bg-[#0026b3] hover:bg-[#001f94] text-white font-bold text-xs sm:text-sm py-3 px-4 rounded-xl shadow-md shadow-blue-900/20 transition active:scale-95 cursor-pointer"
+                    className="w-full sm:flex-1 flex items-center justify-center gap-2 bg-cta text-white font-bold text-xs sm:text-sm py-3 px-4 rounded-xl shadow-md shadow-blue-900/20 transition active:scale-95 cursor-pointer"
                   >
-                    <ClipboardList className="w-4 h-4 text-[#4ade80]" />
+                    <ClipboardList className="w-4 h-4 text-blossom-300" />
                     <span>ดูในประวัติการประชุม</span>
                   </button>
                 )}
@@ -648,7 +648,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
               <button
                 type="button"
                 onClick={() => onNavigateTab('meeting-history')}
-                className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#0026b3] text-white text-xs font-bold hover:bg-[#001f94] transition cursor-pointer shadow-xs"
+                className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-cta text-white text-xs font-bold transition cursor-pointer shadow-xs"
               >
                 <span>ดูในประวัติการประชุม</span>
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -671,10 +671,10 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
         <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
           <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
             <div className="flex items-start gap-3 min-w-0">
-              <span className="w-8 h-8 rounded-xl bg-[#0026b3] text-white text-sm font-black flex items-center justify-center shrink-0">1</span>
+              <span className="w-8 h-8 rounded-xl bg-brand-600 text-white text-sm font-black flex items-center justify-center shrink-0">1</span>
               <div className="min-w-0">
                 <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-[#0026b3]" />
+                  <Layers className="w-4 h-4 text-brand-600" />
                   ข้อมูลและกำหนดการประชุม
                 </h3>
               <p className="text-xs text-slate-500 mt-0.5">รหัส ชื่อการประชุม วันเวลา รูปแบบการจัดงาน สถานที่ และรหัสเจ้าหน้าที่</p>
@@ -689,7 +689,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
             <div className="space-y-1.5 md:col-span-1">
               <div className="flex justify-between items-center">
                 <label className="text-sm font-bold text-slate-700">รหัสการประชุม *</label>
-                <span className="text-[10px] text-[#0026b3] font-bold bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                <span className="text-[10px] text-brand-600 font-bold bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
                   TSRM + รอบ
                 </span>
               </div>
@@ -699,7 +699,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                 value={formData.meetingId}
                 onChange={(e) => setFormData({ ...formData, meetingId: e.target.value.toUpperCase() })}
                 placeholder="เช่น TSRM34, TSRM35"
-                className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm font-mono font-bold text-[#0026b3] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] transition shadow-2xs uppercase"
+                className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm font-mono font-bold text-brand-600 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 transition shadow-2xs uppercase"
               />
               <p className="text-[11px] text-slate-400">ระบบตั้งค่ารหัส TSRM ตามลำดับให้อัตโนมัติ</p>
             </div>
@@ -724,7 +724,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                 placeholder="เช่น 34th TSRM 2026 หรือ TSRM Annual Congress"
-                className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] transition shadow-2xs"
+                className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 transition shadow-2xs"
               />
             </div>
           </div>
@@ -770,8 +770,8 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                     Onsite เท่านั้น
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-[#0026b3]">
-                    <ExternalLink className="w-3 h-3 text-[#0026b3]" />
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-brand-600">
+                    <ExternalLink className="w-3 h-3 text-brand-600" />
                     Online เท่านั้น
                   </span>
                 )}
@@ -836,14 +836,14 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                       }}
                       className={`relative flex items-center justify-between p-3.5 rounded-xl transition border-2 text-left cursor-pointer ${
                         isOnline
-                          ? 'bg-blue-50 text-[#0026b3] border-[#0026b3]/50 ring-2 ring-blue-200 shadow-xs'
+                          ? 'bg-blue-50 text-brand-600 border-brand-600/50 ring-2 ring-blue-200 shadow-xs'
                           : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
                       }`}
                     >
                       <div className="flex items-center gap-3">
                         <div
                           className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition ${
-                            isOnline ? 'bg-[#0026b3] text-white shadow-xs' : 'bg-slate-200 text-slate-500'
+                            isOnline ? 'bg-brand-600 text-white shadow-xs' : 'bg-slate-200 text-slate-500'
                           }`}
                         >
                           <ExternalLink className="w-4 h-4" />
@@ -855,7 +855,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                       </div>
                       <div
                         className={`w-5 h-5 rounded-md border flex items-center justify-center transition shrink-0 ${
-                          isOnline ? 'bg-[#0026b3] border-[#0026b3] text-white' : 'border-slate-300 bg-white'
+                          isOnline ? 'bg-brand-600 border-brand-600 text-white' : 'border-slate-300 bg-white'
                         }`}
                       >
                         {isOnline && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -884,7 +884,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
               value={formData.location}
               onChange={(e) => setFormData({ ...formData, location: e.target.value })}
               placeholder="เช่น ห้องแกรนด์บอลรูม โรงแรม Grand Hyatt Erawan Bangkok หรือ Zoom Webinar"
-              className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] transition shadow-2xs"
+              className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 transition shadow-2xs"
             />
           </div>
 
@@ -912,7 +912,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                     setFormData({ ...formData, staffCode: val });
                   }}
                   placeholder="000000"
-                  className="w-full bg-white border border-amber-300 rounded-xl px-4 py-2 text-center text-lg font-mono font-extrabold tracking-[0.35em] text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/30 focus:border-[#0026b3] transition shadow-2xs"
+                  className="w-full bg-white border border-amber-300 rounded-xl px-4 py-2 text-center text-lg font-mono font-extrabold tracking-[0.35em] text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600/30 focus:border-brand-600 transition shadow-2xs"
                 />
               </div>
 
@@ -933,10 +933,10 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
         <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 pb-4">
             <div className="flex items-start gap-3 min-w-0">
-              <span className="w-8 h-8 rounded-xl bg-[#0026b3] text-white text-sm font-black flex items-center justify-center shrink-0">2</span>
+              <span className="w-8 h-8 rounded-xl bg-brand-600 text-white text-sm font-black flex items-center justify-center shrink-0">2</span>
               <div className="min-w-0">
                 <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                  <Award className="w-4 h-4 text-[#0026b3]" />
+                  <Award className="w-4 h-4 text-brand-600" />
                   หลักสูตรและกิจกรรมที่จะเปิด
                 </h3>
               <p className="text-xs text-slate-500 mt-0.5">เลือกวันที่จัดกิจกรรม เลือกได้มากกว่า 1 วัน และระบุจำนวนที่นั่งสำหรับ Workshop</p>
@@ -1036,7 +1036,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                         placeholder={
                           isMain ? 'เช่น Main Scientific Program' : 'เช่น ART Nurse Workshop, Embryologist Hands-on'
                         }
-                        className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] transition"
+                        className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 transition"
                       />
                     </div>
 
@@ -1065,11 +1065,11 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                           onClick={() => handleUpdateActivity(activity.id, 'format', 'online')}
                           className={`py-2 px-2.5 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
                             activity.format === 'online'
-                              ? 'bg-blue-50 text-[#0026b3] border-[#0026b3] shadow-2xs ring-1 ring-blue-300 font-extrabold'
+                              ? 'bg-blue-50 text-brand-600 border-brand-600 shadow-2xs ring-1 ring-blue-300 font-extrabold'
                               : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-800'
                           }`}
                         >
-                          <Monitor className="w-3.5 h-3.5 text-[#0026b3] shrink-0" />
+                          <Monitor className="w-3.5 h-3.5 text-brand-600 shrink-0" />
                           <span className="truncate">Online เท่านั้น</span>
                         </button>
 
@@ -1098,11 +1098,11 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                             <span className="text-[11px] font-normal text-slate-500">(เลือกได้มากกว่า 1 วัน)</span>
                           </label>
                           {activity.date ? (
-                            <span className="text-[11px] font-bold text-[#0026b3] bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 flex items-center gap-1">
-                              <Check className="w-3 h-3 text-[#0026b3]" />
+                            <span className="text-[11px] font-bold text-brand-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 flex items-center gap-1">
+                              <Check className="w-3 h-3 text-brand-600" />
                               <span>{activity.date}</span>
                               {selectedList.length > 1 && (
-                                <span className="bg-[#0026b3] text-white text-[10px] px-1.5 py-0.2 rounded-full">
+                                <span className="bg-brand-600 text-white text-[10px] px-1.5 py-0.2 rounded-full">
                                   {selectedList.length} วัน
                                 </span>
                               )}
@@ -1124,13 +1124,13 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                   onClick={() => handleToggleActivityDay(activity.id, choice.id)}
                                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 border select-none ${
                                     isChoiceSelected
-                                      ? 'bg-[#0026b3] text-white border-[#0026b3] shadow-xs ring-1 ring-blue-300'
-                                      : 'bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-[#0026b3] border-slate-200 hover:border-blue-200'
+                                      ? 'bg-brand-600 text-white border-brand-600 shadow-xs ring-1 ring-blue-300'
+                                      : 'bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-brand-600 border-slate-200 hover:border-blue-200'
                                   }`}
                                 >
                                   <Calendar className="w-3 h-3" />
                                   <span>{choice.label}</span>
-                                  {isChoiceSelected && <Check className="w-3 h-3 ml-0.5 text-[#4ade80]" />}
+                                  {isChoiceSelected && <Check className="w-3 h-3 ml-0.5 text-blossom-300" />}
                                 </button>
                               );
                             })}
@@ -1159,7 +1159,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                 <button
                                   type="button"
                                   onClick={handleLoadDefaultPricing}
-                                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0026b3] text-xs font-bold border border-blue-200 transition cursor-pointer"
+                                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-brand-600 text-xs font-bold border border-blue-200 transition cursor-pointer"
                                   title="โหลดค่าเริ่มต้นมาตรฐาน"
                                 >
                                   <Sparkles className="w-3.5 h-3.5" />
@@ -1186,7 +1186,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                               >
                                 Onsite (เข้าร่วม ณ สถานที่)
                               </th>
-                              <th className="py-2 px-3 text-center border-l border-slate-200 bg-blue-50/70 text-[#0026b3]">
+                              <th className="py-2 px-3 text-center border-l border-slate-200 bg-blue-50/70 text-brand-600">
                                 Online (ออนไลน์)
                               </th>
                             </tr>
@@ -1197,7 +1197,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                 Member<span className="text-rose-500">*</span>
                               </th>
                               <th className="py-2 px-3 text-center border-l border-slate-200 w-[22%]">Non-member</th>
-                              <th className="py-2 px-3 text-center border-l border-slate-200 w-[24%] text-[#0026b3]">
+                              <th className="py-2 px-3 text-center border-l border-slate-200 w-[24%] text-brand-600">
                                 Member<span className="text-rose-500">*</span>
                               </th>
                             </tr>
@@ -1233,7 +1233,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                         },
                                       })
                                     }
-                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] text-right"
+                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
                                   />
                                 </div>
                               </td>
@@ -1257,7 +1257,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                         },
                                       })
                                     }
-                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] text-right"
+                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
                                   />
                                 </div>
                               </td>
@@ -1281,7 +1281,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                         },
                                       })
                                     }
-                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-[#0026b3] focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] text-right"
+                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
                                   />
                                 </div>
                               </td>
@@ -1310,7 +1310,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                     step={100}
                                     value={fellowPricing.onsiteMember}
                                     onChange={(e) => updateFellow('onsiteMember', parseInt(e.target.value) || 0)}
-                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] text-right"
+                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
                                   />
                                 </div>
                               </td>
@@ -1325,7 +1325,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                     step={100}
                                     value={fellowPricing.onsiteNonMember}
                                     onChange={(e) => updateFellow('onsiteNonMember', parseInt(e.target.value) || 0)}
-                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] text-right"
+                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
                                   />
                                 </div>
                               </td>
@@ -1340,7 +1340,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                     step={100}
                                     value={fellowPricing.onlineMember}
                                     onChange={(e) => updateFellow('onlineMember', parseInt(e.target.value) || 0)}
-                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-[#0026b3] focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] text-right"
+                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
                                   />
                                 </div>
                               </td>
@@ -1394,7 +1394,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                     >
                                       <Calendar className="w-3 h-3" />
                                       <span>{choice.label}</span>
-                                      {isChoiceSelected && <Check className="w-3 h-3 ml-0.5 text-[#4ade80]" />}
+                                      {isChoiceSelected && <Check className="w-3 h-3 ml-0.5 text-blossom-300" />}
                                     </button>
                                   );
                                 })}
@@ -1417,7 +1417,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                 handleUpdateActivity(activity.id, 'maxSeats', parseInt(e.target.value) || 0)
                               }
                               placeholder="เช่น 50"
-                              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] transition"
+                              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 transition"
                             />
                           </div>
                         </div>
@@ -1469,7 +1469,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                           handleUpdateActivity(activity.id, 'memberPrice', parseInt(e.target.value) || 0)
                                         }
                                         placeholder="0"
-                                        className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-[#0026b3] focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] text-right"
+                                        className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
                                       />
                                     </div>
                                   </td>
@@ -1498,7 +1498,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                           )
                                         }
                                         placeholder="0"
-                                        className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] text-right"
+                                        className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
                                       />
                                     </div>
                                   </td>
@@ -1540,10 +1540,10 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
         <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
           <div className="border-b border-slate-100 pb-4">
             <div className="flex items-start gap-3 min-w-0">
-              <span className="w-8 h-8 rounded-xl bg-[#0026b3] text-white text-sm font-black flex items-center justify-center shrink-0">3</span>
+              <span className="w-8 h-8 rounded-xl bg-brand-600 text-white text-sm font-black flex items-center justify-center shrink-0">3</span>
               <div className="min-w-0">
                 <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                  <Coins className="w-4 h-4 text-[#0026b3]" />
+                  <Coins className="w-4 h-4 text-brand-600" />
                   ค่าธรรมเนียมและเงื่อนไข
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">ค่าธรรมเนียมการเปลี่ยนรูปแบบการเข้าร่วม และสรุปราคาเวิร์กช็อป</p>
@@ -1678,7 +1678,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                   <thead>
                     <tr className="bg-violet-50/90 border-b border-violet-200 text-violet-950 font-bold text-[11px] sm:text-xs">
                       <th className="py-2.5 px-3 w-[40%]">ชื่อหลักสูตร / เวิร์กช็อป</th>
-                      <th className="py-2.5 px-3 text-center border-l border-violet-200 w-[24%] text-[#0026b3]">
+                      <th className="py-2.5 px-3 text-center border-l border-violet-200 w-[24%] text-brand-600">
                         Member<span className="text-rose-500 font-bold">*</span>
                       </th>
                       <th className="py-2.5 px-3 text-center border-l border-violet-200 w-[24%] text-slate-800">
@@ -1726,7 +1726,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                   handleUpdateActivity(ws.id, 'memberPrice', parseInt(e.target.value) || 0)
                                 }
                                 placeholder="0"
-                                className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-[#0026b3] focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-violet-600 text-right"
+                                className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-brand-600 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-violet-600 text-right"
                               />
                             </div>
                           </td>
@@ -1778,7 +1778,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                 value={pricing.remark}
                 onChange={(e) => setPricing({ ...pricing, remark: e.target.value })}
                 placeholder="หมายเหตุสถานะสมาชิก..."
-                className="bg-transparent border-b border-dashed border-slate-300 text-slate-600 focus:border-[#0026b3] focus:outline-none w-80 max-w-full text-xs"
+                className="bg-transparent border-b border-dashed border-slate-300 text-slate-600 focus:border-brand-600 focus:outline-none w-80 max-w-full text-xs"
               />
             </div>
             <span className="text-slate-400">
@@ -1791,10 +1791,10 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
         <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
           <div className="border-b border-slate-100 pb-4">
             <div className="flex items-start gap-3 min-w-0">
-              <span className="w-8 h-8 rounded-xl bg-[#0026b3] text-white text-sm font-black flex items-center justify-center shrink-0">4</span>
+              <span className="w-8 h-8 rounded-xl bg-brand-600 text-white text-sm font-black flex items-center justify-center shrink-0">4</span>
               <div className="min-w-0">
                 <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                  <ClipboardList className="w-4 h-4 text-[#0026b3]" />
+                  <ClipboardList className="w-4 h-4 text-brand-600" />
                   หมายเหตุและรายละเอียดเพิ่มเติม
                 </h3>
               <p className="text-xs text-slate-500 mt-0.5">ไม่บังคับ เช่น วิทยากรรับเชิญ หรือหมายเหตุสำหรับผู้ลงทะเบียน</p>
@@ -1806,7 +1806,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
             value={formData.description}
             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
             placeholder="ระบุรายละเอียดการประชุม วิทยากรรับเชิญ หรือหมายเหตุ..."
-            className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] transition resize-none shadow-2xs"
+            className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 transition resize-none shadow-2xs"
           />
         </section>
 

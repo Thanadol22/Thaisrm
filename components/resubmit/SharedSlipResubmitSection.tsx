@@ -58,7 +58,7 @@ export function SharedSlipResubmitSection({
           {isInfoMode ? (
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           ) : (
-            <Upload className="w-4 h-4 text-[#0026b3]" />
+            <Upload className="w-4 h-4 text-brand-600" />
           )}
           <span>
             {isInfoMode
@@ -71,7 +71,7 @@ export function SharedSlipResubmitSection({
           <button
             type="button"
             onClick={() => setPreviewOldSlip(!previewOldSlip)}
-            className="text-xs font-bold text-[#0026b3] hover:underline flex items-center gap-1 cursor-pointer"
+            className="text-xs font-bold text-brand-600 hover:underline flex items-center gap-1 cursor-pointer"
           >
             <Eye className="w-3.5 h-3.5" />
             <span>{previewOldSlip ? 'ซ่อนหลักฐานเดิม' : 'ดูหลักฐานเดิม'}</span>
@@ -138,9 +138,9 @@ export function SharedSlipResubmitSection({
           <button
             type="button"
             onClick={() => infoFileInputRef.current?.click()}
-            className="text-[12px] text-slate-600 hover:text-[#0026b3] underline font-semibold cursor-pointer flex items-center gap-1.5 py-1"
+            className="text-[12px] text-slate-600 hover:text-brand-600 underline font-semibold cursor-pointer flex items-center gap-1.5 py-1"
           >
-            <Upload className="w-3.5 h-3.5 text-[#0026b3]" />
+            <Upload className="w-3.5 h-3.5 text-brand-600" />
             <span>ต้องการแนบหลักฐานการโอนเงินใหม่เพิ่มเติม คลิกที่นี่เพื่อเลือกภาพ</span>
           </button>
         </div>
@@ -156,10 +156,10 @@ export function SharedSlipResubmitSection({
           />
           <label
             htmlFor="resubmit-slip-upload-input"
-            className="border-2 border-dashed border-rose-300 hover:border-[#0026b3] rounded-3xl p-7 flex flex-col items-center justify-center cursor-pointer bg-rose-50/30 hover:bg-blue-50/30 transition group select-none active:scale-[0.99] block text-center"
+            className="border-2 border-dashed border-rose-300 hover:border-brand-600 rounded-3xl p-7 flex flex-col items-center justify-center cursor-pointer bg-rose-50/30 hover:bg-blue-50/30 transition group select-none active:scale-[0.99] block text-center"
           >
-            <Upload className="w-8 h-8 text-rose-500 group-hover:text-[#0026b3] group-hover:scale-110 transition mb-2 mx-auto" />
-            <p className="text-sm font-bold text-slate-800 group-hover:text-[#0026b3] text-center">
+            <Upload className="w-8 h-8 text-rose-500 group-hover:text-brand-600 group-hover:scale-110 transition mb-2 mx-auto" />
+            <p className="text-sm font-bold text-slate-800 group-hover:text-brand-600 text-center">
               แตะเพื่อเลือกภาพสลิปการโอนเงินใหม่
             </p>
             <p className="text-xs text-slate-400 mt-1 text-center">
@@ -180,7 +180,7 @@ export function SharedSlipResubmitSection({
               ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white cursor-pointer active:scale-98'
               : 'bg-slate-200 text-slate-400 cursor-not-allowed'
             : (newSlipUrl || newSlipFile) && !submitting
-            ? 'bg-gradient-to-r from-[#0026b3] to-[#0055ff] hover:from-[#001f8f] hover:to-[#0040cc] text-white cursor-pointer active:scale-98'
+            ? 'bg-gradient-to-r from-brand-600 to-[#0055ff] hover:from-brand-700 hover:to-[#0040cc] text-white cursor-pointer active:scale-98'
             : 'bg-slate-200 text-slate-400 cursor-not-allowed'
         }`}
       >

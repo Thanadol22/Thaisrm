@@ -130,7 +130,7 @@ export function AdminCompanyMemberModal({ isOpen, onClose, companies, onSuccess,
                 setPending(null);
               }}
               disabled={Boolean(pending)}
-              className="w-full sm:w-64 bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] cursor-pointer disabled:opacity-60"
+              className="w-full sm:w-64 bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 cursor-pointer disabled:opacity-60"
             >
               <option value="">-- เลือกบริษัท --</option>
               {activeCompanies.map((c) => (
@@ -149,7 +149,7 @@ export function AdminCompanyMemberModal({ isOpen, onClose, companies, onSuccess,
         </div>
 
         {/* Body */}
-        <div className="overflow-y-auto flex-1 bg-[#f6f8fc]">
+        <div className="overflow-y-auto flex-1 bg-slate-50">
           {!company || !sponsorSession ? (
             <div className="m-6 border border-dashed border-slate-300 rounded-2xl p-10 text-center text-sm text-slate-500 bg-white">
               กรุณาเลือกบริษัทก่อนเริ่มทำรายการ

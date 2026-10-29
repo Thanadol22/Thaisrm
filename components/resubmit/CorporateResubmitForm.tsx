@@ -198,7 +198,7 @@ export function CorporateResubmitForm({ formData, onChange }: CorporateResubmitF
       <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-[#0026b3]" />
+            <Layers className="w-4 h-4 text-brand-600" />
             <h4 className="font-extrabold text-slate-900 text-xs sm:text-sm">
               {formData.isMembershipGroup
                 ? 'รายชื่อผู้สมัครสมาชิก (คลิกเลือกเพื่อตรวจสอบและแก้ไขรายบุคคล):'
@@ -254,13 +254,13 @@ export function CorporateResubmitForm({ formData, onChange }: CorporateResubmitF
                 onClick={() => triggerSwitch(idx)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 border ${
                   isActive
-                    ? 'bg-gradient-to-r from-[#0026b3] to-[#001c8c] text-white border-blue-900 shadow-md ring-2 ring-blue-400/40 scale-105'
+                    ? 'bg-brand-500 text-white border-blue-900 shadow-md ring-2 ring-blue-400/40 scale-105'
                     : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                 }`}
               >
                 <span
                   className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black ${
-                    isActive ? 'bg-white text-[#0026b3]' : 'bg-slate-200 text-slate-700'
+                    isActive ? 'bg-white text-brand-600' : 'bg-slate-200 text-slate-700'
                   }`}
                 >
                   {idx + 1}
@@ -269,7 +269,7 @@ export function CorporateResubmitForm({ formData, onChange }: CorporateResubmitF
                 {hasName && (
                   <CheckCircle2
                     className={`w-3.5 h-3.5 shrink-0 ${
-                      isActive ? 'text-[#4ade80]' : 'text-emerald-600'
+                      isActive ? 'text-blossom-300' : 'text-emerald-600'
                     }`}
                   />
                 )}
@@ -290,7 +290,7 @@ export function CorporateResubmitForm({ formData, onChange }: CorporateResubmitF
         {/* Current Person Header Notice */}
         <div className="flex items-center justify-between bg-blue-50/80 border border-blue-100 rounded-2xl px-4 py-2.5 text-xs text-blue-950 font-bold">
           <span className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#0026b3] animate-pulse" />
+            <span className="w-2.5 h-2.5 rounded-full bg-brand-600 animate-pulse" />
             <span>
               {formData.isMembershipGroup ? 'ข้อมูลผู้สมัครคนที่' : 'ข้อมูลผู้เข้าร่วมคนที่'} {activeIdx + 1} จากทั้งหมด {totalPersons} ท่าน
             </span>
@@ -305,8 +305,8 @@ export function CorporateResubmitForm({ formData, onChange }: CorporateResubmitF
       <div className="relative">
         {isSwitching && (
           <div className="absolute inset-0 z-30 bg-white/75 backdrop-blur-[2px] rounded-3xl flex items-center justify-center animate-fade-in pointer-events-none transition-all">
-            <div className="bg-[#0026b3] text-white px-4 py-2 rounded-2xl shadow-xl flex items-center gap-2 text-xs font-bold animate-pulse">
-              <Sparkles className="w-4 h-4 text-[#4ade80] animate-spin" />
+            <div className="bg-brand-600 text-white px-4 py-2 rounded-2xl shadow-xl flex items-center gap-2 text-xs font-bold animate-pulse">
+              <Sparkles className="w-4 h-4 text-blossom-300 animate-spin" />
               <span>กำลังสลับไปยังคนที่ {activeIdx + 1}...</span>
             </div>
           </div>
@@ -354,7 +354,7 @@ export function CorporateResubmitForm({ formData, onChange }: CorporateResubmitF
             className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
               activeIdx === totalPersons - 1
                 ? 'opacity-40 cursor-not-allowed bg-slate-200 text-slate-400'
-                : 'bg-[#0026b3] hover:bg-blue-900 text-white shadow-sm'
+                : 'bg-cta text-white shadow-sm'
             }`}
           >
             <span>คนถัดไป (#{activeIdx + 2})</span>

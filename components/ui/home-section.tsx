@@ -112,11 +112,11 @@ export default function HomeSection({ cards, activeIndex, onCardClick, getCardLa
             onClick={() => onCardClick?.(idx)}
             aria-label={getCardLabel?.(idx) ?? card.alt}
             aria-current={idx === activeIndex ? "true" : undefined}
-            className="block cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#4ade80]"
+            className="block cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blossom-300"
           >
             <Card
               className={`relative w-[min(60vw,300px)] sm:w-[280px] aspect-[1240/1754] bg-white overflow-hidden rounded-2xl border-4 shadow-2xl transition-colors ${
-                idx === activeIndex ? "border-[#4ade80]" : "border-white"
+                idx === activeIndex ? "border-blossom-300" : "border-white"
               }`}
             >
               <CardContent className="p-0 h-full">

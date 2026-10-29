@@ -123,15 +123,15 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
     <div className="space-y-4">
       {/* 1. ข้อมูลส่วนบุคคลและรูปถ่ายสมาชิก */}
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
-        <h3 className="font-extrabold text-[#0026b3] text-sm flex items-center gap-2 border-b border-slate-100 pb-2.5">
-          <User className="w-4 h-4 text-[#0026b3] shrink-0" />
+        <h3 className="font-extrabold text-brand-600 text-sm flex items-center gap-2 border-b border-slate-100 pb-2.5">
+          <User className="w-4 h-4 text-brand-600 shrink-0" />
           <span>ข้อมูลส่วนบุคคลและรูปถ่ายสมาชิก</span>
         </h3>
 
         {/* Profile Photo Upload Row */}
         <div className="bg-gradient-to-r from-blue-50/70 via-slate-50 to-white rounded-2xl p-4 border border-blue-100 flex flex-col sm:flex-row items-center gap-4">
           <div className="relative group shrink-0">
-            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-dashed border-blue-300 bg-white flex flex-col items-center justify-center overflow-hidden shadow-xs group-hover:border-[#0026b3] transition-all relative">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-dashed border-blue-300 bg-white flex flex-col items-center justify-center overflow-hidden shadow-xs group-hover:border-brand-600 transition-all relative">
               {formData.photoPreview ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -141,7 +141,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <div className="flex flex-col items-center justify-center p-2 text-center text-slate-400 group-hover:text-[#0026b3] transition-colors">
+                <div className="flex flex-col items-center justify-center p-2 text-center text-slate-400 group-hover:text-brand-600 transition-colors">
                   <User className="w-7 h-7 sm:w-8 sm:h-8 stroke-[1.5] mb-0.5" />
                   <span className="text-[10px] font-bold text-slate-500">รูปถ่าย</span>
                 </div>
@@ -155,7 +155,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
               />
             </div>
 
-            <div className="absolute -bottom-1 -right-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#0026b3] text-white flex items-center justify-center shadow-md border-2 border-white pointer-events-none group-hover:scale-110 transition-transform">
+            <div className="absolute -bottom-1 -right-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-brand-600 text-white flex items-center justify-center shadow-md border-2 border-white pointer-events-none group-hover:scale-110 transition-transform">
               <Camera className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </div>
           </div>
@@ -174,8 +174,8 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
             </p>
 
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
-              <label className="relative cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold border border-slate-300 shadow-xs hover:border-[#0026b3] transition active:scale-95">
-                <Upload className="w-3.5 h-3.5 text-[#0026b3]" />
+              <label className="relative cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold border border-slate-300 shadow-xs hover:border-brand-600 transition active:scale-95">
+                <Upload className="w-3.5 h-3.5 text-brand-600" />
                 <span>{formData.photoPreview ? 'เปลี่ยนรูปถ่าย' : 'เลือกรูปถ่าย'}</span>
                 <input
                   type="file"
@@ -214,7 +214,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
               placeholder="ระบุชื่อ-นามสกุล ภาษาไทย"
               value={formData.nameTh}
               onChange={(e) => onChange('nameTh', e.target.value)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-[#0026b3] focus:bg-white transition font-medium"
+              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-brand-600 focus:bg-white transition font-medium"
             />
             <NamePrefixHint script="th" />
           </div>
@@ -229,7 +229,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
               placeholder="Full Name English"
               value={formData.nameEn}
               onChange={(e) => onChange('nameEn', e.target.value)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-[#0026b3] focus:bg-white transition font-medium"
+              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-brand-600 focus:bg-white transition font-medium"
             />
             <NamePrefixHint script="en" />
           </div>
@@ -245,7 +245,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
               placeholder="เช่น 1234"
               value={formData.id4Digits}
               onChange={(e) => onChange('id4Digits', e.target.value.replace(/\D/g, ''))}
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-[#0026b3] focus:bg-white transition font-mono"
+              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-brand-600 focus:bg-white transition font-mono"
             />
           </div>
 
@@ -261,7 +261,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
                 placeholder="08XXXXXXXX"
                 value={formData.mobile}
                 onChange={(e) => onChange('mobile', e.target.value)}
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-[#0026b3] focus:bg-white transition font-medium"
+                className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-brand-600 focus:bg-white transition font-medium"
               />
             </div>
           </div>
@@ -281,8 +281,8 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
 
       {/* 2. สถานที่ทำงาน ตำแหน่ง และหลักฐานการทำงาน */}
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
-        <h3 className="font-extrabold text-[#0026b3] text-sm flex items-center gap-2 border-b border-slate-100 pb-2.5">
-          <Building className="w-4 h-4 text-[#0026b3] shrink-0" />
+        <h3 className="font-extrabold text-brand-600 text-sm flex items-center gap-2 border-b border-slate-100 pb-2.5">
+          <Building className="w-4 h-4 text-brand-600 shrink-0" />
           <span>ข้อมูลสถานที่ทำงาน ตำแหน่ง และหลักฐานการทำงาน</span>
         </h3>
 
@@ -299,7 +299,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
                 placeholder="ชื่อโรงพยาบาล หรือหน่วยงานต้นสังกัด"
                 value={formData.workplace}
                 onChange={(e) => onChange('workplace', e.target.value)}
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-[#0026b3] focus:bg-white transition font-medium"
+                className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-brand-600 focus:bg-white transition font-medium"
               />
             </div>
           </div>
@@ -361,7 +361,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
             }
             value={formData.scientistNo}
             onChange={(e) => onChange('scientistNo', e.target.value)}
-            className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-[#0026b3] transition font-medium"
+            className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-brand-600 transition font-medium"
           />
         </div>
 
@@ -369,7 +369,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
         <div className="p-3.5 sm:p-4 rounded-2xl border border-indigo-200 bg-indigo-50/50 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
-              <Building className="w-4 h-4 text-[#0026b3] shrink-0" />
+              <Building className="w-4 h-4 text-brand-600 shrink-0" />
               <span className="text-xs sm:text-sm font-bold text-slate-800">
                 หลักฐานใบรับรองการทำงาน
               </span>
@@ -431,16 +431,16 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
                     href={formData.workCertPreview}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0026b3] text-xs font-bold border border-blue-200 shadow-xs transition active:scale-95 min-h-[32px]"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-brand-600 text-xs font-bold border border-blue-200 shadow-xs transition active:scale-95 min-h-[32px]"
                     title="เปิดดูไฟล์ในแท็บใหม่"
                   >
-                    <Eye className="w-3.5 h-3.5 text-[#0026b3]" />
+                    <Eye className="w-3.5 h-3.5 text-brand-600" />
                     <span>{isWorkCertPdf ? 'เปิดดู PDF' : 'ดูรูปภาพ'}</span>
                   </a>
                 )}
 
                 <label className="relative cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 text-xs font-bold border border-indigo-200 shadow-xs transition active:scale-95 min-h-[32px]">
-                  <Upload className="w-3.5 h-3.5 text-[#0026b3]" />
+                  <Upload className="w-3.5 h-3.5 text-brand-600" />
                   <span>{formData.workCertPreview ? 'เปลี่ยนไฟล์' : 'อัปโหลดใบรับรองการทำงาน'}</span>
                   <input
                     type="file"
@@ -472,14 +472,14 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
       {/* 3. ประวัติการศึกษาและหลักฐานปริญญาบัตร */}
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-          <h3 className="font-extrabold text-[#0026b3] text-sm flex items-center gap-1.5 min-w-0">
-            <GraduationCap className="w-4 h-4 text-[#0026b3] shrink-0" />
+          <h3 className="font-extrabold text-brand-600 text-sm flex items-center gap-1.5 min-w-0">
+            <GraduationCap className="w-4 h-4 text-brand-600 shrink-0" />
             <span>ประวัติการศึกษาและหลักฐานปริญญาบัตร</span>
           </h3>
           <button
             type="button"
             onClick={addEducationRow}
-            className="text-xs font-bold text-[#0026b3] hover:bg-blue-50 px-2.5 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer border border-[#0026b3]/20 shrink-0 whitespace-nowrap shadow-xs"
+            className="text-xs font-bold text-brand-600 hover:bg-blue-50 px-2.5 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer border border-brand-600/20 shrink-0 whitespace-nowrap shadow-xs"
           >
             <Plus className="w-3.5 h-3.5 shrink-0" />
             <span>เพิ่มแถวการศึกษา</span>
@@ -488,7 +488,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
 
         {/* Education Rows */}
         <div className="space-y-2.5 sm:space-y-3">
-          <div className="hidden sm:grid sm:grid-cols-12 gap-3 bg-blue-50/70 p-2.5 rounded-xl border border-blue-100 text-xs font-bold text-[#0026b3]">
+          <div className="hidden sm:grid sm:grid-cols-12 gap-3 bg-blue-50/70 p-2.5 rounded-xl border border-blue-100 text-xs font-bold text-brand-600">
             <div className="col-span-4">ระดับการศึกษา / วุฒิ</div>
             <div className="col-span-5">สถาบันการศึกษา</div>
             <div className="col-span-2">ปีที่สำเร็จ (พ.ศ.)</div>
@@ -509,7 +509,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
                   placeholder="เช่น แพทยศาสตรบัณฑิต, วท.บ."
                   value={row.degree}
                   onChange={(e) => handleEducationChange(row.id, 'degree', e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#0026b3] font-medium"
+                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 outline-none focus:border-brand-600 font-medium"
                 />
               </div>
 
@@ -522,7 +522,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
                   placeholder="เช่น จุฬาลงกรณ์มหาวิทยาลัย"
                   value={row.institution}
                   onChange={(e) => handleEducationChange(row.id, 'institution', e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#0026b3] font-medium"
+                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 outline-none focus:border-brand-600 font-medium"
                 />
               </div>
 
@@ -535,7 +535,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
                   placeholder="เช่น 2560"
                   value={row.year}
                   onChange={(e) => handleEducationChange(row.id, 'year', e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#0026b3] font-medium font-mono"
+                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 outline-none focus:border-brand-600 font-medium font-mono"
                 />
               </div>
 
@@ -558,7 +558,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
         <div className="p-3.5 sm:p-4 rounded-2xl border border-blue-100 bg-blue-50/40 space-y-2.5 pt-3">
           <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
-              <GraduationCap className="w-4 h-4 text-[#0026b3] shrink-0" />
+              <GraduationCap className="w-4 h-4 text-brand-600 shrink-0" />
               <span className="text-xs sm:text-sm font-bold text-slate-800">
                 หลักฐานปริญญาบัตร / ใบรับรองคุณวุฒิ
               </span>
@@ -620,16 +620,16 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
                     href={formData.degreeCertPreview}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0026b3] text-xs font-bold border border-blue-200 shadow-xs transition active:scale-95 min-h-[32px]"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-brand-600 text-xs font-bold border border-blue-200 shadow-xs transition active:scale-95 min-h-[32px]"
                     title="เปิดดูไฟล์ในแท็บใหม่"
                   >
-                    <Eye className="w-3.5 h-3.5 text-[#0026b3]" />
+                    <Eye className="w-3.5 h-3.5 text-brand-600" />
                     <span>{isDegreeCertPdf ? 'เปิดดู PDF' : 'ดูรูปภาพ'}</span>
                   </a>
                 )}
 
                 <label className="relative cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-bold border border-blue-200 shadow-xs transition active:scale-95 min-h-[32px]">
-                  <Upload className="w-3.5 h-3.5 text-[#0026b3]" />
+                  <Upload className="w-3.5 h-3.5 text-brand-600" />
                   <span>{formData.degreeCertPreview ? 'เปลี่ยนไฟล์' : 'อัปโหลดปริญญาบัตร'}</span>
                   <input
                     type="file"

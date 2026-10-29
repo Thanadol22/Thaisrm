@@ -180,8 +180,8 @@ export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }
 
   return (
     <AccountProvider value={contextValue}>
-      <div className="min-h-screen bg-slate-100 flex flex-col">
-        <header className="sticky top-0 z-50 bg-gradient-to-b from-[#0026b3] to-[#001c8c] text-white shadow-lg">
+      <div className="min-h-screen app-canvas flex flex-col">
+        <header className="sticky top-0 z-50 bg-brand-500 text-white shadow-lg">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
             <Link href="/" className="flex items-center gap-3 min-w-0">
               <TsrmLogo className="w-10 h-10 sm:w-11 sm:h-11 shrink-0" />
@@ -194,7 +194,7 @@ export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }
               <button
                 type="button"
                 onClick={() => logout()}
-                className="inline-flex items-center gap-2 px-3 sm:px-4 min-h-[44px] rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 font-bold text-sm cursor-pointer shrink-0"
+                className="inline-flex items-center gap-2 px-3 sm:px-4 min-h-[44px] rounded-xl glass-on-color hover:bg-white/25 font-bold text-sm cursor-pointer shrink-0"
               >
                 <LogOut className="w-4 h-4" />
                 ออกจากระบบ
@@ -202,7 +202,7 @@ export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }
             ) : (
               <Link
                 href="/"
-                className="inline-flex items-center gap-2 px-3 sm:px-4 min-h-[44px] rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 font-bold text-sm shrink-0"
+                className="inline-flex items-center gap-2 px-3 sm:px-4 min-h-[44px] rounded-xl glass-on-color hover:bg-white/25 font-bold text-sm shrink-0"
               >
                 <Home className="w-4 h-4" />
                 หน้าหลัก
@@ -235,7 +235,7 @@ export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }
                     onClick={() => setTab(id)}
                     aria-current={tab === id ? 'page' : undefined}
                     className={`inline-flex items-center gap-2 px-3.5 min-h-[44px] rounded-xl text-sm font-bold whitespace-nowrap transition cursor-pointer shrink-0 ${
-                      tab === id ? 'bg-[#0026b3] text-white shadow' : 'bg-white text-slate-700 border border-slate-200 hover:border-[#0026b3]/40'
+                      tab === id ? 'bg-brand-600 text-white shadow' : 'bg-white text-slate-700 border border-slate-200 hover:border-brand-600/40'
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />

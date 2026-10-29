@@ -206,10 +206,10 @@ export function SponsorCouponHistoryModal({
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in overflow-y-auto">
       <div className="bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-4xl overflow-hidden my-auto animate-scale-up flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#0026b3] via-[#0022a1] to-[#001c8c] text-white p-5 sm:p-6 flex items-center justify-between relative overflow-hidden shrink-0">
+        <div className="bg-brand-500 text-white p-5 sm:p-6 flex items-center justify-between relative overflow-hidden shrink-0">
           <div className="absolute top-0 right-0 w-32 h-32 bg-blue-400/20 rounded-full blur-2xl pointer-events-none" />
           <div className="flex items-center gap-3.5 min-w-0 relative z-10">
-            <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0 backdrop-blur-sm shadow-sm">
+            <div className="w-12 h-12 rounded-2xl glass-on-color flex items-center justify-center shrink-0">
               <History className="w-6 h-6 text-white" />
             </div>
             <div className="min-w-0">
@@ -224,7 +224,7 @@ export function SponsorCouponHistoryModal({
                         ? 'bg-purple-400/20 text-purple-200 border-purple-300/30'
                         : sponsorTier === 'Gold'
                         ? 'bg-amber-400/20 text-amber-200 border-amber-300/30'
-                        : 'bg-white/20 text-white border-white/30'
+                        : 'glass-on-color text-white'
                     }`}
                   >
                     {sponsorTier === 'Platinum' && <Crown className="w-3.5 h-3.5 text-purple-200" />}
@@ -274,7 +274,7 @@ export function SponsorCouponHistoryModal({
         <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-slate-50/50 space-y-3.5">
           {loadingCoupons && sortedCoupons.length === 0 ? (
             <div className="py-16 text-center text-slate-400 space-y-2 bg-white rounded-2xl border border-slate-200">
-              <div className="w-8 h-8 border-3 border-[#0026b3] border-t-transparent rounded-full animate-spin mx-auto" />
+              <div className="w-8 h-8 border-3 border-brand-600 border-t-transparent rounded-full animate-spin mx-auto" />
               <p className="text-xs font-bold text-slate-600">กำลังโหลดประวัติคูปองทั้งหมด...</p>
             </div>
           ) : sortedCoupons.length === 0 ? (
@@ -330,7 +330,7 @@ export function SponsorCouponHistoryModal({
                     key={coupon.id}
                     className={`bg-white rounded-2xl border transition-all overflow-hidden ${
                       isLatest
-                        ? 'border-blue-300 shadow-sm ring-2 ring-[#0026b3]/10'
+                        ? 'border-blue-300 shadow-sm ring-2 ring-brand-600/10'
                         : 'border-slate-200/90 hover:border-slate-300 shadow-2xs'
                     }`}
                   >
@@ -351,7 +351,7 @@ export function SponsorCouponHistoryModal({
 
                             {/* Code Pill with Copy */}
                             <div className="flex items-center gap-1">
-                              <span className="font-mono font-black text-sm sm:text-base text-[#0026b3] bg-blue-50 px-3 py-1 rounded-xl border border-blue-200/90 tracking-wider">
+                              <span className="font-mono font-black text-sm sm:text-base text-brand-600 bg-blue-50 px-3 py-1 rounded-xl border border-blue-200/90 tracking-wider">
                                 {coupon.code}
                               </span>
                               <button
@@ -477,9 +477,9 @@ export function SponsorCouponHistoryModal({
                       <div className="bg-slate-50/80 border-t border-slate-200 p-4 sm:p-5 space-y-3 animate-fade-in">
                         <div className="flex items-center justify-between gap-2 flex-wrap">
                           <div className="flex items-center gap-2">
-                            <Users className="w-4 h-4 text-[#0026b3]" />
+                            <Users className="w-4 h-4 text-brand-600" />
                             <h4 className="text-xs sm:text-sm font-extrabold text-slate-900">
-                              รายชื่อผู้เข้าร่วมที่ใช้สิทธิ์รหัส <span className="font-mono text-[#0026b3]">{coupon.code}</span>
+                              รายชื่อผู้เข้าร่วมที่ใช้สิทธิ์รหัส <span className="font-mono text-brand-600">{coupon.code}</span>
                             </h4>
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-800">
                               {couponUsages.length} รายการ
@@ -501,7 +501,7 @@ export function SponsorCouponHistoryModal({
 
                         {isUsagesLoading ? (
                           <div className="py-8 text-center text-slate-400 space-y-1.5 bg-white rounded-xl border border-slate-200">
-                            <div className="w-6 h-6 border-2 border-[#0026b3] border-t-transparent rounded-full animate-spin mx-auto" />
+                            <div className="w-6 h-6 border-2 border-brand-600 border-t-transparent rounded-full animate-spin mx-auto" />
                             <p className="text-xs font-medium">กำลังโหลดรายชื่อผู้ใช้สิทธิ์...</p>
                           </div>
                         ) : couponUsages.length === 0 ? (
@@ -528,7 +528,7 @@ export function SponsorCouponHistoryModal({
                                       {u.attendee_name}
                                     </span>
                                     {u.member_no ? (
-                                      <span className="bg-blue-50 text-[#0026b3] border border-blue-200 text-[10px] font-black px-1.5 py-0.5 rounded-md flex items-center gap-1">
+                                      <span className="bg-blue-50 text-brand-600 border border-blue-200 text-[10px] font-black px-1.5 py-0.5 rounded-md flex items-center gap-1">
                                         <ShieldCheck className="w-2.5 h-2.5" />
                                         <span>สมาชิก #{u.member_no}</span>
                                       </span>

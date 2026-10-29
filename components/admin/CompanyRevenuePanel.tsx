@@ -54,7 +54,7 @@ const KIND_LABEL: Record<CompanyRevenueItem['kind'], string> = {
 };
 
 const KIND_TONE: Record<CompanyRevenueItem['kind'], string> = {
-  main: 'bg-blue-100 text-[#0026b3]',
+  main: 'bg-blue-100 text-brand-600',
   workshop: 'bg-emerald-100 text-emerald-800',
   membership: 'bg-violet-100 text-violet-800',
   format_change: 'bg-slate-100 text-slate-600',
@@ -220,7 +220,7 @@ export function CompanyRevenuePanel() {
                   <tr className="bg-slate-50/70">
                     <td className="py-3 px-3">
                       <div className="font-extrabold text-slate-900 flex items-center gap-2">
-                        <Building2 className="w-4 h-4 text-[#0026b3] shrink-0" />
+                        <Building2 className="w-4 h-4 text-brand-600 shrink-0" />
                         {r.name}
                         {r.tier && <span className="text-[10px] font-bold text-slate-500 bg-white border border-slate-200 px-1.5 py-0.5 rounded">{r.tier}</span>}
                       </div>
@@ -285,13 +285,13 @@ export function CompanyRevenuePanel() {
                 </tbody>
               ))}
               <tfoot>
-                <tr className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 border-t-2 border-[#0026b3]/30 font-black">
+                <tr className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 border-t-2 border-brand-600/30 font-black">
                   <td className="py-3.5 px-3 text-slate-900">รวมทุกบริษัท ({rows.length} บริษัท)</td>
                   <td className="py-3.5 px-3 text-center text-slate-900 tabular-nums">{totals.people} คน</td>
                   <td className="py-3.5 px-3 text-right"><MoneyCell value={totals.received} tone="received" /></td>
                   <td className="py-3.5 px-3 text-right"><MoneyCell value={totals.payLater} tone="payLater" /></td>
                   <td className="py-3.5 px-3 text-right"><MoneyCell value={totals.review} tone="review" /></td>
-                  <td className="py-3.5 px-3 text-right text-base text-[#0026b3] tabular-nums">{baht(totals.total)}</td>
+                  <td className="py-3.5 px-3 text-right text-base text-brand-600 tabular-nums">{baht(totals.total)}</td>
                 </tr>
               </tfoot>
             </table>

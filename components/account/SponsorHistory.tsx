@@ -26,7 +26,7 @@ export function SponsorHistory({ bills }: { bills: SponsorBill[] }) {
                   className="w-full text-left p-3.5 sm:p-4 flex items-start gap-3 hover:bg-slate-50 cursor-pointer"
                   aria-expanded={open}
                 >
-                  <span className="w-8 h-8 rounded-full bg-blue-50 text-[#0026b3] text-sm font-black flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-full bg-blue-50 text-brand-600 text-sm font-black flex items-center justify-center shrink-0">
                     {sorted.length - idx}
                   </span>
                   <div className="flex-1 min-w-0 space-y-1">

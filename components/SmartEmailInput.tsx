@@ -302,7 +302,7 @@ export function SmartEmailInput({
           onFocus={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
           onBlur={handleInputBlur}
-          className={`w-full pl-9 sm:pl-10 pr-3 sm:pr-3.5 py-2 sm:py-2.5 bg-slate-50 text-slate-900 rounded-xl border border-slate-200 text-sm sm:text-sm font-medium placeholder:text-slate-400 focus:bg-white focus:border-[#0026b3] focus:ring-2 focus:ring-[#0026b3]/20 focus:outline-none transition ${inputClassName}`}
+          className={`w-full pl-9 sm:pl-10 pr-3 sm:pr-3.5 py-2 sm:py-2.5 bg-slate-50 text-slate-900 rounded-xl border border-slate-200 text-sm sm:text-sm font-medium placeholder:text-slate-400 focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 focus:outline-none transition ${inputClassName}`}
         />
       </div>
 
@@ -324,14 +324,14 @@ export function SmartEmailInput({
                   handleSelectSuggestion(item);
                 }}
                 className={`w-full text-left px-3.5 py-2 text-sm transition flex items-center justify-between cursor-pointer ${
-                  isSelected ? 'bg-blue-50 text-[#0026b3] font-bold' : 'hover:bg-slate-50 text-slate-700'
+                  isSelected ? 'bg-blue-50 text-brand-600 font-bold' : 'hover:bg-slate-50 text-slate-700'
                 }`}
               >
                 <div className="flex items-center gap-2 truncate">
                   <span className="font-semibold text-slate-900">{prefix}</span>
-                  <span className="text-[#0026b3] font-bold">@{item.split('@')[1]}</span>
+                  <span className="text-brand-600 font-bold">@{item.split('@')[1]}</span>
                 </div>
-                {isSelected && <Check className="w-3.5 h-3.5 text-[#0026b3] shrink-0" />}
+                {isSelected && <Check className="w-3.5 h-3.5 text-brand-600 shrink-0" />}
               </button>
             );
           })}
@@ -370,7 +370,7 @@ export function SmartEmailInput({
       {/* Guidance Helper Note */}
       {showHelperText && (
         <div className="flex items-start gap-1.5 pt-1 text-[13px] sm:text-sm text-slate-500 leading-normal">
-          <Info className="w-3.5 h-3.5 text-[#0026b3] shrink-0 mt-0.5" />
+          <Info className="w-3.5 h-3.5 text-brand-600 shrink-0 mt-0.5" />
           <span>
             {helperText || (lang === 'th'
               ? 'กรุณากรอกอีเมลที่มีอยู่จริง'

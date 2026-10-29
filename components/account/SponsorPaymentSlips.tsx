@@ -96,7 +96,7 @@ function AttachForm({ item, onSubmit }: { item: PaymentItem; onSubmit: (item: Pa
       {item.rejectionReason && <Alert type="error">เหตุผลที่ส่งกลับ: {item.rejectionReason}</Alert>}
       {error && <Alert type="error">{error}</Alert>}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-        <label className="relative flex items-center gap-3 flex-1 min-w-0 p-3 rounded-xl border-2 border-dashed border-slate-300 hover:border-[#0026b3] bg-white cursor-pointer">
+        <label className="relative flex items-center gap-3 flex-1 min-w-0 p-3 rounded-xl border-2 border-dashed border-slate-300 hover:border-brand-600 bg-white cursor-pointer">
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={preview} alt="ตัวอย่างสลิป" className="w-14 h-14 rounded-lg object-cover border border-slate-200 shrink-0" />

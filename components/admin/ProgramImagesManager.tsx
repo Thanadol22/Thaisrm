@@ -277,7 +277,7 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
         <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 sm:p-5 space-y-4 animate-fade-in">
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-              <ImagePlus className="w-4 h-4 text-[#0026b3]" />
+              <ImagePlus className="w-4 h-4 text-brand-600" />
               {form.id ? 'แก้ไขรูปตารางกิจกรรม' : 'เพิ่มรูปตารางกิจกรรม'}
             </p>
             <Btn variant="ghost" size="sm" icon={X} onClick={closeForm} disabled={saving}>
@@ -291,7 +291,7 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="relative w-full aspect-[1240/1754] rounded-xl border-2 border-dashed border-slate-300 bg-white hover:border-[#0026b3] overflow-hidden flex flex-col items-center justify-center gap-2 text-slate-500 cursor-pointer transition"
+                className="relative w-full aspect-[1240/1754] rounded-xl border-2 border-dashed border-slate-300 bg-white hover:border-brand-600 overflow-hidden flex flex-col items-center justify-center gap-2 text-slate-500 cursor-pointer transition"
               >
                 {formPreview ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -342,7 +342,7 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
                       type="button"
                       onClick={() => setForm((f) => (f ? { ...f, kind: value } : f))}
                       className={`py-2 rounded-lg text-sm font-bold transition cursor-pointer ${
-                        form.kind === value ? 'bg-white text-[#0026b3] shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                        form.kind === value ? 'bg-white text-brand-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
                       {label}
@@ -401,7 +401,7 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
       {/* รายการรูป */}
       {loading ? (
         <div className="flex items-center gap-2 text-sm font-bold text-slate-500 py-6 justify-center">
-          <span className="w-4 h-4 border-2 border-[#0026b3] border-t-transparent rounded-full animate-spin" />
+          <span className="w-4 h-4 border-2 border-brand-600 border-t-transparent rounded-full animate-spin" />
           กำลังโหลดรูปตารางกิจกรรม...
         </div>
       ) : images.length === 0 ? (
@@ -449,16 +449,16 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
                   images.length > 1 && !reordering ? 'cursor-grab active:cursor-grabbing' : ''
                 } ${dragId === img.id ? 'opacity-40' : ''} ${
                   dragOverId === img.id && dragId !== img.id
-                    ? 'border-[#0026b3] ring-2 ring-[#0026b3]/40 border-dashed'
+                    ? 'border-brand-600 ring-2 ring-brand-600/40 border-dashed'
                     : form?.id === img.id
-                      ? 'border-[#0026b3] ring-2 ring-[#0026b3]/20'
+                      ? 'border-brand-600 ring-2 ring-brand-600/20'
                       : 'border-slate-200'
                 }`}
               >
                 <div className="relative aspect-[1240/1754] bg-slate-100">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={img.src} draggable={false} alt={img.topic || programKindLabel(img, 'th')} className="absolute inset-0 w-full h-full object-cover object-top" />
-                  <span className="absolute top-2 left-2 w-7 h-7 rounded-full bg-[#0026b3] text-white text-xs font-black flex items-center justify-center shadow">
+                  <span className="absolute top-2 left-2 w-7 h-7 rounded-full bg-brand-600 text-white text-xs font-black flex items-center justify-center shadow">
                     {idx + 1}
                   </span>
                   {images.length > 1 && (
@@ -472,7 +472,7 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
                     <CalendarDays className="w-3.5 h-3.5 shrink-0" />
                     {formatProgramDateRange(img, 'th')}
                   </p>
-                  <p className="text-sm font-extrabold text-[#0026b3]">{programKindLabel(img, 'th')}</p>
+                  <p className="text-sm font-extrabold text-brand-600">{programKindLabel(img, 'th')}</p>
                   {programTopicSuffix(img) && <p className="text-xs text-slate-700 line-clamp-2">{img.topic}</p>}
                 </div>
                 <div className="grid grid-cols-2 border-t border-slate-100">

@@ -66,10 +66,10 @@ export function useAccountRequest() {
 /* ─── ส่วนประกอบหน้าจอ ─────────────────────────────────────────────── */
 
 export const inputClass =
-  'w-full text-sm sm:text-base py-2.5 px-3.5 rounded-xl border border-slate-300 bg-white outline-none transition focus:border-[#0026b3] focus:ring-2 focus:ring-blue-100 font-medium text-slate-900 placeholder:text-slate-400 disabled:bg-slate-100';
+  'w-full text-sm sm:text-base py-2.5 px-3.5 rounded-xl border border-slate-300 bg-white outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-blue-100 font-medium text-slate-900 placeholder:text-slate-400 disabled:bg-slate-100';
 
 export const primaryButtonClass =
-  'inline-flex items-center justify-center gap-2 px-5 min-h-[46px] rounded-xl bg-[#0026b3] hover:bg-[#001c8c] text-white text-sm sm:text-base font-bold shadow-md transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
+  'inline-flex items-center justify-center gap-2 px-5 min-h-[46px] rounded-xl bg-cta text-white text-sm sm:text-base font-bold transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
 
 export const secondaryButtonClass =
   'inline-flex items-center justify-center gap-2 px-4 min-h-[42px] rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-bold transition active:scale-[0.98] disabled:opacity-50 cursor-pointer';
@@ -87,7 +87,7 @@ export function Card({ title, icon: Icon, actions, children, className = '' }: {
         <header className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-slate-100">
           {title && (
             <h2 className="flex items-center gap-2 text-base sm:text-lg font-extrabold text-slate-900">
-              {Icon && <Icon className="w-5 h-5 text-[#0026b3] shrink-0" />}
+              {Icon && <Icon className="w-5 h-5 text-brand-600 shrink-0" />}
               <span>{title}</span>
             </h2>
           )}
@@ -118,7 +118,7 @@ export function Alert({ type, children }: { type: 'error' | 'success' | 'info'; 
 export function Spinner({ label = 'กำลังโหลดข้อมูล...' }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500">
-      <Loader2 className="w-5 h-5 animate-spin text-[#0026b3]" />
+      <Loader2 className="w-5 h-5 animate-spin text-brand-600" />
       <span>{label}</span>
     </div>
   );

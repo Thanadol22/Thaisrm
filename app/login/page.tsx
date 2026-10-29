@@ -14,7 +14,7 @@ import { MaintenanceBanner } from '@/components/MaintenanceBanner';
 import { useLanguage } from '@/context/LanguageContext';
 
 // เปิด/ปิดป้ายแจ้งระบบปิดปรับปรุงที่ด้านบนของฟอร์ม
-const SHOW_MAINTENANCE_BANNER = true;
+const SHOW_MAINTENANCE_BANNER = false;
 
 function LoginContent() {
   const router = useRouter();
@@ -159,7 +159,7 @@ function LoginContent() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col items-center justify-start selection:bg-[#4ade80] selection:text-slate-900 font-sans">
+    <div className="min-h-screen app-canvas text-slate-900 flex flex-col items-center justify-start selection:bg-blossom-300 selection:text-slate-900 font-sans">
       <ToastNotification message={notification} />
 
       <LoginNavbar />
@@ -194,7 +194,7 @@ function LoginContent() {
         whileInView={{ opacity: 1, y: 0, scale: 1 }}
         viewport={{ once: true, amount: 'some' }}
         transition={{ type: 'spring', stiffness: 220, damping: 16, mass: 0.9 }}
-        className="w-full max-w-5xl xl:max-w-6xl min-h-screen bg-[#f6f8fc] shadow-2xl flex flex-col justify-between relative z-10 -mt-16 sm:-mt-24 rounded-t-[28px] sm:rounded-t-[36px] sm:border-x sm:border-slate-200/80 overflow-hidden scroll-mt-32 lg:scroll-mt-20"
+        className="w-full max-w-5xl xl:max-w-6xl min-h-screen app-canvas shadow-2xl flex flex-col justify-between relative z-10 -mt-16 sm:-mt-24 rounded-t-[28px] sm:rounded-t-[36px] sm:border-x sm:border-slate-200/80 overflow-hidden scroll-mt-32 lg:scroll-mt-20"
       >
         {SHOW_MAINTENANCE_BANNER && <MaintenanceBanner />}
         <LoginView
@@ -225,8 +225,8 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
-          <div className="w-8 h-8 border-4 border-[#0026b3] border-t-transparent rounded-full animate-spin" />
+        <div className="min-h-screen app-canvas flex items-center justify-center p-4">
+          <div className="w-8 h-8 border-4 border-brand-600 border-t-transparent rounded-full animate-spin" />
         </div>
       }
     >

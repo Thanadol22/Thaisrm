@@ -265,19 +265,19 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
         bottom={
           <div className="flex flex-col md:flex-row md:items-center gap-3">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-600 shrink-0">
-              <Layers className="w-4 h-4 text-[#0026b3]" />
+              <Layers className="w-4 h-4 text-brand-600" />
               <span>รอบการประชุม</span>
               <span className="text-[11px] font-semibold text-slate-400">
                 ({filteredMeetings.length} จาก {meetings.length})
               </span>
             </div>
             <div className="relative flex-1 min-w-0">
-              <CalendarDays className="w-4 h-4 text-[#0026b3] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <CalendarDays className="w-4 h-4 text-brand-600 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <select
                   id="revenue-meeting-select"
                   value={selectedMeetingId}
                   onChange={(e) => setSelectedMeetingId(e.target.value)}
-                  className="w-full appearance-none bg-slate-50 hover:bg-slate-100/80 border border-slate-200 text-slate-800 text-xs sm:text-sm font-bold rounded-xl pl-10 pr-10 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] transition cursor-pointer shadow-2xs truncate"
+                  className="w-full appearance-none bg-slate-50 hover:bg-slate-100/80 border border-slate-200 text-slate-800 text-xs sm:text-sm font-bold rounded-xl pl-10 pr-10 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 transition cursor-pointer shadow-2xs truncate"
                 >
                   <option value="all">
                     🌐 รวมทุกรอบที่กรอง — ฿
@@ -385,7 +385,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
       <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-7 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-blue-50 text-[#0026b3]">
+            <div className="p-2 rounded-xl bg-blue-50 text-brand-600">
               <ClipboardList className="w-5 h-5" />
             </div>
             <div>
@@ -442,7 +442,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
                         <button
                           type="button"
                           onClick={() => setOpenAdjustmentRow(adjustmentOpen ? null : p.id)}
-                          className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-[#0026b3] hover:underline"
+                          className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-brand-600 hover:underline"
                         >
                           <ChevronDown className={`w-3.5 h-3.5 transition-transform ${adjustmentOpen ? 'rotate-180' : ''}`} />
                           {adjustmentOpen ? 'ซ่อนที่มาของยอด' : `ดูที่มาของยอด ${p.adjustments.length} บิล`}
@@ -453,7 +453,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
                       <span
                         className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold ${
                           isMain
-                            ? 'bg-blue-100 text-[#0026b3]'
+                            ? 'bg-blue-100 text-brand-600'
                             : isCourse
                               ? 'bg-emerald-100 text-emerald-800'
                               : 'bg-slate-100 text-slate-600'
@@ -494,7 +494,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
                       <div className="flex items-center justify-center gap-2">
                         <div className="w-16 bg-slate-100 rounded-full h-2 overflow-hidden">
                           <div
-                            className={`h-full rounded-full ${isMain ? 'bg-[#0026b3]' : isCourse ? 'bg-emerald-500' : 'bg-slate-400'}`}
+                            className={`h-full rounded-full ${isMain ? 'bg-brand-600' : isCourse ? 'bg-emerald-500' : 'bg-slate-400'}`}
                             style={{ width: `${Math.min(100, pct)}%` }}
                           />
                         </div>
@@ -548,7 +548,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
               })}
             </tbody>
             <tfoot>
-              <tr className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 font-black border-t-2 border-[#0026b3]/30">
+              <tr className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 font-black border-t-2 border-brand-600/30">
                 <td className="py-3.5 px-3.5 rounded-l-xl text-slate-900">
                   รวมรายได้ทั้งหมด
                 </td>
@@ -560,12 +560,12 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
                 <td className="py-3.5 px-3 text-right text-rose-700 text-xs">
                   {programTableTotals.payLater > 0 ? `฿${programTableTotals.payLater.toLocaleString()}` : '-'}
                 </td>
-                <td className="py-3.5 px-3 text-right text-base sm:text-lg text-[#0026b3]">
+                <td className="py-3.5 px-3 text-right text-base sm:text-lg text-brand-600">
                   ฿{programTableTotals.received.toLocaleString()}
                 </td>
                 <td className="py-3.5 px-3 text-center rounded-r-xl">
                   {programTableTotals.received + programTableTotals.payLaterApproved === displayRevenue ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#4ade80] text-slate-950 text-xs font-black">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blossom-300 text-slate-950 text-xs font-black">
                       <Check className="w-3.5 h-3.5" />
                       <span>ตรงกับยอดรวม</span>
                     </span>
@@ -588,7 +588,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
       <div id="revenue-transactions" className="scroll-mt-24 bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 lg:p-7 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-blue-50 text-[#0026b3]">
+            <div className="p-2 rounded-xl bg-blue-50 text-brand-600">
               <Receipt className="w-5 h-5" />
             </div>
             <div>
@@ -606,7 +606,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
             <button
               onClick={() => setTxFilter('all')}
               className={`px-3 py-1 rounded-lg transition cursor-pointer whitespace-nowrap ${
-                txFilter === 'all' ? 'bg-white text-[#0026b3] shadow-xs font-black' : 'text-slate-600'
+                txFilter === 'all' ? 'bg-white text-brand-600 shadow-xs font-black' : 'text-slate-600'
               }`}
             >
               ทั้งหมด
@@ -653,7 +653,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
                       <td className="py-3.5 px-3.5">
                         <div className="font-extrabold text-slate-900">{s.nameTh}</div>
                         <div className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
-                          {s.memberCode && <span className="text-[#0026b3] font-bold">[{s.memberCode}]</span>}
+                          {s.memberCode && <span className="text-brand-600 font-bold">[{s.memberCode}]</span>}
                           <span>{s.phone}</span>
                         </div>
                       </td>

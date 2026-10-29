@@ -284,7 +284,7 @@ export function AdminEmailCenterPanel({ onShowToast, initialSubTab }: AdminEmail
           <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-xs border border-slate-200/90 space-y-5">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-blue-50 text-[#0026b3]">
+                <div className="p-2 rounded-xl bg-blue-50 text-brand-600">
                   <Send className="w-5 h-5" />
                 </div>
                 <div>
@@ -305,7 +305,7 @@ export function AdminEmailCenterPanel({ onShowToast, initialSubTab }: AdminEmail
             {/* Target Audience */}
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-[#0026b3]" />
+                <Users className="w-3.5 h-3.5 text-brand-600" />
                 <span>กลุ่มผู้รับเป้าหมาย:</span>
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -321,7 +321,7 @@ export function AdminEmailCenterPanel({ onShowToast, initialSubTab }: AdminEmail
                     onClick={() => setTargetType(t.id as any)}
                     className={`p-3 rounded-xl text-left border transition cursor-pointer ${
                       targetType === t.id
-                        ? 'bg-blue-50 border-[#0026b3] text-[#0026b3] ring-1 ring-[#0026b3]'
+                        ? 'bg-blue-50 border-brand-600 text-brand-600 ring-1 ring-brand-600'
                         : 'bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100'
                     }`}
                   >
@@ -392,7 +392,7 @@ export function AdminEmailCenterPanel({ onShowToast, initialSubTab }: AdminEmail
                     key={chip.tag}
                     type="button"
                     onClick={() => handleInsertPlaceholder(chip.tag)}
-                    className="px-2.5 py-1 bg-white hover:bg-blue-50 hover:text-[#0026b3] border border-slate-200 rounded-lg text-xs font-bold text-slate-700 transition cursor-pointer shadow-2xs"
+                    className="px-2.5 py-1 bg-white hover:bg-blue-50 hover:text-brand-600 border border-slate-200 rounded-lg text-xs font-bold text-slate-700 transition cursor-pointer shadow-2xs"
                   >
                     {chip.label}
                   </button>
@@ -420,7 +420,7 @@ export function AdminEmailCenterPanel({ onShowToast, initialSubTab }: AdminEmail
                   value={testRecipient}
                   onChange={(e) => setTestRecipient(e.target.value)}
                   placeholder="อีเมลรับผลทดสอบ..."
-                  className="h-10 bg-white border border-slate-300 rounded-xl px-3 text-xs text-slate-800 flex-1 sm:w-52 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3]"
+                  className="h-10 bg-white border border-slate-300 rounded-xl px-3 text-xs text-slate-800 flex-1 sm:w-52 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600"
                 />
                 <Btn icon={Eye} loading={sendingTest} onClick={handleSendTestCustom}>
                   {sendingTest ? 'กำลังส่ง...' : 'ทดสอบส่ง'}
@@ -486,7 +486,7 @@ export function AdminEmailCenterPanel({ onShowToast, initialSubTab }: AdminEmail
               type="button"
               onClick={handleTestSmtp}
               disabled={testingSmtp}
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-[#0026b3] to-[#001768] text-white text-xs font-black hover:opacity-95 transition cursor-pointer shadow-md shadow-blue-900/20 disabled:opacity-50"
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-brand-500 text-white text-xs font-black hover:opacity-95 transition cursor-pointer shadow-md shadow-blue-900/20 disabled:opacity-50"
             >
               {testingSmtp ? (
                 <>

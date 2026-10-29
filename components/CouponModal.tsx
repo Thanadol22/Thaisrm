@@ -399,9 +399,9 @@ export function CouponModal({
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in overflow-y-auto">
       <div className="bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#0026b3] via-[#002094] to-[#001768] text-white p-5 sm:p-6 flex items-center justify-between relative overflow-hidden shrink-0">
+        <div className="bg-brand-500 text-white p-5 sm:p-6 flex items-center justify-between relative overflow-hidden shrink-0">
           <div className="flex items-center gap-3 relative z-10">
-            <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0 backdrop-blur-sm shadow-sm">
+            <div className="w-11 h-11 rounded-2xl glass-on-color flex items-center justify-center shrink-0">
               <Ticket className="w-6 h-6 text-white" />
             </div>
             <div>
@@ -436,7 +436,7 @@ export function CouponModal({
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <Building2 className="w-4 h-4 text-[#0026b3]" />
+                <Building2 className="w-4 h-4 text-brand-600" />
                 <span>เลือกบริษัทสปอนเซอร์ (Sponsor Company) <span className="text-red-500">*</span></span>
               </span>
               {selectedSponsorId !== 'custom' && (
@@ -449,7 +449,7 @@ export function CouponModal({
             <select
               value={selectedSponsorId}
               onChange={(e) => handleSponsorSelectChange(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 font-bold text-xs focus:border-[#0026b3] focus:ring-2 focus:ring-[#0026b3]/15 transition outline-none bg-slate-50 focus:bg-white cursor-pointer"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 font-bold text-xs focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 transition outline-none bg-slate-50 focus:bg-white cursor-pointer"
             >
               <optgroup label="🏢 รายชื่อบริษัทสปอนเซอร์ในระบบ">
                 {sponsors.map((sp) => (
@@ -470,7 +470,7 @@ export function CouponModal({
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
                 placeholder="พิมพ์ชื่อบริษัท หรือหน่วยงาน"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs focus:border-[#0026b3] focus:bg-white transition outline-none bg-slate-50 mt-1.5"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs focus:border-brand-600 focus:bg-white transition outline-none bg-slate-50 mt-1.5"
               />
             )}
           </div>
@@ -478,7 +478,7 @@ export function CouponModal({
           {/* 2. Meeting Selection (Defaults to latest upcoming) */}
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-              <Calendar className="w-4 h-4 text-[#0026b3]" />
+              <Calendar className="w-4 h-4 text-brand-600" />
               <span>เลือกรอบการประชุม (ค่าเริ่มต้น: รอบล่าสุด) <span className="text-red-500">*</span></span>
             </label>
             <select
@@ -491,7 +491,7 @@ export function CouponModal({
                 }
               }}
               required
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 font-bold text-xs focus:border-[#0026b3] focus:ring-2 focus:ring-[#0026b3]/15 transition outline-none bg-white cursor-pointer"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 font-bold text-xs focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 transition outline-none bg-white cursor-pointer"
             >
               {sortedMeetings.map((m) => {
                 const mId = m.meeting_id || m.id || '';
@@ -526,7 +526,7 @@ export function CouponModal({
                   value="registration"
                   checked={applicableType === 'registration'}
                   onChange={() => setApplicableType('registration')}
-                  className="accent-[#0026b3]"
+                  className="accent-brand-600"
                 />
                 <span>🎟️ ลงทะเบียนงานประชุม</span>
               </label>
@@ -544,7 +544,7 @@ export function CouponModal({
                   value="membership"
                   checked={applicableType === 'membership'}
                   onChange={() => setApplicableType('membership')}
-                  className="accent-[#0026b3]"
+                  className="accent-brand-600"
                 />
                 <span>🪪 สมัคร/ต่ออายุสมาชิก</span>
               </label>
@@ -562,7 +562,7 @@ export function CouponModal({
                   value="all"
                   checked={applicableType === 'all'}
                   onChange={() => setApplicableType('all')}
-                  className="accent-[#0026b3]"
+                  className="accent-brand-600"
                 />
                 <span>🌐 ใช้ได้ทุกประเภท</span>
               </label>
@@ -666,13 +666,13 @@ export function CouponModal({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <Ticket className="w-4 h-4 text-[#0026b3]" />
+                <Ticket className="w-4 h-4 text-brand-600" />
                 <span>รหัสคูปอง (Coupon Code) <span className="text-red-500">*</span></span>
               </label>
               <button
                 type="button"
                 onClick={() => setCode(generateCodeFromCompany(companyName || 'TSRM', meetingId))}
-                className="text-xs font-bold text-[#0026b3] hover:text-blue-800 flex items-center gap-1 transition cursor-pointer"
+                className="text-xs font-bold text-brand-600 hover:text-blue-800 flex items-center gap-1 transition cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>สุ่มรหัสตามชื่อบริษัท</span>
@@ -684,7 +684,7 @@ export function CouponModal({
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               placeholder="SPONSOR-2026"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 font-mono font-black text-sm tracking-wider focus:border-[#0026b3] focus:ring-2 focus:ring-[#0026b3]/15 transition outline-none bg-slate-50 focus:bg-white uppercase"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 font-mono font-black text-sm tracking-wider focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 transition outline-none bg-slate-50 focus:bg-white uppercase"
             />
           </div>
 
@@ -697,7 +697,7 @@ export function CouponModal({
               <select
                 value={discountType}
                 onChange={(e) => setDiscountType(e.target.value as any)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 font-bold text-xs focus:border-[#0026b3] focus:outline-none bg-white cursor-pointer"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 font-bold text-xs focus:border-brand-600 focus:outline-none bg-white cursor-pointer"
               >
                 <option value="free">🎁 ฟรี 100% (โควต้าสปอนเซอร์ฟรี)</option>
                 <option value="fixed">💵 ลดระบุจำนวนเงิน (บาท)</option>
@@ -714,7 +714,7 @@ export function CouponModal({
                 required
                 value={maxUses}
                 onChange={(e) => setMaxUses(Math.max(1, parseInt(e.target.value) || 1))}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 font-bold text-xs focus:border-[#0026b3] focus:outline-none bg-white"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 font-bold text-xs focus:border-brand-600 focus:outline-none bg-white"
               />
             </div>
           </div>
@@ -733,7 +733,7 @@ export function CouponModal({
                 value={discountValue}
                 onChange={(e) => setDiscountValue(Number(e.target.value))}
                 placeholder="1500 (1,500 บาท)"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 font-bold text-xs focus:border-[#0026b3] focus:outline-none bg-white"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 font-bold text-xs focus:border-brand-600 focus:outline-none bg-white"
               />
             </div>
           )}
@@ -747,7 +747,7 @@ export function CouponModal({
               <select
                 value={isActive ? 'true' : 'false'}
                 onChange={(e) => setIsActive(e.target.value === 'true')}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs font-bold focus:border-[#0026b3] focus:outline-none bg-white cursor-pointer"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs font-bold focus:border-brand-600 focus:outline-none bg-white cursor-pointer"
               >
                 <option value="true">✅ เปิดใช้งาน</option>
                 <option value="false">🚫 ปิดใช้งานชั่วคราว</option>
@@ -763,7 +763,7 @@ export function CouponModal({
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
                 placeholder="สำหรับตัวแทนฝ่ายขาย / โควต้าสิทธิ์"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs focus:border-[#0026b3] focus:outline-none bg-white"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs focus:border-brand-600 focus:outline-none bg-white"
               />
             </div>
           </div>
@@ -780,7 +780,7 @@ export function CouponModal({
             <button
               type="submit"
               disabled={saving}
-              className="px-6 py-2.5 rounded-xl bg-[#0026b3] hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-900/20 transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+              className="px-6 py-2.5 rounded-xl bg-cta text-white text-xs font-bold shadow-md shadow-blue-900/20 transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
               <span>{saving ? 'กำลังบันทึก...' : couponToEdit ? 'บันทึกการแก้ไข' : 'สร้างรหัสคูปอง'}</span>

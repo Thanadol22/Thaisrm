@@ -104,7 +104,7 @@ export function SlipUploadModal({ isOpen, onClose, onSuccess, bankAccount, bankN
             <div>
               <h3 className="text-xl font-black text-slate-900">{t.slipModal.modalTitle}</h3>
               <p className="text-xs text-slate-500 mt-1">
-                {t.slipModal.transferTo} <span className="font-bold text-[#0026b3]">{bankAccount}</span> <span className="font-bold text-[#00a950]">{bankName ? `(${bankName})` : t.slipModal.kasikornBank}</span> {amountDueText || t.slipModal.amountDue}
+                {t.slipModal.transferTo} <span className="font-bold text-brand-600">{bankAccount}</span> <span className="font-bold text-[#00a950]">{bankName ? `(${bankName})` : t.slipModal.kasikornBank}</span> {amountDueText || t.slipModal.amountDue}
               </p>
             </div>
 
@@ -121,7 +121,7 @@ export function SlipUploadModal({ isOpen, onClose, onSuccess, bankAccount, bankN
 
             {/* Preview Box or Drag & Drop Area */}
             {previewUrl ? (
-              <div className="border-2 border-dashed border-[#0026b3]/30 bg-blue-50/40 rounded-2xl p-4 text-center">
+              <div className="border-2 border-dashed border-brand-600/30 bg-blue-50/40 rounded-2xl p-4 text-center">
                 <div className="space-y-3">
                   <img
                     src={previewUrl}
@@ -130,7 +130,7 @@ export function SlipUploadModal({ isOpen, onClose, onSuccess, bankAccount, bankN
                   />
                   {uploadedFileName && (
                     <div className="flex items-center justify-center gap-1.5 text-xs text-slate-700 font-medium bg-white px-3 py-1.5 rounded-lg max-w-[280px] truncate mx-auto border border-slate-200 shadow-2xs">
-                      <FileText className="w-3.5 h-3.5 text-[#0026b3] shrink-0" />
+                      <FileText className="w-3.5 h-3.5 text-brand-600 shrink-0" />
                       <span className="truncate">{uploadedFileName}</span>
                     </div>
                   )}
@@ -138,7 +138,7 @@ export function SlipUploadModal({ isOpen, onClose, onSuccess, bankAccount, bankN
                   <div className="flex items-center justify-center gap-2 pt-1">
                     <label
                       htmlFor={inputId}
-                      className="text-xs text-[#0026b3] font-bold bg-white hover:bg-blue-50 border border-blue-200 px-3.5 py-1.5 rounded-xl cursor-pointer transition shadow-2xs"
+                      className="text-xs text-brand-600 font-bold bg-white hover:bg-blue-50 border border-blue-200 px-3.5 py-1.5 rounded-xl cursor-pointer transition shadow-2xs"
                     >
                       {t.slipModal.clickToChange}
                     </label>
@@ -148,11 +148,11 @@ export function SlipUploadModal({ isOpen, onClose, onSuccess, bankAccount, bankN
             ) : (
               <label
                 htmlFor={inputId}
-                className={`border-2 border-dashed border-slate-300 hover:border-[#0026b3] bg-slate-50 hover:bg-blue-50/50 rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center justify-center min-h-[160px] block select-none ${
+                className={`border-2 border-dashed border-slate-300 hover:border-brand-600 bg-slate-50 hover:bg-blue-50/50 rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center justify-center min-h-[160px] block select-none ${
                   uploading ? 'opacity-60 pointer-events-none' : ''
                 }`}
               >
-                <div className="w-12 h-12 rounded-2xl bg-blue-100 text-[#0026b3] flex items-center justify-center mb-3 mx-auto">
+                <div className="w-12 h-12 rounded-2xl bg-blue-100 text-brand-600 flex items-center justify-center mb-3 mx-auto">
                   <Upload className="w-6 h-6" />
                 </div>
                 <p className="text-sm font-bold text-slate-800">{t.slipModal.clickToSelect}</p>

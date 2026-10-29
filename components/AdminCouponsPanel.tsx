@@ -188,11 +188,11 @@ export function AdminCouponsPanel({
   return (
     <div className="space-y-6 animate-fade-in pb-12">
       {/* Top Banner & Header */}
-      <div className="bg-gradient-to-r from-[#0026b3] via-[#0022a1] to-[#001c8c] rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+      <div className="bg-brand-500 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-blue-400/15 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-blue-200 text-xs font-bold border border-white/20 backdrop-blur-sm">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-on-color text-blue-200 text-xs font-bold">
               <Ticket className="w-3.5 h-3.5 text-amber-300" />
               <span>Sponsor & Corporate Pass Management</span>
             </div>
@@ -210,7 +210,7 @@ export function AdminCouponsPanel({
               setCouponToEdit(null);
               setIsModalOpen(true);
             }}
-            className="px-5 py-3.5 rounded-2xl bg-[#4ade80] hover:bg-[#3ec424] text-[#061d08] font-black text-sm shadow-lg shadow-emerald-950/20 transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer shrink-0 border border-emerald-300/30"
+            className="px-5 py-3.5 rounded-2xl bg-cta text-white font-black text-sm transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer shrink-0 border border-emerald-300/30"
           >
             <PlusCircle className="w-5 h-5 stroke-[2.5]" />
             <span>สร้างคูปองสปอนเซอร์ใหม่</span>
@@ -224,7 +224,7 @@ export function AdminCouponsPanel({
         <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-2xs space-y-1">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500">จำนวนคูปองทั้งหมด</span>
-            <div className="w-8 h-8 rounded-xl bg-blue-50 text-[#0026b3] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-blue-50 text-brand-600 flex items-center justify-center">
               <Ticket className="w-4 h-4" />
             </div>
           </div>
@@ -295,12 +295,12 @@ export function AdminCouponsPanel({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="ค้นหาชื่อบริษัท, รหัสคูปอง, หมายเหตุ..."
-              className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50/50 focus:bg-white focus:border-[#0026b3] focus:ring-2 focus:ring-[#0026b3]/15 outline-none transition"
+              className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50/50 focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 outline-none transition"
             />
           </div>
           <button
             type="submit"
-            className="px-4 py-2.5 rounded-xl bg-[#0026b3] hover:bg-[#001f94] text-white font-bold text-xs sm:text-sm transition cursor-pointer shrink-0"
+            className="px-4 py-2.5 rounded-xl bg-cta text-white font-bold text-xs sm:text-sm transition cursor-pointer shrink-0"
           >
             ค้นหา
           </button>
@@ -310,7 +310,7 @@ export function AdminCouponsPanel({
           <select
             value={selectedMeeting}
             onChange={(e) => setSelectedMeeting(e.target.value)}
-            className="flex-1 md:flex-initial min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 text-slate-800 font-bold text-xs sm:text-sm bg-white outline-none cursor-pointer focus:border-[#0026b3] truncate"
+            className="flex-1 md:flex-initial min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 text-slate-800 font-bold text-xs sm:text-sm bg-white outline-none cursor-pointer focus:border-brand-600 truncate"
           >
             <option value="all">ทุกรอบการประชุม</option>
             {meetings.map((m) => {
@@ -330,7 +330,7 @@ export function AdminCouponsPanel({
             className="p-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition cursor-pointer shrink-0"
             title="รีเฟรชข้อมูล"
           >
-            <RotateCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#0026b3]' : ''}`} />
+            <RotateCw className={`w-4 h-4 ${loading ? 'animate-spin text-brand-600' : ''}`} />
           </button>
         </div>
       </div>
@@ -339,7 +339,7 @@ export function AdminCouponsPanel({
       <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
         {loading ? (
           <div className="py-20 text-center text-slate-400 space-y-2">
-            <div className="w-9 h-9 border-3 border-[#0026b3] border-t-transparent rounded-full animate-spin mx-auto" />
+            <div className="w-9 h-9 border-3 border-brand-600 border-t-transparent rounded-full animate-spin mx-auto" />
             <p className="text-xs font-bold">กำลังโหลดรายการคูปอง...</p>
           </div>
         ) : coupons.length === 0 ? (
@@ -355,7 +355,7 @@ export function AdminCouponsPanel({
                 setCouponToEdit(null);
                 setIsModalOpen(true);
               }}
-              className="mt-2 px-4 py-2 rounded-xl bg-[#0026b3] hover:bg-[#001f94] text-white font-bold text-xs inline-flex items-center gap-1.5 transition cursor-pointer"
+              className="mt-2 px-4 py-2 rounded-xl bg-cta text-white font-bold text-xs inline-flex items-center gap-1.5 transition cursor-pointer"
             >
               <PlusCircle className="w-4 h-4" />
               <span>สร้างคูปองแรก</span>
@@ -388,13 +388,13 @@ export function AdminCouponsPanel({
                       <td className="py-4 px-4 sm:px-6 min-w-[220px]">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-black text-[#0026b3] font-mono tracking-wider text-sm sm:text-base">
+                            <span className="font-black text-brand-600 font-mono tracking-wider text-sm sm:text-base">
                               {coupon.code}
                             </span>
                             <button
                               type="button"
                               onClick={() => handleCopyCode(coupon.code)}
-                              className="p-1 rounded-md text-slate-400 hover:text-[#0026b3] hover:bg-blue-50 transition cursor-pointer"
+                              className="p-1 rounded-md text-slate-400 hover:text-brand-600 hover:bg-blue-50 transition cursor-pointer"
                               title="คัดลอกรหัสคูปอง"
                             >
                               {copiedCode === coupon.code ? (
@@ -438,7 +438,7 @@ export function AdminCouponsPanel({
                             <span>ฟรี 100% (Free Pass)</span>
                           </span>
                         ) : coupon.discount_type === 'fixed' ? (
-                          <span className="inline-flex items-center bg-blue-50 text-[#0026b3] border border-blue-200 px-2.5 py-1 rounded-lg font-black text-xs">
+                          <span className="inline-flex items-center bg-blue-50 text-brand-600 border border-blue-200 px-2.5 py-1 rounded-lg font-black text-xs">
                             ลด {coupon.discount_value?.toLocaleString()} บาท
                           </span>
                         ) : (
@@ -467,7 +467,7 @@ export function AdminCouponsPanel({
                                   ? 'bg-red-500'
                                   : percentUsed > 70
                                   ? 'bg-amber-500'
-                                  : 'bg-[#0026b3]'
+                                  : 'bg-brand-600'
                               }`}
                               style={{ width: `${Math.min(100, percentUsed)}%` }}
                             />
@@ -534,7 +534,7 @@ export function AdminCouponsPanel({
                               setSelectedCouponForUsages(coupon);
                               setUsagesModalOpen(true);
                             }}
-                            className="p-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0026b3] font-bold transition flex items-center gap-1 cursor-pointer"
+                            className="p-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-brand-600 font-bold transition flex items-center gap-1 cursor-pointer"
                             title="ดูรายชื่อผู้ใช้สิทธิ์คูปองนี้"
                           >
                             <Eye className="w-4 h-4" />

@@ -255,10 +255,10 @@ export function SponsorHistoryEmailPanel({ notify }: { notify: (msg: string) => 
                       type="button"
                       onClick={() => toggleBill(b.billNo)}
                       className={`w-full flex items-start gap-3 p-3 rounded-xl border text-left transition cursor-pointer ${
-                        checked ? 'border-[#0026b3] bg-blue-50/60 ring-1 ring-[#0026b3]' : 'border-slate-200 hover:bg-slate-50'
+                        checked ? 'border-brand-600 bg-blue-50/60 ring-1 ring-brand-600' : 'border-slate-200 hover:bg-slate-50'
                       }`}
                     >
-                      <span className={`mt-0.5 w-4 h-4 rounded-md shrink-0 flex items-center justify-center ${checked ? 'bg-[#0026b3] text-white' : 'border-2 border-slate-300'}`}>
+                      <span className={`mt-0.5 w-4 h-4 rounded-md shrink-0 flex items-center justify-center ${checked ? 'bg-brand-600 text-white' : 'border-2 border-slate-300'}`}>
                         {checked && <Check className="w-3 h-3 stroke-[3]" />}
                       </span>
                       <span className="min-w-0 flex-1">
@@ -335,7 +335,7 @@ export function SponsorHistoryEmailPanel({ notify }: { notify: (msg: string) => 
             </div>
             <div className="p-3 rounded-xl bg-slate-50">
               <dt className="text-slate-500 font-bold">{kind === 'overdue' ? 'ยอดค้างชำระ' : 'ยอดรวม'}</dt>
-              <dd className={`text-lg font-black tabular-nums ${kind === 'overdue' ? 'text-orange-700' : 'text-[#0026b3]'}`}>
+              <dd className={`text-lg font-black tabular-nums ${kind === 'overdue' ? 'text-orange-700' : 'text-brand-600'}`}>
                 {(kind === 'overdue' ? totals.outstanding : totals.amount).toLocaleString('th-TH')}
               </dd>
             </div>

@@ -1906,16 +1906,14 @@ export function LoginView({
     <div className={`flex-1 flex flex-col justify-between animate-fade-in ${hidePublicChrome ? '' : 'min-h-[640px]'}`}>
       {/* Header Blue Card Section — ปุ่มอัปเดต/ค้นหา/ภาษาย้ายไปอยู่ใน LoginNavbar */}
       {!hidePublicChrome && (
-      <div className="bg-gradient-to-b from-[#0026b3] via-[#0022a1] to-[#001c8c] text-white px-4 sm:px-8 lg:px-12 pt-6 sm:pt-9 pb-6 sm:pb-9 rounded-b-[24px] sm:rounded-b-[36px] shadow-xl relative overflow-hidden">
-        <div className="absolute -top-12 -right-12 w-48 h-48 bg-blue-500/20 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute bottom-0 -left-12 w-40 h-40 bg-[#4ade80]/15 rounded-full blur-2xl pointer-events-none" />
+      <div className="bg-brand-500 text-white px-4 sm:px-8 lg:px-12 pt-6 sm:pt-9 pb-6 sm:pb-9 rounded-b-[24px] sm:rounded-b-[36px] shadow-xl relative overflow-hidden">
 
         <div className="max-w-5xl xl:max-w-6xl mx-auto relative z-10 space-y-4 sm:space-y-5">
           <div>
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight leading-tight">
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white leading-tight text-balance">
               {lang === 'th' ? 'ลงทะเบียนและสมัครสมาชิก TSRM' : 'TSRM Registration & Membership'}
             </h2>
-            <p className="text-base sm:text-lg text-blue-100 leading-relaxed mt-1.5 font-normal">
+            <p className="text-base sm:text-lg text-white/90 leading-relaxed mt-1.5 font-normal text-pretty">
               {lang === 'th'
                 ? 'เลือกลงทะเบียนเข้าร่วมงานประชุมวิชาการ หรือ สมัครสมาชิกสมาคมฯ'
                 : 'Register for Conference Summit or apply for TSRM membership'}
@@ -1925,14 +1923,14 @@ export function LoginView({
           {/* ขั้นตอนง่าย ๆ ให้ผู้ใช้รู้ว่าต้องทำอะไรต่อ */}
           <ol className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
             {(lang === 'th'
-              ? ['เลือกเมนูด้านล่าง ลงทะเบียนงานประชุม หรือ สมัครสมาชิก', 'กรอกข้อมูลให้ครบทุกช่องที่มีเครื่องหมาย *', 'ชำระเงินและแนบหลักฐานการโอน']
-              : ['Choose below: register for the conference or apply for membership', 'Fill in every field marked with *', 'Pay and attach your transfer slip']
+              ? ['เลือกเมนูด้านล่าง ลงทะเบียนงานประชุม หรือ สมัครสมาชิก', 'กรอกข้อมูลให้ครบทุกช่องที่มีเครื่องหมาย *', 'ชำระเงินและแนบหลักฐานการโอน']
+              : ['Choose below: register for the conference or apply for membership', 'Fill in every field marked with *', 'Pay and attach your transfer slip']
             ).map((step, i) => (
-              <li key={i} className="flex items-center gap-3 bg-white/10 border border-white/15 rounded-2xl px-3.5 py-3">
-                <span className="w-9 h-9 rounded-full bg-[#4ade80] text-slate-950 text-lg font-black flex items-center justify-center shrink-0">
+              <li key={i} className="flex items-center gap-3 glass-on-color rounded-2xl px-3.5 py-3">
+                <span className="w-9 h-9 rounded-full bg-white text-brand-600 text-lg font-black flex items-center justify-center shrink-0">
                   {i + 1}
                 </span>
-                <span className="text-[15px] sm:text-base font-semibold text-white leading-snug">{step}</span>
+                <span className="min-w-0 text-[15px] sm:text-base font-semibold text-white leading-snug text-pretty">{step}</span>
               </li>
             ))}
           </ol>
@@ -1949,7 +1947,7 @@ export function LoginView({
           <div className="relative grid grid-cols-2 p-1 bg-slate-200/80 rounded-2xl border border-slate-200/90 shadow-inner select-none max-w-xl mx-auto w-full">
             <div
               aria-hidden="true"
-              className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-xl bg-gradient-to-r from-[#0026b3] via-[#0022a1] to-[#001c8c] shadow-md shadow-blue-950/25 ring-2 ring-[#4ade80]/50 transition-transform duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] pointer-events-none will-change-transform ${
+              className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-xl bg-brand-500 shadow-md shadow-blue-950/25 ring-2 ring-blossom-300/50 transition-transform duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] pointer-events-none will-change-transform ${
                 activeTab === 'membership' ? 'translate-x-full' : 'translate-x-0'
               }`}
             />
@@ -1965,7 +1963,7 @@ export function LoginView({
             >
               <Ticket
                 className={`w-4 h-4 shrink-0 transition-colors duration-200 ${
-                  activeTab === 'conference' ? 'text-[#4ade80]' : 'text-slate-400'
+                  activeTab === 'conference' ? 'text-blossom-300' : 'text-slate-400'
                 }`}
               />
               <span className="leading-tight text-center">{lang === 'th' ? 'ลงทะเบียนเข้าร่วมงานประชุม' : 'Register Conference'}</span>
@@ -1982,7 +1980,7 @@ export function LoginView({
             >
               <UserPlus
                 className={`w-4 h-4 shrink-0 transition-colors duration-200 ${
-                  activeTab === 'membership' ? 'text-[#4ade80]' : 'text-slate-400'
+                  activeTab === 'membership' ? 'text-blossom-300' : 'text-slate-400'
                 }`}
               />
               <span className="leading-tight text-center">{lang === 'th' ? 'สมัครสมาชิก TSRM' : 'TSRM Membership'}</span>
@@ -1995,7 +1993,7 @@ export function LoginView({
             <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 xs:p-4.5 sm:p-7 lg:p-8 border border-slate-200/90 shadow-sm space-y-3.5 sm:space-y-5 animate-fade-in">
               {loadingMeeting ? (
                 <div className="flex flex-col items-center justify-center py-10 sm:py-14 space-y-3">
-                  <div className="w-8 h-8 sm:w-10 sm:h-10 border-4 border-[#0026b3] border-t-transparent rounded-full animate-spin" />
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 border-4 border-brand-600 border-t-transparent rounded-full animate-spin" />
                   <p className="text-sm sm:text-sm font-bold text-slate-500">
                     {lang === 'th' ? 'กำลังโหลดข้อมูลการประชุมล่าสุด...' : 'Loading latest conference data...'}
                   </p>
@@ -2019,7 +2017,7 @@ export function LoginView({
                     <button
                       type="button"
                       onClick={() => handleTabChange('membership')}
-                      className="inline-flex items-center gap-1.5 sm:gap-2 bg-[#0026b3] hover:bg-[#001f94] text-white font-black text-sm sm:text-sm py-2.5 sm:py-3 px-4 sm:px-6 rounded-xl sm:rounded-2xl shadow-md transition active:scale-98 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 sm:gap-2 bg-cta text-white font-black text-sm sm:text-sm py-2.5 sm:py-3 px-4 sm:px-6 rounded-xl sm:rounded-2xl shadow-md transition active:scale-98 cursor-pointer"
                     >
                       <UserPlus className="w-4 h-4" />
                       <span>{lang === 'th' ? 'ไปยังหน้าสมัครสมาชิก TSRM' : 'Go to TSRM Membership'}</span>
@@ -2032,7 +2030,7 @@ export function LoginView({
                   <div className="bg-gradient-to-r from-blue-50/90 via-indigo-50/60 to-blue-50/90 border border-blue-100/90 rounded-xl sm:rounded-2xl p-3 sm:p-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 shadow-2xs">
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                        <span className="bg-[#0026b3] text-white text-xs font-black uppercase tracking-wider px-2 py-0.5 rounded-md">
+                        <span className="bg-brand-600 text-white text-xs font-black uppercase tracking-wider px-2 py-0.5 rounded-md">
                           {specialForm ? specialForm.title : lang === 'th' ? 'การประชุมล่าสุด' : 'LATEST CONFERENCE'}
                         </span>
                         <span className="bg-emerald-100 text-emerald-700 text-xs font-bold px-2 py-0.5 rounded-md flex items-center gap-1">
@@ -2046,13 +2044,13 @@ export function LoginView({
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600 pt-0.5">
                         {(activeMeeting.start_date || activeMeeting.meeting_date) && (
                           <span className="flex items-center gap-1 font-medium">
-                            <Calendar className="w-3.5 h-3.5 text-[#0026b3] shrink-0" />
+                            <Calendar className="w-3.5 h-3.5 text-brand-600 shrink-0" />
                             <span>{formatMeetingDateDisplay(activeMeeting, lang)}</span>
                           </span>
                         )}
                         {activeMeeting.location && (
                           <span className="flex items-center gap-1 font-medium truncate max-w-full sm:max-w-sm" title={activeMeeting.location}>
-                            <MapPin className="w-3.5 h-3.5 text-[#0026b3] shrink-0" />
+                            <MapPin className="w-3.5 h-3.5 text-brand-600 shrink-0" />
                             <span className="truncate">{activeMeeting.location}</span>
                           </span>
                         )}
@@ -2072,7 +2070,7 @@ export function LoginView({
                         }}
                         className={`flex items-center justify-center gap-1.5 py-2.5 px-3.5 rounded-xl text-sm sm:text-sm font-bold transition-all cursor-pointer min-h-[42px] ${
                           regMode === 'individual'
-                            ? 'bg-[#0026b3] text-white shadow-sm ring-1 ring-blue-900'
+                            ? 'bg-brand-600 text-white shadow-sm ring-1 ring-blue-900'
                             : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
                         }`}
                       >
@@ -2092,7 +2090,7 @@ export function LoginView({
                         }}
                         className={`flex items-center justify-center gap-1.5 py-2.5 px-3.5 rounded-xl text-sm sm:text-sm font-bold transition-all cursor-pointer min-h-[42px] ${
                           regMode === 'group'
-                            ? 'bg-[#0026b3] text-white shadow-sm ring-1 ring-blue-900'
+                            ? 'bg-brand-600 text-white shadow-sm ring-1 ring-blue-900'
                             : 'bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200'
                         }`}
                       >
@@ -2124,7 +2122,7 @@ export function LoginView({
 
                   {/* Corporate Sponsor Active Banner */}
                   {regMode === 'group' && sponsorSession && (
-                    <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-3 flex flex-col xs:flex-row items-start xs:items-center justify-between gap-2.5 animate-fade-in">
+                    <div className="bg-brand-50 border border-blue-200 rounded-xl p-3 flex flex-col xs:flex-row items-start xs:items-center justify-between gap-2.5 animate-fade-in">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm shrink-0">
                           🏢
@@ -2158,7 +2156,7 @@ export function LoginView({
                     <div className="bg-gradient-to-r from-blue-50/80 via-indigo-50/60 to-blue-50/80 border border-blue-200/90 rounded-2xl p-3 sm:p-4 shadow-2xs space-y-2 animate-fade-in">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-lg bg-[#0026b3] text-white flex items-center justify-center text-sm font-black">
+                          <span className="w-6 h-6 rounded-lg bg-brand-600 text-white flex items-center justify-center text-sm font-black">
                             🎟️
                           </span>
                           <label className="text-sm sm:text-sm font-extrabold text-slate-800">
@@ -2188,14 +2186,14 @@ export function LoginView({
                               setCouponSuccessMsg('');
                             }}
                             placeholder={lang === 'th' ? 'กรอกคูปองบริษัท' : 'Enter company coupon'}
-                            className="w-full pl-9 pr-3 py-2.5 bg-white text-slate-900 rounded-xl border border-slate-300 text-sm sm:text-sm font-mono font-bold tracking-wider placeholder:font-sans placeholder:tracking-normal placeholder:font-normal placeholder:text-slate-400 focus:ring-2 focus:ring-[#0026b3] focus:outline-none transition uppercase min-h-[42px]"
+                            className="w-full pl-9 pr-3 py-2.5 bg-white text-slate-900 rounded-xl border border-slate-300 text-sm sm:text-sm font-mono font-bold tracking-wider placeholder:font-sans placeholder:tracking-normal placeholder:font-normal placeholder:text-slate-400 focus:ring-2 focus:ring-brand-600 focus:outline-none transition uppercase min-h-[42px]"
                           />
                         </div>
                         <button
                           type="button"
                           onClick={() => handleApplyCoupon()}
                           disabled={couponLoading || !couponCodeInput.trim()}
-                          className="py-2.5 px-4 rounded-xl bg-[#0026b3] hover:bg-[#001f94] text-white font-bold text-sm sm:text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0 shadow-xs flex items-center gap-1.5 min-h-[42px]"
+                          className="py-2.5 px-4 rounded-xl bg-cta text-white font-bold text-sm sm:text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0 shadow-xs flex items-center gap-1.5 min-h-[42px]"
                         >
                           {couponLoading ? (
                             <>
@@ -2248,7 +2246,7 @@ export function LoginView({
                     <div className="space-y-2 pt-1 border-b border-slate-200/80 pb-3">
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <span className="text-sm font-bold text-slate-700 flex items-center gap-1.5">
-                          <Layers className="w-3.5 h-3.5 text-[#0026b3]" />
+                          <Layers className="w-3.5 h-3.5 text-brand-600" />
                           <span>{lang === 'th' ? 'รายชื่อผู้ลงทะเบียน (แบ่งหน้าละฟอร์ม):' : 'Attendee Forms (Paginated):'}</span>
                         </span>
 
@@ -2278,16 +2276,16 @@ export function LoginView({
                               onClick={() => triggerPersonSwitch(idx)}
                               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold transition-all cursor-pointer shrink-0 border ${
                                 isActive
-                                  ? 'bg-gradient-to-r from-[#0026b3] to-[#001c8c] text-white border-blue-900 shadow-md ring-2 ring-blue-400/40 scale-105'
+                                  ? 'bg-brand-500 text-white border-blue-900 shadow-md ring-2 ring-blue-400/40 scale-105'
                                   : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
                               }`}
                             >
-                              <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[13px] font-black ${isActive ? 'bg-white text-[#0026b3]' : 'bg-slate-300 text-slate-700'}`}>
+                              <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[13px] font-black ${isActive ? 'bg-white text-brand-600' : 'bg-slate-300 text-slate-700'}`}>
                                 {idx + 1}
                               </span>
                               <span className="truncate">{displayName}</span>
                               {isComplete && (
-                                <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-[#4ade80]' : 'text-emerald-600'}`} />
+                                <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-blossom-300' : 'text-emerald-600'}`} />
                               )}
                             </button>
                           );
@@ -2311,8 +2309,8 @@ export function LoginView({
                     {/* Fast Switch Pulse & Flash Overlay */}
                     {isSwitchingPerson && (
                       <div className="absolute inset-0 z-40 bg-white/75 backdrop-blur-[2px] rounded-3xl flex items-center justify-center animate-fade-in pointer-events-none transition-all">
-                        <div className="bg-[#0026b3] text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-sm sm:text-sm font-black ring-4 ring-blue-300/50 scale-105 transition-transform animate-pulse">
-                          <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-[#4ade80] animate-spin" />
+                        <div className="bg-brand-600 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-sm sm:text-sm font-black ring-4 ring-blue-300/50 scale-105 transition-transform animate-pulse">
+                          <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-blossom-300 animate-spin" />
                           <span>{lang === 'th' ? `สลับข้อมูลไปยัง ${switchingLabel}...` : `Switching to ${switchingLabel}...`}</span>
                         </div>
                       </div>
@@ -2322,7 +2320,7 @@ export function LoginView({
                       {regMode === 'group' && (
                         <div className="flex items-center justify-between bg-blue-50/70 border border-blue-100 rounded-2xl px-3.5 py-2.5 text-sm text-blue-900 font-bold shadow-2xs">
                           <span className="flex items-center gap-2">
-                            <span className="w-2 h-2 rounded-full bg-[#0026b3] animate-pulse" />
+                            <span className="w-2 h-2 rounded-full bg-brand-600 animate-pulse" />
                             {lang === 'th' ? `ข้อมูลคนที่ ${activeAttendeeIdx + 1} จากทั้งหมด ${attendees.length} ท่าน` : `Attendee #${activeAttendeeIdx + 1} of ${attendees.length}`}
                           </span>
                           <span className="text-[13px] text-blue-700 font-medium truncate max-w-[140px] xs:max-w-xs">({currentAttendee.nameTh || (lang === 'th' ? 'ยังไม่ได้ระบุชื่อ' : 'No name')})</span>
@@ -2334,7 +2332,7 @@ export function LoginView({
                         <div className="sm:col-span-2 bg-gradient-to-r from-blue-50/80 via-indigo-50/60 to-blue-50/80 border border-blue-200/90 rounded-2xl p-3 sm:p-4 shadow-2xs space-y-1.5 sm:space-y-2">
                           <div className="flex items-center justify-between flex-wrap gap-1.5">
                             <label className="text-sm sm:text-sm font-black text-slate-800 flex items-center gap-1.5">
-                              <Hash className="w-4 h-4 text-[#0026b3]" />
+                              <Hash className="w-4 h-4 text-brand-600" />
                               <span>
                                 {lang === 'th' ? 'รหัสสมาชิก TSRM' : 'TSRM Member No.'}
                               </span>
@@ -2358,7 +2356,7 @@ export function LoginView({
                                     ? 'border-rose-400 focus:ring-rose-500 ring-1 ring-rose-300'
                                     : currentAttendee.memberCheckStatus === 'expired'
                                       ? 'border-amber-400 focus:ring-amber-500 ring-1 ring-amber-300'
-                                      : 'border-slate-300 focus:ring-[#0026b3]'
+                                      : 'border-slate-300 focus:ring-brand-600'
                               }`}
                             />
                             {currentAttendee.memberNo && (
@@ -2425,7 +2423,7 @@ export function LoginView({
                               className={`w-full pl-9 sm:pl-10 pr-3.5 py-2.5 rounded-xl border text-sm font-medium transition min-h-[44px] ${
                                 isMemberFieldLocked('nameTh')
                                   ? 'bg-slate-100/90 text-slate-700 border-slate-200 cursor-not-allowed select-none font-semibold'
-                                  : 'bg-slate-50 text-slate-900 border-slate-200 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-[#0026b3] focus:outline-none'
+                                  : 'bg-slate-50 text-slate-900 border-slate-200 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-brand-600 focus:outline-none'
                               }`}
                             />
                           </div>
@@ -2456,7 +2454,7 @@ export function LoginView({
                               className={`w-full pl-9 sm:pl-10 pr-3.5 py-2.5 rounded-xl border text-sm font-medium transition min-h-[44px] ${
                                 isMemberFieldLocked('nameEn')
                                   ? 'bg-slate-100/90 text-slate-700 border-slate-200 cursor-not-allowed select-none font-semibold'
-                                  : 'bg-slate-50 text-slate-900 border-slate-200 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-[#0026b3] focus:outline-none'
+                                  : 'bg-slate-50 text-slate-900 border-slate-200 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-brand-600 focus:outline-none'
                               }`}
                             />
                           </div>
@@ -2505,7 +2503,7 @@ export function LoginView({
                               value={currentAttendee.workplace}
                               onChange={(e) => updateCurrentAttendee('workplace', e.target.value)}
                               placeholder={lang === 'th' ? 'โรงพยาบาล / คลินิก / บริษัท' : 'Hospital / Clinic / Company'}
-                              className="w-full pl-9 sm:pl-10 pr-3.5 py-2.5 rounded-xl border text-sm font-medium transition min-h-[44px] bg-slate-50 text-slate-900 border-slate-200 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-[#0026b3] focus:outline-none"
+                              className="w-full pl-9 sm:pl-10 pr-3.5 py-2.5 rounded-xl border text-sm font-medium transition min-h-[44px] bg-slate-50 text-slate-900 border-slate-200 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-brand-600 focus:outline-none"
                             />
                           </div>
                         </div>
@@ -2538,7 +2536,7 @@ export function LoginView({
                       <div id="activity-list" className="space-y-2 pt-1 sm:pt-2 scroll-mt-36 lg:scroll-mt-24">
                         <div className="flex items-center justify-between">
                           <label className="text-sm sm:text-sm font-black text-slate-800 flex items-center gap-1.5">
-                            <Award className="w-4 h-4 text-[#0026b3]" />
+                            <Award className="w-4 h-4 text-brand-600" />
                             <span>{lang === 'th' ? 'เลือกหลักสูตรที่ต้องการเข้าร่วม' : 'Select Program / Courses'}</span>
                             <span className="text-rose-500 font-bold">*</span>
                           </label>
@@ -2637,7 +2635,7 @@ export function LoginView({
                                   isFull
                                     ? 'bg-slate-100/80 border-slate-200 text-slate-400 cursor-not-allowed opacity-70'
                                     : isSelected
-                                      ? 'bg-blue-50/90 border-[#0026b3] text-slate-900 shadow-2xs ring-1.5 ring-[#0026b3]/30 font-bold cursor-pointer active:scale-[0.99]'
+                                      ? 'bg-blue-50/90 border-brand-600 text-slate-900 shadow-2xs ring-1.5 ring-brand-600/30 font-bold cursor-pointer active:scale-[0.99]'
                                       : 'bg-slate-50/80 border-slate-200 hover:border-slate-300 text-slate-700 font-medium cursor-pointer active:scale-[0.99]'
                                 }`}
                               >
@@ -2645,7 +2643,7 @@ export function LoginView({
                                   <div className="flex items-center gap-1.5 mb-1 flex-wrap">
                                     <span className={`text-xs font-black uppercase tracking-wider px-2 py-0.5 rounded shrink-0 ${
                                       act.type === 'main'
-                                        ? (isSelected ? 'bg-[#0026b3] text-white' : 'bg-slate-200 text-slate-700')
+                                        ? (isSelected ? 'bg-brand-600 text-white' : 'bg-slate-200 text-slate-700')
                                         : (isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700')
                                     }`}>
                                       {act.type === 'main' ? (lang === 'th' ? 'หลักสูตรหลัก' : 'Main') : (lang === 'th' ? 'เวิร์กช็อป' : 'Workshop')}
@@ -2656,7 +2654,7 @@ export function LoginView({
                                       return (
                                         <span className={`text-xs font-extrabold px-2 py-0.5 rounded shrink-0 border ${
                                           fmt === 'online'
-                                            ? (isSelected ? 'bg-blue-100 text-[#0026b3] border-blue-300' : 'bg-blue-50 text-blue-700 border-blue-200')
+                                            ? (isSelected ? 'bg-blue-100 text-brand-600 border-blue-300' : 'bg-blue-50 text-blue-700 border-blue-200')
                                             : fmt === 'both'
                                               ? (isSelected ? 'bg-purple-100 text-purple-800 border-purple-300' : 'bg-purple-50 text-purple-700 border-purple-200')
                                               : (isSelected ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-emerald-50 text-emerald-700 border-emerald-200')
@@ -2693,7 +2691,7 @@ export function LoginView({
                                 </div>
 
                                 <div className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center shrink-0 transition-colors ${
-                                  isSelected ? 'bg-[#0026b3] text-white shadow-2xs' : 'border border-slate-300 bg-white'
+                                  isSelected ? 'bg-brand-600 text-white shadow-2xs' : 'border border-slate-300 bg-white'
                                 }`}>
                                   {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                                 </div>
@@ -2737,7 +2735,7 @@ export function LoginView({
                                   hasOnlineOnly
                                     ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-60'
                                     : currentAttendee.attendanceType === 'onsite'
-                                      ? 'bg-blue-50/90 border-[#0026b3] text-[#0026b3] shadow-2xs ring-1 ring-[#0026b3]/30 cursor-pointer active:scale-95 font-black'
+                                      ? 'bg-blue-50/90 border-brand-600 text-brand-600 shadow-2xs ring-1 ring-brand-600/30 cursor-pointer active:scale-95 font-black'
                                       : 'bg-slate-50 border-slate-200 hover:border-slate-300 text-slate-600 font-medium cursor-pointer active:scale-95'
                                 }`}
                               >
@@ -2755,7 +2753,7 @@ export function LoginView({
                                   hasOnsiteOnly
                                     ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-60'
                                     : currentAttendee.attendanceType === 'online'
-                                      ? 'bg-blue-50/90 border-[#0026b3] text-[#0026b3] shadow-2xs ring-1 ring-[#0026b3]/30 cursor-pointer active:scale-95 font-black'
+                                      ? 'bg-blue-50/90 border-brand-600 text-brand-600 shadow-2xs ring-1 ring-brand-600/30 cursor-pointer active:scale-95 font-black'
                                       : 'bg-slate-50 border-slate-200 hover:border-slate-300 text-slate-600 font-medium cursor-pointer active:scale-95'
                                 }`}
                               >
@@ -2820,7 +2818,7 @@ export function LoginView({
                                   <button
                                     type="button"
                                     onClick={() => setIsChangeFormatOpen(true)}
-                                    className="self-start sm:self-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0026b3] hover:bg-[#001d8a] text-white text-xs font-bold shadow-sm transition cursor-pointer active:scale-95 whitespace-nowrap"
+                                    className="self-start sm:self-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-[#001d8a] text-white text-xs font-bold shadow-sm transition cursor-pointer active:scale-95 whitespace-nowrap"
                                   >
                                     <span>{lang === 'th' ? 'แจ้งเปลี่ยนรูปแบบ' : 'Change Format Request'}</span>
                                     <ExternalLink className="w-3.5 h-3.5 shrink-0" />
@@ -2853,7 +2851,7 @@ export function LoginView({
                             <button
                               type="button"
                               onClick={() => setActiveAttendeeIdx(activeAttendeeIdx + 1)}
-                              className="px-3.5 py-2.5 bg-[#0026b3] hover:bg-[#001f94] text-white text-sm font-bold rounded-xl flex items-center gap-1 transition cursor-pointer shadow-xs min-h-[40px]"
+                              className="px-3.5 py-2.5 bg-cta text-white text-sm font-bold rounded-xl flex items-center gap-1 transition cursor-pointer shadow-xs min-h-[40px]"
                             >
                               <span>{lang === 'th' ? 'คนถัดไป' : 'Next Person'}</span>
                               <ArrowRight className="w-3.5 h-3.5" />
@@ -2878,10 +2876,10 @@ export function LoginView({
                         className={`w-full font-black py-3 sm:py-3.5 px-4 sm:px-6 rounded-xl sm:rounded-2xl shadow-lg sm:shadow-xl transition-all flex items-center justify-center gap-2 sm:gap-3 text-sm sm:text-base border border-blue-400/20 relative overflow-hidden mt-3 sm:mt-4 min-h-[48px] sm:min-h-[52px] ${
                           verifyingMember
                             ? 'bg-slate-300 text-slate-500 cursor-not-allowed shadow-none'
-                            : 'bg-gradient-to-r from-[#0026b3] via-[#0022a1] to-[#001c8c] hover:brightness-110 text-white shadow-blue-900/30 hover:shadow-blue-900/40 cursor-pointer active:scale-[0.99] group'
+                            : 'bg-brand-500 hover:brightness-110 text-white shadow-blue-900/30 hover:shadow-blue-900/40 cursor-pointer active:scale-[0.99] group'
                         }`}
                       >
-                        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#4ade80] to-transparent opacity-90" />
+                        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-blossom-300 to-transparent opacity-90" />
 
                         {verifyingMember ? (
                           <>
@@ -2897,7 +2895,7 @@ export function LoginView({
                                 ? (lang === 'th' ? `ดำเนินการชำระเงินสำหรับ ${attendees.length} ท่าน` : `Proceed to Payment (${attendees.length} Attendees)`)
                                 : (lang === 'th' ? 'ดำเนินการต่อไปยังขั้นตอนชำระเงิน' : 'Proceed to Payment')}
                             </span>
-                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg sm:rounded-xl bg-[#4ade80] text-[#061d08] flex items-center justify-center shadow-xs group-hover:translate-x-1 transition-transform shrink-0">
+                            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg sm:rounded-xl bg-blossom-300 text-brand-950 flex items-center justify-center shadow-xs group-hover:translate-x-1 transition-transform shrink-0">
                               <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5]" />
                             </div>
                           </>
@@ -2929,7 +2927,7 @@ export function LoginView({
         <div className={`${isAdminMode ? 'hidden' : ''} text-center pt-4 sm:pt-6 pb-2 space-y-2`}>
           <div className="flex items-center justify-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-[13px] sm:text-sm font-bold text-slate-500">
-              <Shield className="w-3.5 h-3.5 text-[#0026b3]" />
+              <Shield className="w-3.5 h-3.5 text-brand-600" />
               {t.login.securityBadge}
             </span>
           </div>
@@ -2938,14 +2936,14 @@ export function LoginView({
 
       {/* Receipt Request Footer */}
       {!hidePublicChrome && (
-      <footer className="bg-gradient-to-b from-[#0026b3] via-[#0022a1] to-[#001c8c] text-white px-3.5 xs:px-5 sm:px-8 lg:px-12 pt-5 sm:pt-7 pb-5 sm:pb-7 rounded-t-[24px] sm:rounded-t-[36px] shadow-xl relative overflow-hidden mt-2">
+      <footer className="bg-brand-500 text-white px-3.5 xs:px-5 sm:px-8 lg:px-12 pt-5 sm:pt-7 pb-5 sm:pb-7 rounded-t-[24px] sm:rounded-t-[36px] shadow-xl relative overflow-hidden mt-2">
         <div className="absolute -top-12 -left-12 w-48 h-48 bg-blue-500/20 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute bottom-0 -right-12 w-40 h-40 bg-[#4ade80]/15 rounded-full blur-2xl pointer-events-none" />
+        <div className="absolute bottom-0 -right-12 w-40 h-40 bg-blossom-300/15 rounded-full blur-2xl pointer-events-none" />
 
         <div className="max-w-5xl xl:max-w-6xl mx-auto relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-              <Receipt className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-[#4ade80]" />
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl glass-on-color flex items-center justify-center shrink-0">
+              <Receipt className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-blossom-300" />
             </div>
             <div className="min-w-0 space-y-1">
               <p className="text-sm sm:text-base font-extrabold text-white leading-tight">
@@ -2970,7 +2968,7 @@ export function LoginView({
               window.open(gmailUrl, '_blank', 'noopener,noreferrer');
             }}
             title={lang === 'th' ? 'ส่งอีเมลขอใบเสร็จรับเงิน' : 'Email us to request a receipt'}
-            className="flex items-center justify-center gap-1.5 px-3.5 py-2 bg-white/15 hover:bg-white/25 text-white backdrop-blur-md rounded-xl text-sm sm:text-sm font-bold transition border border-white/20 active:scale-95 shadow-2xs group min-h-[38px] shrink-0"
+            className="flex items-center justify-center gap-1.5 px-3.5 py-2 glass-on-color hover:bg-white/25 text-white rounded-xl text-sm sm:text-sm font-bold transition active:scale-95 group min-h-[38px] shrink-0"
           >
             <Mail className="w-4 h-4 text-blue-200 group-hover:scale-110 transition-transform shrink-0" />
             <span className="font-semibold break-all">tsrmcongress@gmail.com</span>

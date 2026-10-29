@@ -166,7 +166,7 @@ export function SponsorAttendees({ bills }: { bills: SponsorBill[] }) {
                   {p.entries.map((e) => (
                     <div key={`${e.bill.billNo}-${e.key}`} className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <CalendarDays className="w-4 h-4 text-[#0026b3] shrink-0" />
+                        <CalendarDays className="w-4 h-4 text-brand-600 shrink-0" />
                         <span className="text-sm font-bold text-slate-900">{e.bill.meetingName}</span>
                         {e.attendanceStatus && (
                           <span className={`px-2 py-0.5 rounded-md border text-xs font-bold ${registrationStatusBadge(e.attendanceStatus)}`}>

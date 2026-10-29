@@ -160,7 +160,7 @@ export function DashboardOverviewPanel({
       typeMap.set(type, (typeMap.get(type) || 0) + 1);
     });
 
-    const COLORS = ['bg-[#0026b3]', 'bg-[#4ade80]', 'bg-[#0284c7]', 'bg-amber-500', 'bg-rose-500', 'bg-purple-600'];
+    const COLORS = ['bg-brand-600', 'bg-blossom-300', 'bg-[#0284c7]', 'bg-amber-500', 'bg-rose-500', 'bg-purple-600'];
 
     return Array.from(typeMap.entries()).map(([label, count], idx) => ({
       label,
@@ -209,7 +209,7 @@ export function DashboardOverviewPanel({
           <select
             value={activeMeetingId}
             onChange={(e) => setSelectedDashboardMeetingId(e.target.value)}
-            className="w-full appearance-none bg-slate-50 border border-slate-300 text-slate-900 text-xs sm:text-sm font-bold rounded-xl pl-9 pr-9 py-2.5 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] transition cursor-pointer shadow-xs"
+            className="w-full appearance-none bg-slate-50 border border-slate-300 text-slate-900 text-xs sm:text-sm font-bold rounded-xl pl-9 pr-9 py-2.5 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 transition cursor-pointer shadow-xs"
           >
             {meetings.map((m) => {
               const isOngoing = m.status === 'ongoing';
@@ -222,7 +222,7 @@ export function DashboardOverviewPanel({
             })}
             <option value="all">🌐 รวมทุกรอบการประชุม</option>
           </select>
-          <CalendarDays className="w-4 h-4 text-[#0026b3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <CalendarDays className="w-4 h-4 text-brand-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         </div>
       </ContextBar>
@@ -232,11 +232,11 @@ export function DashboardOverviewPanel({
         {/* Card 1: Total Meetings */}
         <div
           onClick={() => onNavigateTab('meeting-history')}
-          className="group cursor-pointer bg-white hover:bg-blue-50/40 border border-slate-200/90 hover:border-[#0026b3]/40 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all duration-200"
+          className="group cursor-pointer bg-white hover:bg-blue-50/40 border border-slate-200/90 hover:border-brand-600/40 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all duration-200"
         >
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm font-bold text-slate-600">การประชุมทั้งหมด</span>
-            <div className="p-2.5 rounded-xl bg-blue-50 text-[#0026b3] border border-blue-100">
+            <div className="p-2.5 rounded-xl bg-blue-50 text-brand-600 border border-blue-100">
               <CalendarDays className="w-5 h-5" />
             </div>
           </div>
@@ -246,7 +246,7 @@ export function DashboardOverviewPanel({
           </div>
           <div className="mt-3 flex items-center justify-between text-xs sm:text-sm pt-3 border-t border-slate-100">
             <span className="text-emerald-700 font-bold flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#4ade80]"></span>
+              <span className="w-2 h-2 rounded-full bg-blossom-300"></span>
               {ongoingMeetingsCount > 0 ? `กำลังจัดงาน ${ongoingMeetingsCount} โครงการ` : 'ไม่มีงานกำลังจัด'}
             </span>
             <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-1 transition-transform" />
@@ -256,13 +256,13 @@ export function DashboardOverviewPanel({
         {/* Card 2: Total Registered */}
         <div
           onClick={() => onNavigateTab('verify-attendees', activeMeetingId !== 'all' ? activeMeetingId : undefined)}
-          className="group cursor-pointer bg-white hover:bg-blue-50/40 border border-slate-200/90 hover:border-[#0026b3]/40 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all duration-200"
+          className="group cursor-pointer bg-white hover:bg-blue-50/40 border border-slate-200/90 hover:border-brand-600/40 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all duration-200"
         >
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm font-bold text-slate-600">
               {activeMeetingId === 'all' ? 'ผู้ลงทะเบียนทั้งหมด' : 'ผู้ลงทะเบียนในรอบนี้'}
             </span>
-            <div className="p-2.5 rounded-xl bg-blue-50 text-[#0026b3] border border-blue-100">
+            <div className="p-2.5 rounded-xl bg-blue-50 text-brand-600 border border-blue-100">
               <Users className="w-5 h-5" />
             </div>
           </div>
@@ -271,7 +271,7 @@ export function DashboardOverviewPanel({
             <span className="text-sm font-medium text-slate-500">ที่นั่ง</span>
           </div>
           <div className="mt-3 flex items-center justify-between text-xs sm:text-sm pt-3 border-t border-slate-100">
-            <span className="text-[#0026b3] font-bold flex items-center gap-1 truncate max-w-[200px]">
+            <span className="text-brand-600 font-bold flex items-center gap-1 truncate max-w-[200px]">
               <TrendingUp className="w-4 h-4 shrink-0" />
               <span className="truncate">{activeMeetingId === 'all' ? `รวม ${meetings.length} รอบ` : currentSelectedMeeting?.titleTh}</span>
             </span>
@@ -285,7 +285,7 @@ export function DashboardOverviewPanel({
         >
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm font-bold text-slate-600">เช็คอินเข้างานแล้ว</span>
-            <div className="p-2.5 rounded-xl bg-[#4ade80]/20 text-emerald-800 border border-[#4ade80]/40">
+            <div className="p-2.5 rounded-xl bg-blossom-300/20 text-emerald-800 border border-blossom-300/40">
               <UserCheck className="w-5 h-5" />
             </div>
           </div>
@@ -296,7 +296,7 @@ export function DashboardOverviewPanel({
           <div className="mt-3 pt-3 border-t border-slate-100">
             <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
               <div
-                className="h-full bg-[#4ade80] rounded-full transition-all duration-700"
+                className="h-full bg-blossom-300 rounded-full transition-all duration-700"
                 style={{ width: `${checkInRate}%` }}
               ></div>
             </div>
@@ -347,7 +347,7 @@ export function DashboardOverviewPanel({
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="space-y-0.5">
                 <h3 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                  <BarChart3 className="w-5 h-5 text-[#0026b3]" />
+                  <BarChart3 className="w-5 h-5 text-brand-600" />
                   สถิติการเช็คอินตามช่วงเวลา
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-500">แสดงความหนาแน่นของผู้เข้าร่วมงานที่สแกนเช็คอินในแต่ละช่วงเวลา</p>
@@ -369,8 +369,8 @@ export function DashboardOverviewPanel({
                       <div
                         className={`h-full rounded-full transition-all duration-700 ${
                           slot.highlight
-                            ? 'bg-gradient-to-r from-[#0026b3] via-emerald-500 to-[#4ade80]'
-                            : 'bg-[#0026b3]'
+                            ? 'bg-gradient-to-r from-brand-600 via-emerald-500 to-blossom-300'
+                            : 'bg-brand-600'
                         }`}
                         style={{ width: slot.percent }}
                       ></div>
@@ -388,11 +388,11 @@ export function DashboardOverviewPanel({
 
             <div className="flex items-center justify-between text-xs sm:text-sm text-slate-600 pt-3 border-t border-slate-100 flex-wrap gap-2">
               <span className="flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-[#0026b3]" />
+                <Clock className="w-4 h-4 text-brand-600" />
                 เช็คอินแล้ว {totalAttended} จาก {totalRegistered} คน
               </span>
               <span className="font-bold text-emerald-700 flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-[#4ade80]"></span>
+                <span className="w-2 h-2 rounded-full bg-blossom-300"></span>
                 อัตราการเข้าร่วม {checkInRate}%
               </span>
             </div>
@@ -402,12 +402,12 @@ export function DashboardOverviewPanel({
           <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                <ClipboardList className="w-5 h-5 text-[#0026b3]" />
+                <ClipboardList className="w-5 h-5 text-brand-600" />
                 สถานะการประชุมสำคัญ
               </h3>
               <button
                 onClick={() => onNavigateTab('meeting-history')}
-                className="text-xs sm:text-sm font-bold text-[#0026b3] hover:text-[#001f94] flex items-center gap-1 cursor-pointer"
+                className="text-xs sm:text-sm font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1 cursor-pointer"
               >
                 ดูทั้งหมด <ChevronRight className="w-4 h-4" />
               </button>
@@ -434,7 +434,7 @@ export function DashboardOverviewPanel({
                           {m.status === 'ongoing' ? '● กำลังจัดประชุม' : m.status === 'upcoming' ? 'เร็วๆ นี้' : 'เสร็จสิ้น'}
                         </span>
                         <span className="text-xs text-slate-500 font-medium flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5 text-[#0026b3]" /> {m.date}
+                          <Calendar className="w-3.5 h-3.5 text-brand-600" /> {m.date}
                         </span>
                       </div>
                       <h4 className="text-sm sm:text-base font-bold text-slate-900 truncate">{m.titleTh}</h4>
@@ -478,7 +478,7 @@ export function DashboardOverviewPanel({
                   <button
                     type="button"
                     onClick={() => onNavigateTab('meeting-history')}
-                    className="w-full py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/60 hover:border-blue-200 text-xs sm:text-sm font-bold text-slate-600 hover:text-[#0026b3] transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/60 hover:border-blue-200 text-xs sm:text-sm font-bold text-slate-600 hover:text-brand-600 transition flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <span>ดูรายการประชุมทั้งหมด ({meetings.length} โครงการ)</span>
                     <ChevronRight className="w-4 h-4" />
@@ -491,7 +491,7 @@ export function DashboardOverviewPanel({
                 <p className="text-xs sm:text-sm font-bold text-slate-600">ยังไม่มีโครงการประชุมในระบบ</p>
                 <button
                   onClick={() => onNavigateTab('add-meeting')}
-                  className="text-xs text-[#0026b3] font-bold hover:underline"
+                  className="text-xs text-brand-600 font-bold hover:underline"
                 >
                   + สร้างการประชุมใหม่
                 </button>
@@ -505,7 +505,7 @@ export function DashboardOverviewPanel({
           {/* Member Type Breakdown */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
             <h3 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
-              <PieChart className="w-5 h-5 text-[#0026b3]" />
+              <PieChart className="w-5 h-5 text-brand-600" />
               สัดส่วนประเภทสมาชิก
             </h3>
 

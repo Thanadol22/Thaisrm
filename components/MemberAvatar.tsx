@@ -56,7 +56,7 @@ export function MemberAvatar({
 
   return (
     <div
-      className={`relative inline-flex items-center justify-center shrink-0 overflow-hidden select-none shadow-xs border border-blue-200/50 bg-gradient-to-br from-[#0026b3] via-[#001f94] to-[#001770] text-white ${roundedClassName} ${sizeClasses} ${className}`}
+      className={`relative inline-flex items-center justify-center shrink-0 overflow-hidden select-none shadow-xs border border-blue-200/50 bg-gradient-to-br from-brand-600 via-brand-700 to-[#001770] text-white ${roundedClassName} ${sizeClasses} ${className}`}
     >
       {showImage ? (
         // eslint-disable-next-line @next/next/no-img-element

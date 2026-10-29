@@ -337,13 +337,13 @@ export function MemberFormModal({
       <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] my-auto">
         
         {/* Header */}
-        <div className="px-6 py-5 bg-gradient-to-r from-[#0026b3] via-[#0022a1] to-[#001c8c] text-white flex items-center justify-between shrink-0">
+        <div className="px-6 py-5 bg-brand-500 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-[#4ade80]">
+            <div className="p-2.5 rounded-2xl glass-on-color text-blossom-300">
               <User className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-xs font-black uppercase tracking-wider text-[#4ade80]">
+              <span className="text-xs font-black uppercase tracking-wider text-blossom-300">
                 {isEdit ? 'แก้ไขข้อมูลสมาชิก' : 'เพิ่มสมาชิกใหม่'}
               </span>
               <h3 className="text-lg font-black tracking-tight text-white mt-0.5">
@@ -368,7 +368,7 @@ export function MemberFormModal({
             onClick={() => setActiveTab('basic')}
             className={`px-4 py-2.5 text-xs font-bold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'basic'
-                ? 'border-[#0026b3] text-[#0026b3]'
+                ? 'border-brand-600 text-brand-600'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -380,7 +380,7 @@ export function MemberFormModal({
             onClick={() => setActiveTab('work')}
             className={`px-4 py-2.5 text-xs font-bold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'work'
-                ? 'border-[#0026b3] text-[#0026b3]'
+                ? 'border-brand-600 text-brand-600'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -392,7 +392,7 @@ export function MemberFormModal({
             onClick={() => setActiveTab('education')}
             className={`px-4 py-2.5 text-xs font-bold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'education'
-                ? 'border-[#0026b3] text-[#0026b3]'
+                ? 'border-brand-600 text-brand-600'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -427,7 +427,7 @@ export function MemberFormModal({
                     value={fullNameTh}
                     onChange={(e) => setFullNameTh(e.target.value.replace(/[^\u0E00-\u0E7F\s\.\-]/g, ''))}
                     placeholder="ชื่อ-นามสกุล (ไม่ต้องมีคำนำหน้า)"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#0026b3] focus:border-transparent"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent"
                     required
                   />
                   <NamePrefixHint script="th" />
@@ -443,7 +443,7 @@ export function MemberFormModal({
                     value={fullNameEn}
                     onChange={(e) => setFullNameEn(e.target.value.replace(/[^a-zA-Z\s\.\-']/g, ''))}
                     placeholder="Full Name (Without prefix)"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#0026b3] focus:border-transparent"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent"
                   />
                   <NamePrefixHint script="en" />
                 </div>
@@ -460,7 +460,7 @@ export function MemberFormModal({
                     value={idLast4}
                     onChange={(e) => setIdLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
                     placeholder="1234"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#0026b3] focus:border-transparent"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent"
                   />
                 </div>
 
@@ -476,7 +476,7 @@ export function MemberFormModal({
                     value={mobile}
                     onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
                     placeholder="08X-XXX-XXXX"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#0026b3] focus:border-transparent"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent"
                   />
                 </div>
 
@@ -501,7 +501,7 @@ export function MemberFormModal({
                     value={lineId}
                     onChange={(e) => setLineId(e.target.value)}
                     placeholder="line_id"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0026b3] focus:border-transparent"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent"
                   />
                 </div>
 
@@ -513,7 +513,7 @@ export function MemberFormModal({
                       <span>รูปโปรไฟล์สมาชิก</span>
                     </label>
                     {uploadingPhoto && (
-                      <span className="text-[11px] text-[#0026b3] font-semibold flex items-center gap-1">
+                      <span className="text-[11px] text-brand-600 font-semibold flex items-center gap-1">
                         <Loader2 className="w-3 h-3 animate-spin" /> กำลังอัปโหลด...
                       </span>
                     )}
@@ -524,10 +524,10 @@ export function MemberFormModal({
                       value={photoPath}
                       onChange={(e) => setPhotoPath(e.target.value)}
                       placeholder="URL หรือกดปุ่มอัปโหลด..."
-                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0026b3] focus:border-transparent"
+                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent"
                     />
                     <label className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl cursor-pointer text-xs font-bold flex items-center gap-1.5 transition shrink-0 border border-slate-200">
-                      <Upload className="w-3.5 h-3.5 text-[#0026b3]" />
+                      <Upload className="w-3.5 h-3.5 text-brand-600" />
                       <span>อัปโหลด</span>
                       <input
                         type="file"
@@ -550,7 +550,7 @@ export function MemberFormModal({
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder="บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0026b3] focus:border-transparent resize-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent resize-none"
                   />
                 </div>
               </div>
@@ -585,7 +585,7 @@ export function MemberFormModal({
                     value={position}
                     onChange={(e) => setPosition(e.target.value)}
                     placeholder="ระบุชื่อตำแหน่งงานเฉพาะทาง"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0026b3] focus:border-transparent"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent"
                   />
                 </div>
 
@@ -600,7 +600,7 @@ export function MemberFormModal({
                     value={workplace}
                     onChange={(e) => setWorkplace(e.target.value)}
                     placeholder="ระบุสถานที่ทำงาน / โรงพยาบาล / สถาบัน"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0026b3] focus:border-transparent"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent"
                   />
                 </div>
 
@@ -615,7 +615,7 @@ export function MemberFormModal({
                     value={workPhone}
                     onChange={(e) => setWorkPhone(e.target.value)}
                     placeholder="02-XXX-XXXX"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0026b3] focus:border-transparent"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent"
                   />
                 </div>
 
@@ -642,7 +642,7 @@ export function MemberFormModal({
                     value={scientistRegNo}
                     onChange={(e) => setScientistRegNo(e.target.value)}
                     placeholder="ว.XXXXX หรือ ทบ.XXX"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#0026b3] focus:border-transparent"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent"
                   />
                 </div>
 
@@ -654,7 +654,7 @@ export function MemberFormModal({
                   <select
                     value={membershipType}
                     onChange={(e) => setMembershipType(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-[#0026b3] focus:border-transparent"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent"
                   >
                     <option value="Regular">สามัญ</option>
                     <option value="Lifelong">ตลอดชีพ (ไม่มีวันหมดอายุ)</option>
@@ -750,7 +750,7 @@ export function MemberFormModal({
                 <button
                   type="button"
                   onClick={handleAddEducation}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0026b3] text-xs font-bold transition cursor-pointer border border-blue-200"
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-brand-600 text-xs font-bold transition cursor-pointer border border-blue-200"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>เพิ่มวุฒิการศึกษา</span>
@@ -765,7 +765,7 @@ export function MemberFormModal({
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                        <GraduationCap className="w-3.5 h-3.5 text-[#0026b3]" />
+                        <GraduationCap className="w-3.5 h-3.5 text-brand-600" />
                         <span>ลำดับที่ {index + 1}</span>
                       </div>
                       {educations.length > 1 && (
@@ -792,7 +792,7 @@ export function MemberFormModal({
                             handleEducationChange(index, 'degree', e.target.value)
                           }
                           placeholder="วุฒิการศึกษา / ปริญญาบัตร"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#0026b3]"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-brand-600"
                         />
                       </div>
 
@@ -807,7 +807,7 @@ export function MemberFormModal({
                             handleEducationChange(index, 'institution', e.target.value)
                           }
                           placeholder="ชื่อสถาบันการศึกษา"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#0026b3]"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-brand-600"
                         />
                       </div>
 
@@ -827,7 +827,7 @@ export function MemberFormModal({
                             )
                           }
                           placeholder="2560"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#0026b3] bg-white"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-brand-600 bg-white"
                         />
                       </div>
                     </div>
@@ -871,7 +871,7 @@ export function MemberFormModal({
                   if (activeTab === 'basic') setActiveTab('work');
                   else if (activeTab === 'work') setActiveTab('education');
                 }}
-                className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0026b3] hover:bg-[#0022a1] transition cursor-pointer shadow-md shadow-[#0026b3]/20"
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-cta transition cursor-pointer shadow-md shadow-brand-600/20"
               >
                 ถัดไป
               </button>
@@ -880,7 +880,7 @@ export function MemberFormModal({
                 type="button"
                 onClick={handleSubmit}
                 disabled={isLoading}
-                className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold text-slate-950 bg-[#4ade80] hover:bg-emerald-400 transition cursor-pointer shadow-md shadow-emerald-500/20 disabled:opacity-60"
+                className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold text-slate-950 bg-blossom-300 hover:bg-emerald-400 transition cursor-pointer shadow-md shadow-emerald-500/20 disabled:opacity-60"
               >
                 {isLoading ? (
                   <>

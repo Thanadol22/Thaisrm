@@ -147,7 +147,7 @@ export function SponsorAuthModal({
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in">
       <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200">
         {/* Modal Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-blue-700 to-indigo-800 text-white flex items-center justify-between">
+        <div className="px-6 py-4 bg-brand-500 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center text-white">
               <Building2 className="w-4 h-4" />
@@ -208,7 +208,7 @@ export function SponsorAuthModal({
               <button
                 type="submit"
                 disabled={loading || !email.trim()}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#0026b3] hover:bg-[#001f8f] text-white font-bold text-xs sm:text-sm shadow-md shadow-blue-700/20 flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-xl bg-cta text-white font-bold text-xs sm:text-sm shadow-md shadow-blue-700/20 flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
               >
                 {loading ? (
                   <>

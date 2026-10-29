@@ -55,7 +55,7 @@ export function ReceiptModal({ receipt, isOpen, onClose, onEdit }: ReceiptModalP
         {/* Modal Action Bar (Hidden in Print) */}
         <div className="no-print w-full max-w-[210mm] bg-white/95 backdrop-blur-md rounded-2xl shadow-xl p-3 sm:p-4 mb-4 flex flex-wrap items-center justify-between gap-3 border border-slate-200">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#0026b3] flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-brand-600 flex items-center justify-center font-bold">
               <FileText className="w-5 h-5" />
             </div>
             <div>
@@ -95,9 +95,9 @@ export function ReceiptModal({ receipt, isOpen, onClose, onEdit }: ReceiptModalP
             <button
               type="button"
               onClick={handlePrint}
-              className="px-4 py-2 text-xs font-bold text-white bg-[#0026b3] hover:bg-[#001f94] shadow-md shadow-[#0026b3]/20 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
+              className="px-4 py-2 text-xs font-bold text-white bg-cta shadow-md shadow-brand-600/20 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
             >
-              <Printer className="w-4 h-4 text-[#4ade80]" />
+              <Printer className="w-4 h-4 text-blossom-300" />
               <span>พิมพ์ใบเสร็จ / PDF</span>
             </button>
 

@@ -26,8 +26,8 @@ export function ConferenceResubmitForm({ formData, onChange, hidePhone = false }
   return (
     <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
       <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-        <h3 className="font-extrabold text-[#0026b3] text-sm flex items-center gap-2">
-          <User className="w-4 h-4 text-[#0026b3]" />
+        <h3 className="font-extrabold text-brand-600 text-sm flex items-center gap-2">
+          <User className="w-4 h-4 text-brand-600" />
           <span>แบบฟอร์มแก้ไขข้อมูลผู้ลงทะเบียนเข้าร่วมประชุม</span>
         </h3>
         <span className="text-[11px] text-slate-400 font-medium">แก้ไขข้อมูลที่ผิดพลาดได้ทันที</span>
@@ -44,7 +44,7 @@ export function ConferenceResubmitForm({ formData, onChange, hidePhone = false }
             placeholder="ระบุชื่อ-นามสกุล ภาษาไทย"
             value={formData.nameTh}
             onChange={(e) => onChange('nameTh', e.target.value)}
-            className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-[#0026b3] focus:bg-white transition font-medium"
+            className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-brand-600 focus:bg-white transition font-medium"
           />
           <NamePrefixHint script="th" />
         </div>
@@ -59,7 +59,7 @@ export function ConferenceResubmitForm({ formData, onChange, hidePhone = false }
             placeholder="Full Name English"
             value={formData.nameEn}
             onChange={(e) => onChange('nameEn', e.target.value)}
-            className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-[#0026b3] focus:bg-white transition font-medium"
+            className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-brand-600 focus:bg-white transition font-medium"
           />
           <NamePrefixHint script="en" />
         </div>
@@ -77,7 +77,7 @@ export function ConferenceResubmitForm({ formData, onChange, hidePhone = false }
                 placeholder="08XXXXXXXX"
                 value={formData.phone}
                 onChange={(e) => onChange('phone', e.target.value)}
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-[#0026b3] focus:bg-white transition font-medium"
+                className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-brand-600 focus:bg-white transition font-medium"
               />
             </div>
           </div>
@@ -106,7 +106,7 @@ export function ConferenceResubmitForm({ formData, onChange, hidePhone = false }
               placeholder="ชื่อโรงพยาบาล หรือหน่วยงานต้นสังกัด"
               value={formData.workplace}
               onChange={(e) => onChange('workplace', e.target.value)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-[#0026b3] focus:bg-white transition font-medium"
+              className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-brand-600 focus:bg-white transition font-medium"
             />
           </div>
         </div>

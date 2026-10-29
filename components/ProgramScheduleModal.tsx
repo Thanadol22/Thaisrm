@@ -79,7 +79,7 @@ export function ProgramScheduleModal({ isOpen, onClose, meetingName, images, onR
   };
 
   const navButtonClass =
-    'flex items-center justify-center gap-1.5 min-h-[52px] px-4 rounded-2xl bg-white border-2 border-slate-200 text-slate-800 text-base sm:text-lg font-bold transition cursor-pointer active:scale-95 hover:border-[#0026b3] disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100';
+    'flex items-center justify-center gap-1.5 min-h-[52px] px-4 rounded-2xl bg-white border-2 border-slate-200 text-slate-800 text-base sm:text-lg font-bold transition cursor-pointer active:scale-95 hover:border-brand-600 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100';
 
   return createPortal(
     <div
@@ -90,11 +90,11 @@ export function ProgramScheduleModal({ isOpen, onClose, meetingName, images, onR
       aria-labelledby="program-schedule-title"
     >
       <div
-        className="relative w-full sm:max-w-4xl h-[100dvh] sm:h-auto sm:max-h-[94vh] overflow-y-auto bg-[#f6f8fc] sm:rounded-[32px] shadow-2xl"
+        className="relative w-full sm:max-w-4xl h-[100dvh] sm:h-auto sm:max-h-[94vh] overflow-y-auto bg-slate-50 sm:rounded-[32px] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* หัวหน้าต่าง */}
-        <div className="sticky top-0 z-20 bg-gradient-to-b from-[#0026b3] via-[#0022a1] to-[#001c8c] text-white px-4 sm:px-7 py-4 rounded-b-[24px] sm:rounded-b-[28px] shadow-lg">
+        <div className="sticky top-0 z-20 bg-brand-500 text-white px-4 sm:px-7 py-4 rounded-b-[24px] sm:rounded-b-[28px] shadow-lg">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 id="program-schedule-title" className="text-xl sm:text-2xl font-black leading-tight">
@@ -105,7 +105,7 @@ export function ProgramScheduleModal({ isOpen, onClose, meetingName, images, onR
             <button
               type="button"
               onClick={onClose}
-              className="flex items-center gap-1 px-3.5 min-h-[48px] rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-base font-bold cursor-pointer active:scale-95 shrink-0"
+              className="flex items-center gap-1 px-3.5 min-h-[48px] rounded-xl glass-on-color hover:bg-white/25 text-base font-bold cursor-pointer active:scale-95 shrink-0"
             >
               <X className="w-5 h-5" />
               <span>{lang === 'th' ? 'ปิด' : 'Close'}</span>
@@ -122,8 +122,8 @@ export function ProgramScheduleModal({ isOpen, onClose, meetingName, images, onR
                 aria-pressed={idx === safeIndex}
                 className={`shrink-0 text-left px-3.5 py-2 rounded-2xl border-2 transition cursor-pointer active:scale-95 ${
                   idx === safeIndex
-                    ? 'bg-[#4ade80] border-[#4ade80] text-slate-950'
-                    : 'bg-white/10 border-white/25 text-white hover:bg-white/20'
+                    ? 'bg-blossom-300 border-blossom-300 text-slate-950'
+                    : 'glass-on-color text-white hover:bg-white/20'
                 }`}
               >
                 <span className="block text-[15px] font-black leading-tight">{formatProgramDateRange(p, lang)}</span>
@@ -159,11 +159,11 @@ export function ProgramScheduleModal({ isOpen, onClose, meetingName, images, onR
           {/* รายละเอียดรายการที่เลือก */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 text-center space-y-1" aria-live="polite">
             <p className="flex items-center justify-center gap-2 text-lg sm:text-xl font-black text-slate-900">
-              <CalendarDays className="w-5 h-5 text-[#0026b3] shrink-0" />
+              <CalendarDays className="w-5 h-5 text-brand-600 shrink-0" />
               {formatProgramDateRange(active, lang)}
             </p>
             <p className="text-base sm:text-lg text-slate-700">
-              <span className="font-bold text-[#0026b3]">{programKindLabel(active, lang)}</span>
+              <span className="font-bold text-brand-600">{programKindLabel(active, lang)}</span>
               {active.kind !== 'main' && programTopicSuffix(active) && <span> · {active.topic}</span>}
             </p>
             <p className="text-sm text-slate-500">
@@ -195,12 +195,12 @@ export function ProgramScheduleModal({ isOpen, onClose, meetingName, images, onR
         </div>
 
         {/* ปุ่มหลักติดด้านล่าง มองเห็นตลอดโดยไม่ต้องเลื่อนหา */}
-        <div className="sticky bottom-0 z-20 bg-[#f6f8fc]/95 backdrop-blur-sm border-t border-slate-200 px-4 sm:px-7 py-3">
+        <div className="sticky bottom-0 z-20 bg-slate-50/95 backdrop-blur-sm border-t border-slate-200 px-4 sm:px-7 py-3">
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
               onClick={() => setViewerOpen(true)}
-              className="flex items-center justify-center gap-2 min-h-[56px] px-3 rounded-2xl bg-[#0026b3] hover:bg-[#001f94] text-white text-lg font-black shadow-md transition cursor-pointer active:scale-95"
+              className="flex items-center justify-center gap-2 min-h-[56px] px-3 rounded-2xl bg-cta text-white text-lg font-black shadow-md transition cursor-pointer active:scale-95"
             >
               <Expand className="w-5 h-5 shrink-0" />
               <span>{lang === 'th' ? 'ดูภาพเต็ม' : 'Full Size'}</span>
@@ -208,7 +208,7 @@ export function ProgramScheduleModal({ isOpen, onClose, meetingName, images, onR
             <button
               type="button"
               onClick={onRegister}
-              className="flex items-center justify-center gap-2 min-h-[56px] px-3 rounded-2xl bg-[#4ade80] hover:bg-[#3fcf73] text-slate-950 text-lg font-black shadow-md transition cursor-pointer active:scale-95"
+              className="flex items-center justify-center gap-2 min-h-[56px] px-3 rounded-2xl bg-cta text-white text-lg font-black shadow-md transition cursor-pointer active:scale-95"
             >
               <Ticket className="w-5 h-5 shrink-0" />
               <span>{lang === 'th' ? 'ลงทะเบียนเลย' : 'Register Now'}</span>
@@ -235,7 +235,7 @@ export function ProgramScheduleModal({ isOpen, onClose, meetingName, images, onR
                 href={active.src}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden sm:flex items-center gap-1.5 px-3.5 min-h-[48px] rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-base font-bold"
+                className="hidden sm:flex items-center gap-1.5 px-3.5 min-h-[48px] rounded-xl glass-on-color hover:bg-white/25 text-base font-bold"
               >
                 <ExternalLink className="w-5 h-5" />
                 <span>{lang === 'th' ? 'เปิดในแท็บใหม่' : 'Open in new tab'}</span>

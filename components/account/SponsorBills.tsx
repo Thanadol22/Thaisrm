@@ -146,7 +146,7 @@ export function SponsorBills({ bills, sponsor }: { bills: SponsorBill[]; sponsor
                 role="tab"
                 aria-selected={mode === key}
                 onClick={() => setMode(key)}
-                className={`px-4 py-2 rounded-lg text-sm font-bold cursor-pointer transition ${mode === key ? 'bg-[#0026b3] text-white shadow' : 'text-slate-600 hover:bg-white'}`}
+                className={`px-4 py-2 rounded-lg text-sm font-bold cursor-pointer transition ${mode === key ? 'bg-brand-600 text-white shadow' : 'text-slate-600 hover:bg-white'}`}
               >
                 {label}
               </button>

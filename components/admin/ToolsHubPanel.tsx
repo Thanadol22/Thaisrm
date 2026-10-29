@@ -26,10 +26,10 @@ const TONE: Record<ToolTone, { icon: string; ring: string; chip: string; heading
     heading: 'text-rose-700',
   },
   blue: {
-    icon: 'bg-blue-50 text-[#0026b3] border-blue-100 group-hover:bg-[#0026b3] group-hover:text-white',
-    ring: 'hover:border-[#0026b3]/40 hover:shadow-[#0026b3]/10',
-    chip: 'bg-blue-100 text-[#0026b3]',
-    heading: 'text-[#0026b3]',
+    icon: 'bg-blue-50 text-brand-600 border-blue-100 group-hover:bg-brand-600 group-hover:text-white',
+    ring: 'hover:border-brand-600/40 hover:shadow-brand-600/10',
+    chip: 'bg-blue-100 text-brand-600',
+    heading: 'text-brand-600',
   },
   violet: {
     icon: 'bg-violet-50 text-violet-700 border-violet-100 group-hover:bg-violet-600 group-hover:text-white',
@@ -137,7 +137,7 @@ export function ToolsHubPanel({ onOpenTool, pendingSlipsCount = 0 }: ToolsHubPan
                     key={tool.id}
                     type="button"
                     onClick={() => onOpenTool(tool)}
-                    className={`group relative min-h-[200px] flex flex-col items-center justify-start text-center gap-2.5 px-3 py-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-lg hover:-translate-y-0.5 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0026b3]/40 ${tone.ring}`}
+                    className={`group relative min-h-[200px] flex flex-col items-center justify-start text-center gap-2.5 px-3 py-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-lg hover:-translate-y-0.5 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 ${tone.ring}`}
                   >
                     {badge !== null && (
                       <span className="absolute top-2.5 right-2.5 min-w-6 h-6 px-1.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black flex items-center justify-center tabular-nums shadow-sm">

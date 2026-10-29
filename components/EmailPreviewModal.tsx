@@ -30,14 +30,14 @@ export function EmailPreviewModal({
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in select-none">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden animate-scale-up">
         {/* Header Bar */}
-        <div className="bg-gradient-to-r from-[#0026b3] to-[#001768] text-white px-5 py-4 flex items-center justify-between shrink-0 shadow-sm">
+        <div className="bg-brand-500 text-white px-5 py-4 flex items-center justify-between shrink-0 shadow-sm">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center border border-white/20 shrink-0">
+            <div className="w-9 h-9 rounded-xl glass-on-color flex items-center justify-center shrink-0">
               <Mail className="w-5 h-5 text-blue-200" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#4ade80]">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-blossom-300">
                   Live Email Preview
                 </span>
                 <span className="text-[10px] bg-white/15 px-2 py-0.5 rounded-md font-bold">
@@ -58,7 +58,7 @@ export function EmailPreviewModal({
                 onClick={() => setDeviceMode('desktop')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                   deviceMode === 'desktop'
-                    ? 'bg-white text-[#0026b3] shadow-xs'
+                    ? 'bg-white text-brand-600 shadow-xs'
                     : 'text-blue-200 hover:text-white hover:bg-white/10'
                 }`}
               >
@@ -70,7 +70,7 @@ export function EmailPreviewModal({
                 onClick={() => setDeviceMode('mobile')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                   deviceMode === 'mobile'
-                    ? 'bg-white text-[#0026b3] shadow-xs'
+                    ? 'bg-white text-brand-600 shadow-xs'
                     : 'text-blue-200 hover:text-white hover:bg-white/10'
                 }`}
               >
@@ -83,7 +83,7 @@ export function EmailPreviewModal({
             <button
               type="button"
               onClick={onClose}
-              className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 transition cursor-pointer ml-1"
+              className="w-9 h-9 flex items-center justify-center rounded-xl glass-on-color hover:bg-white/20 text-white transition cursor-pointer ml-1"
               aria-label="Close"
             >
               <X className="w-5 h-5" />
@@ -124,7 +124,7 @@ export function EmailPreviewModal({
         {/* Modal Footer */}
         <div className="bg-white border-t border-slate-200 px-4 sm:px-5 py-3 flex flex-col sm:flex-row items-center justify-between gap-2.5 shrink-0">
           <div className="flex items-center gap-2 text-[11px] sm:text-xs text-slate-500 font-medium text-center sm:text-left">
-            <Sparkles className="w-4 h-4 text-[#0026b3] shrink-0" />
+            <Sparkles className="w-4 h-4 text-brand-600 shrink-0" />
             <span>เทมเพลตรองรับทั้ง Gmail, Outlook และ Mobile Clients แบบ Responsive</span>
           </div>
           <button

@@ -42,13 +42,13 @@ export function DashboardShortcuts({
         <div className="xl:col-span-3 bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
-              <FileStack className="w-5 h-5 text-[#0026b3]" />
+              <FileStack className="w-5 h-5 text-brand-600" />
               ฟอร์มลงทะเบียน
             </h3>
             <button
               type="button"
               onClick={() => onNavigateTab('forms')}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#0026b3] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:underline cursor-pointer"
             >
               ดูฟอร์มทั้งหมด
               <ChevronRight className="w-3.5 h-3.5" />
@@ -81,7 +81,7 @@ export function DashboardShortcuts({
                   rel="noopener noreferrer"
                   title="เปิดฟอร์ม"
                   aria-label={`เปิดฟอร์ม ${form.title}`}
-                  className="shrink-0 w-8 h-8 inline-flex items-center justify-center rounded-lg bg-[#0026b3] hover:bg-[#001c8c] text-white"
+                  className="shrink-0 w-8 h-8 inline-flex items-center justify-center rounded-lg bg-cta text-white"
                 >
                   <ExternalLink className="w-4 h-4" />
                 </a>
@@ -123,13 +123,13 @@ export function DashboardShortcuts({
       <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <h3 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
-            <LayoutGrid className="w-5 h-5 text-[#0026b3]" />
+            <LayoutGrid className="w-5 h-5 text-brand-600" />
             เมนูจัดการแยกตามประเภท
           </h3>
           <button
             type="button"
             onClick={() => onNavigateTab('tools')}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0026b3] hover:bg-[#001c8c] text-white text-xs sm:text-sm font-bold cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-cta text-white text-xs sm:text-sm font-bold cursor-pointer"
           >
             <Wrench className="w-4 h-4" />
             เปิดกล่องเครื่องมือ เพิ่ม แก้ไข ลบ
@@ -147,9 +147,9 @@ export function DashboardShortcuts({
                     key={item.id}
                     type="button"
                     onClick={() => onNavigateTab(item.id)}
-                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-white border border-slate-200/80 hover:border-[#0026b3]/40 hover:bg-blue-50/40 text-left transition cursor-pointer"
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-white border border-slate-200/80 hover:border-brand-600/40 hover:bg-blue-50/40 text-left transition cursor-pointer"
                   >
-                    <div className="p-1.5 rounded-md bg-blue-50 text-[#0026b3] shrink-0">
+                    <div className="p-1.5 rounded-md bg-blue-50 text-brand-600 shrink-0">
                       <Icon className="w-4 h-4" />
                     </div>
                     <span className="text-xs sm:text-[13px] font-bold text-slate-700 flex-1 min-w-0 truncate">{item.labelTh}</span>

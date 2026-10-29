@@ -142,7 +142,7 @@ export function AccountLogin({ onLoggedIn, notice, entry = 'login' }: {
         setInfo('');
         goTo('login');
       }}
-      className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-600 hover:text-[#0026b3] cursor-pointer"
+      className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-600 hover:text-brand-600 cursor-pointer"
     >
       <ArrowLeft className="w-4 h-4" />
       กลับไปหน้าเข้าสู่ระบบ
@@ -188,7 +188,7 @@ export function AccountLogin({ onLoggedIn, notice, entry = 'login' }: {
     <div className="w-full max-w-md mx-auto bg-white rounded-3xl border border-slate-200 shadow-xl p-6 sm:p-8 space-y-5">
       <div className="text-center space-y-2">
         <div className="w-14 h-14 mx-auto rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center">
-          <Icon className="w-7 h-7 text-[#0026b3]" />
+          <Icon className="w-7 h-7 text-brand-600" />
         </div>
         <h1 className="text-xl sm:text-2xl font-black text-slate-900">{title}</h1>
         <p className="text-sm text-slate-600 leading-relaxed break-words">{lead}</p>
@@ -220,7 +220,7 @@ export function AccountLogin({ onLoggedIn, notice, entry = 'login' }: {
             เข้าสู่ระบบ
           </button>
           <div className="flex justify-end text-sm font-bold">
-            <button type="button" onClick={() => startSetup('reset')} className="text-[#0026b3] hover:underline cursor-pointer">
+            <button type="button" onClick={() => startSetup('reset')} className="text-brand-600 hover:underline cursor-pointer">
               ลืมรหัสผ่าน
             </button>
           </div>
@@ -266,7 +266,7 @@ export function AccountLogin({ onLoggedIn, notice, entry = 'login' }: {
               type="button"
               disabled={loading || cooldown > 0}
               onClick={requestOtp}
-              className="text-sm font-bold text-[#0026b3] hover:underline cursor-pointer disabled:opacity-50 disabled:no-underline"
+              className="text-sm font-bold text-brand-600 hover:underline cursor-pointer disabled:opacity-50 disabled:no-underline"
             >
               {cooldown > 0 ? `ขอรหัสใหม่ได้ใน ${cooldown} วินาที` : 'ขอรหัสใหม่'}
             </button>

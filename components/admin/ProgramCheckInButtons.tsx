@@ -55,7 +55,7 @@ export function ProgramCheckInButtons({
             className={`inline-flex items-center gap-1.5 font-bold border whitespace-nowrap cursor-pointer transition active:scale-[0.97] ${box} ${
               done
                 ? 'bg-slate-100 hover:bg-slate-200 text-slate-500 border-slate-200'
-                : 'bg-[#0026b3] hover:bg-[#001c8c] text-white border-[#0026b3] shadow-sm shadow-[#0026b3]/20'
+                : 'bg-cta text-white border-brand-600 shadow-sm shadow-brand-600/20'
             }`}
             title={
               done

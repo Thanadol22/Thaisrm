@@ -476,7 +476,7 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
                         { label: 'บัตร', value: p.total, cls: 'text-slate-900' },
                         { label: 'ส่งแล้ว', value: p.sent, cls: 'text-emerald-700' },
                         { label: 'รอส่ง', value: p.unsent, cls: p.unsent > 0 ? 'text-amber-700' : 'text-slate-400' },
-                        { label: 'เช็คอิน', value: p.attended, cls: 'text-[#0026b3]' },
+                        { label: 'เช็คอิน', value: p.attended, cls: 'text-brand-600' },
                       ].map((s) => (
                         <div key={s.label}>
                           <div className={`text-base font-black tabular-nums ${s.cls}`}>{s.value}</div>
@@ -588,7 +588,7 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
                             title={x.emailSentAt ? `ส่งอีเมลแล้ว ${new Date(x.emailSentAt).toLocaleString('th-TH')}` : 'ยังไม่ได้ส่งอีเมล'}
                             className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border font-bold ${
                               x.status === 'attended'
-                                ? 'bg-blue-50 border-blue-200 text-[#0026b3]'
+                                ? 'bg-blue-50 border-blue-200 text-brand-600'
                                 : x.emailSentAt
                                   ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                                   : 'bg-amber-50 border-amber-200 text-amber-800'

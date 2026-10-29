@@ -263,10 +263,10 @@ export function PaymentView({
   return (
     <div className="flex-1 flex flex-col justify-between animate-fade-in min-h-[640px]">
       {/* Header Blue Card Section */}
-      <div className="bg-gradient-to-b from-[#0026b3] via-[#0022a1] to-[#001c8c] text-white px-5 sm:px-8 lg:px-12 pt-6 sm:pt-8 pb-8 sm:pb-10 rounded-b-[28px] sm:rounded-b-[36px] shadow-xl relative overflow-hidden">
+      <div className="bg-brand-500 text-white px-5 sm:px-8 lg:px-12 pt-6 sm:pt-8 pb-8 sm:pb-10 rounded-b-[28px] sm:rounded-b-[36px] shadow-xl relative overflow-hidden">
         {/* Subtle Background Glow */}
         <div className="absolute -top-12 -right-12 w-48 h-48 bg-blue-500/20 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute bottom-0 -left-12 w-40 h-40 bg-[#4ade80]/15 rounded-full blur-2xl pointer-events-none" />
+        <div className="absolute bottom-0 -left-12 w-40 h-40 bg-blossom-300/15 rounded-full blur-2xl pointer-events-none" />
 
         <div className="max-w-3xl sm:max-w-4xl mx-auto relative z-10">
           <div className="flex items-center justify-between gap-1.5 sm:gap-3">
@@ -274,7 +274,7 @@ export function PaymentView({
               {/* Back Button */}
               <button
                 onClick={handleBack}
-                className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md text-white flex items-center justify-center transition border border-white/15 cursor-pointer active:scale-95 shrink-0"
+                className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl glass-on-color hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer active:scale-95 shrink-0"
                 title="ย้อนกลับไปหน้าก่อนหน้า / Go Back"
                 aria-label="ย้อนกลับไปหน้าก่อนหน้า"
               >
@@ -302,7 +302,7 @@ export function PaymentView({
             {/* Language Switcher Pill */}
             <button
               onClick={toggleLang}
-              className="flex items-center gap-0.5 xs:gap-1 bg-white/15 hover:bg-white/25 text-white backdrop-blur-md px-1.5 xs:px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[10px] xs:text-[11px] sm:text-xs md:text-sm font-extrabold transition border border-white/20 cursor-pointer active:scale-95 shrink-0 shadow-2xs"
+              className="flex items-center gap-0.5 xs:gap-1 glass-on-color hover:bg-white/25 text-white px-1.5 xs:px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[10px] xs:text-[11px] sm:text-xs md:text-sm font-extrabold transition cursor-pointer active:scale-95 shrink-0"
               title="Switch Language / สลับภาษา"
             >
               <Globe className="w-3 h-3 xs:w-3.5 xs:h-3.5 text-blue-200 shrink-0" />
@@ -354,12 +354,12 @@ export function PaymentView({
         {/* Corporate / Group Registration Summary Banner */}
         {isGroup && (
           <div className="bg-blue-50/80 border border-blue-200 rounded-2xl p-3.5 sm:p-4 flex items-start gap-3 shadow-2xs animate-fade-in">
-            <div className="w-8 h-8 rounded-xl bg-[#0026b3] text-white flex items-center justify-center shrink-0 mt-0.5">
+            <div className="w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0 mt-0.5">
               <Sparkles className="w-4 h-4 stroke-[2.5]" />
             </div>
             <div className="space-y-0.5 min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-[9px] font-black uppercase tracking-wider bg-[#0026b3] text-white px-2 py-0.5 rounded">
+                <span className="text-[9px] font-black uppercase tracking-wider bg-brand-600 text-white px-2 py-0.5 rounded">
                   {lang === 'th' ? 'แบบกลุ่มสำหรับบริษัท' : 'Corporate / Group'}
                 </span>
                 <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-tight truncate">
@@ -378,10 +378,10 @@ export function PaymentView({
         {/* Pass Details White Card & Invoice Breakdown */}
         <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-sm space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-extrabold text-[#0026b3] text-base sm:text-lg tracking-tight truncate">
+            <h3 className="font-extrabold text-brand-600 text-base sm:text-lg tracking-tight truncate">
               {displayProgramName}
             </h3>
-            <span className="bg-[#eff4ff] text-[#0026b3] text-[9px] sm:text-[10px] font-black tracking-widest px-2.5 sm:px-3 py-1 rounded-full border border-[#d6e4ff] shrink-0 whitespace-nowrap uppercase">
+            <span className="bg-brand-50 text-brand-600 text-[9px] sm:text-[10px] font-black tracking-widest px-2.5 sm:px-3 py-1 rounded-full border border-[#d6e4ff] shrink-0 whitespace-nowrap uppercase">
               {isGroup ? (lang === 'th' ? `กลุ่ม ${groupAttendees.length} ท่าน` : `Group (${groupAttendees.length})`) : displayBadge}
             </span>
           </div>
@@ -399,7 +399,7 @@ export function PaymentView({
                   <button
                     type="button"
                     onClick={handleBack}
-                    className="text-[11px] font-bold text-[#0026b3] hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto"
+                    className="text-[11px] font-bold text-brand-600 hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto"
                   >
                     <ArrowLeft className="w-3 h-3" />
                     <span>{lang === 'th' ? 'ย้อนกลับไปแก้ไขข้อมูล' : 'Edit Attendee Info'}</span>
@@ -425,14 +425,14 @@ export function PaymentView({
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="space-y-1 min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="w-5 h-5 rounded-full bg-[#0026b3] text-white text-[10px] font-black flex items-center justify-center shrink-0">
+                            <span className="w-5 h-5 rounded-full bg-brand-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">
                               {idx + 1}
                             </span>
                             <h4 className="font-bold text-xs sm:text-sm text-slate-900 truncate">
                               {att.name}
                             </h4>
                             {att.memberNo && (
-                              <span className="text-[10px] font-mono font-bold bg-blue-50 text-[#0026b3] border border-blue-200 px-1.5 py-0.5 rounded">
+                              <span className="text-[10px] font-mono font-bold bg-blue-50 text-brand-600 border border-blue-200 px-1.5 py-0.5 rounded">
                                 #{att.memberNo}
                               </span>
                             )}
@@ -471,7 +471,7 @@ export function PaymentView({
                               <span className="text-[10px] text-slate-400 line-through font-medium">
                                 {(att.originalTotal || att.price + att.discountTotal).toLocaleString()} {lang === 'th' ? 'บาท' : 'THB'}
                               </span>
-                              <span className="text-xs sm:text-sm font-black text-[#0026b3]">
+                              <span className="text-xs sm:text-sm font-black text-brand-600">
                                 {att.price === 0 ? (
                                   <span className="text-emerald-700 font-black bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-block">
                                     {lang === 'th' ? 'ฟรี (0 บาท)' : 'FREE (0 THB)'}
@@ -482,7 +482,7 @@ export function PaymentView({
                               </span>
                             </div>
                           ) : (
-                            <span className="text-xs sm:text-sm font-black text-[#0026b3]">
+                            <span className="text-xs sm:text-sm font-black text-brand-600">
                               {att.price.toLocaleString()} <span className="text-[11px] font-bold text-slate-600">{lang === 'th' ? 'บาท' : 'THB'}</span>
                             </span>
                           )}
@@ -495,7 +495,7 @@ export function PaymentView({
                           {att.activities.map((act, actIdx) => (
                             <div key={actIdx} className="flex items-center justify-between text-[11px] text-slate-600">
                               <div className="flex items-center gap-1.5 min-w-0">
-                                <span className={`w-1.5 h-1.5 rounded-full ${act.type === 'main' ? 'bg-[#0026b3]' : 'bg-indigo-500'}`} />
+                                <span className={`w-1.5 h-1.5 rounded-full ${act.type === 'main' ? 'bg-brand-600' : 'bg-indigo-500'}`} />
                                 <span className="truncate">{act.name}</span>
                                 <span className="text-[9px] text-slate-400 font-medium">({act.type === 'main' ? 'Main' : 'Workshop'})</span>
                               </div>
@@ -569,7 +569,7 @@ export function PaymentView({
                                   </div>
                                 </>
                               )}
-                              <div className="font-black text-[#0026b3] text-xs sm:text-sm">{baht(row.net)}</div>
+                              <div className="font-black text-brand-600 text-xs sm:text-sm">{baht(row.net)}</div>
                             </div>
                           </div>
                         );
@@ -589,7 +589,7 @@ export function PaymentView({
                           <span>-{baht(groupTotals.discount)}</span>
                         </div>
                       )}
-                      <div className="flex justify-between font-black text-[#0026b3] pt-1 border-t border-slate-200/80">
+                      <div className="flex justify-between font-black text-brand-600 pt-1 border-t border-slate-200/80">
                         <span>{lang === 'th' ? 'ยอดชำระจริง' : 'Amount due'}</span>
                         <span>{baht(groupTotals.net)}</span>
                       </div>
@@ -626,7 +626,7 @@ export function PaymentView({
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md ${
                                 act.type === 'main'
-                                  ? 'bg-[#0026b3] text-white'
+                                  ? 'bg-brand-600 text-white'
                                   : 'bg-indigo-600 text-white'
                               }`}>
                                 {act.type === 'main' ? (lang === 'th' ? 'หลักสูตรหลัก' : 'Main') : (lang === 'th' ? 'เวิร์กช็อป' : 'Workshop')}
@@ -634,7 +634,7 @@ export function PaymentView({
                               {act.format && (
                                 <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded border ${
                                   act.format === 'online'
-                                    ? 'bg-blue-50 text-[#0026b3] border-blue-200'
+                                    ? 'bg-blue-50 text-brand-600 border-blue-200'
                                     : act.format === 'both'
                                     ? 'bg-purple-50 text-purple-700 border-purple-200'
                                     : 'bg-emerald-50 text-emerald-800 border-emerald-200'
@@ -659,7 +659,7 @@ export function PaymentView({
                                 <span className="text-[10px] text-slate-400 line-through font-medium">
                                   {(act.originalPrice || (act.price + act.discount)).toLocaleString()} {lang === 'th' ? 'บาท' : 'THB'}
                                 </span>
-                                <span className="text-xs sm:text-sm font-black text-[#0026b3]">
+                                <span className="text-xs sm:text-sm font-black text-brand-600">
                                   {(act.netPrice === 0 || act.price === 0) ? (
                                     <span className="text-emerald-700 font-black bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-block">
                                       {lang === 'th' ? 'ฟรี (0 บาท)' : 'FREE (0 THB)'}
@@ -674,7 +674,7 @@ export function PaymentView({
                                 {lang === 'th' ? 'ฟรี (0 บาท)' : 'FREE (0 THB)'}
                               </span>
                             ) : (
-                              <span className="text-xs sm:text-sm font-black text-[#0026b3]">
+                              <span className="text-xs sm:text-sm font-black text-brand-600">
                                 {act.price.toLocaleString()} <span className="text-[11px] font-bold text-slate-600">{lang === 'th' ? 'บาท' : 'THB'}</span>
                               </span>
                             )}
@@ -692,7 +692,7 @@ export function PaymentView({
                     <div className="text-xs text-emerald-900 leading-tight space-y-1 min-w-0 flex-1">
                       <div className="font-bold flex items-center gap-1.5 flex-wrap">
                         <span>{lang === 'th' ? 'ได้รับสิทธิ์ฟรีค่าลงทะเบียนหลัก (Main Program) โดย:' : 'Free Main Program Pass Sponsored by:'}</span>
-                        <span className="font-black text-[#0026b3]">{sponsorCompanyName || 'Sponsor Partner'}</span>
+                        <span className="font-black text-brand-600">{sponsorCompanyName || 'Sponsor Partner'}</span>
                         {couponCode && <span className="font-mono font-bold text-slate-700 bg-white px-1.5 py-0.5 rounded border border-slate-200 text-[10px]">Code: {couponCode}</span>}
                       </div>
                       <div className="text-[11px] text-emerald-800 font-semibold">
@@ -705,30 +705,30 @@ export function PaymentView({
                 )}
 
                 <div className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700">
-                  <Check className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#0026b3] flex-shrink-0 mt-0.5 stroke-[2.5]" />
+                  <Check className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-brand-600 flex-shrink-0 mt-0.5 stroke-[2.5]" />
                   <span>{(t.payment as any).regFeature1 || 'สิทธิ์เข้าร่วมงานประชุมวิชาการประจำปีและเวิร์กช็อป TSRM'}</span>
                 </div>
                 <div className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700">
-                  <Check className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#0026b3] flex-shrink-0 mt-0.5 stroke-[2.5]" />
+                  <Check className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-brand-600 flex-shrink-0 mt-0.5 stroke-[2.5]" />
                   <span>{(t.payment as any).regFeature2 || 'รับเอกสารประกอบการประชุม และอาหารว่าง/กลางวัน'}</span>
                 </div>
                 <div className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700">
-                  <Check className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#0026b3] flex-shrink-0 mt-0.5 stroke-[2.5]" />
+                  <Check className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-brand-600 flex-shrink-0 mt-0.5 stroke-[2.5]" />
                   <span>{(t.payment as any).regFeature3 || 'สะสมหน่วยกิตวิชาชีพการศึกษาต่อเนื่อง (CME / CPD / CNEU)'}</span>
                 </div>
               </>
             ) : (
               <>
                 <div className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700">
-                  <Check className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#0026b3] flex-shrink-0 mt-0.5 stroke-[2.5]" />
+                  <Check className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-brand-600 flex-shrink-0 mt-0.5 stroke-[2.5]" />
                   <span>{t.payment.feature1}</span>
                 </div>
                 <div className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700">
-                  <Check className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#0026b3] flex-shrink-0 mt-0.5 stroke-[2.5]" />
+                  <Check className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-brand-600 flex-shrink-0 mt-0.5 stroke-[2.5]" />
                   <span>{t.payment.feature2}</span>
                 </div>
                 <div className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700">
-                  <Check className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#0026b3] flex-shrink-0 mt-0.5 stroke-[2.5]" />
+                  <Check className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-brand-600 flex-shrink-0 mt-0.5 stroke-[2.5]" />
                   <span>{t.payment.feature3}</span>
                 </div>
               </>
@@ -755,7 +755,7 @@ export function PaymentView({
                   </div>
                   <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-tight mt-1 truncate">
                     {lang === 'th' ? 'ได้รับการสนับสนุนค่าลงทะเบียนโดย:' : 'Sponsored by:'}{' '}
-                    <span className="text-[#0026b3] font-black">{sponsorCompanyName || 'Sponsor Partner'}</span>
+                    <span className="text-brand-600 font-black">{sponsorCompanyName || 'Sponsor Partner'}</span>
                   </h4>
                   <p className="text-[11px] text-emerald-700 font-bold mt-0.5">
                     {lang === 'th' ? '✓ ได้รับสิทธิ์เข้าร่วมงานประชุมฟรีเต็มจำนวน ไม่ต้องชำระเงิน' : '✓ Full coverage: No payment required'}
@@ -785,7 +785,7 @@ export function PaymentView({
                     {(originalAmount || (typeof customAmount === 'number' ? customAmount + discountAmount : 0)).toLocaleString()} {t.payment.currency}
                   </div>
                 )}
-                <span className="text-2xl sm:text-3xl font-black text-[#0026b3] tracking-tight">
+                <span className="text-2xl sm:text-3xl font-black text-brand-600 tracking-tight">
                   {totalAmount} <span className="text-base sm:text-lg font-bold text-slate-700">{t.payment.currency}</span>
                 </span>
               </div>
@@ -798,7 +798,7 @@ export function PaymentView({
         {showAdminStatusPicker && (
           <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-2xs space-y-3">
             <span className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-2">
-              <Shield className="w-4 h-4 text-[#0026b3]" />
+              <Shield className="w-4 h-4 text-brand-600" />
               สถานะการชำระเงิน <span className="text-rose-500">*</span>
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -849,7 +849,7 @@ export function PaymentView({
           <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-2xs space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-[#0026b3]" />
+                <Building2 className="w-4 h-4 text-brand-600" />
                 {lang === 'th' ? 'เลือกวิธีการชำระเงินสำหรับบริษัท / หน่วยงาน' : 'Select Payment Method for Corporate / Group'}
               </span>
             </div>
@@ -861,12 +861,12 @@ export function PaymentView({
                 onClick={() => setPaymentMode('transfer')}
                 className={`p-3 sm:p-3.5 rounded-2xl border-2 text-left transition flex items-start gap-3 cursor-pointer ${
                   paymentMode === 'transfer'
-                    ? 'border-[#0026b3] bg-blue-50/50 text-slate-900 ring-2 ring-[#0026b3]/20'
+                    ? 'border-brand-600 bg-blue-50/50 text-slate-900 ring-2 ring-brand-600/20'
                     : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
                 }`}
               >
                 <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                  paymentMode === 'transfer' ? 'bg-[#0026b3] text-white' : 'bg-slate-100 text-slate-500'
+                  paymentMode === 'transfer' ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500'
                 }`}>
                   <CreditCard className="w-4 h-4" />
                 </div>
@@ -876,7 +876,7 @@ export function PaymentView({
                       {lang === 'th' ? 'โอนชำระเงินทันที' : 'Pay Now (Transfer)'}
                     </span>
                     {paymentMode === 'transfer' && (
-                      <span className="w-2 h-2 rounded-full bg-[#0026b3]" />
+                      <span className="w-2 h-2 rounded-full bg-brand-600" />
                     )}
                   </div>
                   <span className="text-[11px] text-slate-500 block mt-0.5">
@@ -951,7 +951,7 @@ export function PaymentView({
         {!isCouponSponsored && (
           <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 flex items-center justify-between gap-3 shadow-2xs">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="text-[#0026b3] font-black text-sm sm:text-lg tracking-wider truncate">
+              <span className="text-brand-600 font-black text-sm sm:text-lg tracking-wider truncate">
                 {bankAccount}
               </span>
               {/* Kasikorn K+ Badge */}
@@ -961,7 +961,7 @@ export function PaymentView({
             </div>
             <button
               onClick={onCopyBank}
-              className="text-xs font-bold text-[#0026b3] hover:bg-blue-50 px-3 py-1.5 sm:py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap border border-blue-100"
+              className="text-xs font-bold text-brand-600 hover:bg-blue-50 px-3 py-1.5 sm:py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap border border-blue-100"
             >
               <Copy className="w-3.5 h-3.5" />
               <span>{copiedBank ? t.payment.copiedButton : t.payment.copyButton}</span>
@@ -971,7 +971,7 @@ export function PaymentView({
 
         {/* Uploaded Slip Card (When slip is attached and in transfer mode) */}
         {!isCouponSponsored && !isPayLaterMode && uploadedSlipData && (
-          <div className="bg-white rounded-2xl p-4 sm:p-5 border-2 border-[#4ade80]/60 bg-gradient-to-b from-white to-emerald-50/30 shadow-2xs space-y-3 animate-fade-in">
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border-2 border-blossom-300/60 bg-gradient-to-b from-white to-emerald-50/30 shadow-2xs space-y-3 animate-fade-in">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
@@ -992,7 +992,7 @@ export function PaymentView({
                 <button
                   type="button"
                   onClick={onOpenUploadModal}
-                  className="text-xs font-bold text-[#0026b3] hover:bg-blue-50 px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#0026b3]/20 transition flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-bold text-brand-600 hover:bg-blue-50 px-2.5 sm:px-3 py-1.5 rounded-lg border border-brand-600/20 transition flex items-center gap-1 cursor-pointer"
                   title={t.payment.changeSlipButton}
                 >
                   <RotateCw className="w-3.5 h-3.5" />
@@ -1022,7 +1022,7 @@ export function PaymentView({
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 text-slate-800">
-                  <FileText className="w-4 h-4 text-[#0026b3] shrink-0" />
+                  <FileText className="w-4 h-4 text-brand-600 shrink-0" />
                   <p className="text-xs font-bold text-slate-800 truncate" title={uploadedSlipData.fileName}>
                     {uploadedSlipData.fileName}
                   </p>
@@ -1055,8 +1055,8 @@ export function PaymentView({
         )}
 
         {/* Security Encrypted Checkout Badge */}
-        <div className="w-full bg-[#eff4ff] text-[#0026b3] font-bold text-[10px] sm:text-[11px] uppercase tracking-wider py-2.5 sm:py-3 px-3 sm:px-4 rounded-2xl flex items-center justify-center gap-1.5 sm:gap-2 border border-[#d6e4ff] text-center">
-          <Shield className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#0026b3] shrink-0" />
+        <div className="w-full bg-brand-50 text-brand-600 font-bold text-[10px] sm:text-[11px] uppercase tracking-wider py-2.5 sm:py-3 px-3 sm:px-4 rounded-2xl flex items-center justify-center gap-1.5 sm:gap-2 border border-[#d6e4ff] text-center">
+          <Shield className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-brand-600 shrink-0" />
           <span className="whitespace-normal sm:whitespace-nowrap">{t.payment.securityBadge}</span>
         </div>
 
@@ -1066,10 +1066,10 @@ export function PaymentView({
           {!isCouponSponsored && !isPayLaterMode && !uploadedSlipData ? (
             <button
               onClick={onOpenUploadModal}
-              className="w-full bg-gradient-to-r from-blue-50/90 via-indigo-50/80 to-blue-50/90 hover:from-blue-100 hover:to-indigo-100 text-[#0026b3] border-2 border-dashed border-[#0026b3]/40 hover:border-[#0026b3] font-black text-xs sm:text-base py-3.5 sm:py-4.5 px-4 rounded-2xl shadow-sm transition active:scale-[0.99] cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-2 ring-2 ring-[#0026b3]/10"
+              className="w-full bg-gradient-to-r from-blue-50/90 via-indigo-50/80 to-blue-50/90 hover:from-blue-100 hover:to-indigo-100 text-brand-600 border-2 border-dashed border-brand-600/40 hover:border-brand-600 font-black text-xs sm:text-base py-3.5 sm:py-4.5 px-4 rounded-2xl shadow-sm transition active:scale-[0.99] cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-2 ring-2 ring-brand-600/10"
             >
               <div className="flex items-center gap-2">
-                <Upload className="w-5 h-5 stroke-[2.5] text-[#0026b3] shrink-0" />
+                <Upload className="w-5 h-5 stroke-[2.5] text-brand-600 shrink-0" />
                 <span>{lang === 'th' ? 'คลิกที่นี่เพื่อแนบสลิปหลักฐานการโอนเงิน' : 'Click here to upload payment slip'}</span>
               </div>
               {isAdminEntry ? (
@@ -1092,8 +1092,8 @@ export function PaymentView({
               disabled={submitting || !adminPaymentStatus}
               className={`w-full font-black text-sm sm:text-base py-3.5 sm:py-4 rounded-2xl shadow-md transition active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
                 adminPaymentStatus === 'paid'
-                  ? 'bg-[#4ade80] hover:bg-[#3ec424] text-[#061d08] ring-4 ring-[#4ade80]/20'
-                  : 'bg-[#0026b3] hover:bg-[#001f94] text-white shadow-blue-900/10'
+                  ? 'bg-cta text-white ring-4 ring-sky-300/30'
+                  : 'bg-cta text-white shadow-blue-900/10'
               }`}
             >
               {adminPaymentStatus === 'pending' ? (
@@ -1114,7 +1114,7 @@ export function PaymentView({
               type="button"
               onClick={() => onConfirmPayment(true)}
               disabled={submitting}
-              className="w-full bg-gradient-to-r from-[#0026b3] via-[#002ec7] to-[#003be0] hover:from-[#001f94] hover:to-[#002fad] text-white font-black text-sm sm:text-base py-3.5 sm:py-4 rounded-2xl shadow-md ring-4 ring-blue-500/20 transition active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2"
+              className="w-full bg-gradient-to-r from-brand-600 via-[#002ec7] to-[#003be0] hover:from-brand-700 hover:to-[#002fad] text-white font-black text-sm sm:text-base py-3.5 sm:py-4 rounded-2xl shadow-md ring-4 ring-blue-500/20 transition active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2"
             >
               <Clock className="w-5 h-5 stroke-[2.5]" />
               <span>
@@ -1131,10 +1131,10 @@ export function PaymentView({
               disabled={submitting}
               className={`w-full font-black text-sm sm:text-base py-3.5 sm:py-4 rounded-2xl shadow-md transition active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2 ${
                 isCouponSponsored
-                  ? 'bg-[#4ade80] hover:bg-[#3ec424] text-[#061d08] ring-4 ring-[#4ade80]/25 shadow-emerald-950/20'
+                  ? 'bg-cta text-white ring-4 ring-sky-300/35'
                   : uploadedSlipData
-                  ? 'bg-[#4ade80] hover:bg-[#3ec424] text-[#061d08] ring-4 ring-[#4ade80]/20'
-                  : 'bg-[#0026b3] hover:bg-[#001f94] text-white shadow-blue-900/10'
+                  ? 'bg-cta text-white ring-4 ring-sky-300/30'
+                  : 'bg-cta text-white shadow-blue-900/10'
               }`}
             >
               {uploadedSlipData || isCouponSponsored ? (

@@ -238,7 +238,7 @@ export function OnlineLinksImportModal({ isOpen, onClose, title, initialRows, at
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-[#0026b3] text-white hover:bg-[#001768] transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-cta text-white transition cursor-pointer"
           >
             <FileUp className="w-4 h-4" />
             <span>เลือกไฟล์</span>
@@ -302,7 +302,7 @@ export function OnlineLinksImportModal({ isOpen, onClose, title, initialRows, at
                           onChange={(e) => updateCell(ri, c.key, e.target.value)}
                           onKeyDown={(e) => handleKeyDown(e, ri, ci)}
                           onPaste={(e) => handlePaste(e, ri, ci)}
-                          className="w-full px-2 py-1.5 bg-transparent outline-none focus:bg-blue-50 focus:ring-2 focus:ring-inset focus:ring-[#0026b3]"
+                          className="w-full px-2 py-1.5 bg-transparent outline-none focus:bg-blue-50 focus:ring-2 focus:ring-inset focus:ring-brand-600"
                         />
                       </td>
                     ))}
@@ -362,7 +362,7 @@ export function OnlineLinksImportModal({ isOpen, onClose, title, initialRows, at
               type="button"
               onClick={handleSave}
               disabled={saving || filled.length === 0 || invalidCount > 0}
-              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black bg-[#0026b3] text-white hover:bg-[#001768] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black bg-cta text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Save className="w-4 h-4" />
               <span>{saving ? 'กำลังบันทึก...' : `บันทึก ${filled.length} รายการ`}</span>

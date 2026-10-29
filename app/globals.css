@@ -7,7 +7,7 @@
   --card-foreground: hsl(222.2 84% 4.9%);
   --popover: hsl(0 0% 100%);
   --popover-foreground: hsl(222.2 84% 4.9%);
-  --primary: hsl(221.2 83.2% 53.3%);
+  --primary: #ec3a86;
   --primary-foreground: hsl(210 40% 98%);
   --secondary: hsl(210 40% 96.1%);
   --secondary-foreground: hsl(222.2 47.4% 11.2%);
@@ -19,10 +19,10 @@
   --destructive-foreground: hsl(210 40% 98%);
   --border: hsl(214.3 31.8% 91.4%);
   --input: hsl(214.3 31.8% 91.4%);
-  --ring: hsl(221.2 83.2% 53.3%);
+  --ring: #ec3a86;
   --radius: 0.75rem;
-  --primary-blue: #0026b3;
-  --accent-green: #4ade80;
+  --primary-blue: #ec3a86;
+  --accent-green: #f3a9c9;
 }
 
 @theme inline {
@@ -47,7 +47,98 @@
   --color-ring: var(--ring);
   --color-primary-blue: var(--primary-blue);
   --color-accent-green: var(--accent-green);
-  --font-sans: var(--font-sans), 'IBM Plex Sans Thai', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* ธีมจากโลโก้ TSRM: ชมพูสดใสโทนสว่าง (หลัก) ไล่หลายเฉด
+     และชมพูอ่อนของลูกกลม (blossom) ใช้เป็นสีเน้น */
+  --color-brand-50: #fff2f8;
+  --color-brand-100: #ffe5f1;
+  --color-brand-200: #ffcce3;
+  --color-brand-300: #ffa6cd;
+  --color-brand-400: #ff78b1;
+  --color-brand-500: #fb5297;
+  --color-brand-600: #ec3a86;
+  --color-brand-700: #cc2a6e;
+  --color-brand-800: #a8245b;
+  --color-brand-900: #8a214e;
+  --color-brand-950: #53082a;
+
+  --color-blossom-50: #fdf2f7;
+  --color-blossom-100: #fbe6f0;
+  --color-blossom-200: #f8cde1;
+  --color-blossom-300: #f3a9c9;
+  --color-blossom-400: #ec80ae;
+  --color-blossom-500: #e05a93;
+  --color-blossom-600: #c93f78;
+  --color-blossom-700: #a83162;
+  --color-blossom-800: #8b2b53;
+  --color-blossom-900: #742747;
+  --color-blossom-950: #461227;
+
+  /* ฟ้าจากวงในของโลโก้ ใช้กับปุ่มชวนกด แยกสีชัดเจนจากชมพู */
+  --color-sky-50: #effbff;
+  --color-sky-100: #dcf4fd;
+  --color-sky-200: #b9e9fb;
+  --color-sky-300: #86d8f5;
+  --color-sky-400: #4fc3ee;
+  --color-sky-500: #22aee3;
+  --color-sky-600: #1795cc;
+  --color-sky-700: #177aa6;
+  --color-sky-800: #186487;
+  --color-sky-900: #18536f;
+  --color-sky-950: #0f354a;
+
+  /* blue/indigo ทั้งระบบใช้เฉดชมพูของแบรนด์ */
+  --color-blue-50: var(--color-brand-50);
+  --color-blue-100: var(--color-brand-100);
+  --color-blue-200: var(--color-brand-200);
+  --color-blue-300: var(--color-brand-300);
+  --color-blue-400: var(--color-brand-400);
+  --color-blue-500: var(--color-brand-500);
+  --color-blue-600: var(--color-brand-600);
+  --color-blue-700: var(--color-brand-700);
+  --color-blue-800: var(--color-brand-800);
+  --color-blue-900: var(--color-brand-900);
+  --color-blue-950: var(--color-brand-950);
+  --color-indigo-50: var(--color-brand-50);
+  --color-indigo-100: var(--color-brand-100);
+  --color-indigo-200: var(--color-brand-200);
+  --color-indigo-300: var(--color-brand-300);
+  --color-indigo-400: var(--color-brand-400);
+  --color-indigo-500: var(--color-brand-500);
+  --color-indigo-600: var(--color-brand-600);
+  --color-indigo-700: var(--color-brand-700);
+  --color-indigo-800: var(--color-brand-800);
+  --color-indigo-900: var(--color-brand-900);
+  --color-indigo-950: var(--color-brand-950);
+  --color-pink-50: var(--color-blossom-50);
+  --color-pink-100: var(--color-blossom-100);
+  --color-pink-200: var(--color-blossom-200);
+  --color-pink-300: var(--color-blossom-300);
+  --color-pink-400: var(--color-blossom-400);
+  --color-pink-500: var(--color-blossom-500);
+  --color-pink-600: var(--color-blossom-600);
+  --color-pink-700: var(--color-blossom-700);
+  --color-pink-800: var(--color-blossom-800);
+  --color-pink-900: var(--color-blossom-900);
+  --color-pink-950: var(--color-blossom-950);
+
+  /* เทาสะอาดอมชมพูเพียงเล็กน้อย ให้กลมกลืนกับธีมแต่ไม่หม่น */
+  --color-slate-50: #fefbfc;
+  --color-slate-100: #faf5f8;
+  --color-slate-200: #f0e6eb;
+  --color-slate-300: #e0d2d9;
+  --color-slate-400: #b0a1a8;
+  --color-slate-500: #83747b;
+  --color-slate-600: #64565d;
+  --color-slate-700: #4c4046;
+  --color-slate-800: #352c31;
+  --color-slate-900: #251e22;
+  --color-slate-950: #161114;
+  /* ภาษาไทยมีสระบน/วรรณยุกต์และสระล่าง ระยะบรรทัดต้องกว้างกว่าค่าเริ่มต้นไม่ให้บรรทัดทับกัน */
+  --leading-tight: 1.4;
+  --leading-snug: 1.5;
+
+  --font-sans: var(--font-sans), 'Anuphan', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: var(--font-mono), monospace;
   --font-sarabun: var(--font-sarabun), 'Sarabun', 'TH Sarabun New', 'Angsana New', sans-serif;
 }
@@ -59,12 +150,87 @@ html {
 
 body {
   margin: 0;
-  background-color: #f1f5f9;
+  background-color: #fbe6f2;
   color: var(--foreground);
   min-height: 100vh;
   font-family: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: #f8cde1;
+  color: #4d0a26;
+}
+
+:focus-visible {
+  outline: 2px solid #fb6fa9;
+  outline-offset: 2px;
+}
+
+/* ─── ลวดลายแบรนด์ ───────────────────────────────────────────
+   app-canvas: พื้นหลังหลักของทุกหน้า แสงออโรราไล่สีม่วง ครีม ชมพู ฟ้า บนพื้นชมพูอ่อน
+   (ชุดเดียวกับ components/ui/background-gradient-glow.tsx) */
+@layer components {
+  .app-canvas {
+    background-color: #fbe6f2;
+    background-image:
+      radial-gradient(ellipse 85% 65% at 8% 8%, rgba(175, 109, 255, 0.42), transparent 60%),
+      radial-gradient(ellipse 75% 60% at 75% 35%, rgba(255, 235, 170, 0.55), transparent 62%),
+      radial-gradient(ellipse 70% 60% at 15% 80%, rgba(255, 100, 180, 0.40), transparent 62%),
+      radial-gradient(ellipse 70% 60% at 92% 92%, rgba(120, 190, 255, 0.45), transparent 62%),
+      linear-gradient(180deg, #f7eaff 0%, #fde2ea 100%);
+    background-attachment: fixed;
+  }
+
+  /* bg-cta: ปุ่มชวนกดหลัก ใช้ฟ้าจากโลโก้เป็นสีทึบ คู่กับชมพูซึ่งเป็นสีหลักของหน้า */
+  .bg-cta {
+    background-color: var(--color-sky-600);
+    color: #ffffff;
+    box-shadow: 0 8px 18px -10px rgba(23, 149, 204, 0.6);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+  }
+
+  .bg-cta:hover {
+    background-color: var(--color-sky-700);
+  }
+
+  .bg-cta:disabled {
+    box-shadow: none;
+  }
+
+  /* ขอบแก้วแบบ liquid glass (ชุดเดียวกับ components/ui/liquid-glass-button.tsx)
+     glass-on-color: วางบนพื้นชมพู/พื้นสี ขอบเป็นแสงขาว
+     glass-on-light: วางบนพื้นขาว ขอบเป็นเงาชมพูจาง */
+  .glass-on-color {
+    background-color: rgba(255, 255, 255, 0.1);
+    box-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.08),
+      inset 3px 3px 0.5px -3.5px rgba(255, 255, 255, 0.09),
+      inset -3px -3px 0.5px -3.5px rgba(255, 255, 255, 0.85),
+      inset 1px 1px 1px -0.5px rgba(255, 255, 255, 0.6),
+      inset -1px -1px 1px -0.5px rgba(255, 255, 255, 0.6),
+      inset 0 0 6px 6px rgba(255, 255, 255, 0.12),
+      inset 0 0 2px 2px rgba(255, 255, 255, 0.06),
+      0 0 12px rgba(0, 0, 0, 0.12);
+  }
+
+  .glass-on-light {
+    box-shadow:
+      0 4px 14px -4px rgba(204, 42, 110, 0.28),
+      inset 3px 3px 0.5px -3px rgba(204, 42, 110, 0.35),
+      inset -3px -3px 0.5px -3px rgba(204, 42, 110, 0.3),
+      inset 1px 1px 1px -0.5px rgba(204, 42, 110, 0.22),
+      inset -1px -1px 1px -0.5px rgba(204, 42, 110, 0.22),
+      inset 0 0 6px 6px rgba(255, 166, 205, 0.12);
+  }
+
+  .soft-card {
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid rgba(255, 201, 225, 0.7);
+    box-shadow: 0 1px 2px rgba(61, 20, 39, 0.04), 0 12px 32px -12px rgba(236, 58, 134, 0.14);
+    backdrop-filter: blur(10px);
+  }
 }
 
 /* Custom scrollbar */
@@ -78,12 +244,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 38, 179, 0.3);
+  background: rgba(236, 58, 134, 0.3);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 38, 179, 0.6);
+  background: rgba(236, 58, 134, 0.6);
 }
 
 /* Keyframe Animations */
@@ -137,20 +303,20 @@ body {
 
 @keyframes pulseGlow {
   0%, 100% {
-    box-shadow: 0 0 15px rgba(74, 222, 128, 0.2);
+    box-shadow: 0 0 15px rgba(243, 169, 201, 0.2);
   }
   50% {
-    box-shadow: 0 0 35px rgba(74, 222, 128, 0.6);
+    box-shadow: 0 0 35px rgba(243, 169, 201, 0.6);
   }
 }
 
 @keyframes neonPulse {
   0%, 100% {
-    box-shadow: 0 0 10px rgba(74, 222, 128, 0.5), 0 0 20px rgba(74, 222, 128, 0.3);
+    box-shadow: 0 0 10px rgba(243, 169, 201, 0.5), 0 0 20px rgba(243, 169, 201, 0.3);
     transform: scale(1);
   }
   50% {
-    box-shadow: 0 0 20px rgba(74, 222, 128, 0.9), 0 0 35px rgba(74, 222, 128, 0.6);
+    box-shadow: 0 0 20px rgba(243, 169, 201, 0.9), 0 0 35px rgba(243, 169, 201, 0.6);
     transform: scale(1.04);
   }
 }
@@ -317,7 +483,7 @@ body {
 
 .card-hover-effect:hover {
   transform: translateY(-4px);
-  box-shadow: 0 20px 25px -5px rgba(0, 38, 179, 0.08), 0 8px 10px -6px rgba(0, 38, 179, 0.04);
+  box-shadow: 0 20px 25px -5px rgba(236, 58, 134, 0.08), 0 8px 10px -6px rgba(236, 58, 134, 0.04);
 }
 
 .font-sarabun {

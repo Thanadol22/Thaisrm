@@ -1160,11 +1160,11 @@ export default function AdminPage() {
   if (isCheckingAuth) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-white font-sans">
-        <div className="w-14 h-14 rounded-2xl bg-white/10 border border-white/20 p-2.5 flex items-center justify-center animate-pulse mb-4">
+        <div className="w-14 h-14 rounded-2xl glass-on-color p-2.5 flex items-center justify-center animate-pulse mb-4">
           <TsrmLogo className="w-full h-full object-contain" />
         </div>
         <div className="flex items-center gap-2 text-slate-400 text-xs sm:text-sm font-medium">
-          <span className="w-2 h-2 rounded-full bg-[#4ade80] animate-ping" />
+          <span className="w-2 h-2 rounded-full bg-blossom-300 animate-ping" />
           <span>กำลังตรวจสอบสิทธิ์การเข้าถึงระบบผู้ดูแล...</span>
         </div>
       </div>
@@ -1183,7 +1183,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-800 font-sans selection:bg-[#0026b3] selection:text-white">
+    <div className="min-h-screen app-canvas text-slate-800 font-sans selection:bg-brand-600 selection:text-white">
       {/* Global Toast Notification */}
       <ToastNotification message={globalToastMessage} />
 

@@ -793,8 +793,8 @@ export function AttendeeExportModal({
     const list = listOf(sel);
     const header = (
       <div className="flex items-center gap-1.5 text-xs font-black text-slate-800">
-        <History className="w-3.5 h-3.5 text-[#0026b3]" /> ประวัติการส่งออก
-        {list && <span className="font-bold text-[#0026b3] truncate">· {list.label}</span>}
+        <History className="w-3.5 h-3.5 text-brand-600" /> ประวัติการส่งออก
+        {list && <span className="font-bold text-brand-600 truncate">· {list.label}</span>}
       </div>
     );
     if (!list) {
@@ -827,7 +827,7 @@ export function AttendeeExportModal({
             checked={record}
             disabled={busy}
             onChange={(e) => setRecord(e.target.checked)}
-            className="mt-0.5 w-4 h-4 accent-[#0026b3]"
+            className="mt-0.5 w-4 h-4 accent-brand-600"
           />
           <span className="text-xs font-bold text-slate-800 leading-snug">
             บันทึกเป็นรอบที่ {plan?.nextNo ?? batches.reduce((m, b) => Math.max(m, b.no), 0) + 1} เมื่อกด PDF หรือ Excel
@@ -854,7 +854,7 @@ export function AttendeeExportModal({
                     setCompareChoice(v === 'latest' || v === 'none' ? v : Number(v));
                   }}
                   aria-label="เทียบรายชื่อกับ"
-                  className="w-full h-9 appearance-none pl-3 pr-8 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-800 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/15 focus:border-[#0026b3] cursor-pointer"
+                  className="w-full h-9 appearance-none pl-3 pr-8 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-800 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-600/15 focus:border-brand-600 cursor-pointer"
                 >
                   <option value="latest">รอบล่าสุด · รอบที่ {batches[batches.length - 1].no}</option>
                   {[...batches].reverse().map((b) => (
@@ -893,7 +893,7 @@ export function AttendeeExportModal({
                         <div className="text-xs font-black text-slate-800">
                           รอบที่ {b.no}
                           <span className="font-bold text-slate-500"> · {b.attendanceIds.length} คน</span>
-                          {isBase && <span className="ml-1 text-[10px] font-bold text-[#0026b3]">กำลังเทียบ</span>}
+                          {isBase && <span className="ml-1 text-[10px] font-bold text-brand-600">กำลังเทียบ</span>}
                         </div>
                         <div className="text-[10px] text-slate-500 truncate">
                           {printDateTimeText(b.printedAt)} · {b.printedBy}
@@ -905,7 +905,7 @@ export function AttendeeExportModal({
                           type="button"
                           disabled={busy}
                           onClick={() => setCompareChoice(b.no)}
-                          className="shrink-0 text-[11px] font-bold text-[#0026b3] hover:underline cursor-pointer disabled:opacity-40"
+                          className="shrink-0 text-[11px] font-bold text-brand-600 hover:underline cursor-pointer disabled:opacity-40"
                         >
                           เทียบ
                         </button>

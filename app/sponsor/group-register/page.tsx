@@ -636,7 +636,7 @@ export default function SponsorGroupRegisterPage() {
         {/* Top Navigation */}
         <header className="border-b border-slate-800/80 backdrop-blur-md sticky top-0 z-30 bg-slate-950/60 px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20 text-white font-black text-xl">
+            <div className="w-10 h-10 rounded-xl bg-brand-500 flex items-center justify-center shadow-lg shadow-blue-500/20 text-white font-black text-xl">
               T
             </div>
             <div>
@@ -657,7 +657,7 @@ export default function SponsorGroupRegisterPage() {
           <div className="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-2xl shadow-2xl p-6 sm:p-8 backdrop-blur-xl relative">
             {/* Header Icon */}
             <div className="flex justify-center mb-5">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center shadow-xl shadow-blue-600/30 text-white">
+              <div className="w-16 h-16 rounded-2xl bg-brand-500 flex items-center justify-center shadow-xl shadow-blue-600/30 text-white">
                 <Building2 className="w-8 h-8" />
               </div>
             </div>
@@ -721,7 +721,7 @@ export default function SponsorGroupRegisterPage() {
                 <button
                   type="submit"
                   disabled={authLoading || !emailInput.trim()}
-                  className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  className="w-full py-3 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-sm shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {authLoading ? (
                     <>
@@ -849,7 +849,7 @@ export default function SponsorGroupRegisterPage() {
       {/* Top Bar */}
       <header className="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center font-black text-white text-lg shadow-md shadow-blue-500/20">
+          <div className="w-10 h-10 rounded-xl bg-brand-500 flex items-center justify-center font-black text-white text-lg shadow-md shadow-blue-500/20">
             {session?.tier === 'Platinum' ? '💎' : session?.tier === 'Gold' ? '🥇' : '🥈'}
           </div>
           <div>
@@ -1079,7 +1079,7 @@ export default function SponsorGroupRegisterPage() {
                       <button
                         onClick={handleApplyCoupon}
                         disabled={couponLoading || !couponCodeInput.trim()}
-                        className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md shadow-indigo-600/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed shrink-0 cursor-pointer"
+                        className="px-4 py-2 rounded-xl bg-cta text-white font-bold text-xs shadow-md shadow-indigo-600/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed shrink-0 cursor-pointer"
                       >
                         {couponLoading ? 'ตรวจสอบ...' : 'ใช้คูปอง'}
                       </button>
@@ -1167,7 +1167,7 @@ export default function SponsorGroupRegisterPage() {
                             type="button"
                             onClick={() => handleVerifyMemberRow(row.id)}
                             disabled={row.isValidating || !row.memberNo.trim()}
-                            className="px-2.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-colors disabled:opacity-40 shrink-0 cursor-pointer"
+                            className="px-2.5 py-2 rounded-lg bg-cta text-white text-xs font-bold transition-colors disabled:opacity-40 shrink-0 cursor-pointer"
                             title="ตรวจสอบสมาชิก"
                           >
                             {row.isValidating ? (
@@ -1297,7 +1297,7 @@ export default function SponsorGroupRegisterPage() {
                   type="button"
                   onClick={handleSubmitGroup}
                   disabled={submitting}
-                  className="w-full sm:w-auto px-8 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm shadow-xl shadow-blue-600/30 flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
+                  className="w-full sm:w-auto px-8 py-3 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-sm shadow-xl shadow-blue-600/30 flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
                 >
                   {submitting ? (
                     <>

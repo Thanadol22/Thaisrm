@@ -123,7 +123,7 @@ export function MemberDetailModal({
         margin: 1,
         width: 320,
         color: {
-          dark: '#001c8c',
+          dark: '#7e1c46',
           light: '#ffffff',
         },
       })
@@ -231,18 +231,18 @@ export function MemberDetailModal({
       <div className="relative w-full max-w-3xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] my-auto print:max-h-none print:shadow-none print:border-none">
         
         {/* Header (TSRM Gradient) */}
-        <div className="relative px-4 sm:px-6 py-4 sm:py-5 bg-gradient-to-r from-[#0026b3] via-[#0022a1] to-[#001c8c] text-white flex items-center justify-between shrink-0">
+        <div className="relative px-4 sm:px-6 py-4 sm:py-5 bg-brand-500 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="p-2 sm:p-2.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-[#4ade80] shrink-0">
+            <div className="p-2 sm:p-2.5 rounded-2xl glass-on-color text-blossom-300 shrink-0">
               {isApplicantMode ? <FileText className="w-4 h-4 sm:w-5 sm:h-5" /> : <User className="w-4 h-4 sm:w-5 sm:h-5" />}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                <span className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-[#4ade80]">
+                <span className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-blossom-300">
                   {isApplicantMode ? 'ข้อมูลคำขอสมัครสมาชิกสมาคม' : 'บัตรประจำตัวสมาชิกสมาคม'}
                 </span>
                 {!isApplicantMode ? (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-white/15 text-white border border-white/20">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black glass-on-color text-white">
                     ID: #{memberNoFormatted}
                   </span>
                 ) : (
@@ -311,7 +311,7 @@ export function MemberDetailModal({
           {/* Member Virtual Card (Printable) */}
           <div
             ref={cardRef}
-            className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-[#001c8c] to-[#0026b3] p-4 sm:p-6 text-white shadow-xl border border-blue-400/20"
+            className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-brand-700 to-brand-600 p-4 sm:p-6 text-white shadow-xl border border-blue-400/20"
           >
             {/* Background watermarks */}
             <div className="absolute -right-8 -bottom-8 w-48 h-48 rounded-full bg-white/5 blur-2xl pointer-events-none" />
@@ -329,12 +329,12 @@ export function MemberDetailModal({
                   name={fullNameTh || 'TSRM'}
                   size="xl"
                   roundedClassName="rounded-2xl"
-                  className="border-2 border-[#4ade80]/50 shadow-lg shrink-0"
+                  className="border-2 border-blossom-300/50 shadow-lg shrink-0"
                 />
 
                 <div className="space-y-1 min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-md bg-[#4ade80] text-slate-950 uppercase tracking-wider">
+                    <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-md bg-blossom-300 text-slate-950 uppercase tracking-wider">
                       {isApplicantMode ? 'ผู้สมัครสมาชิกใหม่' : memberTypeLabel}
                     </span>
                     <span className="text-xs text-blue-200 font-mono">
@@ -352,7 +352,7 @@ export function MemberDetailModal({
                   )}
 
                   <div className="text-xs text-blue-100/90 pt-1 flex items-start gap-1.5 min-w-0">
-                    <Building2 className="w-3.5 h-3.5 text-[#4ade80] shrink-0 mt-0.5" />
+                    <Building2 className="w-3.5 h-3.5 text-blossom-300 shrink-0 mt-0.5" />
                     <span className="break-words line-clamp-2 leading-relaxed">
                       {workplace || 'ไม่ระบุสถานที่ทำงาน'}
                     </span>
@@ -375,13 +375,13 @@ export function MemberDetailModal({
                       <QrCode className="w-10 h-10 text-slate-300 animate-pulse" />
                     </div>
                   )}
-                  <span className="text-[11px] font-black font-mono text-[#0026b3] mt-1 tracking-wider">
+                  <span className="text-[11px] font-black font-mono text-brand-600 mt-1 tracking-wider">
                     #{memberNoFormatted}
                   </span>
                   <button
                     type="button"
                     onClick={handleDownloadQr}
-                    className="mt-1.5 flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-[10px] font-bold text-[#0026b3] transition cursor-pointer print:hidden shadow-2xs active:scale-95"
+                    className="mt-1.5 flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-[10px] font-bold text-brand-600 transition cursor-pointer print:hidden shadow-2xs active:scale-95"
                     title="ดาวน์โหลดไฟล์รูป QR Code"
                   >
                     <Download className="w-3 h-3" />
@@ -389,21 +389,21 @@ export function MemberDetailModal({
                   </button>
                 </div>
               ) : (
-                <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3 sm:p-3.5 border border-white/15 text-xs space-y-2 w-full md:w-auto shrink-0 min-w-0 md:min-w-[210px]">
+                <div className="glass-on-color rounded-2xl p-3 sm:p-3.5 text-xs space-y-2 w-full md:w-auto shrink-0 min-w-0 md:min-w-[210px]">
                   <div className="flex items-center gap-2 text-blue-100 flex-wrap sm:flex-nowrap">
-                    <Calendar className="w-3.5 h-3.5 text-[#4ade80] shrink-0" />
+                    <Calendar className="w-3.5 h-3.5 text-blossom-300 shrink-0" />
                     <span className="font-medium shrink-0">ส่งคำขอ:</span>
                     <span className="font-bold text-white break-words">{formattedTimestamp}</span>
                   </div>
                   {mobile && (
                     <div className="flex items-center gap-2 text-blue-100">
-                      <Phone className="w-3.5 h-3.5 text-[#4ade80] shrink-0" />
+                      <Phone className="w-3.5 h-3.5 text-blossom-300 shrink-0" />
                       <span className="font-mono">{mobile}</span>
                     </div>
                   )}
                   {email && (
                     <div className="flex items-center gap-2 text-blue-100 min-w-0">
-                      <Mail className="w-3.5 h-3.5 text-[#4ade80] shrink-0" />
+                      <Mail className="w-3.5 h-3.5 text-blossom-300 shrink-0" />
                       <span className="font-mono break-all text-xs text-blue-50">{email}</span>
                     </div>
                   )}
@@ -414,7 +414,7 @@ export function MemberDetailModal({
             {/* Bottom Card Footer */}
             <div className="relative z-10 mt-4 pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-blue-200/80 gap-2">
               <div className="flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#4ade80]" />
+                <ShieldCheck className="w-3.5 h-3.5 text-blossom-300" />
                 <span>สมาคมเวชศาสตร์การเจริญพันธุ์ไทย (TSRM)</span>
               </div>
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -430,7 +430,7 @@ export function MemberDetailModal({
             {/* 1. ข้อมูลส่วนตัว & ติดต่อ */}
             <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
               <h4 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-2">
-                <User className="w-4 h-4 text-[#0026b3]" />
+                <User className="w-4 h-4 text-brand-600" />
                 <span>ข้อมูลส่วนตัวและการติดต่อ</span>
               </h4>
 
@@ -455,7 +455,7 @@ export function MemberDetailModal({
                       <button
                         type="button"
                         onClick={() => handleCopy(mobile, 'mobile')}
-                        className="p-1 rounded text-slate-400 hover:text-[#0026b3] transition cursor-pointer"
+                        className="p-1 rounded text-slate-400 hover:text-brand-600 transition cursor-pointer"
                         title="คัดลอกเบอร์โทร"
                       >
                         {copiedField === 'mobile' ? (
@@ -481,7 +481,7 @@ export function MemberDetailModal({
                       <button
                         type="button"
                         onClick={() => handleCopy(email, 'email')}
-                        className="p-1 rounded text-slate-400 hover:text-[#0026b3] transition cursor-pointer shrink-0"
+                        className="p-1 rounded text-slate-400 hover:text-brand-600 transition cursor-pointer shrink-0"
                         title="คัดลอกอีเมล"
                       >
                         {copiedField === 'email' ? (
@@ -518,14 +518,14 @@ export function MemberDetailModal({
             {/* 2. ข้อมูลการทำงานและวิชาชีพ */}
             <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
               <h4 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-2">
-                <Briefcase className="w-4 h-4 text-[#0026b3]" />
+                <Briefcase className="w-4 h-4 text-brand-600" />
                 <span>ข้อมูลการทำงานและวิชาชีพ</span>
               </h4>
 
               <div className="space-y-2 text-sm">
                 <div className="flex items-start justify-between py-1.5 border-b border-slate-200/60 gap-3">
                   <span className="text-slate-500 text-xs shrink-0 pt-0.5">ตำแหน่ง / สาขาวิชาชีพ:</span>
-                  <span className="font-bold text-[#0026b3] text-right text-xs sm:text-sm break-words max-w-[65%] sm:max-w-[70%]">
+                  <span className="font-bold text-brand-600 text-right text-xs sm:text-sm break-words max-w-[65%] sm:max-w-[70%]">
                     {jobCategory || position || jobCategoryOther || memberTypeLabel || '-'}
                   </span>
                 </div>
@@ -592,7 +592,7 @@ export function MemberDetailModal({
             <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-2">
-                  <CalendarCheck2 className="w-4 h-4 text-[#0026b3]" />
+                  <CalendarCheck2 className="w-4 h-4 text-brand-600" />
                   <span>การคงสถานะสมาชิกตามรอบการประชุมล่าสุด</span>
                 </h4>
                 {attendanceInfo && (
@@ -677,7 +677,7 @@ export function MemberDetailModal({
           {/* 4. ประวัติการศึกษา */}
           <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
             <h4 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-2">
-              <GraduationCap className="w-4 h-4 text-[#0026b3]" />
+              <GraduationCap className="w-4 h-4 text-brand-600" />
               <span>ประวัติการศึกษา ({educations?.length || 0} รายการ)</span>
             </h4>
 
@@ -699,7 +699,7 @@ export function MemberDetailModal({
                     </div>
 
                     {(edu.graduation_year || edu.graduationYear) && (
-                      <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-[#0026b3] font-bold text-xs font-mono shrink-0">
+                      <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-brand-600 font-bold text-xs font-mono shrink-0">
                         ปี {edu.graduation_year || edu.graduationYear}
                       </span>
                     )}
@@ -717,7 +717,7 @@ export function MemberDetailModal({
           {(workCertDoc || degreeCertDoc || idCardDoc) && (
             <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
               <h4 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-2">
-                <FileText className="w-4 h-4 text-[#0026b3]" />
+                <FileText className="w-4 h-4 text-brand-600" />
                 <span>เอกสารหลักฐานประกอบการสมัคร</span>
               </h4>
 
@@ -741,7 +741,7 @@ export function MemberDetailModal({
                       href={workCertDoc}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0026b3] font-bold text-xs flex items-center gap-1 transition shrink-0 shadow-2xs"
+                      className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-brand-600 font-bold text-xs flex items-center gap-1 transition shrink-0 shadow-2xs"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       <span>เปิดดู</span>
@@ -768,7 +768,7 @@ export function MemberDetailModal({
                       href={degreeCertDoc}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0026b3] font-bold text-xs flex items-center gap-1 transition shrink-0 shadow-2xs"
+                      className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-brand-600 font-bold text-xs flex items-center gap-1 transition shrink-0 shadow-2xs"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       <span>เปิดดู</span>
@@ -795,7 +795,7 @@ export function MemberDetailModal({
                       href={idCardDoc}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0026b3] font-bold text-xs flex items-center gap-1 transition shrink-0 shadow-2xs"
+                      className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-brand-600 font-bold text-xs flex items-center gap-1 transition shrink-0 shadow-2xs"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       <span>เปิดดู</span>

@@ -153,10 +153,10 @@ export function CouponUsagesModal({
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in overflow-y-auto">
       <div className="bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-3xl overflow-hidden my-auto animate-scale-up flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#0026b3] via-[#0022a1] to-[#001c8c] text-white p-5 sm:p-6 flex items-center justify-between relative overflow-hidden shrink-0">
+        <div className="bg-brand-500 text-white p-5 sm:p-6 flex items-center justify-between relative overflow-hidden shrink-0">
           <div className="absolute top-0 right-0 w-32 h-32 bg-blue-400/20 rounded-full blur-2xl pointer-events-none" />
           <div className="flex items-center gap-3 min-w-0 relative z-10">
-            <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0 backdrop-blur-sm">
+            <div className="w-11 h-11 rounded-2xl glass-on-color flex items-center justify-center shrink-0">
               <Users className="w-6 h-6 text-white" />
             </div>
             <div className="min-w-0">
@@ -192,7 +192,7 @@ export function CouponUsagesModal({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="ค้นหาชื่อ, อีเมล, เลขสมาชิก, Ticket Code..."
-              className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white focus:border-[#0026b3] focus:ring-2 focus:ring-[#0026b3]/15 outline-none"
+              className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 outline-none"
             />
           </div>
 
@@ -202,7 +202,7 @@ export function CouponUsagesModal({
             disabled={usages.length === 0}
             className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
           >
-            <Download className="w-3.5 h-3.5 text-[#0026b3]" />
+            <Download className="w-3.5 h-3.5 text-brand-600" />
             <span>ส่งออกข้อมูล</span>
           </button>
           {isExportOpen && (
@@ -247,7 +247,7 @@ export function CouponUsagesModal({
         <div className="p-4 sm:p-6 overflow-y-auto flex-1">
           {loading ? (
             <div className="py-12 text-center text-slate-400 space-y-2">
-              <div className="w-8 h-8 border-3 border-[#0026b3] border-t-transparent rounded-full animate-spin mx-auto" />
+              <div className="w-8 h-8 border-3 border-brand-600 border-t-transparent rounded-full animate-spin mx-auto" />
               <p className="text-xs font-bold">กำลังโหลดประวัติการใช้งาน...</p>
             </div>
           ) : filteredUsages.length === 0 ? (
@@ -274,7 +274,7 @@ export function CouponUsagesModal({
                         {u.attendee_name}
                       </h4>
                       {u.member_no ? (
-                        <span className="bg-blue-50 text-[#0026b3] border border-blue-200 text-[10px] font-black px-2 py-0.5 rounded-md flex items-center gap-1">
+                        <span className="bg-blue-50 text-brand-600 border border-blue-200 text-[10px] font-black px-2 py-0.5 rounded-md flex items-center gap-1">
                           <ShieldCheck className="w-3 h-3" />
                           <span>สมาชิก #{u.member_no}</span>
                         </span>

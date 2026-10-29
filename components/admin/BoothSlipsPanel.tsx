@@ -49,7 +49,7 @@ function RejectDialog({ slip, onClose, onConfirm }: { slip: BoothSlipDto; onClos
             rows={3}
             maxLength={500}
             placeholder="เช่น ยอดเงินไม่ตรง หรือ รูปสลิปไม่ชัด"
-            className="w-full text-sm p-3 rounded-xl border border-slate-300 outline-none focus:border-[#0026b3] focus:ring-2 focus:ring-blue-100"
+            className="w-full text-sm p-3 rounded-xl border border-slate-300 outline-none focus:border-brand-600 focus:ring-2 focus:ring-blue-100"
           />
         </label>
         <div className="flex justify-end gap-2">

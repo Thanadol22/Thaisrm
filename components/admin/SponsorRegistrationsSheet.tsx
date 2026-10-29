@@ -273,7 +273,7 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
                       </td>
                       {isBillStart && (
                         <>
-                          <td rowSpan={span} className={`${td} ${billBg} font-mono font-bold text-[#0026b3]`}>{r.billNo}</td>
+                          <td rowSpan={span} className={`${td} ${billBg} font-mono font-bold text-brand-600`}>{r.billNo}</td>
                           <td rowSpan={span} className={`${td} ${billBg} text-slate-600 tabular-nums`}>{fmtDate(r.billDate)}</td>
                           <td rowSpan={span} className={`${td} ${billBg} font-semibold max-w-[220px] truncate`} title={r.company}>{r.company}</td>
                           <td rowSpan={span} className={`${td} ${billBg} max-w-[200px] truncate`} title={r.meetingName}>{r.meetingName}</td>

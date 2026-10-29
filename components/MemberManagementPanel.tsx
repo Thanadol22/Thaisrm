@@ -289,7 +289,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
   const getJobCategoryBadge = (cat?: string | null) => {
     if (!cat) return 'bg-slate-100 text-slate-700 border-slate-200';
     const lower = cat.toLowerCase();
-    if (lower === 'rm' || lower.includes('ob-gyn')) return 'bg-blue-50 text-[#0026b3] border-blue-200 font-bold';
+    if (lower === 'rm' || lower.includes('ob-gyn')) return 'bg-blue-50 text-brand-600 border-blue-200 font-bold';
     if (lower.includes('fellow')) return 'bg-indigo-50 text-indigo-700 border-indigo-200 font-bold';
     if (lower.includes('embryo')) return 'bg-emerald-50 text-emerald-800 border-emerald-300 font-bold';
     if (lower.includes('andrology') || lower.includes('sa')) return 'bg-teal-50 text-teal-800 border-teal-200 font-bold';
@@ -336,8 +336,8 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#0026b3] border border-blue-200 shadow-2xs whitespace-nowrap">
-        <Award className="w-3.5 h-3.5 text-[#0026b3] shrink-0" />
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-brand-600 border border-blue-200 shadow-2xs whitespace-nowrap">
+        <Award className="w-3.5 h-3.5 text-brand-600 shrink-0" />
         <span>สามัญ</span>
       </span>
     );
@@ -366,7 +366,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
       {toast && mounted && createPortal(
         <div className="fixed top-5 right-5 z-[10000] flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-slate-900 text-white shadow-2xl border border-slate-800 animate-slide-down max-w-[90vw]">
           {toast.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 text-[#4ade80] shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-blossom-300 shrink-0" />
           ) : (
             <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
           )}
@@ -552,7 +552,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
             }}
             className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition cursor-pointer shrink-0 ${
               filterJobCategory === 'all'
-                ? 'bg-[#0026b3] text-white shadow-xs'
+                ? 'bg-brand-600 text-white shadow-xs'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
@@ -570,7 +570,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
                 }}
                 className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition cursor-pointer shrink-0 ${
                   isSelected
-                    ? 'bg-[#0026b3] text-white shadow-xs'
+                    ? 'bg-brand-600 text-white shadow-xs'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
@@ -594,7 +594,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
             <button
               type="button"
               onClick={() => fetchMembers(true)}
-              className="px-4 py-2 rounded-xl bg-[#0026b3] text-white text-xs font-bold transition cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold transition cursor-pointer"
             >
               ลองใหม่อีกครั้ง
             </button>
@@ -604,7 +604,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
         {/* Loading State */}
         {isLoading && !error && (
           <div className="p-16 text-center space-y-3">
-            <Loader2 className="w-8 h-8 text-[#0026b3] animate-spin mx-auto" />
+            <Loader2 className="w-8 h-8 text-brand-600 animate-spin mx-auto" />
             <div className="text-xs font-bold text-slate-600">กำลังโหลดรายชื่อสมาชิกจากฐานข้อมูล (เรียงตามรหัสสมาชิก)...</div>
           </div>
         )}
@@ -669,7 +669,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
 
                           <div className="space-y-0.5 min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="font-mono text-xs font-black text-[#0026b3] px-1.5 py-0.2 rounded bg-blue-50 border border-blue-200">
+                              <span className="font-mono text-xs font-black text-brand-600 px-1.5 py-0.2 rounded bg-blue-50 border border-blue-200">
                                 #{memberNo}
                               </span>
                               {member.id_last4 && (
@@ -678,7 +678,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
                                 </span>
                               )}
                             </div>
-                            <div className="font-bold text-slate-900 group-hover:text-[#0026b3] transition truncate max-w-[160px] sm:max-w-[190px]">
+                            <div className="font-bold text-slate-900 group-hover:text-brand-600 transition truncate max-w-[160px] sm:max-w-[190px]">
                               {member.full_name_th}
                             </div>
                             {member.full_name_en && (
@@ -860,9 +860,9 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
           <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-2xl w-full overflow-hidden animate-scale-up flex flex-col max-h-[90vh]">
             
             {/* Header */}
-            <div className="bg-gradient-to-r from-[#0026b3] via-[#001f94] to-[#001c8c] p-5 sm:p-6 text-white flex items-center justify-between shrink-0">
+            <div className="bg-brand-500 p-5 sm:p-6 text-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-2xl bg-white/10 text-[#4ade80] border border-white/15">
+                <div className="p-2.5 rounded-2xl glass-on-color text-blossom-300">
                   <CalendarCheck2 className="w-5 h-5" />
                 </div>
                 <div>
@@ -888,7 +888,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
             <div className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1">
               {isLoadingSyncPreview ? (
                 <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-500">
-                  <Loader2 className="w-8 h-8 text-[#0026b3] animate-spin" />
+                  <Loader2 className="w-8 h-8 text-brand-600 animate-spin" />
                   <span className="text-xs font-bold">กำลังประมวลผลและจำลองผลลัพธ์...</span>
                 </div>
               ) : syncPreview ? (
@@ -896,7 +896,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
                   {/* Qualifying Meetings List */}
                   <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
                     <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-[#0026b3]" />
+                      <Calendar className="w-3.5 h-3.5 text-brand-600" />
                       4 รอบการประชุมที่นำมาประเมิน (นับสิทธิ์คงสถานะ):
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -917,7 +917,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <div className="p-3 bg-blue-50/70 border border-blue-200/80 rounded-xl text-center">
                       <div className="text-[10px] font-bold text-blue-700">สมาชิกที่ประเมิน</div>
-                      <div className="text-lg font-black text-[#0026b3]">
+                      <div className="text-lg font-black text-brand-600">
                         {syncPreview.summary?.total_members_evaluated?.toLocaleString() || 0}
                       </div>
                     </div>
@@ -991,7 +991,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
                 type="button"
                 onClick={handleConfirmSync}
                 disabled={isSyncing || isLoadingSyncPreview}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0026b3] hover:bg-[#001f94] text-white text-xs font-bold transition cursor-pointer disabled:opacity-50 shadow-md shadow-[#0026b3]/25 active:scale-95"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-cta text-white text-xs font-bold transition cursor-pointer disabled:opacity-50 shadow-md shadow-brand-600/25 active:scale-95"
               >
                 {isSyncing ? (
                   <>
@@ -1000,7 +1000,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
                   </>
                 ) : (
                   <>
-                    <ShieldCheck className="w-3.5 h-3.5 text-[#4ade80]" />
+                    <ShieldCheck className="w-3.5 h-3.5 text-blossom-300" />
                     <span>ยืนยันการประมวลผลสถานะ</span>
                   </>
                 )}

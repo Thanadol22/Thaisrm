@@ -75,7 +75,7 @@ export function AdminCheckInResultModal({
       ? { head: 'from-amber-500 to-amber-600', ring: 'ring-amber-300', icon: AlertTriangle, iconCls: 'text-amber-600' }
       : result.kind === 'checked_in' && result.via === 'override'
         ? { head: 'from-slate-600 to-slate-800', ring: 'ring-slate-300', icon: ShieldAlert, iconCls: 'text-slate-700' }
-        : { head: 'from-[#0026b3] to-[#001a7a]', ring: 'ring-blue-200', icon: CheckCircle2, iconCls: 'text-[#0026b3]' };
+        : { head: 'from-brand-600 to-brand-800', ring: 'ring-blue-200', icon: CheckCircle2, iconCls: 'text-brand-600' };
   const Icon = tone.icon;
 
   const title = eligible
@@ -119,7 +119,7 @@ export function AdminCheckInResultModal({
         <div className="px-6 py-5 space-y-3 text-center">
           {popup.name && <p className="text-xl font-black text-slate-900 leading-snug">{popup.name}</p>}
           <MemberStatusLabel status={popup.memberStatus || (popup.memberNo ? 'member' : 'non_member')} memberNo={popup.memberNo} />
-          {programNames.length > 0 && <p className="text-sm font-bold text-[#0026b3]">{programNames.join(' · ')}</p>}
+          {programNames.length > 0 && <p className="text-sm font-bold text-brand-600">{programNames.join(' · ')}</p>}
           {result.kind === 'checked_in' && !result.documentEligible && (
             <p className="text-xs text-slate-500">สิทธิ์รับเอกสารให้เฉพาะสมาชิกสถานะปกติที่เช็คอินการประชุมหลักด้วยบัตรของวันนี้</p>
           )}
@@ -149,7 +149,7 @@ export function AdminCheckInResultModal({
               onClick={onClose}
               autoFocus
               className={`w-full mt-1 py-3.5 rounded-2xl text-base font-black shadow-md cursor-pointer active:scale-[0.98] transition ${
-                eligible ? 'bg-[#4ade80] hover:bg-[#3ec424] text-[#061d08]' : 'bg-[#0026b3] hover:bg-[#001a7a] text-white'
+                eligible ? 'bg-[#4ade80] hover:bg-[#3ec424] text-[#061d08]' : 'bg-cta text-white'
               }`}
             >
               {eligible ? 'มอบเอกสารแล้ว' : 'ตกลง'}

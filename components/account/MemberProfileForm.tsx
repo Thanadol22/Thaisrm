@@ -80,7 +80,7 @@ function Field({ label, required, empty, hint, children, className = '' }: {
 function SectionTitle({ icon: Icon, children }: { icon: React.ElementType; children: React.ReactNode }) {
   return (
     <h3 className="flex items-center gap-2 text-sm sm:text-base font-extrabold text-slate-800">
-      <Icon className="w-5 h-5 text-[#0026b3] shrink-0" />
+      <Icon className="w-5 h-5 text-brand-600 shrink-0" />
       <span>{children}</span>
     </h3>
   );
@@ -118,12 +118,12 @@ function DocumentUpload({ label, value, uploading, onUpload, onRemove }: {
         <div className="flex flex-wrap items-center gap-2">
           {value && (
             <a href={value} target="_blank" rel="noopener noreferrer" className={secondaryButtonClass}>
-              <Eye className="w-4 h-4 text-[#0026b3]" />
+              <Eye className="w-4 h-4 text-brand-600" />
               {isPdf(value) ? 'เปิดดู PDF' : 'ดูรูปภาพ'}
             </a>
           )}
           <label className={`${secondaryButtonClass} relative`}>
-            {uploading ? <RotateCw className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4 text-[#0026b3]" />}
+            {uploading ? <RotateCw className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4 text-brand-600" />}
             {uploading ? 'กำลังอัปโหลด...' : value ? 'เปลี่ยนไฟล์' : 'อัปโหลดไฟล์'}
             <input
               type="file"
@@ -250,7 +250,7 @@ function EmailChangeModal({ currentEmail, onClose, onChanged }: { currentEmail: 
                   setOtp('');
                   setInfo('');
                 }}
-                className="w-full text-sm font-bold text-slate-600 hover:text-[#0026b3] cursor-pointer"
+                className="w-full text-sm font-bold text-slate-600 hover:text-brand-600 cursor-pointer"
               >
                 แก้ไขอีเมลใหม่
               </button>
@@ -329,7 +329,7 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 bg-[#0026b3] text-white text-xs font-bold rounded-lg">เลขสมาชิก {data.member_no}</span>
+              <span className="px-2.5 py-0.5 bg-brand-600 text-white text-xs font-bold rounded-lg">เลขสมาชิก {data.member_no}</span>
               {data.membership_status && (
                 <span className="px-2 py-0.5 text-xs font-bold rounded-lg bg-emerald-100 text-emerald-800">{statusLabelTh(data.membership_status)}</span>
               )}
@@ -367,7 +367,7 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
                   <User className="w-9 h-9 text-slate-400" />
                 )}
               </div>
-              <div className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#0026b3] text-white flex items-center justify-center border-2 border-white pointer-events-none">
+              <div className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-brand-600 text-white flex items-center justify-center border-2 border-white pointer-events-none">
                 {uploading === 'photo' ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
               </div>
             </div>
@@ -377,7 +377,7 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
               </div>
               <p className="text-xs text-slate-500">ไฟล์ JPG หรือ PNG ขนาดไม่เกิน 5MB</p>
               <label className={`${secondaryButtonClass} relative`}>
-                <Upload className="w-4 h-4 text-[#0026b3]" />
+                <Upload className="w-4 h-4 text-brand-600" />
                 {uploading === 'photo' ? 'กำลังอัปโหลด...' : data.photo_url ? 'เปลี่ยนรูปถ่าย' : 'เลือกรูปถ่าย'}
                 <input
                   type="file"
@@ -445,7 +445,7 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
               <div className="flex gap-2">
                 <input value={data.email} readOnly className={`${inputClass} bg-slate-50 text-slate-600`} />
                 <button type="button" onClick={() => setEmailOpen(true)} className={`${secondaryButtonClass} shrink-0`}>
-                  <Pencil className="w-4 h-4 text-[#0026b3]" />
+                  <Pencil className="w-4 h-4 text-brand-600" />
                   เปลี่ยน
                 </button>
               </div>
@@ -519,7 +519,7 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
             <button
               type="button"
               onClick={() => set('educations', [...data.educations, { degree: '', institution: '', graduation_year: '' }])}
-              className="inline-flex items-center gap-1 text-sm font-bold text-[#0026b3] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-sm font-bold text-brand-600 hover:underline cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               เพิ่มวุฒิการศึกษา
@@ -578,9 +578,9 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
         </div>
       </Card>
 
-      <div className="sticky bottom-0 z-10 -mx-4 sm:mx-0 px-4 sm:px-5 py-3 bg-white/95 backdrop-blur border-t sm:border sm:rounded-2xl border-slate-200 flex flex-col sm:flex-row sm:items-center gap-3">
-        {error && <p className="text-sm font-bold text-rose-600 sm:mr-auto">{error}</p>}
-        <button type="submit" disabled={saving || uploading !== null} className={`${primaryButtonClass} sm:ml-auto`}>
+      <div className="sticky bottom-0 z-10 -mx-4 sm:mx-0 px-4 sm:px-5 py-3 bg-white/95 backdrop-blur border-t sm:border sm:rounded-2xl border-slate-200 flex flex-col gap-3">
+        {error && <p className="text-sm font-bold text-rose-600">{error}</p>}
+        <button type="submit" disabled={saving || uploading !== null} className={`${primaryButtonClass} w-full`}>
           {saving ? <RotateCw className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
           {saving ? 'กำลังบันทึก...' : 'บันทึกข้อมูล'}
         </button>

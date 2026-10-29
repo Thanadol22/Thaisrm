@@ -804,9 +804,9 @@ export function ProfileAndSponsorUpdateModal({
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 md:p-6 bg-slate-950/70 backdrop-blur-md animate-fade-in overflow-y-auto">
       <div className="bg-white rounded-2xl sm:rounded-3xl max-w-2xl w-full shadow-2xl overflow-hidden border border-slate-200 my-auto flex flex-col max-h-[92vh]">
         {/* Modal Header */}
-        <div className="px-5 sm:px-6 py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-800 text-white flex items-center justify-between shrink-0 shadow-md">
+        <div className="px-5 sm:px-6 py-4 bg-brand-500 text-white flex items-center justify-between shrink-0 shadow-md">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white shrink-0 border border-white/20 shadow-inner">
+            <div className="w-9 h-9 rounded-xl glass-on-color flex items-center justify-center text-white shrink-0">
               {step === 'member_view' ? (
                 <User className="w-5 h-5 text-blue-100" />
               ) : step === 'sponsor_view' ? (
@@ -886,7 +886,7 @@ export function ProfileAndSponsorUpdateModal({
                 <button
                   type="submit"
                   disabled={loading || !email.trim()}
-                  className="w-full py-3 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-sm sm:text-base"
+                  className="w-full py-3 px-4 bg-brand-500 hover:bg-brand-600 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-sm sm:text-base"
                 >
                   {loading ? (
                     <>
@@ -981,7 +981,7 @@ export function ProfileAndSponsorUpdateModal({
                 <button
                   type="submit"
                   disabled={loading || otp.length < 6}
-                  className="w-full py-3 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-sm sm:text-base"
+                  className="w-full py-3 px-4 bg-brand-500 hover:bg-brand-600 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer text-sm sm:text-base"
                 >
                   {loading ? (
                     <>
@@ -1684,7 +1684,7 @@ export function ProfileAndSponsorUpdateModal({
                 <button
                   type="submit"
                   disabled={savingMember}
-                  className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="px-6 py-2.5 bg-brand-500 hover:bg-brand-600 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition flex items-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   {savingMember ? (
                     <>
@@ -1750,7 +1750,7 @@ export function ProfileAndSponsorUpdateModal({
             return (
             <div className="space-y-5 sm:space-y-6">
               {/* ── ข้อมูลบริษัท และเวลาที่อัปเดตข้อมูล ── */}
-              <div className="p-4 bg-gradient-to-br from-indigo-50 to-blue-50/50 border border-indigo-100 rounded-2xl space-y-3">
+              <div className="p-4 bg-brand-50/50 border border-indigo-100 rounded-2xl space-y-3">
                 <div className="flex flex-col min-[480px]:flex-row min-[480px]:items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -2068,7 +2068,7 @@ export function ProfileAndSponsorUpdateModal({
                       type="button"
                       onClick={handleSubmitAllSlips}
                       disabled={submittingAll}
-                      className="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-700 hover:to-blue-700 text-white text-sm font-extrabold rounded-xl shadow-md transition flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                      className="w-full sm:w-auto px-6 py-3 bg-sky-600 hover:bg-sky-700 text-white text-sm font-extrabold rounded-xl shadow-md transition flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
                     >
                       {submittingAll ? (
                         <>

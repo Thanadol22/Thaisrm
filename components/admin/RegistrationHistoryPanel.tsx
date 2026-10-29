@@ -74,7 +74,7 @@ function ProgramChips({ programs }: { programs: HistoryProgram[] }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {programs.map((p) => (
-        <span key={p.id || p.name} className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-100 text-[11px] font-semibold text-[#0026b3]">
+        <span key={p.id || p.name} className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-100 text-[11px] font-semibold text-brand-600">
           {p.name || p.id}
           {p.format && <span className="font-medium text-slate-500"> · {formatLabel(p.format, 'th')}</span>}
         </span>
@@ -177,7 +177,7 @@ function MeetingCard({ meeting }: { meeting: HistoryMeeting }) {
                     href={`/admin?tab=verify-slip&slipId=${encodeURIComponent(t.slipId)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#0026b3]/25 bg-white text-[11px] font-bold text-[#0026b3] hover:bg-blue-50 hover:border-[#0026b3]/45 transition"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-600/25 bg-white text-[11px] font-bold text-brand-600 hover:bg-blue-50 hover:border-brand-600/45 transition"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     ดูรายการในบิล
@@ -361,9 +361,9 @@ export function RegistrationHistoryPanel() {
               onClick={() => openPerson(p)}
               className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer ${i === activeIdx ? 'bg-blue-50' : ''}`}
             >
-              <span className="w-14 shrink-0 text-xs font-black tabular-nums text-[#0026b3]">{p.memberNo || '-'}</span>
+              <span className="w-14 shrink-0 text-xs font-black tabular-nums text-brand-600">{p.memberNo || '-'}</span>
               <span className="flex-1 min-w-0">
-                <span className={`block text-sm truncate ${isSel ? 'font-black text-[#0026b3]' : 'font-bold text-slate-900'}`}>
+                <span className={`block text-sm truncate ${isSel ? 'font-black text-brand-600' : 'font-bold text-slate-900'}`}>
                   {p.nameTh}
                   {p.nameEn && <span className="ml-2 font-medium text-slate-500">{p.nameEn}</span>}
                 </span>
@@ -371,7 +371,7 @@ export function RegistrationHistoryPanel() {
                   {[p.memberNo ? null : 'บุคคลทั่วไป', p.email, p.workplace].filter(Boolean).join(' · ') || '-'}
                 </span>
               </span>
-              {isSel && <Check className="w-4 h-4 shrink-0 text-[#0026b3]" />}
+              {isSel && <Check className="w-4 h-4 shrink-0 text-brand-600" />}
             </li>
           );
         })}
@@ -392,7 +392,7 @@ export function RegistrationHistoryPanel() {
         </label>
         <p className="text-xs text-slate-500 mb-3">พิมพ์อย่างน้อยบางส่วนของเลขสมาชิกหรือชื่อ แล้วเลือกจากรายการที่แสดง</p>
         <div ref={boxRef} className="relative w-full max-w-3xl">
-          <Search className="w-5 h-5 text-[#0026b3] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-5 h-5 text-brand-600 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             ref={inputRef}
             id="registration-history-search"
@@ -408,10 +408,10 @@ export function RegistrationHistoryPanel() {
             aria-controls="registration-history-results"
             aria-expanded={dropdownOpen}
             aria-autocomplete="list"
-            className="w-full h-14 pl-12 pr-12 text-base bg-white border-2 border-[#0026b3]/25 rounded-2xl text-slate-900 placeholder:text-slate-400 shadow-sm hover:border-[#0026b3]/45 focus:outline-none focus:ring-4 focus:ring-[#0026b3]/15 focus:border-[#0026b3] transition"
+            className="w-full h-14 pl-12 pr-12 text-base bg-white border-2 border-brand-600/25 rounded-2xl text-slate-900 placeholder:text-slate-400 shadow-sm hover:border-brand-600/45 focus:outline-none focus:ring-4 focus:ring-brand-600/15 focus:border-brand-600 transition"
           />
           {searching ? (
-            <Loader2 className="w-5 h-5 text-[#0026b3] absolute right-4 top-1/2 -translate-y-1/2 animate-spin" />
+            <Loader2 className="w-5 h-5 text-brand-600 absolute right-4 top-1/2 -translate-y-1/2 animate-spin" />
           ) : (
             query && (
               <button

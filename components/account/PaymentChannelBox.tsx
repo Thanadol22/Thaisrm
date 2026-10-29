@@ -25,7 +25,7 @@ export function PaymentChannelBox({ bank, note }: { bank: PaymentChannel; note?:
 
   return (
     <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
-      <div className="flex items-center gap-2 text-sm font-extrabold text-[#0026b3]">
+      <div className="flex items-center gap-2 text-sm font-extrabold text-brand-600">
         <Landmark className="w-5 h-5" />
         ช่องทางการชำระเงิน
       </div>
@@ -40,7 +40,7 @@ export function PaymentChannelBox({ bank, note }: { bank: PaymentChannel; note?:
           <button
             type="button"
             onClick={copy}
-            className="inline-flex items-center gap-1 px-3 min-h-[36px] rounded-lg border border-blue-200 bg-white text-xs font-bold text-[#0026b3] hover:bg-blue-50 cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 min-h-[36px] rounded-lg border border-blue-200 bg-white text-xs font-bold text-brand-600 hover:bg-blue-50 cursor-pointer"
           >
             {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
             {copied ? 'คัดลอกแล้ว' : 'คัดลอกเลขบัญชี'}

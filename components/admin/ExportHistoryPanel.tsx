@@ -403,7 +403,7 @@ export function ExportHistoryPanel({ attendees, meetings, onRequestAttendees }: 
   const lastExport = meetingBatches.reduce<PrintBatchInfo | undefined>((m, b) => (!m || b.printedAt > m.printedAt ? b : m), undefined);
   const listsWithRounds = new Set(meetingBatches.map(listKeyOf)).size;
   const roundSelectCls =
-    'w-full h-10 appearance-none pl-3.5 pr-9 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-bold text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] cursor-pointer';
+    'w-full h-10 appearance-none pl-3.5 pr-9 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-bold text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 cursor-pointer';
 
   // ประวัติและการเทียบ แสดงในคอลัมน์หลักใต้ตัวอย่างข้อมูล
   const historySection =
@@ -440,18 +440,18 @@ export function ExportHistoryPanel({ attendees, meetings, onRequestAttendees }: 
                                 aria-current={active ? 'true' : undefined}
                                 onClick={() => changeExportSel({ ...exportSel, ...selectionForList(meetingId, l.key) })}
                                 className={`w-full flex items-center gap-2 pl-4 sm:pl-5 pr-3 py-2 text-left border-l-[3px] transition cursor-pointer ${
-                                  active ? 'border-[#0026b3] bg-white' : 'border-transparent hover:bg-white/70'
+                                  active ? 'border-brand-600 bg-white' : 'border-transparent hover:bg-white/70'
                                 }`}
                               >
                                 <div className="flex-1 min-w-0">
-                                  <div className={`text-xs font-bold truncate ${active ? 'text-[#0026b3]' : 'text-slate-800'}`}>{l.sub}</div>
+                                  <div className={`text-xs font-bold truncate ${active ? 'text-brand-600' : 'text-slate-800'}`}>{l.sub}</div>
                                   <div className="text-[11px] text-slate-500 truncate">
                                     {l.last ? `ล่าสุด ${printDateText(l.last.printedAt)}` : 'ยังไม่เคยส่งออก'}
                                   </div>
                                 </div>
                                 <span
                                   className={`shrink-0 px-1.5 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
-                                    l.count ? (active ? 'bg-[#0026b3] text-white' : 'bg-slate-200/70 text-slate-600') : 'bg-amber-50 text-amber-700'
+                                    l.count ? (active ? 'bg-brand-600 text-white' : 'bg-slate-200/70 text-slate-600') : 'bg-amber-50 text-amber-700'
                                   }`}
                                 >
                                   {l.count ? `${l.count} รอบ` : 'ใหม่'}

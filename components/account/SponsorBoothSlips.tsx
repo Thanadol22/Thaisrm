@@ -75,7 +75,7 @@ export function SponsorBoothSlips() {
           {meeting && <p className="text-sm text-slate-600">การประชุม {meeting.meeting_name}</p>}
           {bank && <PaymentChannelBox bank={bank} note="โอนค่าบูธเข้าบัญชีนี้ แล้วแนบสลิปด้านล่าง" />}
           {error && <Alert type="error">{error}</Alert>}
-          <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border-2 border-dashed border-slate-300 hover:border-[#0026b3] bg-slate-50 cursor-pointer text-center relative">
+          <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border-2 border-dashed border-slate-300 hover:border-brand-600 bg-slate-50 cursor-pointer text-center relative">
             {preview ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={preview} alt="ตัวอย่างสลิป" className="max-h-64 rounded-xl border border-slate-200 object-contain" />
@@ -124,7 +124,7 @@ export function SponsorBoothSlips() {
                     <p className="text-sm text-rose-700">เหตุผล: {s.rejectionReason} กรุณาส่งสลิปใหม่</p>
                   )}
                 </div>
-                <a href={s.slipUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-bold text-[#0026b3] hover:underline">
+                <a href={s.slipUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-bold text-brand-600 hover:underline">
                   <Eye className="w-4 h-4" />
                   ดูสลิป
                 </a>

@@ -3,6 +3,7 @@
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
 import { navGroups, type AdminTab } from '@/components/AdminNavbar';
+import { LiquidButton } from '@/components/ui/liquid-glass-button';
 
 /** หาชื่อกลุ่มเมนู ชื่อเมนู และไอคอนจากเมนูด้านข้าง เพื่อให้ส่วนหัวตรงกับเมนูเสมอ */
 function findNavMeta(tab: AdminTab) {
@@ -32,25 +33,23 @@ export function AdminPageHeader({ tab, title, description, icon, actions, childr
   const Icon = icon || meta?.icon;
 
   return (
-    <header className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0026b3] via-[#0022a1] to-[#001c8c] text-white shadow-xl shadow-[#0026b3]/10">
-      <div className="absolute -top-16 -right-16 w-56 h-56 bg-blue-400/20 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-20 left-1/4 w-56 h-56 bg-[#4ade80]/10 rounded-full blur-3xl pointer-events-none" />
+    <header className="relative overflow-hidden rounded-3xl bg-brand-500 text-white shadow-xl shadow-brand-600/10">
 
       <div className="relative z-10 p-5 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div className="flex items-start gap-4 min-w-0">
           {Icon && (
-            <div className="hidden sm:flex w-14 h-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 border border-white/25 backdrop-blur-sm">
-              <Icon className="w-7 h-7 text-[#4ade80]" />
+            <div className="hidden sm:flex w-14 h-14 shrink-0 items-center justify-center rounded-2xl glass-on-color">
+              <Icon className="w-7 h-7 text-white" />
             </div>
           )}
           <div className="min-w-0 space-y-1.5">
             {meta && (
-              <nav aria-label="ตำแหน่งหน้า" className="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-blue-200/80 flex-wrap">
+              <nav aria-label="ตำแหน่งหน้า" className="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-white/75 flex-wrap">
                 <span>ผู้ดูแลระบบ</span>
-                <ChevronRight className="w-3 h-3 text-blue-300/60" />
+                <ChevronRight className="w-3 h-3 text-white/50" />
                 <span>{meta.group}</span>
-                <ChevronRight className="w-3 h-3 text-blue-300/60" />
-                <span aria-current="page" className="text-[#4ade80]">
+                <ChevronRight className="w-3 h-3 text-white/50" />
+                <span aria-current="page" className="text-white">
                   {meta.title}
                 </span>
               </nav>
@@ -59,7 +58,7 @@ export function AdminPageHeader({ tab, title, description, icon, actions, childr
               {title || meta?.title}
             </h1>
             {description && (
-              <p className="text-xs sm:text-sm text-blue-100/90 leading-relaxed font-medium max-w-3xl text-pretty">
+              <p className="text-xs sm:text-sm text-white/90 leading-relaxed font-medium max-w-3xl text-pretty">
                 {description}
               </p>
             )}
@@ -70,7 +69,7 @@ export function AdminPageHeader({ tab, title, description, icon, actions, childr
       </div>
 
       {children && (
-        <div className="relative z-10 border-t border-white/15 bg-black/10 px-5 sm:px-7 py-4">{children}</div>
+        <div className="relative z-10 border-t border-white/20 bg-brand-600/40 px-5 sm:px-7 py-4">{children}</div>
       )}
     </header>
   );
@@ -81,17 +80,17 @@ type HeaderButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'primary' | 'secondary';
 };
 
-/** ปุ่มบนส่วนหัว: primary = สีเขียวเน้น, secondary = ปุ่มโปร่งแสง */
+/** ปุ่มบนส่วนหัว: primary = ปุ่มฟ้าชวนกด, secondary = ปุ่มแก้วโปร่งแสง */
 export function HeaderButton({ icon: Icon, variant = 'secondary', className = '', children, ...rest }: HeaderButtonProps) {
   const base =
     'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100';
   const style =
     variant === 'primary'
-      ? 'bg-[#4ade80] hover:bg-[#3ecb72] text-slate-950 font-black shadow-lg shadow-[#4ade80]/20'
-      : 'bg-white/15 hover:bg-white/25 text-white border border-white/25 backdrop-blur-md';
+      ? 'bg-cta text-white font-black '
+      : 'glass-on-color hover:bg-white/20 text-white';
   return (
     <button type="button" className={`${base} ${style} ${className}`} {...rest}>
-      {Icon && <Icon className={`w-4 h-4 ${variant === 'primary' ? 'text-slate-950' : 'text-[#4ade80]'}`} />}
+      {Icon && <Icon className={`w-4 h-4 ${variant === 'primary' ? 'text-white' : 'text-white'}`} />}
       {children}
     </button>
   );
@@ -101,10 +100,10 @@ export function HeaderButton({ icon: Icon, variant = 'secondary', className = ''
 export function HeaderStat({ label, value, hint }: { label: React.ReactNode; value: React.ReactNode; hint?: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="text-[11px] sm:text-xs font-bold text-blue-200 truncate">{label}</div>
+      <div className="text-[11px] sm:text-xs font-bold text-white/80 truncate">{label}</div>
       <div className="flex items-baseline gap-1.5 mt-0.5">
         <span className="text-lg sm:text-xl font-black text-white tabular-nums">{value}</span>
-        {hint && <span className="text-[11px] sm:text-xs font-semibold text-blue-200/80 truncate">{hint}</span>}
+        {hint && <span className="text-[11px] sm:text-xs font-semibold text-white/75 truncate">{hint}</span>}
       </div>
     </div>
   );
@@ -134,28 +133,27 @@ export function HeaderTabs<T extends string>({
         const active = opt.id === value;
         const Icon = opt.icon;
         return (
-          <button
+          <LiquidButton
             key={opt.id}
             type="button"
+            surface="color"
             onClick={() => onChange(opt.id)}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${gridClassName ? 'justify-center w-full min-w-0' : ''} ${
-              active
-                ? 'bg-white text-[#0026b3] shadow-md'
-                : 'bg-white/10 text-blue-50 border border-white/15 hover:bg-white/20'
+            className={`h-auto min-h-10 gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold hover:scale-[1.03] ${gridClassName ? 'w-full min-w-0' : ''} ${
+              active ? 'bg-white text-brand-600 shadow-md' : 'text-white'
             }`}
           >
-            {Icon && <Icon className={`w-4 h-4 ${active ? 'text-[#0026b3]' : 'text-[#4ade80]'}`} />}
+            {Icon && <Icon className={`w-4 h-4 ${active ? 'text-brand-600' : 'text-white'}`} />}
             <span>{opt.label}</span>
             {typeof opt.count === 'number' && (
               <span
                 className={`ml-0.5 min-w-5 px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums ${
-                  active ? 'bg-[#0026b3] text-white' : 'bg-white/15 text-white'
+                  active ? 'bg-brand-600 text-white' : 'bg-white/15 text-white'
                 }`}
               >
                 {opt.count}
               </span>
             )}
-          </button>
+          </LiquidButton>
         );
       })}
     </div>

@@ -33,7 +33,7 @@ export function LoginNavbar() {
   }, []);
 
   const actionButtonClass =
-    'flex items-center justify-center gap-2 px-3 sm:px-4 lg:px-3 xl:px-4 min-h-[48px] lg:min-h-[44px] bg-white/15 hover:bg-white/25 text-white backdrop-blur-md rounded-xl text-base lg:text-[15px] xl:text-base font-bold transition border border-white/25 cursor-pointer active:scale-95';
+    'flex items-center justify-center gap-2 px-3 sm:px-4 lg:px-3 xl:px-4 min-h-[48px] lg:min-h-[44px] glass-on-color hover:bg-white/25 text-white rounded-xl text-base lg:text-[15px] xl:text-base font-bold transition cursor-pointer active:scale-95';
 
   const actionButtons = (
     <>
@@ -42,7 +42,7 @@ export function LoginNavbar() {
         <span className="leading-tight min-[380px]:whitespace-nowrap">{lang === 'th' ? 'เข้าสู่ระบบ' : 'Sign In'}</span>
       </Link>
       <button type="button" onClick={() => setIsSearchOpen(true)} className={actionButtonClass}>
-        <Search className="w-5 h-5 text-[#4ade80] shrink-0" />
+        <Search className="w-5 h-5 text-blossom-300 shrink-0" />
         <span className="leading-tight min-[380px]:whitespace-nowrap">{lang === 'th' ? 'ค้นหาข้อมูลสมาชิก' : 'Search Members'}</span>
       </button>
     </>
@@ -52,7 +52,7 @@ export function LoginNavbar() {
     <button
       type="button"
       onClick={toggleLang}
-      className="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white backdrop-blur-md rounded-xl font-extrabold transition border border-white/25 cursor-pointer active:scale-95 px-3 sm:px-3.5 min-h-[48px] text-base shrink-0"
+      className="flex items-center gap-1.5 glass-on-color hover:bg-white/25 text-white rounded-xl font-extrabold transition cursor-pointer active:scale-95 px-3 sm:px-3.5 min-h-[48px] text-base shrink-0"
       title={lang === 'th' ? 'เปลี่ยนภาษา' : 'Change language'}
       aria-label={lang === 'th' ? 'เปลี่ยนเป็นภาษาอังกฤษ' : 'Switch to Thai'}
     >
@@ -74,7 +74,7 @@ export function LoginNavbar() {
         <nav
           className={`max-w-5xl xl:max-w-6xl mx-auto px-4 sm:px-8 lg:px-12 space-y-2 lg:space-y-0 transition-[padding,box-shadow,border-radius] duration-300 ${
             scrolled
-              ? 'bg-gradient-to-b from-[#0026b3] via-[#0022a1] to-[#001c8c] rounded-b-[24px] sm:rounded-b-[36px] shadow-xl shadow-blue-950/30 pt-2 pb-3'
+              ? 'bg-brand-500 rounded-b-[24px] sm:rounded-b-[36px] shadow-xl shadow-blue-950/30 pt-2 pb-3'
               : 'py-3 sm:py-4'
           }`}
         >

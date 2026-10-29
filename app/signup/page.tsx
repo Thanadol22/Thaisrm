@@ -36,10 +36,10 @@ function SignupContent() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col items-center justify-start selection:bg-[#4ade80] selection:text-slate-900 font-sans">
+    <div className="min-h-screen app-canvas text-slate-900 flex flex-col items-center justify-start selection:bg-blossom-300 selection:text-slate-900 font-sans">
       <ToastNotification message={notification} />
 
-      <main className="w-full min-h-screen bg-[#f6f8fc] shadow-2xl flex flex-col justify-between relative border-x border-slate-200/80 overflow-hidden transition-all duration-300">
+      <main className="w-full min-h-screen app-canvas shadow-2xl flex flex-col justify-between relative border-x border-slate-200/80 overflow-hidden transition-all duration-300">
         {MEMBERSHIP_SIGNUP_CLOSED ? (
           <div className="w-full max-w-2xl mx-auto px-4 py-16 sm:py-24 space-y-6">
             <MembershipClosedBanner />
@@ -47,7 +47,7 @@ function SignupContent() {
               <button
                 type="button"
                 onClick={handleNavigateToLogin}
-                className="bg-[#0026b3] hover:bg-[#001f94] text-white font-black text-base py-3 px-6 rounded-2xl shadow-md transition active:scale-98 cursor-pointer"
+                className="bg-cta text-white font-black text-base py-3 px-6 rounded-2xl shadow-md transition active:scale-98 cursor-pointer"
               >
                 {lang === 'th' ? 'กลับหน้าหลัก' : 'Back to Home'}
               </button>
@@ -68,8 +68,8 @@ function SignupContent() {
 export default function SignupPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
-        <div className="w-8 h-8 border-4 border-[#0026b3] border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen app-canvas flex items-center justify-center p-4">
+        <div className="w-8 h-8 border-4 border-brand-600 border-t-transparent rounded-full animate-spin" />
       </div>
     }>
       <SignupContent />

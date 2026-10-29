@@ -12,7 +12,7 @@ import { Search, X, ChevronDown, Inbox, Check } from 'lucide-react';
 type Tone = 'blue' | 'green' | 'amber' | 'rose' | 'violet' | 'slate';
 
 const TONE_ICON: Record<Tone, string> = {
-  blue: 'bg-blue-50 text-[#0026b3] border-blue-100',
+  blue: 'bg-blue-50 text-brand-600 border-blue-100',
   green: 'bg-emerald-50 text-emerald-700 border-emerald-100',
   amber: 'bg-amber-50 text-amber-700 border-amber-100',
   rose: 'bg-rose-50 text-rose-700 border-rose-100',
@@ -30,7 +30,7 @@ const TONE_VALUE: Record<Tone, string> = {
 };
 
 const TONE_ACTIVE: Record<Tone, string> = {
-  blue: 'border-[#0026b3] ring-2 ring-[#0026b3]/15',
+  blue: 'border-brand-600 ring-2 ring-brand-600/15',
   green: 'border-emerald-500 ring-2 ring-emerald-500/15',
   amber: 'border-amber-400 ring-2 ring-amber-400/20',
   rose: 'border-rose-400 ring-2 ring-rose-400/20',
@@ -43,9 +43,9 @@ const TONE_ACTIVE: Record<Tone, string> = {
 type BtnVariant = 'primary' | 'secondary' | 'soft' | 'success' | 'warning' | 'danger' | 'ghost';
 
 const BTN_VARIANT: Record<BtnVariant, string> = {
-  primary: 'bg-[#0026b3] hover:bg-[#001c8c] text-white shadow-sm shadow-[#0026b3]/20',
+  primary: 'bg-cta text-white shadow-sm shadow-brand-600/20',
   secondary: 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs',
-  soft: 'bg-blue-50 hover:bg-blue-100 text-[#0026b3] border border-blue-200',
+  soft: 'bg-blue-50 hover:bg-blue-100 text-brand-600 border border-blue-200',
   success: 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm',
   warning: 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200',
   danger: 'bg-white hover:bg-rose-50 text-rose-600 border border-rose-200',
@@ -91,7 +91,7 @@ export function IconBtn({
   ...rest
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { icon: React.ElementType; label: string; tone?: Tone }) {
   const hover: Record<Tone, string> = {
-    blue: 'hover:text-[#0026b3] hover:bg-blue-50 hover:border-blue-200',
+    blue: 'hover:text-brand-600 hover:bg-blue-50 hover:border-blue-200',
     green: 'hover:text-emerald-700 hover:bg-emerald-50 hover:border-emerald-200',
     amber: 'hover:text-amber-700 hover:bg-amber-50 hover:border-amber-200',
     rose: 'hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200',
@@ -292,7 +292,7 @@ export function SearchInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full h-10 pl-10 pr-9 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] transition"
+        className="w-full h-10 pl-10 pr-9 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 transition"
       />
       {value && (
         <button
@@ -332,7 +332,7 @@ export function FilterSelect({
         onChange={(e) => onChange(e.target.value)}
         aria-label={label}
         title={label}
-        className={`w-full appearance-none bg-white border border-slate-200 rounded-xl ${Icon ? 'pl-9' : 'pl-3.5'} pr-9 h-10 text-xs sm:text-sm font-bold text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] cursor-pointer transition`}
+        className={`w-full appearance-none bg-white border border-slate-200 rounded-xl ${Icon ? 'pl-9' : 'pl-3.5'} pr-9 h-10 text-xs sm:text-sm font-bold text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 cursor-pointer transition`}
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -459,8 +459,8 @@ export function SearchSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         title={selected?.label || label}
-        className={`w-full flex items-center bg-white border rounded-xl ${Icon ? 'pl-9' : 'pl-3.5'} pr-9 h-10 text-left text-xs sm:text-sm font-bold text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] cursor-pointer transition ${
-          open ? 'border-[#0026b3] ring-2 ring-[#0026b3]/20' : 'border-slate-200'
+        className={`w-full flex items-center bg-white border rounded-xl ${Icon ? 'pl-9' : 'pl-3.5'} pr-9 h-10 text-left text-xs sm:text-sm font-bold text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 cursor-pointer transition ${
+          open ? 'border-brand-600 ring-2 ring-brand-600/20' : 'border-slate-200'
         }`}
       >
         <span className="truncate">{selected?.label || label || 'เลือก'}</span>
@@ -487,7 +487,7 @@ export function SearchSelect({
                 }}
                 onKeyDown={onKey}
                 placeholder={placeholder}
-                className="w-full h-9 pl-8 pr-3 rounded-lg bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3]"
+                className="w-full h-9 pl-8 pr-3 rounded-lg bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600"
               />
             </div>
             <ul ref={listRef} role="listbox" className="overflow-y-auto py-1 min-h-0">
@@ -503,11 +503,11 @@ export function SearchSelect({
                     onMouseEnter={() => setActive(i)}
                     onClick={() => pick(o.value)}
                     className={`flex items-center gap-2 px-3.5 py-2 text-sm cursor-pointer ${
-                      i === active ? 'bg-blue-50 text-[#0026b3]' : 'text-slate-700'
+                      i === active ? 'bg-blue-50 text-brand-600' : 'text-slate-700'
                     } ${isSel ? 'font-bold' : ''}`}
                   >
                     <span className="flex-1 min-w-0 break-words">{o.label}</span>
-                    {isSel && <Check className="w-4 h-4 shrink-0 text-[#0026b3]" />}
+                    {isSel && <Check className="w-4 h-4 shrink-0 text-brand-600" />}
                   </li>
                 );
               })}
@@ -542,7 +542,7 @@ export function Segmented<T extends string>({
             type="button"
             onClick={() => onChange(opt.id)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-[13px] font-bold whitespace-nowrap transition cursor-pointer ${
-              active ? 'bg-white text-[#0026b3] shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+              active ? 'bg-white text-brand-600 shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
             }`}
           >
             {Icon && <Icon className="w-3.5 h-3.5" />}
@@ -550,7 +550,7 @@ export function Segmented<T extends string>({
             {typeof opt.count === 'number' && (
               <span
                 className={`min-w-5 px-1.5 py-px rounded-md text-[10px] font-black tabular-nums ${
-                  active ? 'bg-[#0026b3] text-white' : 'bg-slate-200 text-slate-600'
+                  active ? 'bg-brand-600 text-white' : 'bg-slate-200 text-slate-600'
                 }`}
               >
                 {opt.count}
@@ -578,7 +578,7 @@ export function ContextBar({
   return (
     <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
-        <div className="p-2.5 rounded-xl bg-blue-50 text-[#0026b3] border border-blue-100 shrink-0">
+        <div className="p-2.5 rounded-xl bg-blue-50 text-brand-600 border border-blue-100 shrink-0">
           <Icon className="w-5 h-5" />
         </div>
         <div className="min-w-0">
@@ -619,7 +619,7 @@ export function EmptyState({
 /* ─── ฟอร์ม ─────────────────────────────────────────────────────────── */
 
 export const inputCls =
-  'w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] disabled:bg-slate-50 disabled:text-slate-500 transition';
+  'w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 disabled:bg-slate-50 disabled:text-slate-500 transition';
 
 export function Field({
   label,

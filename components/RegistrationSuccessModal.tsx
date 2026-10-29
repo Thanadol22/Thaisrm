@@ -55,9 +55,9 @@ export function RegistrationSuccessModal({
 
         {/* Icon Badge with Glow */}
         <div className="relative mx-auto w-20 h-20 flex items-center justify-center">
-          <div className="absolute inset-0 bg-[#4ade80]/30 rounded-full blur-xl animate-pulse" />
-          <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#0026b3] to-[#0044ff] text-white flex items-center justify-center shadow-lg ring-4 ring-[#4ade80]/40">
-            <CheckCircle2 className="w-9 h-9 text-[#4ade80] stroke-[2.5]" />
+          <div className="absolute inset-0 bg-blossom-300/30 rounded-full blur-xl animate-pulse" />
+          <div className="relative w-16 h-16 rounded-2xl bg-brand-500 text-white flex items-center justify-center shadow-lg ring-4 ring-blossom-300/40">
+            <CheckCircle2 className="w-9 h-9 text-blossom-300 stroke-[2.5]" />
           </div>
         </div>
 
@@ -73,7 +73,7 @@ export function RegistrationSuccessModal({
           <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
             {title || (type === 'membership' ? (lang === 'th' ? 'ส่งใบสมัครและหลักฐานการชำระเงินเรียบร้อยแล้ว' : 'Membership Application Submitted') : t.successModal.title)}
           </h2>
-          <p className="text-xs sm:text-sm font-extrabold text-[#0026b3] leading-relaxed px-2">
+          <p className="text-xs sm:text-sm font-extrabold text-brand-600 leading-relaxed px-2">
             {message || defaultMessage}
           </p>
         </div>
@@ -81,8 +81,8 @@ export function RegistrationSuccessModal({
         {/* Info Card (Membership verification vs Conference QR entrance) */}
         {hideEmailInfo ? null : type === 'membership' ? (
           <div className="bg-blue-50/70 border border-blue-100 rounded-2xl p-3.5 space-y-2.5 text-left text-xs text-slate-700">
-            <div className="flex items-center gap-2.5 text-[#0026b3] font-bold">
-              <Mail className="w-4 h-4 shrink-0 text-[#0026b3]" />
+            <div className="flex items-center gap-2.5 text-brand-600 font-bold">
+              <Mail className="w-4 h-4 shrink-0 text-brand-600" />
               <span>{lang === 'th' ? 'ส่งข้อมูลยืนยันการสมัครไปยัง Email เรียบร้อยแล้ว' : 'Application confirmation sent to your email'}</span>
             </div>
             <div className="flex items-center gap-2.5 text-emerald-800 font-semibold">
@@ -92,8 +92,8 @@ export function RegistrationSuccessModal({
           </div>
         ) : (
           <div className="bg-blue-50/70 border border-blue-100 rounded-2xl p-3.5 space-y-2.5 text-left text-xs text-slate-700">
-            <div className="flex items-center gap-2.5 text-[#0026b3] font-bold">
-              <Mail className="w-4 h-4 shrink-0 text-[#0026b3]" />
+            <div className="flex items-center gap-2.5 text-brand-600 font-bold">
+              <Mail className="w-4 h-4 shrink-0 text-brand-600" />
               <span>{t.successModal.emailSent}</span>
             </div>
             <div className="flex items-center gap-2.5 text-emerald-800 font-semibold">
@@ -127,7 +127,7 @@ export function RegistrationSuccessModal({
                 onClose();
                 onProceed();
               }}
-              className="w-full bg-[#4ade80] hover:bg-[#3ec424] text-[#061d08] font-bold text-sm py-3.5 px-5 rounded-2xl shadow-sm hover:shadow transition active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2"
+              className="w-full bg-cta text-white font-bold text-sm py-3.5 px-5 rounded-2xl shadow-sm hover:shadow transition active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2"
             >
               <span>{t.successModal.proceedToPaymentButton}</span>
               <ArrowRight className="w-4 h-4 stroke-[2.5]" />
@@ -135,7 +135,7 @@ export function RegistrationSuccessModal({
           ) : (
             <button
               onClick={onClose}
-              className="w-full bg-[#4ade80] hover:bg-[#3ec424] text-[#061d08] font-bold text-sm py-3.5 px-5 rounded-2xl shadow-sm hover:shadow transition active:scale-[0.99] cursor-pointer"
+              className="w-full bg-cta text-white font-bold text-sm py-3.5 px-5 rounded-2xl shadow-sm hover:shadow transition active:scale-[0.99] cursor-pointer"
             >
               {t.successModal.confirmButton}
             </button>

@@ -700,8 +700,8 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
-        <div className="w-12 h-12 border-4 border-[#0026b3]/30 border-t-[#0026b3] rounded-full animate-spin" />
+      <div className="min-h-screen app-canvas flex flex-col items-center justify-center p-4">
+        <div className="w-12 h-12 border-4 border-brand-600/30 border-t-brand-600 rounded-full animate-spin" />
         <p className="mt-4 text-sm font-bold text-slate-600">กำลังโหลดข้อมูลการลงทะเบียน...</p>
       </div>
     );
@@ -709,7 +709,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
 
   if (error || !slipData) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
+      <div className="min-h-screen app-canvas flex flex-col items-center justify-center p-4">
         <div className="max-w-md w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl text-center space-y-4">
           <div className="w-16 h-16 rounded-3xl bg-rose-50 text-rose-500 flex items-center justify-center mx-auto">
             <AlertCircle className="w-8 h-8" />
@@ -720,7 +720,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
           </p>
           <button
             onClick={() => router.push('/login')}
-            className="w-full bg-[#0026b3] text-white py-3 rounded-2xl font-bold text-xs hover:bg-[#001f8f] transition cursor-pointer"
+            className="w-full bg-cta text-white py-3 rounded-2xl font-bold text-xs transition cursor-pointer"
           >
             กลับสู่หน้าหลัก
           </button>
@@ -731,7 +731,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
 
   if (isSuccess) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
+      <div className="min-h-screen app-canvas flex flex-col items-center justify-center p-4">
         <div className="max-w-md w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl text-center space-y-5 animate-fade-in">
           <div className="w-16 h-16 rounded-3xl bg-emerald-50 text-emerald-500 flex items-center justify-center mx-auto shadow-sm">
             <CheckCircle2 className="w-9 h-9" />
@@ -745,7 +745,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
           <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-left space-y-2 text-xs">
             <div className="flex justify-between">
               <span className="text-slate-500">รหัสอ้างอิง:</span>
-              <span className="font-bold text-[#0026b3]">{slipData.ticketCode || slipData.slipId}</span>
+              <span className="font-bold text-brand-600">{slipData.ticketCode || slipData.slipId}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">รายการ:</span>
@@ -777,7 +777,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
 
           <button
             onClick={() => router.push('/login')}
-            className="w-full bg-[#0026b3] text-white py-3.5 rounded-2xl font-bold text-xs hover:bg-[#001f8f] transition shadow-md cursor-pointer"
+            className="w-full bg-cta text-white py-3.5 rounded-2xl font-bold text-xs transition shadow-md cursor-pointer"
           >
             กลับสู่หน้าหลัก
           </button>
@@ -787,10 +787,10 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col justify-between py-6 px-3 sm:px-6">
+    <div className="min-h-screen app-canvas text-slate-800 flex flex-col justify-between py-6 px-3 sm:px-6">
       <div className="max-w-2xl mx-auto w-full space-y-5">
         {/* Header Banner */}
-        <div className="bg-gradient-to-r from-[#0026b3] via-[#0022a1] to-[#001c8c] text-white p-5 sm:p-6 rounded-3xl shadow-xl relative overflow-hidden">
+        <div className="bg-brand-500 text-white p-5 sm:p-6 rounded-3xl shadow-xl relative overflow-hidden">
           <div className="flex items-center gap-3">
             <TsrmLogo className="w-10 h-10 sm:w-12 sm:h-12 shrink-0" />
             <div className="min-w-0">
@@ -833,11 +833,11 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
         <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-extrabold text-slate-900 text-sm flex items-center gap-1.5">
-              <FileText className="w-4 h-4 text-[#0026b3]" />
+              <FileText className="w-4 h-4 text-brand-600" />
               <span>รายการลงทะเบียน</span>
             </h3>
             {slipData.ticketCode && (
-              <span className="bg-blue-50 text-[#0026b3] text-[11px] font-bold px-2.5 py-1 rounded-full border border-blue-200 font-mono">
+              <span className="bg-blue-50 text-brand-600 text-[11px] font-bold px-2.5 py-1 rounded-full border border-blue-200 font-mono">
                 {slipData.ticketCode}
               </span>
             )}
@@ -895,7 +895,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
                           ฿ {originalPrice.toLocaleString()}
                         </span>
                       ) : null}
-                      <span className="font-extrabold text-[#0026b3] text-sm sm:text-base font-mono">
+                      <span className="font-extrabold text-brand-600 text-sm sm:text-base font-mono">
                         ฿ {slipData.amount.toLocaleString()} THB
                       </span>
                     </div>

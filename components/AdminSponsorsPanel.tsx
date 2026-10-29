@@ -741,7 +741,7 @@ export default function AdminSponsorsPanel({
                     setCouponPage(1);
                   }}
                   aria-label="งานประชุม"
-                  className="w-full h-10 appearance-none pl-9 pr-9 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] cursor-pointer"
+                  className="w-full h-10 appearance-none pl-9 pr-9 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 cursor-pointer"
                 >
                   <option value="all">🌐 ทุกงานประชุม ({meetings.length})</option>
                   {sortedMeetings.map((m) => {
@@ -823,7 +823,7 @@ export default function AdminSponsorsPanel({
                             {/* Code */}
                             <td className="py-3.5 px-4 whitespace-nowrap">
                               <div className="flex items-center gap-1.5 whitespace-nowrap">
-                                <span className="font-mono font-black text-xs sm:text-sm text-[#0026b3] bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200/80 tracking-wider whitespace-nowrap">
+                                <span className="font-mono font-black text-xs sm:text-sm text-brand-600 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200/80 tracking-wider whitespace-nowrap">
                                   {coupon.code}
                                 </span>
                                 <button
@@ -1149,7 +1149,7 @@ export default function AdminSponsorsPanel({
                                 key={matchingCoupons[0].id}
                                 type="button"
                                 onClick={() => handleCopyCode(matchingCoupons[0].code)}
-                                className="font-mono font-bold text-xs bg-blue-50 hover:bg-blue-100 text-[#0026b3] px-2.5 py-1 rounded-lg border border-blue-200 flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
+                                className="font-mono font-bold text-xs bg-blue-50 hover:bg-blue-100 text-brand-600 px-2.5 py-1 rounded-lg border border-blue-200 flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
                                 title="คลิกเพื่อคัดลอกรหัสคูปองล่าสุดนี้"
                               >
                                 <span>{matchingCoupons[0].code}</span>
@@ -1492,7 +1492,7 @@ export default function AdminSponsorsPanel({
                   <button
                     type="submit"
                     disabled={addingSponsor}
-                    className="px-5 py-2 rounded-xl bg-[#0026b3] hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-900/20 transition-all disabled:opacity-50 cursor-pointer"
+                    className="px-5 py-2 rounded-xl bg-cta text-white text-xs font-bold shadow-md shadow-blue-900/20 transition-all disabled:opacity-50 cursor-pointer"
                   >
                     {addingSponsor ? 'กำลังบันทึก...' : 'บันทึกข้อมูลบริษัท'}
                   </button>
@@ -1671,7 +1671,7 @@ export default function AdminSponsorsPanel({
                   <button
                     type="submit"
                     disabled={savingEdit}
-                    className="px-5 py-2 rounded-xl bg-[#0026b3] hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-900/20 transition-all disabled:opacity-50 cursor-pointer"
+                    className="px-5 py-2 rounded-xl bg-cta text-white text-xs font-bold shadow-md shadow-blue-900/20 transition-all disabled:opacity-50 cursor-pointer"
                   >
                     {savingEdit ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข'}
                   </button>

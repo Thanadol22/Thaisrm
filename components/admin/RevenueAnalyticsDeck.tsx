@@ -8,8 +8,8 @@ import type { MeetingProgramRevenue } from '@/lib/services/programRevenueService
 /* ─── Revenue Analytics Deck: กราฟภาพรวมรายได้แบบแดชบอร์ด ───────────────── */
 
 // สีกราฟ (ผ่านการตรวจสอบ CVD/ความสว่างบนพื้นขาว) — ลำดับคงที่ ไม่วนสี
-const C_MAIN = '#1d4ed8';
-const C_LIGHT = '#60a5fa';
+const C_MAIN = '#cc2a6e';
+const C_LIGHT = '#ffa1c9';
 const C_PENDING = '#d97706';
 const PENDING_TEXTURE = `repeating-linear-gradient(135deg, ${C_PENDING} 0 3px, #fbbf24 3px 6px)`;
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -27,8 +27,8 @@ const GRAN_OPTIONS: Array<{ id: Granularity; label: string; count: number }> = [
 
 type ChannelId = 'member' | 'nonmember' | 'group' | 'membership' | 'other';
 const CHANNELS: Array<{ id: ChannelId; label: string; color: string; unit: 'คน' | 'รายการ' }> = [
-  { id: 'member', label: 'สมาชิกลงทะเบียนเอง', color: '#1d4ed8', unit: 'คน' },
-  { id: 'nonmember', label: 'บุคคลทั่วไปลงทะเบียนเอง', color: '#60a5fa', unit: 'คน' },
+  { id: 'member', label: 'สมาชิกลงทะเบียนเอง', color: '#cc2a6e', unit: 'คน' },
+  { id: 'nonmember', label: 'บุคคลทั่วไปลงทะเบียนเอง', color: '#ffa1c9', unit: 'คน' },
   { id: 'group', label: 'กลุ่มบริษัท', color: '#0d9488', unit: 'คน' },
   { id: 'membership', label: 'ค่าสมัครสมาชิก', color: '#7c3aed', unit: 'คน' },
   { id: 'other', label: 'ลงทะเบียนเพิ่มและเปลี่ยนรูปแบบ', color: '#db2777', unit: 'รายการ' },
@@ -235,7 +235,7 @@ function Card({
   );
 }
 
-function Hero({ value, tone = 'text-[#0026b3]' }: { value: number; tone?: string }) {
+function Hero({ value, tone = 'text-brand-600' }: { value: number; tone?: string }) {
   const shown = useCountUp(value);
   return (
     <div className="flex items-baseline gap-1 min-w-0">
@@ -418,7 +418,7 @@ function CumulativeCard({ className, slips }: { className: string; slips: SlipIt
               type="button"
               onClick={() => setGran(o.id)}
               className={`px-2.5 py-1 rounded-lg transition-all duration-300 cursor-pointer whitespace-nowrap ${
-                gran === o.id ? 'bg-white text-[#0026b3] shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                gran === o.id ? 'bg-white text-brand-600 shadow-xs' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
               {o.label}
@@ -479,7 +479,7 @@ function CumulativeCard({ className, slips }: { className: string; slips: SlipIt
                   y={padT + plotH + 22}
                   textAnchor="middle"
                   className={`text-[10px] font-bold transition-colors duration-200 ${
-                    active === i || (active === null && i === lastIdx) ? 'fill-[#0026b3]' : 'fill-slate-400'
+                    active === i || (active === null && i === lastIdx) ? 'fill-brand-600' : 'fill-slate-400'
                   }`}
                 >
                   {b.short}
@@ -809,7 +809,7 @@ function ProgramCard({
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}
-              className="inline-flex items-center gap-1 font-bold text-[#0026b3] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 font-bold text-brand-600 hover:underline cursor-pointer"
             >
               {expanded ? 'แสดงน้อยลง' : `ดูทั้งหมด ${withRevenue.length} หลักสูตร`}
               <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`} />
@@ -938,7 +938,7 @@ function RoundsCard({
               className="w-full text-left group cursor-pointer"
             >
               <div className="flex items-baseline justify-between gap-3">
-                <span className="text-xs sm:text-sm font-bold text-slate-800 truncate group-hover:text-[#0026b3] transition-colors">
+                <span className="text-xs sm:text-sm font-bold text-slate-800 truncate group-hover:text-brand-600 transition-colors">
                   {r.title} <span className="text-[10px] text-slate-400">{r.id}</span>
                 </span>
                 <span className="text-xs sm:text-sm font-black text-slate-900 tabular-nums shrink-0">{baht(r.approved)}</span>

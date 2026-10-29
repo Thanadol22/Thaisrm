@@ -1272,8 +1272,8 @@ export function AdminSlipsView({
       {mounted &&
         toastMessage &&
         createPortal(
-          <div className="fixed bottom-6 right-6 z-[10000] bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-2xl border border-[#4ade80]/40 flex items-center gap-2 animate-slide-up text-xs font-bold">
-            <CheckCircle2 className="w-4 h-4 text-[#4ade80]" />
+          <div className="fixed bottom-6 right-6 z-[10000] bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-2xl border border-blossom-300/40 flex items-center gap-2 animate-slide-up text-xs font-bold">
+            <CheckCircle2 className="w-4 h-4 text-blossom-300" />
             <span>{toastMessage}</span>
           </div>,
           document.body
@@ -1444,7 +1444,7 @@ export function AdminSlipsView({
                     e.stopPropagation();
                     setSelectedSlip(slip);
                   }}
-                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 cursor-pointer hover:border-[#0026b3] transition shadow-2xs relative group"
+                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 cursor-pointer hover:border-brand-600 transition shadow-2xs relative group"
                   title="คลิกเพื่อดูรูปสลิปขนาดใหญ่"
                 >
                   {isDownloadableSlipUrl(slip.slipUrl) ? (
@@ -1553,10 +1553,10 @@ export function AdminSlipsView({
                         const count = attendees?.length || 1;
                         return (
                           <span className={`text-[10px] font-black px-2 py-0.5 rounded-md border flex items-center gap-1 shadow-2xs ${isMemberGroup
-                              ? 'bg-blue-50 text-[#0026b3] border-blue-200'
+                              ? 'bg-blue-50 text-brand-600 border-blue-200'
                               : 'bg-sky-50 text-sky-800 border-sky-200'
                             }`}>
-                            <Building2 className={`w-3 h-3 ${isMemberGroup ? 'text-[#0026b3]' : 'text-sky-600'}`} />
+                            <Building2 className={`w-3 h-3 ${isMemberGroup ? 'text-brand-600' : 'text-sky-600'}`} />
                             <span>
                               {lang === 'th'
                                 ? (isMemberGroup ? `กลุ่มสมาชิก (${count} ท่าน)` : `กลุ่ม (${count} ท่าน)`)
@@ -1579,7 +1579,7 @@ export function AdminSlipsView({
                         )}
                       </>
                     ) :slip.isMember ? (
-                      <span className="text-[10px] font-black bg-blue-50 text-[#0026b3] px-2 py-0.5 rounded-md border border-blue-200 flex items-center gap-1 shadow-2xs">
+                      <span className="text-[10px] font-black bg-blue-50 text-brand-600 px-2 py-0.5 rounded-md border border-blue-200 flex items-center gap-1 shadow-2xs">
                         <UserCheck className="w-3 h-3" />
                         <span>Member #{slip.memberNo}</span>
                       </span>
@@ -1805,7 +1805,7 @@ export function AdminSlipsView({
                       title={lang === 'th' ? 'ดูหลักฐานสลิป' : 'View Slip'}
                       aria-label={lang === 'th' ? 'ดูหลักฐานสลิป' : 'View Slip'}
                     >
-                      <Eye className="w-4 h-4 text-[#0026b3]" />
+                      <Eye className="w-4 h-4 text-brand-600" />
                       <span className="hidden sm:inline">{lang === 'th' ? 'ดูสลิป' : 'View'}</span>
                     </button>
                   ) : (
@@ -1829,8 +1829,8 @@ export function AdminSlipsView({
                       aria-label={lang === 'th' ? 'ดาวน์โหลดรูปสลิป' : 'Download slip'}
                     >
                       {downloadingSlipId === slip.id
-                        ? <Loader2 className="w-4 h-4 text-[#0026b3] animate-spin" />
-                        : <Download className="w-4 h-4 text-[#0026b3]" />}
+                        ? <Loader2 className="w-4 h-4 text-brand-600 animate-spin" />
+                        : <Download className="w-4 h-4 text-brand-600" />}
                       <span className="hidden sm:inline">{lang === 'th' ? 'ดาวน์โหลด' : 'Download'}</span>
                     </button>
                   )}
@@ -1895,9 +1895,9 @@ export function AdminSlipsView({
                     <button
                       onClick={(e) => handleApprove(slip.id, e)}
                       disabled={isProcessing}
-                      className={`h-9 px-4 flex-[2] sm:flex-none inline-flex items-center justify-center gap-1.5 text-[#061d08] rounded-xl text-xs font-black transition cursor-pointer shadow-xs active:scale-95 ${processingSlipId === slip.id
+                      className={`h-9 px-4 flex-[2] sm:flex-none inline-flex items-center justify-center gap-1.5 text-emerald-950 rounded-xl text-xs font-black transition cursor-pointer shadow-xs active:scale-95 ${processingSlipId === slip.id
                           ? 'bg-emerald-300 opacity-90 cursor-wait'
-                          : 'bg-[#4ade80] hover:bg-[#3ec424]'
+                          : 'bg-emerald-400 hover:bg-emerald-500'
                         }`}
                       title={
                         slip.adminAttachedSlip
@@ -1907,7 +1907,7 @@ export function AdminSlipsView({
                     >
                       {processingSlipId === slip.id ? (
                         <>
-                          <RotateCw className="w-4 h-4 animate-spin text-[#061d08]" />
+                          <RotateCw className="w-4 h-4 animate-spin text-brand-950" />
                           <span>{lang === 'th' ? 'กำลังอนุมัติ...' : 'Approving...'}</span>
                         </>
                       ) : (
@@ -1951,7 +1951,7 @@ export function AdminSlipsView({
               {/* Modal Header */}
               <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur-md z-10">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-blue-50 text-[#0026b3]">
+                  <div className="p-2 rounded-xl bg-blue-50 text-brand-600">
                     <Receipt className="w-5 h-5" />
                   </div>
                   <div>
@@ -2001,7 +2001,7 @@ export function AdminSlipsView({
                       <button
                         type="button"
                         onClick={() => setSelectedSlip(slips.find((s) => s.id === selectedSlip.originalSlipId) || null)}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0026b3] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-600 hover:underline cursor-pointer"
                       >
                         <ExternalLink className="w-3 h-3" />
                         {lang === 'th' ? 'เปิดรายการเดิม' : 'Open original registration'}
@@ -2044,7 +2044,7 @@ export function AdminSlipsView({
                             href={p.slipUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold text-[#0026b3] hover:underline"
+                            className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold text-brand-600 hover:underline"
                           >
                             <ExternalLink className="w-3 h-3" />
                             {lang === 'th' ? 'ดูสลิป' : 'View slip'}
@@ -2055,7 +2055,7 @@ export function AdminSlipsView({
                             type="button"
                             onClick={(e) => downloadSlip(p.slipId, e)}
                             disabled={downloadingSlipId === p.slipId}
-                            className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold text-[#0026b3] hover:underline cursor-pointer disabled:opacity-60"
+                            className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold text-brand-600 hover:underline cursor-pointer disabled:opacity-60"
                           >
                             {downloadingSlipId === p.slipId ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
                             {lang === 'th' ? 'ดาวน์โหลด' : 'Download'}
@@ -2086,9 +2086,9 @@ export function AdminSlipsView({
                         href={selectedSlip.slipUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold transition flex items-center gap-1 backdrop-blur-md cursor-pointer border border-white/15 active:scale-95"
+                        className="px-2.5 py-1 rounded-lg glass-on-color hover:bg-white/20 text-white text-[11px] font-bold transition flex items-center gap-1 cursor-pointer active:scale-95"
                       >
-                        <ExternalLink className="w-3 h-3 text-[#4ade80]" />
+                        <ExternalLink className="w-3 h-3 text-blossom-300" />
                         <span>
                           {isPdfSlipUrl(selectedSlip.slipUrl)
                             ? (lang === 'th' ? 'เปิดไฟล์ PDF ในแท็บใหม่' : 'Open PDF in new tab')
@@ -2100,11 +2100,11 @@ export function AdminSlipsView({
                           type="button"
                           onClick={(e) => downloadSlip(selectedSlip.id, e)}
                           disabled={downloadingSlipId === selectedSlip.id}
-                          className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold transition flex items-center gap-1 backdrop-blur-md cursor-pointer border border-white/15 active:scale-95 disabled:opacity-60"
+                          className="px-2.5 py-1 rounded-lg glass-on-color hover:bg-white/20 text-white text-[11px] font-bold transition flex items-center gap-1 cursor-pointer active:scale-95 disabled:opacity-60"
                         >
                           {downloadingSlipId === selectedSlip.id
-                            ? <Loader2 className="w-3 h-3 animate-spin text-[#4ade80]" />
-                            : <Download className="w-3 h-3 text-[#4ade80]" />}
+                            ? <Loader2 className="w-3 h-3 animate-spin text-blossom-300" />
+                            : <Download className="w-3 h-3 text-blossom-300" />}
                           <span>{lang === 'th' ? 'ดาวน์โหลดสลิป' : 'Download slip'}</span>
                         </button>
                       )}
@@ -2129,11 +2129,11 @@ export function AdminSlipsView({
                   </div>
                 ) : (
                   <div className="bg-slate-900 rounded-2xl p-4 flex flex-col items-center justify-center text-center text-white space-y-2 relative overflow-hidden border border-slate-800">
-                    <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center border border-white/20">
-                      <Receipt className="w-5 h-5 text-[#4ade80]" />
+                    <div className="w-10 h-10 rounded-xl glass-on-color flex items-center justify-center">
+                      <Receipt className="w-5 h-5 text-blossom-300" />
                     </div>
                     <div>
-                      <span className="text-[9px] font-black uppercase text-[#4ade80] tracking-wider block">
+                      <span className="text-[9px] font-black uppercase text-blossom-300 tracking-wider block">
                         BANK TRANSFER SLIP PROOF
                       </span>
                       <p className="text-xl font-black text-white mt-0.5">
@@ -2391,7 +2391,7 @@ export function AdminSlipsView({
                     <div className="bg-sky-50/70 border border-sky-200 rounded-2xl p-4 space-y-3">
                       <div className="flex items-center justify-between border-b border-sky-200/80 pb-2">
                         <div className="flex items-center gap-2 text-sky-950 font-extrabold text-xs sm:text-sm">
-                          <Users className="w-4 h-4 text-[#0026b3]" />
+                          <Users className="w-4 h-4 text-brand-600" />
                           <span>
                             {lang === 'th'
                               ? `รายชื่อผู้ลงทะเบียนเข้าร่วมประชุมในกลุ่ม (${selectedSlip.groupPayload.attendees.length} ท่าน)`
@@ -2399,7 +2399,7 @@ export function AdminSlipsView({
                           </span>
                         </div>
                         {(selectedSlip.companyName || selectedSlip.groupPayload.companyName) && (
-                          <span className="text-[11px] font-bold text-[#0026b3] bg-white px-2 py-0.5 rounded-md border border-sky-200 shadow-2xs">
+                          <span className="text-[11px] font-bold text-brand-600 bg-white px-2 py-0.5 rounded-md border border-sky-200 shadow-2xs">
                             {selectedSlip.companyName || selectedSlip.groupPayload.companyName}
                           </span>
                         )}
@@ -2467,7 +2467,7 @@ export function AdminSlipsView({
                                       {/* แถว 1: ลำดับ ชื่อ และปุ่มจัดการ */}
                                       <div className="flex items-start justify-between gap-2">
                                         <div className="flex items-start gap-2 min-w-0">
-                                          <span className={`mt-0.5 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${hasDiscount ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-[#0026b3]'}`}>
+                                          <span className={`mt-0.5 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${hasDiscount ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-brand-600'}`}>
                                             {idx + 1}
                                           </span>
                                           <div className="min-w-0">
@@ -2484,7 +2484,7 @@ export function AdminSlipsView({
                                               <button
                                                 type="button"
                                                 onClick={() => openAttendeeEditor(selectedSlip, 'update', idx, att)}
-                                                className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-white hover:bg-sky-50 text-slate-500 hover:text-[#0026b3] border border-slate-200 hover:border-sky-300 transition cursor-pointer"
+                                                className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-white hover:bg-sky-50 text-slate-500 hover:text-brand-600 border border-slate-200 hover:border-sky-300 transition cursor-pointer"
                                                 title={lang === 'th' ? 'แก้ไขข้อมูลผู้ลงทะเบียน' : 'Edit attendee'}
                                               >
                                                 <Pencil className="w-3.5 h-3.5" />
@@ -2524,7 +2524,7 @@ export function AdminSlipsView({
                                             className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold text-[11px] transition cursor-pointer whitespace-nowrap"
                                             title="ดูรายละเอียดข้อมูลผู้ลงทะเบียน"
                                           >
-                                            <Eye className="w-3.5 h-3.5 text-[#0026b3]" />
+                                            <Eye className="w-3.5 h-3.5 text-brand-600" />
                                             <span>{lang === 'th' ? 'ดูทั้งหมด' : 'View'}</span>
                                           </button>
                                         </div>
@@ -2614,7 +2614,7 @@ export function AdminSlipsView({
                                                   key={actIdx}
                                                   className={`text-[10px] font-bold border px-2 py-1 rounded-lg inline-flex items-center gap-1.5 ${isActDiscounted
                                                       ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
-                                                      : 'bg-sky-50 text-[#0026b3] border-sky-200'
+                                                      : 'bg-sky-50 text-brand-600 border-sky-200'
                                                     }`}
                                                 >
                                                   <BookOpen className="w-3 h-3 shrink-0" />
@@ -2654,7 +2654,7 @@ export function AdminSlipsView({
                                   <button
                                     type="button"
                                     onClick={() => openAttendeeEditor(selectedSlip, 'create')}
-                                    className="px-4 py-1.5 rounded-xl bg-[#0026b3] hover:bg-[#001f94] text-white text-xs font-bold transition flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer"
+                                    className="px-4 py-1.5 rounded-xl bg-cta text-white text-xs font-bold transition flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer"
                                   >
                                     <UserPlus className="w-3.5 h-3.5" />
                                     <span>{lang === 'th' ? 'เพิ่มผู้ลงทะเบียน' : 'Add Attendee'}</span>
@@ -2664,16 +2664,16 @@ export function AdminSlipsView({
                                 <button
                                   type="button"
                                   onClick={() => setShowAllGroupAttendees((prev) => !prev)}
-                                  className="px-4 py-1.5 rounded-xl bg-white hover:bg-sky-100/70 text-[#0026b3] border border-sky-200 text-xs font-bold transition flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer"
+                                  className="px-4 py-1.5 rounded-xl bg-white hover:bg-sky-100/70 text-brand-600 border border-sky-200 text-xs font-bold transition flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer"
                                 >
                                   {showAllGroupAttendees ? (
                                     <>
-                                      <ChevronUp className="w-3.5 h-3.5 text-[#0026b3]" />
+                                      <ChevronUp className="w-3.5 h-3.5 text-brand-600" />
                                       <span>{lang === 'th' ? 'ย่อรายชื่อ (แสดง 2 ท่าน)' : 'Show Less (2 Attendees)'}</span>
                                     </>
                                   ) : (
                                     <>
-                                      <ChevronDown className="w-3.5 h-3.5 text-[#0026b3]" />
+                                      <ChevronDown className="w-3.5 h-3.5 text-brand-600" />
                                       <span>
                                         {lang === 'th'
                                           ? `แสดงทั้งหมด (${totalAttendees.length} ท่าน)`
@@ -2773,11 +2773,11 @@ export function AdminSlipsView({
                     </span>
                     <span
                       className={`font-black text-xs sm:text-sm text-right ${selectedSlip.isGroupConference || selectedSlip.ticketCode?.startsWith('GRP-')
-                          ? 'text-[#0026b3]'
+                          ? 'text-brand-600'
                           : selectedSlip.isGroupMembership || selectedSlip.groupPayload?.applicants
                             ? 'text-indigo-800'
                             : selectedSlip.isMember
-                              ? 'text-[#0026b3]'
+                              ? 'text-brand-600'
                               : selectedSlip.isMembershipRegistration
                                 ? 'text-purple-700'
                                 : 'text-amber-800'
@@ -2995,7 +2995,7 @@ export function AdminSlipsView({
                         <div className="bg-white p-3.5 rounded-xl border border-slate-200/80 text-xs shadow-2xs space-y-1">
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-sky-100 text-[#0026b3] border border-sky-200">
+                              <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-sky-100 text-brand-600 border border-sky-200">
                                 {isGroupConf ? 'CONFERENCE GROUP' : 'MEMBERSHIP GROUP'}
                               </span>
                               <p className="font-extrabold text-slate-900 text-xs sm:text-sm">
@@ -3154,9 +3154,9 @@ export function AdminSlipsView({
                     <button
                       onClick={() => handleApprove(selectedSlip.id)}
                       disabled={isProcessing}
-                      className={`flex-[2] justify-center px-3 sm:px-5 py-2 sm:py-2.5 text-[#061d08] text-xs font-black rounded-xl transition cursor-pointer shadow-md flex items-center gap-1.5 active:scale-95 whitespace-nowrap ${processingSlipId === selectedSlip.id
+                      className={`flex-[2] justify-center px-3 sm:px-5 py-2 sm:py-2.5 text-emerald-950 text-xs font-black rounded-xl transition cursor-pointer shadow-md flex items-center gap-1.5 active:scale-95 whitespace-nowrap ${processingSlipId === selectedSlip.id
                           ? 'bg-emerald-300 opacity-90 cursor-wait'
-                          : 'bg-[#4ade80] hover:bg-[#3ec424]'
+                          : 'bg-emerald-400 hover:bg-emerald-500'
                         }`}
                       title={
                         (hasActualSlip(selectedSlip) || selectedSlip.adminAttachedSlip)
@@ -3168,12 +3168,12 @@ export function AdminSlipsView({
                     >
                       {processingSlipId === selectedSlip.id ? (
                         <>
-                          <RotateCw className="w-4 h-4 animate-spin text-[#061d08] shrink-0" />
+                          <RotateCw className="w-4 h-4 animate-spin text-brand-950 shrink-0" />
                           <span>{lang === 'th' ? 'กำลังอนุมัติ...' : 'Approving...'}</span>
                         </>
                       ) : (
                         <>
-                          <CheckCircle2 className="w-4 h-4 text-[#061d08] shrink-0" />
+                          <CheckCircle2 className="w-4 h-4 text-brand-950 shrink-0" />
                           <span className="hidden sm:inline">
                             {(hasActualSlip(selectedSlip) || selectedSlip.adminAttachedSlip)
                               ? (lang === 'th' ? 'อนุมัติการชำระเงิน' : 'Approve Payment')
@@ -3626,7 +3626,7 @@ export function AdminSlipsView({
               {/* Header */}
               <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur-md z-10">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-sky-50 text-[#0026b3]">
+                  <div className="p-2 rounded-xl bg-sky-50 text-brand-600">
                     <User className="w-5 h-5" />
                   </div>
                   <div>
@@ -3652,7 +3652,7 @@ export function AdminSlipsView({
               <div className="p-4 sm:p-5 space-y-4">
                 {/* Profile Overview Card */}
                 <div className="bg-gradient-to-br from-sky-50 to-indigo-50/40 p-4 rounded-2xl border border-sky-100 flex items-start gap-3.5">
-                  <div className="w-12 h-12 rounded-2xl bg-[#0026b3] text-white flex items-center justify-center font-black text-lg shrink-0 shadow-md">
+                  <div className="w-12 h-12 rounded-2xl bg-brand-600 text-white flex items-center justify-center font-black text-lg shrink-0 shadow-md">
                     {(viewingAttendee.nameTh || viewingAttendee.nameEn || 'A').charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -3668,7 +3668,7 @@ export function AdminSlipsView({
                           {viewingAttendee.pricing.badge}
                         </span>
                       ) :Boolean(viewingAttendee.isMember || viewingAttendee.memberNo) ? (
-                        <span className="text-[10px] font-black bg-blue-100 text-[#0026b3] px-2 py-0.5 rounded-md border border-blue-200">
+                        <span className="text-[10px] font-black bg-blue-100 text-brand-600 px-2 py-0.5 rounded-md border border-blue-200">
                           {viewingAttendee.memberNo ? `สมาชิก (#${viewingAttendee.memberNo})` : 'สมาชิกสมาคม'}
                         </span>
                       ) : (
@@ -3768,7 +3768,7 @@ export function AdminSlipsView({
                   return (
                     <div className="bg-slate-50 rounded-2xl p-4 space-y-2 border border-slate-200 text-xs">
                       <h5 className="font-extrabold text-slate-800 text-xs flex items-center gap-1.5">
-                        <BookOpen className="w-3.5 h-3.5 text-[#0026b3]" />
+                        <BookOpen className="w-3.5 h-3.5 text-brand-600" />
                         <span>กิจกรรมและหลักสูตรที่เลือก ({attendeeActs.length} รายการ)</span>
                       </h5>
                       <div className="space-y-1.5 pt-1">
@@ -3818,7 +3818,7 @@ export function AdminSlipsView({
         toastMessage &&
         createPortal(
           <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[10000] max-w-lg w-[92%] sm:w-auto bg-slate-900/95 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-white/10 flex items-center gap-3 animate-fade-in backdrop-blur-md">
-            <div className="w-2.5 h-2.5 rounded-full bg-[#4ade80] animate-pulse shrink-0" />
+            <div className="w-2.5 h-2.5 rounded-full bg-blossom-300 animate-pulse shrink-0" />
             <span className="text-xs sm:text-sm font-bold flex-1 leading-snug">{toastMessage}</span>
           </div>,
           document.body

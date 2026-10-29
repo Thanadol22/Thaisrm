@@ -24,13 +24,13 @@ export function ToastNotification({ message, type = 'success' }: ToastProps) {
         className={`px-5 py-3 rounded-2xl shadow-2xl border flex items-center gap-3 animate-fade-in pointer-events-auto max-w-md ${
           type === 'error'
             ? 'bg-rose-700 text-white border-rose-400/40'
-            : 'bg-[#0026b3] text-white border-blue-400/40'
+            : 'bg-brand-600 text-white border-blue-400/40'
         }`}
       >
         {type === 'error' ? (
           <AlertCircle className="w-5 h-5 text-rose-200 shrink-0" />
         ) : (
-          <CheckCircle2 className="w-5 h-5 text-[#4ade80] shrink-0" />
+          <CheckCircle2 className="w-5 h-5 text-blossom-300 shrink-0" />
         )}
         <span className="text-xs sm:text-sm font-semibold leading-snug">{message}</span>
       </div>

@@ -126,49 +126,49 @@ export function AdminNavbar({
 
   return (
     <>
-      {/* ─── Desktop Sidebar (Primary Theme #0026b3) ─── */}
-      <aside className="hidden lg:flex flex-col w-72 h-screen fixed inset-y-0 left-0 z-40 bg-gradient-to-b from-[#0026b3] via-[#002094] to-[#001768] text-white border-r border-blue-900/50 shadow-2xl select-none">
+      {/* ─── Desktop Sidebar (พื้นชมพู ไฮไลต์ขาว) ─── */}
+      <aside className="hidden lg:flex flex-col w-72 h-screen fixed inset-y-0 left-0 z-40 bg-brand-500 text-white shadow-xl shadow-brand-900/20 select-none">
         {/* Brand */}
-        <div className="flex items-center gap-3 px-5 py-4 border-b border-white/10 bg-white/5 shrink-0">
-          <div className="w-10 h-10 rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-sm">
+        <div className="flex items-center gap-3 px-5 py-4 border-b border-white/20 shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0 glass-on-light">
             <TsrmLogo className="w-full h-full object-contain" />
           </div>
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-black text-white tracking-wider truncate">
+              <span className="text-xs font-black text-white/90 tracking-wider truncate">
                 TSRM
               </span>
-              <span className="inline-flex items-center gap-0.5 text-[9.5px] font-black text-[#4ade80] bg-[#4ade80]/20 border border-[#4ade80]/40 px-1.5 py-0.5 rounded-md uppercase tracking-wider">
-                <ShieldCheck className="w-3 h-3 text-[#4ade80]" />
+              <span className="inline-flex items-center gap-0.5 text-[9.5px] font-black text-brand-600 bg-white px-1.5 py-0.5 rounded-md uppercase tracking-wider">
+                <ShieldCheck className="w-3 h-3 text-brand-500" />
                 ADMIN
               </span>
             </div>
             <span className="text-base font-black text-white leading-tight flex items-center gap-1.5 mt-0.5">
               ระบบแอดมิน
-              <span className="w-2 h-2 rounded-full bg-[#4ade80] animate-pulse"></span>
+              <span className="w-2 h-2 rounded-full bg-white"></span>
             </span>
           </div>
         </div>
 
         {/* Live System Stats Pill */}
-        <div className="mx-4 mt-3.5 px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 flex items-center justify-between text-xs font-medium backdrop-blur-xs shrink-0">
-          <div className="flex items-center gap-2 text-blue-100">
-            <Activity className="w-4 h-4 text-[#4ade80]" />
+        <div className="mx-4 mt-3.5 px-3.5 py-2.5 rounded-xl glass-on-color flex items-center justify-between text-xs font-medium shrink-0">
+          <div className="flex items-center gap-2 text-white/90">
+            <Activity className="w-4 h-4 text-white" />
             <span>สถานะระบบ:</span>
           </div>
-          <div className="flex items-center gap-1.5 text-[#4ade80] font-bold">
-            <span className="w-2 h-2 rounded-full bg-[#4ade80] animate-ping"></span>
+          <div className="flex items-center gap-1.5 text-white font-bold">
+            <span className="w-2 h-2 rounded-full bg-emerald-300 ring-2 ring-white/40"></span>
             <span>พร้อมใช้งาน</span>
           </div>
         </div>
 
         {/* Navigation Items (Scrollable when screen height is short) */}
-        <nav className="flex-1 px-3.5 py-3 space-y-1 overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-white/20 scrollbar-track-transparent">
+        <nav className="flex-1 px-3.5 py-3 space-y-1 overflow-y-auto overflow-x-hidden scrollbar-thin">
           {navGroups.map((group, groupIdx) => (
-          <div key={group.title} className={`space-y-1 ${groupIdx > 0 ? 'pt-2.5 mt-1 border-t border-white/10' : ''}`}>
-          <div className="text-[11px] font-extrabold text-blue-200/70 uppercase tracking-wider px-3 py-1 flex items-center justify-between">
+          <div key={group.title} className={`space-y-1 ${groupIdx > 0 ? 'pt-2.5 mt-1 border-t border-white/20' : ''}`}>
+          <div className="text-[11px] font-extrabold text-white/70 uppercase tracking-wider px-3 py-1 flex items-center justify-between">
             <span>{group.title}</span>
-            {groupIdx === 0 && <Sparkles className="w-3.5 h-3.5 text-blue-300" />}
+            {groupIdx === 0 && <Sparkles className="w-3.5 h-3.5 text-white/70" />}
           </div>
           {group.items.map((item) => {
             const Icon = item.icon;
@@ -178,19 +178,19 @@ export function AdminNavbar({
             // High-visibility badge color based on badge type
             const getBadgeClass = () => {
               if (isActive) {
-                return 'bg-[#0026b3] text-white shadow-xs';
+                return 'bg-brand-500 text-white shadow-xs';
               }
               switch (item.badgeKey) {
                 case 'slips':
-                  return 'bg-amber-400 text-slate-950 shadow-md shadow-amber-400/25 ring-1 ring-amber-300';
+                  return 'bg-amber-400 text-slate-950 ring-1 ring-amber-300';
                 case 'receipts':
-                  return 'bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 shadow-md shadow-orange-400/25 ring-1 ring-orange-300';
+                  return 'bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 ring-1 ring-orange-300';
                 case 'attendees':
-                  return 'bg-[#4ade80] text-slate-950 shadow-md shadow-emerald-400/25 ring-1 ring-emerald-300';
+                  return 'bg-white text-brand-600';
                 case 'members':
-                  return 'bg-white text-[#0026b3] shadow-md shadow-black/15 ring-1 ring-white/80';
+                  return 'bg-white text-brand-600';
                 default:
-                  return 'bg-white text-[#0026b3] shadow-sm';
+                  return 'bg-white text-brand-600';
               }
             };
 
@@ -200,21 +200,21 @@ export function AdminNavbar({
                 onClick={() => handleSelect(item.id)}
                 className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-bold transition-all group relative cursor-pointer ${
                   isActive
-                    ? 'bg-white text-[#0026b3] shadow-lg shadow-black/25 font-black'
-                    : 'text-blue-100 hover:text-white hover:bg-white/10'
+                    ? 'bg-white text-brand-600 glass-on-light font-black'
+                    : 'text-white hover:bg-white/15'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   {/* Left accent marker for active tab */}
                   <div
                     className={`w-1 h-5 rounded-full transition-all shrink-0 ${
-                      isActive ? 'bg-[#4ade80]' : 'bg-transparent'
+                      isActive ? 'bg-brand-500' : 'bg-transparent'
                     }`}
                   />
                   <div className={`p-1.5 rounded-lg transition-all shrink-0 ${
                     isActive
-                      ? 'bg-[#0026b3] text-white shadow-xs'
-                      : 'bg-white/10 text-blue-200 group-hover:bg-white/20 group-hover:text-white shadow-2xs'
+                      ? 'bg-brand-500 text-white glass-on-color'
+                      : 'glass-on-color text-white group-hover:bg-white/20'
                   }`}>
                     <Icon className="w-4 h-4" />
                   </div>
@@ -233,9 +233,9 @@ export function AdminNavbar({
         </nav>
 
         {/* Quick summary footer (Pinned at bottom, never cut off) */}
-        <div className="px-4 py-3.5 border-t border-white/10 bg-black/25 space-y-2.5 shrink-0">
-          <div className="px-3 py-2 rounded-xl bg-white/10 border border-white/15 flex items-center justify-between text-xs">
-            <span className="text-blue-100 font-medium">สลิปรอตรวจสอบ:</span>
+        <div className="px-4 py-3.5 border-t border-white/20 bg-brand-800/30 space-y-2.5 shrink-0">
+          <div className="px-3 py-2 rounded-xl glass-on-color flex items-center justify-between text-xs">
+            <span className="text-white font-medium">สลิปรอตรวจสอบ:</span>
             <span className={`font-bold px-2 py-0.5 rounded-md ${pendingSlipsCount > 0 ? 'bg-amber-400 text-slate-950 font-black' : 'bg-emerald-400 text-slate-950 font-black'}`}>
               {pendingSlipsCount} รายการ
             </span>
@@ -243,7 +243,7 @@ export function AdminNavbar({
           {onLogout && (
             <button
               onClick={onLogout}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-rose-200 hover:text-white bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 transition-all cursor-pointer shadow-xs"
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-brand-700 bg-white hover:bg-brand-50 transition-all cursor-pointer glass-on-light"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>ออกจากระบบ</span>
@@ -253,18 +253,18 @@ export function AdminNavbar({
       </aside>
 
       {/* ─── Mobile / Tablet Top Bar (Primary Theme) ──────────────────── */}
-      <header className="lg:hidden w-full bg-gradient-to-r from-[#0026b3] to-[#001c80] text-white sticky top-0 z-50 border-b border-blue-900/50 shadow-md">
+      <header className="lg:hidden w-full bg-brand-500 text-white sticky top-0 z-50 shadow-md">
         <div className="flex items-center justify-between px-4 py-3">
           {/* Brand */}
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 shadow-xs">
+            <div className="w-8 h-8 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 glass-on-light">
               <TsrmLogo className="w-full h-full object-contain" />
             </div>
             <div className="flex flex-col">
               <span className="text-sm font-black text-white leading-tight">TSRM Admin</span>
-              <span className="text-[10px] font-bold text-blue-200 flex items-center gap-1">
+              <span className="text-[10px] font-bold text-white/85 flex items-center gap-1">
                 <span>ระบบแอดมิน</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80]"></span>
+                <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
               </span>
             </div>
           </div>
@@ -275,8 +275,8 @@ export function AdminNavbar({
               const current = navItems.find((n) => n.id === activeTab);
               const Icon = current?.icon ?? LayoutDashboard;
               return (
-                <span className="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 py-1 rounded-lg bg-white/15 text-white border border-white/20 truncate max-w-full">
-                  <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-[#4ade80]" />
+                <span className="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 py-1 rounded-lg bg-white text-brand-600 truncate max-w-full glass-on-light">
+                  <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-brand-500" />
                   <span className="truncate">{current?.labelTh}</span>
                 </span>
               );
@@ -286,7 +286,7 @@ export function AdminNavbar({
           {/* Hamburger */}
           <button
             onClick={() => setIsMobileOpen(!isMobileOpen)}
-            className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 transition cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-xl glass-on-color hover:bg-white/20 text-white transition cursor-pointer"
             aria-label="Toggle Admin Menu"
           >
             {isMobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -297,13 +297,13 @@ export function AdminNavbar({
         {isMobileOpen && (
           <>
             <div
-              className="fixed inset-0 top-[57px] bg-slate-950/60 backdrop-blur-xs z-40 transition-opacity"
+              className="fixed inset-0 top-[57px] bg-slate-950/40 z-40 transition-opacity"
               onClick={() => setIsMobileOpen(false)}
             />
-            <div className="fixed inset-x-0 top-[57px] z-50 bg-gradient-to-b from-[#0026b3] to-[#001768] text-white border-t border-white/10 p-4 max-h-[calc(100vh-60px)] overflow-y-auto animate-slide-down shadow-2xl space-y-3">
+            <div className="fixed inset-x-0 top-[57px] z-50 bg-brand-500 text-white border-t border-white/20 p-4 max-h-[calc(100vh-60px)] overflow-y-auto animate-slide-down shadow-2xl space-y-3">
               {navGroups.map((group) => (
               <div key={group.title} className="space-y-1.5">
-                <div className="text-[11px] font-extrabold text-blue-200/70 uppercase tracking-wider px-1 pt-1">
+                <div className="text-[11px] font-extrabold text-white/70 uppercase tracking-wider px-1 pt-1">
                   {group.title}
                 </div>
                 {group.items.map((item) => {
@@ -313,19 +313,19 @@ export function AdminNavbar({
 
                   const getMobileBadgeClass = () => {
                     if (isActive) {
-                      return 'bg-[#0026b3] text-white shadow-xs';
+                      return 'bg-brand-500 text-white shadow-xs';
                     }
                     switch (item.badgeKey) {
                       case 'slips':
-                        return 'bg-amber-400 text-slate-950 shadow-md shadow-amber-400/25 ring-1 ring-amber-300';
+                        return 'bg-amber-400 text-slate-950 ring-1 ring-amber-300';
                       case 'receipts':
-                        return 'bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 shadow-md shadow-orange-400/25 ring-1 ring-orange-300';
+                        return 'bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 ring-1 ring-orange-300';
                       case 'attendees':
-                        return 'bg-[#4ade80] text-slate-950 shadow-md shadow-emerald-400/25 ring-1 ring-emerald-300';
+                        return 'bg-white text-brand-600';
                       case 'members':
-                        return 'bg-white text-[#0026b3] shadow-md shadow-black/15 ring-1 ring-white/80';
+                        return 'bg-white text-brand-600';
                       default:
-                        return 'bg-white text-[#0026b3] shadow-sm';
+                        return 'bg-white text-brand-600';
                     }
                   };
 
@@ -335,12 +335,12 @@ export function AdminNavbar({
                       onClick={() => handleSelect(item.id)}
                       className={`w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl text-sm font-bold transition-all cursor-pointer border ${
                         isActive
-                          ? 'bg-white text-[#0026b3] shadow-md shadow-black/20 border-white font-black'
-                          : 'border-transparent text-blue-100 hover:text-white hover:bg-white/10'
+                          ? 'bg-white text-brand-600 border-white glass-on-light font-black'
+                          : 'border-transparent text-white hover:bg-white/15'
                       }`}
                     >
                       <div className="flex items-center gap-3">
-                        <div className={`p-2 rounded-lg ${isActive ? 'bg-[#0026b3] text-white' : 'bg-white/10 text-blue-200'}`}>
+                        <div className={`p-2 rounded-lg ${isActive ? 'bg-brand-500 text-white glass-on-color' : 'glass-on-color text-white'}`}>
                           <Icon className="w-4 h-4" />
                         </div>
                         <div className="text-left">
@@ -353,7 +353,7 @@ export function AdminNavbar({
                             {badge}
                           </span>
                         )}
-                        <ChevronRight className={`w-4 h-4 ${isActive ? 'text-[#0026b3]' : 'text-blue-200/70'}`} />
+                        <ChevronRight className={`w-4 h-4 ${isActive ? 'text-brand-500' : 'text-white/60'}`} />
                       </div>
                     </button>
                   );
@@ -361,10 +361,10 @@ export function AdminNavbar({
               </div>
               ))}
               {onLogout && (
-                <div className="pt-3 border-t border-white/10">
+                <div className="pt-3 border-t border-white/20">
                   <button
                     onClick={() => { setIsMobileOpen(false); onLogout?.(); }}
-                    className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-rose-200 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 transition cursor-pointer"
+                    className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-brand-700 bg-white hover:bg-brand-50 transition cursor-pointer glass-on-light"
                   >
                     <LogOut className="w-4 h-4" />
                     <span>ออกจากระบบ</span>

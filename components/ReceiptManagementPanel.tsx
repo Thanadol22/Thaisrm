@@ -276,7 +276,7 @@ export function ReceiptManagementPanel({
                   <tr key={r.id} className="hover:bg-blue-50/40 transition-colors">
                     <td className="py-4 px-4 sm:px-6 whitespace-nowrap min-w-[140px]">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-[#0026b3] bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-200 whitespace-nowrap inline-block">
+                        <span className="font-mono font-bold text-brand-600 bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-200 whitespace-nowrap inline-block">
                           {r.receiptNo}
                         </span>
                       </div>
@@ -290,7 +290,7 @@ export function ReceiptManagementPanel({
                       <p className="font-bold text-slate-800 line-clamp-2 break-words">{r.payerName}</p>
                       <div className="flex flex-wrap items-center gap-1.5 mt-1">
                         {r.payerType === 'company' ? (
-                          <span className="shrink-0 text-[10px] px-1.5 py-0.5 bg-blue-50 text-[#0026b3] rounded font-bold border border-blue-200 whitespace-nowrap">
+                          <span className="shrink-0 text-[10px] px-1.5 py-0.5 bg-blue-50 text-brand-600 rounded font-bold border border-blue-200 whitespace-nowrap">
                             นิติบุคคล
                           </span>
                         ) : (

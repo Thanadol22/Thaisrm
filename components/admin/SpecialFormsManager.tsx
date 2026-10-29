@@ -304,7 +304,7 @@ export function SpecialFormsManager({
 
       {forms === null ? (
         <div className="flex justify-center py-8">
-          <Loader2 className="w-6 h-6 text-[#0026b3] animate-spin" />
+          <Loader2 className="w-6 h-6 text-brand-600 animate-spin" />
         </div>
       ) : forms.length === 0 ? (
         <div className="border border-dashed border-slate-300 rounded-2xl bg-white">
@@ -403,7 +403,7 @@ export function SpecialFormsManager({
                 <button
                   type="button"
                   onClick={() => openRegister(row)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0026b3] hover:bg-[#001c8c] text-white text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cta text-white text-xs font-bold cursor-pointer"
                 >
                   <Building2 className="w-3.5 h-3.5" />
                   ลงทะเบียนแทนบริษัท
@@ -508,8 +508,8 @@ function DraftModal({
     update({ sponsorIds: draft.sponsorIds.includes(id) ? draft.sponsorIds.filter((x) => x !== id) : [...draft.sponsorIds, id] });
 
   const inputCls =
-    'w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3]';
-  const priceCls = 'w-full px-2 py-1.5 rounded-lg border border-slate-300 text-sm text-right focus:outline-none focus:border-[#0026b3]';
+    'w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600';
+  const priceCls = 'w-full px-2 py-1.5 rounded-lg border border-slate-300 text-sm text-right focus:outline-none focus:border-brand-600';
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in">
@@ -584,7 +584,7 @@ function DraftModal({
                   const bound = isMain(act) ? boundFellow : null;
                   const shown = bound ? { ...item, ...bound } : item;
                   return (
-                    <div key={id} className={`rounded-xl border p-3 space-y-2 ${item.enabled ? 'border-[#0026b3]/40 bg-blue-50/30' : 'border-slate-200 bg-slate-50/50'}`}>
+                    <div key={id} className={`rounded-xl border p-3 space-y-2 ${item.enabled ? 'border-brand-600/40 bg-blue-50/30' : 'border-slate-200 bg-slate-50/50'}`}>
                       <label className="flex items-center gap-2 cursor-pointer">
                         <input type="checkbox" checked={item.enabled} onChange={(e) => updateItem(id, { enabled: e.target.checked })} />
                         <span className="text-sm font-bold text-slate-800">{act.name}</span>
@@ -689,7 +689,7 @@ function DraftModal({
               type="button"
               onClick={onSave}
               disabled={saving}
-              className="px-5 py-2.5 rounded-xl bg-[#0026b3] hover:bg-[#001c8c] text-white text-sm font-black disabled:opacity-60 cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-cta text-white text-sm font-black disabled:opacity-60 cursor-pointer"
             >
               {saving ? 'กำลังบันทึก...' : draft.id ? 'บันทึกการแก้ไข' : 'สร้างฟอร์ม'}
             </button>

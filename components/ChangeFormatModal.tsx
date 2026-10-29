@@ -214,7 +214,7 @@ export function ChangeFormatModal({
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-2 xs:p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in">
       <div className="relative w-full max-w-lg lg:max-w-xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-auto max-h-[92dvh] sm:max-h-[88vh] flex flex-col">
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#0026b3] via-[#001f8f] to-[#00176a] p-3.5 xs:p-4 sm:p-6 text-white relative shrink-0">
+        <div className="bg-gradient-to-r from-brand-600 via-brand-700 to-[#00176a] p-3.5 xs:p-4 sm:p-6 text-white relative shrink-0">
           <button
             type="button"
             onClick={onClose}
@@ -224,7 +224,7 @@ export function ChangeFormatModal({
             <X className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2.5 sm:gap-3 pr-10">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center text-white border border-white/20 shadow-inner shrink-0">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl glass-on-color flex items-center justify-center text-white shrink-0">
               <RefreshCw className="w-5 h-5 text-amber-300" />
             </div>
             <div className="min-w-0">
@@ -278,7 +278,7 @@ export function ChangeFormatModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-full sm:w-auto px-8 py-3 bg-gradient-to-r from-[#0026b3] to-[#001c8c] text-white font-bold rounded-xl shadow-lg hover:brightness-110 transition-all cursor-pointer min-h-[44px]"
+                  className="w-full sm:w-auto px-8 py-3 bg-brand-500 text-white font-bold rounded-xl shadow-lg hover:brightness-110 transition-all cursor-pointer min-h-[44px]"
                 >
                   {lang === 'th' ? 'เสร็จสิ้น' : 'Done'}
                 </button>
@@ -313,7 +313,7 @@ export function ChangeFormatModal({
                     type="button"
                     onClick={() => handleSearch()}
                     disabled={isSearching || !searchQuery.trim()}
-                    className="px-4 sm:px-5 py-2.5 bg-[#0026b3] hover:bg-[#001f94] disabled:bg-slate-300 text-white font-bold rounded-xl text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition-all cursor-pointer shrink-0 min-h-[44px]"
+                    className="px-4 sm:px-5 py-2.5 bg-cta disabled:bg-slate-300 text-white font-bold rounded-xl text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition-all cursor-pointer shrink-0 min-h-[44px]"
                   >
                     {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
                     <span>{lang === 'th' ? 'ค้นหา' : 'Search'}</span>
@@ -353,7 +353,7 @@ export function ChangeFormatModal({
                       </div>
                       <div className="flex items-center sm:flex-col sm:items-end justify-between sm:justify-center border-t sm:border-t-0 pt-1.5 sm:pt-0 border-blue-100/80 shrink-0">
                         <span className="text-[10px] sm:text-[11px] text-slate-500 font-medium">{lang === 'th' ? 'รหัสบัตรลงทะเบียน' : 'Ticket Code'}</span>
-                        <span className="font-mono text-xs sm:text-sm font-bold text-[#0026b3] bg-white sm:bg-transparent px-2 py-0.5 sm:px-0 sm:py-0 rounded border sm:border-0 border-blue-200">
+                        <span className="font-mono text-xs sm:text-sm font-bold text-brand-600 bg-white sm:bg-transparent px-2 py-0.5 sm:px-0 sm:py-0 rounded border sm:border-0 border-blue-200">
                           {regData.ticketCode || '-'}
                         </span>
                       </div>
@@ -386,7 +386,7 @@ export function ChangeFormatModal({
                         onClick={() => setTargetFormat('onsite')}
                         className={`p-3.5 rounded-xl sm:rounded-2xl border-2 text-left transition-all relative flex flex-col justify-between cursor-pointer min-h-[80px] ${
                           targetFormat === 'onsite'
-                            ? 'bg-blue-50/90 border-[#0026b3] text-blue-950 shadow-sm ring-1 ring-blue-600'
+                            ? 'bg-blue-50/90 border-brand-600 text-blue-950 shadow-sm ring-1 ring-blue-600'
                             : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'
                         }`}
                       >
@@ -395,7 +395,7 @@ export function ChangeFormatModal({
                             🏢 {lang === 'th' ? 'เข้าร่วมที่งาน' : 'Onsite'}
                           </span>
                           {targetFormat === 'onsite' && (
-                            <div className="w-5 h-5 rounded-full bg-[#0026b3] text-white flex items-center justify-center shrink-0">
+                            <div className="w-5 h-5 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0">
                               <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                             </div>
                           )}
@@ -426,7 +426,7 @@ export function ChangeFormatModal({
                           !regData.isMember
                             ? 'bg-slate-100/90 border-slate-200 text-slate-400 cursor-not-allowed opacity-80'
                             : targetFormat === 'online'
-                            ? 'bg-blue-50/90 border-[#0026b3] text-blue-950 shadow-sm ring-1 ring-blue-600 cursor-pointer'
+                            ? 'bg-blue-50/90 border-brand-600 text-blue-950 shadow-sm ring-1 ring-blue-600 cursor-pointer'
                             : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700 cursor-pointer'
                         }`}
                       >
@@ -439,7 +439,7 @@ export function ChangeFormatModal({
                               🔒 สมาชิก
                             </span>
                           ) : targetFormat === 'online' ? (
-                            <div className="w-5 h-5 rounded-full bg-[#0026b3] text-white flex items-center justify-center shrink-0">
+                            <div className="w-5 h-5 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0">
                               <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                             </div>
                           ) : null}
@@ -504,7 +504,7 @@ export function ChangeFormatModal({
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-slate-500">{lang === 'th' ? 'เลขที่บัญชี' : 'Account No'}</span>
-                        <span className="font-mono text-sm sm:text-base font-black text-[#0026b3] tracking-wider">
+                        <span className="font-mono text-sm sm:text-base font-black text-brand-600 tracking-wider">
                           {bankInfo.accountNo}
                         </span>
                       </div>
@@ -577,7 +577,7 @@ export function ChangeFormatModal({
                     <button
                       type="submit"
                       disabled={isSubmitting || targetFormat === regData.currentFormat || (!selectedFile && !previewUrl) || regData.hasPendingChangeRequest}
-                      className="w-full py-3.5 px-4 bg-gradient-to-r from-[#0026b3] via-[#002099] to-[#001878] hover:brightness-110 disabled:bg-slate-300 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed text-white font-black rounded-xl shadow-lg shadow-blue-900/20 text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer min-h-[48px] active:scale-[0.99]"
+                      className="w-full py-3.5 px-4 bg-gradient-to-r from-brand-600 via-brand-700 to-[#001878] hover:brightness-110 disabled:bg-slate-300 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed text-white font-black rounded-xl shadow-lg shadow-blue-900/20 text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer min-h-[48px] active:scale-[0.99]"
                     >
                       {isSubmitting ? (
                         <>

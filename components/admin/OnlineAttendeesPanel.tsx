@@ -422,7 +422,7 @@ export function OnlineAttendeesPanel({ meetings, meetingId, onMeetingChange, not
       <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-xs border border-slate-200/80 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-blue-50 text-[#0026b3] shrink-0">
+            <div className="p-2 rounded-xl bg-blue-50 text-brand-600 shrink-0">
               <Laptop className="w-5 h-5" />
             </div>
             <div>
@@ -436,7 +436,7 @@ export function OnlineAttendeesPanel({ meetings, meetingId, onMeetingChange, not
               onClick={() => (dayAttendees.length === 0 ? notify('ไม่มีรายชื่อสำหรับส่งออก') : setIsExportOpen(true))}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition cursor-pointer"
             >
-              <FileSpreadsheet className="w-4 h-4 text-[#0026b3]" />
+              <FileSpreadsheet className="w-4 h-4 text-brand-600" />
               <span>ส่งออกข้อมูล</span>
             </button>
           </div>
@@ -566,7 +566,7 @@ export function OnlineAttendeesPanel({ meetings, meetingId, onMeetingChange, not
               }}
               className={`px-3.5 py-2 rounded-xl text-xs font-black border transition cursor-pointer ${
                 selectedDate === d
-                  ? 'bg-[#0026b3] text-white border-[#0026b3]'
+                  ? 'bg-brand-600 text-white border-brand-600'
                   : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
               }`}
             >
@@ -581,7 +581,7 @@ export function OnlineAttendeesPanel({ meetings, meetingId, onMeetingChange, not
         {/* แถบจัดการลิงก์ */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl bg-slate-50 border border-slate-200 p-3">
           <div className="flex items-center gap-2 text-xs font-bold text-slate-600">
-            <Users className="w-4 h-4 text-[#0026b3]" />
+            <Users className="w-4 h-4 text-brand-600" />
             <span>
               ผู้ลงทะเบียน {dayAttendees.length} คน · มีลิงก์แล้ว {withLinkCount} คน · ยังไม่มีลิงก์ {dayAttendees.length - withLinkCount} คน
             </span>
@@ -590,7 +590,7 @@ export function OnlineAttendeesPanel({ meetings, meetingId, onMeetingChange, not
             <button
               type="button"
               onClick={() => openImport([], false)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black bg-[#0026b3] text-white hover:bg-[#001768] transition cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black bg-cta text-white transition cursor-pointer"
             >
               <FileUp className="w-4 h-4" />
               <span>นำเข้าลิงก์</span>
@@ -662,7 +662,7 @@ export function OnlineAttendeesPanel({ meetings, meetingId, onMeetingChange, not
               <div className="space-y-1 text-xs">
                 {card.when && (
                   <p className="flex items-center gap-1.5 font-bold text-slate-700">
-                    <Clock className="w-3.5 h-3.5 text-[#0026b3] shrink-0" />
+                    <Clock className="w-3.5 h-3.5 text-brand-600 shrink-0" />
                     {card.when}
                   </p>
                 )}
@@ -682,7 +682,7 @@ export function OnlineAttendeesPanel({ meetings, meetingId, onMeetingChange, not
                   type="checkbox"
                   checked={resend[card.type]}
                   onChange={(e) => setResend((prev) => ({ ...prev, [card.type]: e.target.checked }))}
-                  className="w-4 h-4 accent-[#0026b3]"
+                  className="w-4 h-4 accent-brand-600"
                 />
                 ส่งซ้ำให้คนที่ได้รับแล้วด้วย
               </label>
@@ -690,7 +690,7 @@ export function OnlineAttendeesPanel({ meetings, meetingId, onMeetingChange, not
                 <div className="space-y-1">
                   <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
                     <div
-                      className="h-full bg-[#0026b3] transition-all"
+                      className="h-full bg-brand-600 transition-all"
                       style={{ width: `${Math.round((sending.done / Math.max(sending.total, 1)) * 100)}%` }}
                     />
                   </div>
@@ -714,7 +714,7 @@ export function OnlineAttendeesPanel({ meetings, meetingId, onMeetingChange, not
                   onClick={() =>
                     sendEmails(card.type, card.targets, `ยืนยัน${card.button}ถึง ${card.targets.length} คน สำหรับวันที่ ${dateLabel}?`)
                   }
-                  className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black bg-[#0026b3] text-white hover:bg-[#001768] transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black bg-cta text-white transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Send className="w-4 h-4" />
                   <span>
@@ -766,7 +766,7 @@ export function OnlineAttendeesPanel({ meetings, meetingId, onMeetingChange, not
                             <span className="text-slate-400">-</span>
                           ) : (
                             a.programs.map((p) => (
-                              <span key={p.id || p.name} className="px-2 py-0.5 rounded-lg bg-blue-50 text-[#0026b3] text-xs font-bold">
+                              <span key={p.id || p.name} className="px-2 py-0.5 rounded-lg bg-blue-50 text-brand-600 text-xs font-bold">
                                 {p.name}
                               </span>
                             ))
@@ -780,7 +780,7 @@ export function OnlineAttendeesPanel({ meetings, meetingId, onMeetingChange, not
                               href={link.link}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-xs text-[#0026b3] underline truncate"
+                              className="text-xs text-brand-600 underline truncate"
                               title={link.link}
                             >
                               {link.link}
@@ -788,7 +788,7 @@ export function OnlineAttendeesPanel({ meetings, meetingId, onMeetingChange, not
                             <button
                               type="button"
                               onClick={() => copyLink(link.link)}
-                              className="p-1 text-slate-400 hover:text-[#0026b3] cursor-pointer shrink-0"
+                              className="p-1 text-slate-400 hover:text-brand-600 cursor-pointer shrink-0"
                               title="คัดลอกลิงก์"
                             >
                               <Copy className="w-3.5 h-3.5" />

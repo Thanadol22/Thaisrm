@@ -440,12 +440,12 @@ export function MeetingEditModal({
         {/* Modal Header */}
         <div className="px-5 sm:px-7 py-4 sm:py-5 border-b border-slate-100 bg-gradient-to-r from-blue-50/60 via-slate-50 to-white flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2.5 rounded-2xl bg-[#0026b3] text-white shadow-md shadow-blue-900/20 shrink-0">
-              <SlidersHorizontal className="w-5 h-5 text-[#4ade80]" />
+            <div className="p-2.5 rounded-2xl bg-brand-600 text-white shadow-md shadow-blue-900/20 shrink-0">
+              <SlidersHorizontal className="w-5 h-5 text-blossom-300" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-mono font-black text-[#0026b3] bg-blue-100/70 px-2.5 py-0.5 rounded-md border border-blue-200">
+                <span className="text-xs font-mono font-black text-brand-600 bg-blue-100/70 px-2.5 py-0.5 rounded-md border border-blue-200">
                   {meeting.id}
                 </span>
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-100/70 px-2 py-0.5 rounded-full border border-amber-200">
@@ -476,7 +476,7 @@ export function MeetingEditModal({
             onClick={() => setActiveTab('info')}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer whitespace-nowrap ${
               activeTab === 'info'
-                ? 'bg-[#0026b3] text-white shadow-xs'
+                ? 'bg-brand-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-white'
             }`}
           >
@@ -488,7 +488,7 @@ export function MeetingEditModal({
             onClick={() => setActiveTab('programs')}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer whitespace-nowrap ${
               activeTab === 'programs'
-                ? 'bg-[#0026b3] text-white shadow-xs'
+                ? 'bg-brand-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-white'
             }`}
           >
@@ -500,7 +500,7 @@ export function MeetingEditModal({
             onClick={() => setActiveTab('pricing')}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer whitespace-nowrap ${
               activeTab === 'pricing'
-                ? 'bg-[#0026b3] text-white shadow-xs'
+                ? 'bg-brand-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-white'
             }`}
           >
@@ -530,7 +530,7 @@ export function MeetingEditModal({
                   <select
                     value={formData.status}
                     onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] transition cursor-pointer"
+                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 transition cursor-pointer"
                   >
                     <option value="upcoming">รอเริ่มงาน</option>
                     <option value="ongoing">กำลังดำเนินการ</option>
@@ -550,7 +550,7 @@ export function MeetingEditModal({
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   placeholder="เช่น 34th Annual Meeting of the Thai Society for Reproductive Medicine"
-                  className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] transition"
+                  className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 transition"
                 />
               </div>
 
@@ -631,12 +631,12 @@ export function MeetingEditModal({
                           }}
                           className={`relative flex items-center justify-between p-3.5 rounded-xl transition border-2 text-left cursor-pointer ${
                             isOnline
-                              ? 'bg-blue-50 text-[#0026b3] border-[#0026b3]/50 ring-2 ring-blue-200 shadow-xs'
+                              ? 'bg-blue-50 text-brand-600 border-brand-600/50 ring-2 ring-blue-200 shadow-xs'
                               : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
                           }`}
                         >
                           <div className="flex items-center gap-3">
-                            <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${isOnline ? 'bg-[#0026b3] text-white' : 'bg-slate-200 text-slate-500'}`}>
+                            <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${isOnline ? 'bg-brand-600 text-white' : 'bg-slate-200 text-slate-500'}`}>
                               <ExternalLink className="w-4 h-4" />
                             </div>
                             <div>
@@ -644,7 +644,7 @@ export function MeetingEditModal({
                               <div className="text-[11px] text-slate-500">รับชมผ่าน Zoom / Live</div>
                             </div>
                           </div>
-                          <div className={`w-5 h-5 rounded-md border flex items-center justify-center ${isOnline ? 'bg-[#0026b3] border-[#0026b3] text-white' : 'border-slate-300 bg-white'}`}>
+                          <div className={`w-5 h-5 rounded-md border flex items-center justify-center ${isOnline ? 'bg-brand-600 border-brand-600 text-white' : 'border-slate-300 bg-white'}`}>
                             {isOnline && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                           </div>
                         </button>
@@ -662,7 +662,7 @@ export function MeetingEditModal({
                   value={formData.location}
                   onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                   placeholder="เช่น Grande Centre Point LUMPHINI Bangkok ,THAILAND"
-                  className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3] transition"
+                  className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 transition"
                 />
               </div>
 
@@ -686,7 +686,7 @@ export function MeetingEditModal({
                       setFormData({ ...formData, staffCode: val });
                     }}
                     placeholder="000000"
-                    className="w-36 bg-white border border-amber-300 rounded-xl px-3 py-2 text-center text-lg font-mono font-extrabold tracking-[0.35em] text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/30"
+                    className="w-36 bg-white border border-amber-300 rounded-xl px-3 py-2 text-center text-lg font-mono font-extrabold tracking-[0.35em] text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600/30"
                   />
                   <button
                     type="button"
@@ -716,7 +716,7 @@ export function MeetingEditModal({
               <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-slate-100">
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                    <Award className="w-4 h-4 text-[#0026b3]" />
+                    <Award className="w-4 h-4 text-brand-600" />
                     หลักสูตรและเวิร์กช็อปที่จะเปิด
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
@@ -787,7 +787,7 @@ export function MeetingEditModal({
                             value={activity.name}
                             onChange={(e) => handleUpdateActivity(activity.id, 'name', e.target.value)}
                             placeholder={isMain ? 'เช่น Main Scientific Program' : 'เช่น Embryologist Hands-on Workshop'}
-                            className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20 focus:border-[#0026b3]"
+                            className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600"
                           />
                         </div>
 
@@ -816,11 +816,11 @@ export function MeetingEditModal({
                               onClick={() => handleUpdateActivity(activity.id, 'format', 'online')}
                               className={`py-2 px-2.5 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
                                 activity.format === 'online'
-                                  ? 'bg-blue-50 text-[#0026b3] border-[#0026b3] shadow-2xs ring-1 ring-blue-300 font-extrabold'
+                                  ? 'bg-blue-50 text-brand-600 border-brand-600 shadow-2xs ring-1 ring-blue-300 font-extrabold'
                                   : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-800'
                               }`}
                             >
-                              <Monitor className="w-3.5 h-3.5 text-[#0026b3] shrink-0" />
+                              <Monitor className="w-3.5 h-3.5 text-brand-600 shrink-0" />
                               <span className="truncate">Online เท่านั้น</span>
                             </button>
 
@@ -844,7 +844,7 @@ export function MeetingEditModal({
                           <div className="flex items-center justify-between">
                             <label className="text-xs font-bold text-slate-700">วันที่จัดกิจกรรม *</label>
                             {activity.date ? (
-                              <span className="text-[11px] font-bold text-[#0026b3] bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                              <span className="text-[11px] font-bold text-brand-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
                                 {activity.date}
                               </span>
                             ) : (
@@ -863,13 +863,13 @@ export function MeetingEditModal({
                                     onClick={() => handleToggleActivityDay(activity.id, choice.id)}
                                     className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 border ${
                                       isChoiceSelected
-                                        ? 'bg-[#0026b3] text-white border-[#0026b3] shadow-xs'
+                                        ? 'bg-brand-600 text-white border-brand-600 shadow-xs'
                                         : 'bg-slate-50 hover:bg-blue-50 text-slate-700 border-slate-200'
                                     }`}
                                   >
                                     <Calendar className="w-3 h-3" />
                                     <span>{choice.label}</span>
-                                    {isChoiceSelected && <Check className="w-3 h-3 text-[#4ade80]" />}
+                                    {isChoiceSelected && <Check className="w-3 h-3 text-blossom-300" />}
                                   </button>
                                 );
                               })}
@@ -903,7 +903,7 @@ export function MeetingEditModal({
                                 value={activity.memberPrice !== undefined ? activity.memberPrice : ''}
                                 onChange={(e) => handleUpdateActivity(activity.id, 'memberPrice', parseInt(e.target.value) || 0)}
                                 placeholder="0"
-                                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm text-slate-900 font-bold text-[#0026b3]"
+                                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm text-slate-900 font-bold text-brand-600"
                               />
                             </div>
                             <div className="space-y-1">
@@ -953,7 +953,7 @@ export function MeetingEditModal({
               <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-slate-100">
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                    <Coins className="w-4 h-4 text-[#0026b3]" />
+                    <Coins className="w-4 h-4 text-brand-600" />
                     อัตราค่าลงทะเบียนและการเปลี่ยนประเภท
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
@@ -965,7 +965,7 @@ export function MeetingEditModal({
               {/* Participant Pricing Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="bg-blue-50/60 border border-blue-200 rounded-xl p-3.5 space-y-1.5">
-                  <label className="text-xs font-bold text-[#0026b3]">Onsite - สมาชิก</label>
+                  <label className="text-xs font-bold text-brand-600">Onsite - สมาชิก</label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">฿</span>
                     <input
@@ -982,7 +982,7 @@ export function MeetingEditModal({
                         })
                       }
                       placeholder="0"
-                      className="w-full bg-white border border-blue-300 rounded-lg pl-7 pr-3 py-2 text-sm font-extrabold text-[#0026b3] focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20"
+                      className="w-full bg-white border border-blue-300 rounded-lg pl-7 pr-3 py-2 text-sm font-extrabold text-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
                     />
                   </div>
                 </div>
@@ -1005,7 +1005,7 @@ export function MeetingEditModal({
                         })
                       }
                       placeholder="0"
-                      className="w-full bg-white border border-slate-300 rounded-lg pl-7 pr-3 py-2 text-sm font-extrabold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20"
+                      className="w-full bg-white border border-slate-300 rounded-lg pl-7 pr-3 py-2 text-sm font-extrabold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
                     />
                   </div>
                 </div>
@@ -1028,7 +1028,7 @@ export function MeetingEditModal({
                         })
                       }
                       placeholder="0"
-                      className="w-full bg-white border border-indigo-300 rounded-lg pl-7 pr-3 py-2 text-sm font-extrabold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20"
+                      className="w-full bg-white border border-indigo-300 rounded-lg pl-7 pr-3 py-2 text-sm font-extrabold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
                     />
                   </div>
                 </div>
@@ -1246,7 +1246,7 @@ export function MeetingEditModal({
                     setFormData({ ...formData, description: e.target.value });
                   }}
                   placeholder="ระบุหมายเหตุ เช่น รวมค่าอาหารกลางวันและเบรก หรือเงื่อนไขการออกใบเสร็จ"
-                  className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0026b3]/20"
+                  className="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
                 />
               </div>
             </div>
@@ -1266,16 +1266,16 @@ export function MeetingEditModal({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-[#0026b3] hover:bg-[#001f94] text-white text-xs sm:text-sm font-black shadow-md shadow-blue-900/20 transition cursor-pointer active:scale-95 disabled:opacity-50"
+                className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-cta text-white text-xs sm:text-sm font-black shadow-md shadow-blue-900/20 transition cursor-pointer active:scale-95 disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin text-[#4ade80]" />
+                    <Loader2 className="w-4 h-4 animate-spin text-blossom-300" />
                     <span>กำลังบันทึก...</span>
                   </>
                 ) : (
                   <>
-                    <Save className="w-4 h-4 text-[#4ade80]" />
+                    <Save className="w-4 h-4 text-blossom-300" />
                     <span>บันทึกการแก้ไข</span>
                   </>
                 )}

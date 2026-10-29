@@ -56,7 +56,7 @@ export function PaginationControls({
                   onPageSizeChange(newSize);
                   onPageChange(1);
                 }}
-                className="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-[#0026b3] cursor-pointer"
+                className="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-brand-600 cursor-pointer"
               >
                 {pageSizeOptions.map((opt) => (
                   <option key={opt} value={opt}>
@@ -103,7 +103,7 @@ export function PaginationControls({
                     onClick={() => onPageChange(p)}
                     className={`min-w-[30px] sm:min-w-[32px] h-7 sm:h-8 px-2 rounded-xl text-xs font-bold transition cursor-pointer ${
                       validCurrentPage === p
-                        ? 'bg-[#0026b3] text-white shadow-2xs font-extrabold'
+                        ? 'bg-brand-600 text-white shadow-2xs font-extrabold'
                         : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
                     }`}
                   >

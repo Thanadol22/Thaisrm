@@ -126,7 +126,7 @@ export function ExpiredMemberModal({
           <button
             type="button"
             onClick={onProceedNonMember}
-            className="flex-1 bg-gradient-to-r from-[#0026b3] via-[#0022a1] to-[#001c8c] hover:brightness-110 text-white font-extrabold py-3 px-4 rounded-xl text-xs sm:text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer active:scale-98 group"
+            className="flex-1 bg-brand-500 hover:brightness-110 text-white font-extrabold py-3 px-4 rounded-xl text-xs sm:text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer active:scale-98 group"
           >
             <span>{lang === 'th' ? 'ดำเนินการต่อ (อัตราบุคคลทั่วไป)' : 'Proceed as Non-Member'}</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />

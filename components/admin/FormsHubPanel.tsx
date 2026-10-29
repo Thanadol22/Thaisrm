@@ -22,7 +22,7 @@ import { SectionTitle } from './ui';
 import type { MeetingItem } from './types';
 
 const AUDIENCE_STYLE: Record<FormAudience, { icon: React.ElementType; tone: 'blue' | 'violet' | 'amber' | 'green'; accent: string; chip: string }> = {
-  public: { icon: Users, tone: 'blue', accent: 'bg-blue-50 text-[#0026b3] border-blue-100', chip: 'bg-blue-50 text-[#0026b3] border-blue-200' },
+  public: { icon: Users, tone: 'blue', accent: 'bg-blue-50 text-brand-600 border-blue-100', chip: 'bg-blue-50 text-brand-600 border-blue-200' },
   company: { icon: Building2, tone: 'violet', accent: 'bg-violet-50 text-violet-700 border-violet-100', chip: 'bg-violet-50 text-violet-700 border-violet-200' },
   staff: { icon: HardHat, tone: 'amber', accent: 'bg-amber-50 text-amber-700 border-amber-100', chip: 'bg-amber-50 text-amber-800 border-amber-200' },
   admin: { icon: ShieldCheck, tone: 'green', accent: 'bg-emerald-50 text-emerald-700 border-emerald-100', chip: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
@@ -88,7 +88,7 @@ function ActionButton({ action, primary, onRun }: { action: FormAction; primary:
       onClick={onRun}
       className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition active:scale-95 cursor-pointer ${
         primary
-          ? 'bg-[#0026b3] hover:bg-[#001c8c] text-white shadow-sm'
+          ? 'bg-cta text-white shadow-sm'
           : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200'
       }`}
     >
