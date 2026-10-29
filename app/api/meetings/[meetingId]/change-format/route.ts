@@ -10,6 +10,8 @@ import {
 } from '@/lib/services/registrationAddOnService';
 import { attendeeFormatOf, findGroupAttendeeIndex } from '@/lib/services/attendanceFormatService';
 import { isActiveMemberNo, ONLINE_MEMBERS_ONLY_MESSAGE } from '@/lib/services/onlineEligibilityService';
+import { changeFormatFee } from '@/lib/registrationRules';
+import { memberNoWhere } from '@/lib/memberRules';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -54,8 +56,8 @@ async function findFormatChangeRequester(
 /** ค่าธรรมเนียม กำหนดวัน และนโยบายการเปลี่ยนรูปแบบ จากการตั้งค่างานประชุม (ใช้ร่วมกันทั้งหน้าค้นหาและตอนบันทึกคำขอ) */
 function changeFormatPolicy(meeting: any) {
   const changeFeeConfig = (meeting?.pricing_tiers as any)?.changeFee;
-  // ค่าเดียวกับที่หน้าเว็บแสดงและผู้ใช้โอนจริง (หน้าเว็บใช้ค่าเริ่มต้น 1,000 บาทเมื่อค่าที่ตั้งเป็น 0 / ไม่ได้ตั้ง)
-  const changeFee: number = (meeting?.change_format_fee ?? (changeFeeConfig?.onsiteMember || 1000)) || 1000;
+  // ค่าธรรมเนียมจากการตั้งค่างานประชุม (กฎกลางเดียวกับหน้าลงทะเบียน)
+  const changeFee: number = changeFormatFee(meeting);
   const changeDeadline: string | null = meeting?.change_format_deadline
     ? new Date(meeting.change_format_deadline).toISOString().slice(0, 10)
     : changeFeeConfig?.conditionDate || null;
@@ -301,9 +303,9 @@ export async function GET(
 
     // Get bank info from system settings
     const systemSettings = await getSystemSettings();
-    const defaultBank = systemSettings.bank_name || 'Kasikorn (KBANK)';
-    const defaultAccount = systemSettings.bank_account_no || '020-8-16398-1';
-    const defaultAccName = systemSettings.bank_account_name || 'สมาคมเวชศาสตร์การเจริญพันธุ์ไทย (TSRM)';
+    const defaultBank = systemSettings.bank_name;
+    const defaultAccount = systemSettings.bank_account_no;
+    const defaultAccName = systemSettings.bank_account_name;
 
     return NextResponse.json({
       success: true,
@@ -417,7 +419,7 @@ export async function POST(
     const cleanMemberNo = String(memberNo || '').trim();
     const registeredMember = cleanMemberNo
       ? await prisma.member.findFirst({
-          where: { OR: [{ member_no: cleanMemberNo }, { member_no: cleanMemberNo.padStart(4, '0') }] },
+          where: memberNoWhere(cleanMemberNo),
           select: { member_no: true },
         })
       : null;
@@ -492,7 +494,7 @@ export async function POST(
         is_member: true,
         ticket_code: ticketCode || null,
         amount: feeAmount,
-        bank: bank || 'Kasikorn (KBANK)',
+        bank: bank || (await getSystemSettings()).bank_name,
         transfer_date: transferDate || new Date().toISOString().slice(0, 10),
         transfer_time: transferTime || null,
         ref_no: refNo || `CHG:${originalFormat}->${targetFormat}`,

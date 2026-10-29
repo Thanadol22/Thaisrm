@@ -1,4 +1,5 @@
 import { isAddOnPayload, isSeparateFromPriorPayload, parseSlipPayload } from '@/lib/services/registrationAddOnService';
+import { isMainProgram } from '@/lib/registrationRules';
 
 /**
  * ข้อมูลการลงทะเบียนรายบุคคลจาก payment_slips.selected_activities
@@ -147,7 +148,7 @@ export function attendeeHasProgram(
   programs: AttendeeProgram[],
   prog: { id: string; name: string; type?: string }
 ): boolean {
-  if (!programs || programs.length === 0) return prog.type === 'main' || prog.id === 'main';
+  if (!programs || programs.length === 0) return isMainProgram(prog);
   return programs.some((p) => p.id === prog.id || (!!p.name && p.name === prog.name));
 }
 

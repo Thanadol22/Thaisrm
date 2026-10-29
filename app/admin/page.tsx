@@ -16,7 +16,8 @@ import { AdminSettingsPanel } from '@/components/AdminSettingsPanel';
 import { AdminEmailCenterPanel, type EmailSubTab } from '@/components/AdminEmailCenterPanel';
 import AdminSponsorsPanel from '@/components/AdminSponsorsPanel';
 import { TsrmLogo } from '@/components/TsrmLogo';
-import { SystemSettings, DEFAULT_SYSTEM_SETTINGS } from '@/lib/services/settingsService';
+import { type SystemSettings, DEFAULT_SYSTEM_SETTINGS } from '@/lib/systemSettingsDefaults';
+import { effectiveProgramFormat, programPrice } from '@/lib/registrationRules';
 
 // Extracted Sub-Panels & Types
 import {
@@ -40,6 +41,7 @@ import { ExportHistoryPanel } from '@/components/admin/ExportHistoryPanel';
 import { RegistrationHistoryPanel } from '@/components/admin/RegistrationHistoryPanel';
 import { ToolsHubPanel, ToolHintBanner } from '@/components/admin/ToolsHubPanel';
 import type { AdminTool } from '@/components/admin/adminToolsCatalog';
+import { isGroupConferenceTicket } from '@/lib/slipKind';
 
 export type { MeetingItem, SlipItem, AttendeeItem, MeetingPricingTiers };
 export { DEFAULT_PRICING_TIERS };
@@ -928,10 +930,21 @@ export default function AdminPage() {
     // 2. Generate a new receipt if not found
     const m = meetings.find((mtg) => mtg.id === attendee.meetingId || mtg.titleTh === attendee.meetingTitle);
 
-    let amount = 3500;
-    if (attendee.ticketType.includes('Non-Member') || attendee.memberType?.includes('บุคคลทั่วไป')) amount = 4500;
-    if (attendee.ticketType.includes('Workshop') || attendee.memberType?.includes('Workshop')) amount = 5000;
-    if (attendee.ticketType.includes('Day')) amount = 2000;
+    // ยอดใบเสร็จ: ยอดที่ชำระจริงของรายการ (ยอดบิล) ก่อน ถ้าไม่มีจึงคิดจากราคาที่ตั้งในงานประชุมด้วยกฎกลาง
+    const slipAmount = attendee.slipId ? slips.find((s) => s.id === attendee.slipId)?.amount : undefined;
+    const isMemberRate = !(attendee.ticketType.includes('Non-Member') || attendee.memberType?.includes('บุคคลทั่วไป'));
+    const priceFromMeeting = () => {
+      if (!m) return 0;
+      const acts: any[] = Array.isArray(m.activities) ? m.activities : [];
+      const progs = attendee.programs && attendee.programs.length > 0 ? attendee.programs : [{ id: 'main', name: '', format: attendee.attendanceType }];
+      return progs.reduce((sum, p) => {
+        const act = acts.find((a) => String(a?.id) === String(p.id)) || (p.id === 'main' ? { id: 'main', type: 'main' } : null);
+        if (!act) return sum;
+        const format = effectiveProgramFormat(act, p.format || attendee.attendanceType || 'onsite');
+        return sum + programPrice(act, m, isMemberRate, format);
+      }, 0);
+    };
+    const amount = Number(attendee.amount ?? slipAmount ?? priceFromMeeting()) || 0;
 
     let maxSeq = DEFAULT_RECEIPT_START_SEQ - 1;
     let maxId = 0;
@@ -945,14 +958,14 @@ export default function AdminPage() {
       if (!isNaN(numId) && numId > maxId) maxId = numId;
     });
 
-    const isCompanyAttendee = Boolean(attendee.ticketCode?.startsWith('GRP-')) || Boolean(attendee.workplace && (attendee.workplace.includes('บริษัท') || attendee.workplace.includes('Co.,') || attendee.workplace.includes('Ltd.')));
+    const isCompanyAttendee = isGroupConferenceTicket(attendee.ticketCode) || Boolean(attendee.workplace && (attendee.workplace.includes('บริษัท') || attendee.workplace.includes('Co.,') || attendee.workplace.includes('Ltd.')));
     const payerName = attendee.nameTh || 'ผู้ลงทะเบียน';
 
     const newReceipt: ReceiptData = {
       id: String(maxId + 1),
       receiptNo: generateReceiptNo(new Date(), maxSeq + 1),
       receiptDate: new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }),
-      purposeText: systemSettings.receipt_tpl1_purpose || 'ได้รับเงินค่าลงทะเบียน ประจำปี 2569',
+      purposeText: systemSettings.receipt_tpl1_purpose || DEFAULT_SYSTEM_SETTINGS.receipt_tpl1_purpose,
       payerType: isCompanyAttendee ? 'company' : 'individual',
       payerName: isCompanyAttendee ? (attendee.workplace || payerName) : payerName,
       payerAddressLine1: attendee.workplace || '',
@@ -963,11 +976,11 @@ export default function AdminPage() {
         {
           id: `item-${Date.now()}`,
           itemNumber: 1,
-          title: systemSettings.receipt_tpl1_title || 'ค่าลงทะเบียน',
+          title: systemSettings.receipt_tpl1_title || DEFAULT_SYSTEM_SETTINGS.receipt_tpl1_title,
           subDetails: [
-            m ? m.titleTh : 'การประชุมวิชาการประจำปี 2569',
-            m ? `จัดขึ้นวันที่ ${m.date}` : 'จัดขึ้นวันที่ 20-22 ตุลาคม 2569',
-            m ? `${m.location}` : 'โรงแรมแกรนด์ เซนเตอร์ พอยต์ ลุมพินี กรุงเทพฯ',
+            m?.titleTh || attendee.meetingTitle || '',
+            m?.date ? `จัดขึ้นวันที่ ${m.date}` : '',
+            m?.location || '',
             isCompanyAttendee
               ? (attendee.workplace || payerName)
               : `ผู้เข้าร่วม: ${attendee.nameTh}${attendee.code ? ` (รหัสสมาชิก ${attendee.code})` : ''}`,
@@ -978,10 +991,10 @@ export default function AdminPage() {
       ],
       totalAmount: amount,
       payerSignerRole: 'ผู้จ่ายเงิน',
-      authorizedSignerName: systemSettings.receipt_authorized_signer || 'แพทย์หญิงพิมพกา ชวนะเวสน์',
-      authorizedSignerRole: systemSettings.receipt_authorized_role || 'เหรัญญิก / ผู้รับเงิน',
-      preparedByName: systemSettings.receipt_prepared_by || 'ปณตพร ภวภูตานนท์ ณ มหาสารคาม',
-      preparedByRole: systemSettings.receipt_prepared_role || 'ผู้จัดทำ',
+      authorizedSignerName: systemSettings.receipt_authorized_signer || DEFAULT_SYSTEM_SETTINGS.receipt_authorized_signer,
+      authorizedSignerRole: systemSettings.receipt_authorized_role || DEFAULT_SYSTEM_SETTINGS.receipt_authorized_role,
+      preparedByName: systemSettings.receipt_prepared_by || DEFAULT_SYSTEM_SETTINGS.receipt_prepared_by,
+      preparedByRole: systemSettings.receipt_prepared_role || DEFAULT_SYSTEM_SETTINGS.receipt_prepared_role,
       associationNameTh: systemSettings.association_name_th,
       associationNameEn: systemSettings.association_name_en,
       associationAddress: systemSettings.association_address,
@@ -1078,7 +1091,7 @@ export default function AdminPage() {
           />
         );
       case 'add-meeting':
-        return <AddMeetingPanel onMeetingCreated={handleMeetingCreated} onNavigateTab={handleNavigateTab} />;
+        return <AddMeetingPanel meetings={meetings} onMeetingCreated={handleMeetingCreated} onNavigateTab={handleNavigateTab} />;
       case 'meeting-history':
         return (
           <MeetingHistoryPanel

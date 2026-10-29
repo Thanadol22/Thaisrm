@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { uploadImageToStorage } from '@/lib/blobUpload';
+import { usePublicSettings } from '@/lib/usePublicSettings';
 
 interface ChangeFormatModalProps {
   isOpen: boolean;
@@ -57,7 +58,9 @@ export function ChangeFormatModal({
     const d = new Date();
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   });
-  const [bank, setBank] = useState<string>('Kasikorn (KBANK)');
+  // บัญชีรับเงินของสมาคมจากหน้าตั้งค่า (ใช้เมื่อระบบยังไม่ได้ส่งข้อมูลบัญชีมากับรายการ)
+  const publicSettings = usePublicSettings();
+  const [bank, setBank] = useState<string>('');
 
   // Submission state
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -176,9 +179,9 @@ export function ChangeFormatModal({
           isMember: regData.isMember,
           originalFormat: regData.currentFormat,
           targetFormat,
-          changeFee: regData.changeFee || 1000,
+          changeFee: regData.changeFee ?? 0,
           slipUrl: uploadedSlipUrl,
-          bank,
+          bank: bank || regData?.bankInfo?.bankName || publicSettings.bank_name,
           transferDate,
           transferTime,
           refNo: `CHG:${regData.currentFormat}->${targetFormat}`,
@@ -203,11 +206,11 @@ export function ChangeFormatModal({
     }
   };
 
-  const feeAmount = regData?.changeFee || 1000;
+  const feeAmount: number = regData?.changeFee ?? 0;
   const bankInfo = regData?.bankInfo || {
-    bankName: 'Kasikorn (KBANK)',
-    accountNo: '020-8-16398-1',
-    accountName: 'สมาคมเวชศาสตร์การเจริญพันธุ์ไทย (TSRM)',
+    bankName: publicSettings.bank_name,
+    accountNo: publicSettings.bank_account_no,
+    accountName: publicSettings.bank_account_name,
   };
 
   return createPortal(
@@ -490,8 +493,8 @@ export function ChangeFormatModal({
                     </div>
                     <p className="text-xs text-amber-900 leading-relaxed">
                       💡 {lang === 'th'
-                        ? 'ชำระเฉพาะค่าธรรมเนียมเปลี่ยนรูปแบบ 1,000 บาทนี้เท่านั้น ไม่ต้องชำระค่าลงทะเบียนใหม่ทั้งหมด'
-                        : 'Only pay the 1,000 THB format change fee. No need to pay full ticket fee again.'}
+                        ? `ชำระเฉพาะค่าธรรมเนียมเปลี่ยนรูปแบบ ${feeAmount.toLocaleString()} บาทนี้เท่านั้น ไม่ต้องชำระค่าลงทะเบียนใหม่ทั้งหมด`
+                        : `Only pay the ${feeAmount.toLocaleString()} THB format change fee. No need to pay full ticket fee again.`}
                     </p>
 
                     {/* Bank Info Layout */}

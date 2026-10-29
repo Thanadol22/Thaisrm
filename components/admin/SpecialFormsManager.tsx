@@ -19,6 +19,7 @@ import {
 import type { AdminTab } from '@/components/AdminNavbar';
 import { AdminCompanyMemberModal, AdminSpecialFormOption, CompanyOption } from '@/components/AdminCompanyMemberModal';
 import type { MeetingItem } from './types';
+import { isMainProgram } from '@/lib/registrationRules';
 
 interface FormItemInput {
   activityId: string;
@@ -62,7 +63,7 @@ const FORM_TYPE_OPTIONS = [
   { id: 'special', label: 'ราคาพิเศษ' },
 ];
 
-const isMain = (a: any) => a?.type === 'main' || a?.id === 'main';
+const isMain = isMainProgram;
 
 /** ราคา fellow ที่ตั้งไว้ในการประชุม (ตรงกับ getMeetingFellowPrices ฝั่งเซิร์ฟเวอร์) */
 function meetingFellowPrices(meeting: MeetingItem | undefined) {

@@ -1,6 +1,7 @@
 'use client';
 
 import { configuredProgramFormat, programFormatOf } from '@/lib/services/attendanceFormatService';
+import { canChooseOnline, effectiveProgramFormat, fellowTierOf, isMainProgram, programPrice, resolveAttendanceType, tierPrice } from '@/lib/registrationRules';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
 import { Btn, IconBtn, EmptyState, ContextBar, StatGrid, StatCard, Toolbar, SearchInput, Segmented, FilterSelect } from './ui';
@@ -319,38 +320,19 @@ export function VerifyAttendeesPanel({
   );
   const adminRegIsMember = adminRegData.memberType !== 'บุคคลทั่วไป';
   // ราคา fellow ของการประชุมหลัก (0 ทั้งหมด = ยังไม่ได้ตั้ง ใช้ราคาปกติ)
-  const adminRegTiers = (adminRegMeeting?.pricingTiers || {}) as any;
-  const adminRegFellowTier =
-    adminRegTiers.fellow &&
-    Number(adminRegTiers.fellow.onsiteMember || 0) + Number(adminRegTiers.fellow.onsiteNonMember || 0) + Number(adminRegTiers.fellow.onlineMember || 0) > 0
-      ? adminRegTiers.fellow
-      : null;
-  // รูปแบบที่เลือกเป็นของการประชุมหลัก เลือกได้เมื่อการประชุมหลักเปิดทั้งออนไซต์และออนไลน์
-  const adminRegMainAct = adminRegActivities.find((a) => a.type === 'main' || a.id === 'main');
-  const adminRegMainFormat = adminRegMainAct ? configuredProgramFormat(adminRegMainAct) : 'onsite';
-  // ออนไลน์สงวนสิทธิ์เฉพาะสมาชิกสถานะปกติ (ต้องผูกเลขสมาชิกก่อน)
-  const adminRegCanOnline = Boolean(linkedMember?.isActive);
-  const adminRegAttendanceType: 'onsite' | 'online' =
-    adminRegMainFormat === 'both'
-      ? adminRegData.attendanceType === 'online' && adminRegCanOnline ? 'online' : 'onsite'
-      : adminRegMainFormat;
-  const adminRegIsOnline = adminRegAttendanceType === 'online';
-  const getAdminRegPrice = (act: any) => {
-    const isMainAct = act?.type === 'main' || act?.id === 'main';
-    if (isMainAct) {
-      const tier = adminRegData.isFellow && adminRegFellowTier ? adminRegFellowTier : adminRegTiers.participant;
-      if (tier) {
-        if (adminRegIsOnline) {
-          return Number(adminRegIsMember ? tier.onlineMember ?? tier.onsiteMember : tier.onlineNonMember ?? tier.onsiteNonMember) || 0;
-        }
-        return Number(adminRegIsMember ? tier.onsiteMember : tier.onsiteNonMember) || 0;
-      }
-    }
-    const mPrice = typeof act.memberPrice === 'number' ? act.memberPrice : 0;
-    const nonMPrice = typeof act.nonMemberPrice === 'number' ? act.nonMemberPrice : mPrice;
-    return adminRegIsMember ? mPrice : nonMPrice;
-  };
+  const adminRegFellowTier = fellowTierOf(adminRegMeeting);
+  const adminRegMainAct = adminRegActivities.find(isMainProgram);
   const adminRegSelectedActs = adminRegActivities.filter((a) => adminRegData.selectedPrograms.includes(String(a.id)));
+  // ออนไลน์สงวนสิทธิ์เฉพาะสมาชิกสถานะปกติ (ต้องผูกเลขสมาชิกก่อน) และต้องมีหลักสูตรที่เปิดออนไลน์
+  const adminRegCanOnline = Boolean(linkedMember?.isActive);
+  const adminRegHasOnlineProgram = adminRegSelectedActs.some((a) => configuredProgramFormat(a) !== 'onsite');
+  const adminRegAttendanceType = resolveAttendanceType(adminRegData.attendanceType, adminRegSelectedActs, adminRegCanOnline);
+  const adminRegIsOnline = adminRegAttendanceType === 'online';
+  // รูปแบบและราคาใช้กฎกลางชุดเดียวกับหน้าลงทะเบียน (lib/registrationRules.ts)
+  const getAdminRegPrice = (act: any) =>
+    programPrice(act, adminRegMeeting, adminRegIsMember, effectiveProgramFormat(act, adminRegAttendanceType), {
+      fellow: adminRegData.isFellow,
+    });
   const adminRegFullTotal = adminRegSelectedActs.reduce((sum, a) => sum + getAdminRegPrice(a), 0);
   const adminRegTotal = adminRegData.isFree ? 0 : adminRegFullTotal;
   // ที่นั่งคงเหลือของหลักสูตรที่จำกัดจำนวน (null = ไม่จำกัด)
@@ -456,7 +438,7 @@ export function VerifyAttendeesPanel({
     const programs = adminRegSelectedActs.map((a) => ({
       id: String(a.id),
       name: String(a.name || a.id),
-      format: programFormatOf(a, adminRegAttendanceType),
+      format: effectiveProgramFormat(a, adminRegAttendanceType),
     }));
     const position = isOtherPosition
       ? adminRegData.positionOther.trim()
@@ -587,7 +569,7 @@ export function VerifyAttendeesPanel({
   );
   const listPlaceOf = (a: AttendeeItem, prog: { id: string }) => listPlaces.get(`${a.id}|${prog.id}`);
   // เรียงตามรายการของโปรแกรมที่เลือก (ไม่เลือก = การประชุมหลัก): ออนไซต์ก่อนออนไลน์ สมาชิกก่อนบุคคลทั่วไป แล้วตามลำดับ
-  const orderProgram = selectedProgram || meetingPrograms.find((p) => p.type === 'main' || p.id === 'main') || meetingPrograms[0];
+  const orderProgram = selectedProgram || meetingPrograms.find(isMainProgram) || meetingPrograms[0];
   const listRank = (key: string) => {
     const parts = parseListKey(key);
     return (parts.format === 'online' ? 2 : 0) + (parts.member === 'non_member' ? 1 : 0);
@@ -2009,8 +1991,7 @@ export function VerifyAttendeesPanel({
                   <div className="grid grid-cols-2 gap-2">
                     {(['onsite', 'online'] as const).map((fmt) => {
                       const isActive = adminRegAttendanceType === fmt;
-                      const isAllowed =
-                        (adminRegMainFormat === 'both' || adminRegMainFormat === fmt) && (fmt === 'onsite' || adminRegCanOnline);
+                      const isAllowed = fmt === 'onsite' || canChooseOnline(adminRegSelectedActs, adminRegCanOnline);
                       return (
                         <button
                           key={fmt}
@@ -2033,7 +2014,7 @@ export function VerifyAttendeesPanel({
                       );
                     })}
                   </div>
-                  {!adminRegCanOnline && adminRegMainFormat !== 'onsite' && (
+                  {!adminRegCanOnline && adminRegHasOnlineProgram && (
                     <p className="mt-1 text-[11px] text-slate-500">ออนไลน์ได้เฉพาะสมาชิกสถานะปกติ ผูกเลขสมาชิกก่อนจึงเลือกได้</p>
                   )}
                   {adminRegIsOnline && (
@@ -2058,7 +2039,7 @@ export function VerifyAttendeesPanel({
                     <span className="block text-xs font-bold text-slate-800">ลงทะเบียนเป็น Fellow</span>
                     <span className="block text-[11px] text-slate-500">
                       {adminRegFellowTier
-                        ? `ใช้ราคา Fellow ${adminRegIsOnline ? 'ออนไลน์' : 'ออนไซต์'}ของการประชุมหลัก สมาชิก ${Number((adminRegIsOnline ? adminRegFellowTier.onlineMember ?? adminRegFellowTier.onsiteMember : adminRegFellowTier.onsiteMember) || 0).toLocaleString()} บาท บุคคลทั่วไป ${Number((adminRegIsOnline ? adminRegFellowTier.onlineNonMember ?? adminRegFellowTier.onsiteNonMember : adminRegFellowTier.onsiteNonMember) || 0).toLocaleString()} บาท`
+                        ? `ใช้ราคา Fellow ${adminRegIsOnline ? 'ออนไลน์' : 'ออนไซต์'}ของการประชุมหลัก สมาชิก ${tierPrice(adminRegFellowTier, true, adminRegAttendanceType).toLocaleString()} บาท บุคคลทั่วไป ${tierPrice(adminRegFellowTier, false, adminRegAttendanceType).toLocaleString()} บาท`
                         : 'การประชุมนี้ยังไม่ได้ตั้งราคา Fellow จะบันทึกว่าเป็น Fellow แต่คิดราคาปกติ'}
                     </span>
                   </span>

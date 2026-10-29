@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   ExternalLink
 } from 'lucide-react';
+import { DEFAULT_SYSTEM_SETTINGS } from '@/lib/systemSettingsDefaults';
 
 interface SlipRejectionPreviewModalProps {
   isOpen: boolean;
@@ -30,7 +31,7 @@ export function SlipRejectionPreviewModal({
   onClose,
   rejectionReason,
   associationNameTh = 'สมาคมเวชศาสตร์การเจริญพันธุ์ไทย',
-  associationContact = 'Website: https://tsrm.com/ E-mail: tsrm.info@gmail.com',
+  associationContact = DEFAULT_SYSTEM_SETTINGS.association_contact,
 }: SlipRejectionPreviewModalProps) {
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<'email' | 'resubmit' | 'admin_dialog'>('email');

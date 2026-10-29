@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { getAllReceipts, saveReceipt, deleteReceipt, getNextReceiptId } from '@/lib/services/receiptService';
 import { ReceiptData } from '@/types/receipt';
+import { DEFAULT_SYSTEM_SETTINGS } from '@/lib/systemSettingsDefaults';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -57,7 +58,8 @@ export async function POST(req: NextRequest) {
     }
 
     let receiptId = body.id;
-    if (!receiptId || receiptId.startsWith('REC-')) {
+    const isNew = !receiptId || receiptId.startsWith('REC-');
+    if (isNew) {
       receiptId = await getNextReceiptId();
     }
 
@@ -79,11 +81,11 @@ export async function POST(req: NextRequest) {
       payerSignerName: body.payerSignerName || undefined,
       payerSignerRole: body.payerSignerRole || 'ผู้จ่ายเงิน',
       payerSignedDate: body.payerSignedDate || undefined,
-      authorizedSignerName: body.authorizedSignerName || 'แพทย์หญิงพิมพกา ชวนะเวสน์',
-      authorizedSignerRole: body.authorizedSignerRole || 'เหรัญญิก / ผู้รับเงิน',
+      authorizedSignerName: body.authorizedSignerName || DEFAULT_SYSTEM_SETTINGS.receipt_authorized_signer,
+      authorizedSignerRole: body.authorizedSignerRole || DEFAULT_SYSTEM_SETTINGS.receipt_authorized_role,
       authorizedSignedDate: body.authorizedSignedDate || undefined,
-      preparedByName: body.preparedByName || 'ปณตพร ภวภูตานนท์ ณ มหาสารคาม',
-      preparedByRole: body.preparedByRole || 'ผู้จัดทำ',
+      preparedByName: body.preparedByName || DEFAULT_SYSTEM_SETTINGS.receipt_prepared_by,
+      preparedByRole: body.preparedByRole || DEFAULT_SYSTEM_SETTINGS.receipt_prepared_role,
       preparedBySignedDate: body.preparedBySignedDate || undefined,
       associationNameTh: body.associationNameTh || undefined,
       associationNameEn: body.associationNameEn || undefined,
@@ -97,7 +99,7 @@ export async function POST(req: NextRequest) {
       status: body.status || 'issued',
     };
 
-    const res = await saveReceipt(receiptData);
+    const res = await saveReceipt(receiptData, { insertOnly: isNew });
     if (!res.success) {
       return NextResponse.json(
         { success: false, error: res.error || 'Failed to save receipt' },

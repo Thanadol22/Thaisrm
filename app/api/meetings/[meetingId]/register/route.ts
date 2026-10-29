@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server';
+import { getSystemSettings } from '@/lib/services/settingsService';
 import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
@@ -46,6 +47,8 @@ import {
 import { computeMinimumRegistrationTotal } from '@/lib/services/registrationPricingService';
 import { resolveSponsorAccess } from '@/lib/security/sponsorAccess';
 import { generateUniqueTicketCode, newSlipId } from '@/lib/services/ticketCodeService';
+import { sanitizeReceiptRequest } from '@/lib/receiptRequest';
+import { memberNoWhere } from '@/lib/memberRules';
 
 // ส่งอีเมล (รวมงานใน after()) ทีละฉบับ — ให้เวลาพอสำหรับกลุ่มใหญ่
 export const maxDuration = 300;
@@ -62,6 +65,8 @@ export async function POST(
   { params }: { params: Promise<{ meetingId: string }> }
 ) {
   try {
+    // ธนาคารรับเงินของสมาคมจากหน้าตั้งค่า (ใช้เมื่อหน้าเว็บไม่ได้ส่งชื่อธนาคารมา)
+    const defaultBankName = (await getSystemSettings()).bank_name;
     const { meetingId } = await params;
     const body = cleanNameFields(await request.json());
 
@@ -253,7 +258,7 @@ export async function POST(
         const rawNo = att.memberNo ? String(att.memberNo).trim() : '';
         const discountedMember = rawNo
           ? await prisma.member.findFirst({
-              where: { OR: [{ member_no: rawNo }, { member_no: rawNo.padStart(4, '0') }] },
+              where: memberNoWhere(rawNo),
               select: { membership_status: true },
             })
           : null;
@@ -432,6 +437,7 @@ export async function POST(
         companyName: companyName || 'Corporate Group',
         groupContact: groupContact || null,
         attendees: attendees,
+        receiptRequest: sanitizeReceiptRequest(body.receiptRequest),
         couponCode: couponCode || body.couponData?.code || null,
         couponData: body.couponData || null,
         discountAmount: Number(body.discountAmount) || (body.originalAmount ? Math.max(0, Number(body.originalAmount) - numericAmount) : 0),
@@ -540,7 +546,7 @@ export async function POST(
             is_member: hasMemberAttendees,
             ticket_code: ticketCode,
             amount: numericAmount,
-            bank: isPayLaterMode ? 'ชำระเงินภายหลัง (Pay Later)' : (bank || 'Kasikorn (KBANK)'),
+            bank: isPayLaterMode ? 'ชำระเงินภายหลัง (Pay Later)' : (bank || defaultBankName),
             transfer_date: transferDate || null,
             transfer_time: transferTime || null,
             ref_no: refNo || null,
@@ -806,10 +812,10 @@ export async function POST(
               let attItems: any[] = [];
               if (Array.isArray(att.selectedActivities) && att.selectedActivities.length > 0) {
                 attItems = att.selectedActivities.map((a: any) => {
-                  const isMain = a.type === 'main' || a.id === 'main';
-                  const resolvedFormat = (isMain || a.format === 'both')
-                    ? (att.attendanceType || (a.format && a.format !== 'both' ? a.format : 'onsite'))
-                    : (a.format || a.attendanceType || (a.type === 'workshop' ? 'onsite' : 'onsite'));
+                  // รูปแบบที่บันทึกไว้รายหลักสูตร (หลักสูตรที่เปิดแบบเดียวเก็บรูปแบบของหลักสูตรเอง)
+                  const resolvedFormat = a.format === 'onsite' || a.format === 'online'
+                    ? a.format
+                    : (att.attendanceType || a.attendanceType || 'onsite');
                   return {
                     name: a.name || a.title || a.programNameTh || a.programNameEn || 'กิจกรรมการประชุม',
                     date: a.date || undefined,
@@ -1253,6 +1259,12 @@ export async function POST(
         attendanceType: body.attendanceType || null,
       };
     }
+
+    // คำขอใบเสร็จรับเงิน: เก็บเฉพาะฟิลด์ที่กำหนด
+    effectiveSelectedActivities = {
+      ...effectiveSelectedActivities,
+      receiptRequest: sanitizeReceiptRequest(effectiveSelectedActivities.receiptRequest),
+    };
 
     if (priorSummary) {
       // ลงแยกจากรายการเดิม: ไม่ใช่รายการหลักของคนนี้ (รายการเดิมยังเป็นสิทธิ์หลัก) และใส่การประชุมหลักเดิมที่ไม่มีรายการชำระเงินติดไป

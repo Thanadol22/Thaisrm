@@ -39,6 +39,7 @@ import {
 } from '@/lib/services/attendanceFormatService';
 import { assertSeatsForReactivatedSlip, SeatUnavailableError } from '@/lib/services/activitySeatService';
 import { isActiveMemberNo, ONLINE_MEMBERS_ONLY_MESSAGE } from '@/lib/services/onlineEligibilityService';
+import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind';
 
 export type SlipReviewContext = {
   /** ชื่อผู้ตรวจที่บันทึกเมื่อไม่ได้ส่ง reviewer มา */
@@ -388,14 +389,14 @@ export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<Nex
     let groupPayload: any = null;
     let formatChangePayload: any = null;
 
-    if (slip.ticket_code?.startsWith('MEMGRP') || slip.ticket_code?.startsWith('MEM-') || slip.meeting_id === 'membership') {
+    if (isGroupMembershipTicket(slip.ticket_code) || slip.ticket_code?.startsWith('MEM-') || slip.meeting_id === 'membership') {
       isMembershipRegistration = true;
-      if (slip.ticket_code?.startsWith('MEMGRP')) {
+      if (isGroupMembershipTicket(slip.ticket_code)) {
         isGroupMembership = true;
       }
     }
 
-    if (slip.ticket_code?.startsWith('GRP-') || slip.ticket_code?.startsWith('GRP_')) {
+    if (isGroupConferenceTicket(slip.ticket_code)) {
       isGroupConference = true;
     }
 
@@ -433,16 +434,16 @@ export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<Nex
     const isCorporate = Boolean(
       isGroupMembership ||
       isGroupConference ||
-      slip.ticket_code?.startsWith('MEMGRP') ||
-      slip.ticket_code?.startsWith('GRP-') ||
-      slip.ticket_code?.startsWith('GRP_') ||
+      isGroupMembershipTicket(slip.ticket_code) ||
+      isGroupConferenceTicket(slip.ticket_code) ||
+      isGroupConferenceTicket(slip.ticket_code) ||
       slip.slip_id?.includes('GRP') ||
       (groupPayload?.isGroup === true && (
         (Array.isArray(groupPayload?.attendees) && groupPayload.attendees.length > 0) ||
         (Array.isArray(groupPayload?.applicants) && groupPayload.applicants.length > 0)
       )) ||
-      Boolean(slip.guest_name?.includes('ท่าน') && (slip.ticket_code?.startsWith('GRP') || slip.slip_id?.includes('GRP'))) ||
-      Boolean(slip.guest_workplace && (slip.ticket_code?.startsWith('GRP') || slip.slip_id?.includes('GRP')))
+      Boolean(slip.guest_name?.includes('ท่าน') && (isGroupConferenceTicket(slip.ticket_code) || slip.slip_id?.includes('GRP'))) ||
+      Boolean(slip.guest_workplace && (isGroupConferenceTicket(slip.ticket_code) || slip.slip_id?.includes('GRP')))
     );
 
     if (isPaymentReview) {
@@ -1157,10 +1158,10 @@ export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<Nex
                 let attItems: any[] = [];
                 if (Array.isArray(att.selectedActivities) && att.selectedActivities.length > 0) {
                   attItems = att.selectedActivities.map((a: any) => {
-                    const isMain = a.type === 'main' || a.id === 'main';
-                    const resolvedFormat = (isMain || a.format === 'both')
-                      ? (att.attendanceType || (a.format && a.format !== 'both' ? a.format : 'onsite'))
-                      : (a.format || a.attendanceType || (a.type === 'workshop' ? 'onsite' : 'onsite'));
+                    // รูปแบบที่บันทึกไว้รายหลักสูตร (หลักสูตรที่เปิดแบบเดียวเก็บรูปแบบของหลักสูตรเอง)
+                    const resolvedFormat = a.format === 'onsite' || a.format === 'online'
+                      ? a.format
+                      : (att.attendanceType || a.attendanceType || 'onsite');
                     return {
                       name: a.name || a.title || a.programNameTh || a.programNameEn || 'กิจกรรมการประชุม',
                       date: a.date || undefined,
@@ -1466,16 +1467,16 @@ export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<Nex
       const isCorporate = Boolean(
         isGroupMembership ||
         isGroupConference ||
-        slip.ticket_code?.startsWith('MEMGRP') ||
-        slip.ticket_code?.startsWith('GRP-') ||
-        slip.ticket_code?.startsWith('GRP_') ||
+        isGroupMembershipTicket(slip.ticket_code) ||
+        isGroupConferenceTicket(slip.ticket_code) ||
+        isGroupConferenceTicket(slip.ticket_code) ||
         slip.slip_id?.includes('GRP') ||
         (groupPayload?.isGroup === true && (
           (Array.isArray(groupPayload?.attendees) && groupPayload.attendees.length > 1) ||
           (Array.isArray(groupPayload?.applicants) && groupPayload.applicants.length > 1)
         )) ||
-        Boolean(slip.guest_name?.includes('ท่าน') && (slip.ticket_code?.startsWith('GRP') || slip.slip_id?.includes('GRP'))) ||
-        Boolean(slip.guest_workplace && (slip.ticket_code?.startsWith('GRP') || slip.slip_id?.includes('GRP')))
+        Boolean(slip.guest_name?.includes('ท่าน') && (isGroupConferenceTicket(slip.ticket_code) || slip.slip_id?.includes('GRP'))) ||
+        Boolean(slip.guest_workplace && (isGroupConferenceTicket(slip.ticket_code) || slip.slip_id?.includes('GRP')))
       );
 
       let recipientEmail = '';

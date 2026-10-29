@@ -1,3 +1,4 @@
+import { sanitizeReceiptRequest } from '@/lib/receiptRequest';
 import { NextRequest, NextResponse } from 'next/server';
 import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
@@ -12,8 +13,10 @@ import {
   parseSlipPayload,
   slipActivityList,
 } from '@/lib/services/registrationAddOnService';
+import { isMainProgram } from '@/lib/registrationRules';
+import { normalizeMemberNo } from '@/lib/memberRules';
+import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind';
 
-const normalizeMemberNo = (value: unknown) => String(value ?? '').trim().replace(/^0+/, '');
 
 type GroupPaidInfo = { slipId: string; ticketCode: string; companyName: string; price: number };
 
@@ -103,7 +106,7 @@ function attendeeHasMainProgram(att: any): boolean {
   return (
     acts.some((a: any) =>
       typeof a === 'object' && a !== null
-        ? a.type === 'main' || a.id === 'main' || isMainName(a.name)
+        ? isMainProgram(a) || isMainName(a.name)
         : a === 'main' || isMainName(a)
     ) ||
     isMainName(att?.programNameTh) ||
@@ -256,7 +259,7 @@ export async function GET(request: NextRequest) {
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.isFormatChange) {
         const origFmt = parsed.originalFormat === 'onsite' ? 'Onsite' : 'Online';
         const targetFmt = parsed.targetFormat === 'onsite' ? 'Onsite' : 'Online';
-        const effectivePrice = Number(slipAmount) || Number(parsed.changeFee) || 1000;
+        const effectivePrice = Number(slipAmount) || Number(parsed.changeFee) || 0;
         return {
           activities: [{
             id: 'format_change',
@@ -748,8 +751,8 @@ export async function GET(request: NextRequest) {
            parsedAct.groupPayload.attendees.some((a: any) => a.isMember || a.memberNo))
         );
         const isMember = (s.is_member && s.members) || hasMemberAttendees;
-        const isGroupConference = parsedAct.isGroupConference || Boolean(s.ticket_code?.startsWith('GRP-'));
-        const isCorporate = parsedAct.isGroupMembership || isGroupConference || Boolean(s.ticket_code?.startsWith('GRP-')) || Boolean(s.ticket_code?.startsWith('MEMGRP'));
+        const isGroupConference = parsedAct.isGroupConference || isGroupConferenceTicket(s.ticket_code);
+        const isCorporate = parsedAct.isGroupMembership || isGroupConference || isGroupConferenceTicket(s.ticket_code) || isGroupMembershipTicket(s.ticket_code);
         const companyName = parsedAct.groupPayload?.companyName || (isCorporate ? s.guest_workplace : null) || '';
 
         // Enrich attendees and applicants with mobile/phone from members table
@@ -937,6 +940,8 @@ export async function GET(request: NextRequest) {
           ticketCode: s.ticket_code || '',
           // ป้ายที่แอดมินฝังไว้ในรายการ (เช่น เปลี่ยนผู้ลงทะเบียน / เปลี่ยนรายการ) ให้ดูย้อนหลังเข้าใจ
           adminTag: parseSlipPayload(s.selected_activities)?.adminTag || null,
+          // คำขอใบเสร็จรับเงินที่ผู้ลงทะเบียนแจ้งมา
+          receiptRequest: sanitizeReceiptRequest(parseSlipPayload(s.selected_activities)?.receiptRequest),
           amount: s.amount,
           bank: s.bank || defaultBank,
           transferTime: s.transfer_time || '',
@@ -1120,8 +1125,8 @@ export async function GET(request: NextRequest) {
            parsedAct.groupPayload.attendees.some((a: any) => a.isMember || a.memberNo))
         );
         const isMember = (s.is_member && s.member_full_name_th) || hasMemberAttendees;
-        const isGroupConference = parsedAct.isGroupConference || Boolean(s.ticket_code?.startsWith('GRP-'));
-        const isCorporate = parsedAct.isGroupMembership || isGroupConference || Boolean(s.ticket_code?.startsWith('GRP-')) || Boolean(s.ticket_code?.startsWith('MEMGRP'));
+        const isGroupConference = parsedAct.isGroupConference || isGroupConferenceTicket(s.ticket_code);
+        const isCorporate = parsedAct.isGroupMembership || isGroupConference || isGroupConferenceTicket(s.ticket_code) || isGroupMembershipTicket(s.ticket_code);
         const companyName = parsedAct.groupPayload?.companyName || (isCorporate ? (s.guest_workplace || s.member_workplace) : null) || '';
 
         // Enrich attendees and applicants with mobile/phone from members table

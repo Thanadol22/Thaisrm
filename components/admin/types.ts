@@ -44,12 +44,12 @@ export const DEFAULT_PRICING_TIERS: MeetingPricingTiers = {
   changeFee: {
     enabled: true,
     label: 'แจ้งเปลี่ยนรูปแบบ',
-    conditionDate: 'After 10 Oct 2026',
+    conditionDate: '',
     deadlineDate: '',
     policyText: '',
-    onsiteMember: 1000,
-    onsiteNonMember: 1000,
-    onlineMember: 1000,
+    onsiteMember: 0,
+    onsiteNonMember: 0,
+    onlineMember: 0,
   },
   remark: '',
 };

@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { ReceiptData, ReceiptItemLine, DEFAULT_ASSOCIATION_INFO } from '@/types/receipt';
 import { thaiBahtText } from '@/lib/thaiBahtText';
 import { generateReceiptNo, DEFAULT_RECEIPT_START_SEQ } from '@/lib/receiptNumber';
-import { SystemSettings, DEFAULT_SYSTEM_SETTINGS } from '@/lib/services/settingsService';
+import { type SystemSettings, DEFAULT_SYSTEM_SETTINGS } from '@/lib/systemSettingsDefaults';
 import {
   X,
   Save,
@@ -70,7 +70,7 @@ export function ReceiptFormModal({
         month: 'long',
         year: 'numeric',
       }),
-      purposeText: 'ได้รับเงินสนับสนุน ประจำปี 2569',
+      purposeText: DEFAULT_SYSTEM_SETTINGS.receipt_tpl3_purpose,
       payerType: 'company',
       payerName: '',
       branchName: 'สำนักงานแห่งใหญ่',
@@ -82,7 +82,7 @@ export function ReceiptFormModal({
         {
           id: `item-${Date.now()}`,
           itemNumber: 1,
-          title: 'ค่าสนับสนุนการประชุมวิชาการ และการประชุมใหญ่สามัญประจำปี 2569',
+          title: DEFAULT_SYSTEM_SETTINGS.receipt_tpl3_title,
           subDetails: [
             'ด้านเทคโนโลยีช่วยการเจริญพันธุ์ทางการแพทย์',
             'จัดขึ้นวันที่ 20-21-22 ตุลาคม  2569',
@@ -94,9 +94,9 @@ export function ReceiptFormModal({
       totalAmount: 50000,
       payerSignerName: '',
       payerSignerRole: 'ผู้จ่ายเงิน',
-      authorizedSignerName: 'แพทย์หญิงพิมพกา ชวนะเวสน์',
-      authorizedSignerRole: 'เหรัญญิก / ผู้รับเงิน',
-      preparedByName: 'ปณตพร ภวภูตานนท์ ณ มหาสารคาม',
+      authorizedSignerName: DEFAULT_SYSTEM_SETTINGS.receipt_authorized_signer,
+      authorizedSignerRole: DEFAULT_SYSTEM_SETTINGS.receipt_authorized_role,
+      preparedByName: DEFAULT_SYSTEM_SETTINGS.receipt_prepared_by,
       preparedByRole: 'ผู้จัดทำ',
       createdAt: new Date().toISOString().split('T')[0],
       status: 'issued',
@@ -189,10 +189,10 @@ export function ReceiptFormModal({
         associationAddress: settings.association_address || DEFAULT_ASSOCIATION_INFO.address,
         associationContact: settings.association_contact || DEFAULT_ASSOCIATION_INFO.contact,
         associationTaxId: settings.association_tax_id || DEFAULT_ASSOCIATION_INFO.taxId,
-        authorizedSignerName: settings.receipt_authorized_signer || 'แพทย์หญิงพิมพกา ชวนะเวสน์',
-        authorizedSignerRole: settings.receipt_authorized_role || 'เหรัญญิก / ผู้รับเงิน',
-        preparedByName: settings.receipt_prepared_by || 'ปณตพร ภวภูตานนท์ ณ มหาสารคาม',
-        preparedByRole: settings.receipt_prepared_role || 'ผู้จัดทำ',
+        authorizedSignerName: settings.receipt_authorized_signer || DEFAULT_SYSTEM_SETTINGS.receipt_authorized_signer,
+        authorizedSignerRole: settings.receipt_authorized_role || DEFAULT_SYSTEM_SETTINGS.receipt_authorized_role,
+        preparedByName: settings.receipt_prepared_by || DEFAULT_SYSTEM_SETTINGS.receipt_prepared_by,
+        preparedByRole: settings.receipt_prepared_role || DEFAULT_SYSTEM_SETTINGS.receipt_prepared_role,
         items: [
           {
             id: `item-${Date.now()}`,
@@ -241,8 +241,8 @@ export function ReceiptFormModal({
     let amount = 0;
 
     if (templateType === 1) {
-      title = cfg.receipt_tpl1_title || 'ค่าลงทะเบียน';
-      purposeText = cfg.receipt_tpl1_purpose || 'ได้รับเงินค่าลงทะเบียน ประจำปี 2569';
+      title = cfg.receipt_tpl1_title || DEFAULT_SYSTEM_SETTINGS.receipt_tpl1_title;
+      purposeText = cfg.receipt_tpl1_purpose || DEFAULT_SYSTEM_SETTINGS.receipt_tpl1_purpose;
       amount = Number(cfg.receipt_tpl1_amount) || 3500;
       const baseLines = (cfg.receipt_tpl1_details || '')
         .split('\n')
@@ -256,7 +256,7 @@ export function ReceiptFormModal({
       ].filter(Boolean);
     } else if (templateType === 2) {
       title = cfg.receipt_tpl2_title || 'ค่าสมัครสมาชิก';
-      purposeText = cfg.receipt_tpl2_purpose || 'ได้รับเงินค่าสมัครสมาชิกสมาคมฯ ประจำปี 2569';
+      purposeText = cfg.receipt_tpl2_purpose || DEFAULT_SYSTEM_SETTINGS.receipt_tpl2_purpose;
       amount = Number(cfg.receipt_tpl2_amount) || 1000;
       const baseLines = (cfg.receipt_tpl2_details || '')
         .split('\n')
@@ -267,8 +267,8 @@ export function ReceiptFormModal({
         pName || '',
       ].filter(Boolean);
     } else if (templateType === 3) {
-      title = cfg.receipt_tpl3_title || 'ค่าสนับสนุนการประชุมวิชาการ และการประชุมใหญ่สามัญประจำปี 2569';
-      purposeText = cfg.receipt_tpl3_purpose || 'ได้รับเงินสนับสนุน ประจำปี 2569';
+      title = cfg.receipt_tpl3_title || DEFAULT_SYSTEM_SETTINGS.receipt_tpl3_title;
+      purposeText = cfg.receipt_tpl3_purpose || DEFAULT_SYSTEM_SETTINGS.receipt_tpl3_purpose;
       amount = Number(cfg.receipt_tpl3_amount) || 50000;
       const baseLines = (cfg.receipt_tpl3_details || '')
         .split('\n')
@@ -488,7 +488,7 @@ export function ReceiptFormModal({
                     1
                   </span>
                   <span className="text-xs font-bold truncate">
-                    {settings.receipt_tpl1_name || 'ค่าลงทะเบียน'}
+                    {settings.receipt_tpl1_name || DEFAULT_SYSTEM_SETTINGS.receipt_tpl1_title}
                   </span>
                 </div>
                 {selectedTemplate === 1 && (
@@ -639,7 +639,7 @@ export function ReceiptFormModal({
                 />
               </div>
               <p className="text-[11px] text-slate-500 mt-1 pl-1">
-                ตัวอย่างแสดงผล: <span className="text-slate-800 font-medium">สมาคมเวชศาสตร์การเจริญพันธุ์ไทย {formData.purposeText || 'ได้รับเงินค่าลงทะเบียน ประจำปี 2569'}</span>
+                ตัวอย่างแสดงผล: <span className="text-slate-800 font-medium">สมาคมเวชศาสตร์การเจริญพันธุ์ไทย {formData.purposeText || DEFAULT_SYSTEM_SETTINGS.receipt_tpl1_purpose}</span>
               </p>
             </div>
           </div>

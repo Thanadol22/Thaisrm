@@ -122,11 +122,13 @@ function getEventDayChoices(dateStr: string): EventDayChoice[] {
 }
 
 export interface AddMeetingPanelProps {
+  /** การประชุมที่มีอยู่ (ใหม่สุดก่อน) ใช้คัดลอกราคาเป็นจุดตั้งต้น */
+  meetings?: MeetingItem[];
   onMeetingCreated?: (m: MeetingItem) => void;
   onNavigateTab?: (tab: AdminTab) => void;
 }
 
-export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingPanelProps) {
+export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: AddMeetingPanelProps) {
   const generateRandomPin = () => Math.floor(100000 + Math.random() * 900000).toString();
 
   // --- Activity / Program Item Type ---
@@ -149,7 +151,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
     date: '',
     selectedDays: [],
     format: type === 'workshop' ? 'onsite' : 'both',
-    maxSeats: type === 'workshop' ? 50 : 0,
+    maxSeats: 0,
     memberPrice: type === 'workshop' ? 0 : undefined,
     nonMemberPrice: type === 'workshop' ? 0 : undefined,
   });
@@ -330,18 +332,32 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
     setSavedMeetingDetails(null);
   };
 
+  // ใช้ราคาของการประชุมล่าสุดที่ตั้งราคาไว้เป็นจุดตั้งต้น (ไม่มีราคาฝังในโค้ด)
+  const latestPricedMeeting = (meetings || []).find(
+    (m) => Number(m.pricingTiers?.participant?.onsiteMember || 0) > 0 || Number(m.pricingTiers?.participant?.onsiteNonMember || 0) > 0
+  );
   const handleLoadDefaultPricing = () => {
-    setPricing(DEFAULT_PRICING_TIERS);
+    if (!latestPricedMeeting?.pricingTiers) {
+      alert('ยังไม่มีการประชุมที่ตั้งราคาไว้ให้คัดลอก กรุณากรอกราคาเอง');
+      return;
+    }
+    const src = latestPricedMeeting.pricingTiers;
+    setPricing({
+      ...DEFAULT_PRICING_TIERS,
+      ...src,
+      participant: { ...DEFAULT_PRICING_TIERS.participant, ...src.participant },
+      fellow: { ...(DEFAULT_PRICING_TIERS.fellow || {}), ...(src.fellow || {}) } as MeetingPricingTiers['fellow'],
+      changeFee: { ...DEFAULT_PRICING_TIERS.changeFee, ...src.changeFee, conditionDate: '', deadlineDate: '' },
+    });
+    const srcWorkshops = (latestPricedMeeting.activities || []).filter((a: any) => a?.type === 'workshop');
+    let wsIdx = 0;
     setActivities((prev) =>
-      prev.map((act, idx) => {
-        if (act.type === 'workshop') {
-          return {
-            ...act,
-            memberPrice: act.memberPrice || (idx === 0 ? 2500 : 3000),
-            nonMemberPrice: act.nonMemberPrice || (idx === 0 ? 3500 : 4000),
-          };
-        }
-        return act;
+      prev.map((act) => {
+        if (act.type !== 'workshop') return act;
+        const from = srcWorkshops[wsIdx++];
+        return from
+          ? { ...act, memberPrice: act.memberPrice || Number(from.memberPrice) || 0, nonMemberPrice: act.nonMemberPrice || Number(from.nonMemberPrice) || 0 }
+          : act;
       })
     );
   };
@@ -387,6 +403,15 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
       return;
     }
 
+    // ราคาการประชุมหลักเป็นแหล่งเดียวของราคาทุกหน้า (ไม่มีราคาสำรองในโค้ด) — เตือนเมื่อยังไม่ได้ตั้ง
+    if (
+      Number(pricing.participant.onsiteMember || 0) <= 0 &&
+      Number(pricing.participant.onsiteNonMember || 0) <= 0 &&
+      !confirm('ยังไม่ได้ตั้งราคาการประชุมหลัก ผู้ลงทะเบียนจะไม่ต้องชำระค่าการประชุมหลัก ต้องการบันทึกต่อหรือไม่')
+    ) {
+      return;
+    }
+
     setIsSubmitting(true);
 
     // Format meeting ID: Ensure it follows TSRM<sequence>
@@ -419,7 +444,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
           staff_code: formData.staffCode || '',
           description: formData.description || '',
           base_price: pricing.participant.onsiteMember || formData.basePrice,
-          change_format_fee: pricing.changeFee?.onsiteMember ?? 1000,
+          change_format_fee: pricing.changeFee?.onsiteMember ?? 0,
           change_format_policy: pricing.changeFee?.policyText || null,
           pricing_tiers: pricing,
           activities: activities,
@@ -1160,10 +1185,10 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                   type="button"
                                   onClick={handleLoadDefaultPricing}
                                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-brand-600 text-xs font-bold border border-blue-200 transition cursor-pointer"
-                                  title="โหลดค่าเริ่มต้นมาตรฐาน"
+                                  title={latestPricedMeeting ? `คัดลอกราคาจาก ${latestPricedMeeting.titleTh}` : 'ยังไม่มีการประชุมที่ตั้งราคาไว้'}
                                 >
                                   <Sparkles className="w-3.5 h-3.5" />
-                                  <span>ใส่ค่ามาตรฐานอัตโนมัติ</span>
+                                  <span>ใช้ราคาจากการประชุมล่าสุด</span>
                                 </button>
                                 <button
                                   type="button"
@@ -1223,7 +1248,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                     type="number"
                                     min={0}
                                     step={100}
-                                    value={pricing.participant.onsiteMember}
+                                    value={pricing.participant.onsiteMember || ''}
                                     onChange={(e) =>
                                       setPricing({
                                         ...pricing,
@@ -1247,7 +1272,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                     type="number"
                                     min={0}
                                     step={100}
-                                    value={pricing.participant.onsiteNonMember}
+                                    value={pricing.participant.onsiteNonMember || ''}
                                     onChange={(e) =>
                                       setPricing({
                                         ...pricing,
@@ -1271,7 +1296,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                     type="number"
                                     min={0}
                                     step={100}
-                                    value={pricing.participant.onlineMember}
+                                    value={pricing.participant.onlineMember || ''}
                                     onChange={(e) =>
                                       setPricing({
                                         ...pricing,
@@ -1308,7 +1333,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                     type="number"
                                     min={0}
                                     step={100}
-                                    value={fellowPricing.onsiteMember}
+                                    value={fellowPricing.onsiteMember || ''}
                                     onChange={(e) => updateFellow('onsiteMember', parseInt(e.target.value) || 0)}
                                     className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
                                   />
@@ -1323,7 +1348,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                     type="number"
                                     min={0}
                                     step={100}
-                                    value={fellowPricing.onsiteNonMember}
+                                    value={fellowPricing.onsiteNonMember || ''}
                                     onChange={(e) => updateFellow('onsiteNonMember', parseInt(e.target.value) || 0)}
                                     className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
                                   />
@@ -1338,7 +1363,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                                     type="number"
                                     min={0}
                                     step={100}
-                                    value={fellowPricing.onlineMember}
+                                    value={fellowPricing.onlineMember || ''}
                                     onChange={(e) => updateFellow('onlineMember', parseInt(e.target.value) || 0)}
                                     className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
                                   />
@@ -1604,7 +1629,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                     type="number"
                     min={0}
                     step={100}
-                    value={pricing.changeFee.onsiteMember}
+                    value={pricing.changeFee.onsiteMember || ''}
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
                       setPricing({
@@ -1656,7 +1681,7 @@ export function AddMeetingPanel({ onMeetingCreated, onNavigateTab }: AddMeetingP
                     ? pricing.changeFee.policyText.trim()
                     : `หมายเหตุ: หากต้องการเปลี่ยนรูปแบบการเข้าร่วมภายหลัง (เช่น จากออนไลน์เป็นออนไซต์) ${
                         pricing.changeFee.conditionDate ? 'หลังจาก ' + pricing.changeFee.conditionDate : ''
-                      } จะมีค่าธรรมเนียม ${(pricing.changeFee.onsiteMember || 1000).toLocaleString()} บาท ตามที่ระบุไว้ในเงื่อนไขการประชุม`}
+                      } จะมีค่าธรรมเนียม ${(pricing.changeFee.onsiteMember || 0).toLocaleString()} บาท ตามที่ระบุไว้ในเงื่อนไขการประชุม`}
                 </span>
               </div>
             </div>

@@ -42,6 +42,13 @@ import {
   Receipt,
 } from 'lucide-react';
 import { formatLabel } from '@/lib/services/attendanceFormatService';
+import { changeFormatFee, configuredProgramFormat, effectiveProgramFormat, isMainProgram, programFormatOf, programPrice } from '@/lib/registrationRules';
+import { isActiveMembershipStatus, sameMemberNo } from '@/lib/memberRules';
+import { usePublicSettings } from '@/lib/usePublicSettings';
+import { TsrmLogo } from '@/components/TsrmLogo';
+import { contactEmailOf, contactWebsiteOf } from '@/lib/systemSettingsDefaults';
+import { EMPTY_RECEIPT_REQUEST, normalizeTaxId, receiptRequestError, sanitizeReceiptRequest, type ReceiptRequest } from '@/lib/receiptRequest';
+import { brandInputClass } from '@/components/ui/brand';
 import { GoogleIcon } from '@/components/GoogleIcon';
 import { ExpiredMemberModal } from '@/components/ExpiredMemberModal';
 import { ChangeFormatModal } from '@/components/ChangeFormatModal';
@@ -115,8 +122,6 @@ interface GroupAddOnInfo {
   sources?: RegistrationSourceInfo[];
 }
 
-const sameMemberNo = (a?: string | null, b?: string | null) =>
-  !!a && !!b && a.trim().replace(/^0+/, '') === b.trim().replace(/^0+/, '');
 
 /** ข้อมูลลงทะเบียนเพิ่มเติมของผู้เข้าร่วมคนนี้ ใช้ได้เฉพาะเมื่อเลขสมาชิกหรืออีเมลยังตรงกับที่ตรวจสอบไว้ */
 const groupAddOnOf = (att?: ConferenceAttendee): GroupAddOnInfo | null => {
@@ -184,23 +189,6 @@ const addOnIdentityKey = (att?: { memberNo?: string; email?: string }) =>
 const lockedFieldsFrom = (values: Partial<Record<MemberLockableField, string>>): MemberLockableField[] =>
   (Object.keys(values) as MemberLockableField[]).filter((k) => !!values[k]?.toString().trim());
 
-// Receipt request email: prefilled template the registrant completes in their mail app / Gmail
-const RECEIPT_EMAIL = 'tsrmcongress@gmail.com';
-const RECEIPT_EMAIL_SUBJECT = 'ขอใบเสร็จรับเงิน';
-const RECEIPT_EMAIL_BODY = [
-  'เรียน เจ้าหน้าที่สมาคมฯ',
-  '',
-  'ข้าพเจ้าต้องการขอใบเสร็จรับเงินในรูปแบบการพิมพ์ โดยมีรายละเอียดดังนี้',
-  '',
-  'ชื่อผู้ลงทะเบียน: ',
-  'รหัสสมาชิก (ถ้ามี): ',
-  'ชื่อ/บริษัทที่ต้องการให้ออกใบเสร็จ: ',
-  'ที่อยู่สำหรับออกใบเสร็จ: ',
-  'เลขประจำตัวผู้เสียภาษี: ',
-  'เบอร์โทรศัพท์: ',
-  '',
-  'ขอบคุณค่ะ/ครับ',
-].join('\r\n');
 
 interface LoginViewProps {
   onNavigateToSignup: () => void;
@@ -359,13 +347,9 @@ export function LoginView({
 
   // Multi-Attendee State
   // แอดมินปิดรับการต่ออายุสมาชิก: ไม่แนะนำให้สมาชิกเดิมต่ออายุ
-  const [renewalBlocked, setRenewalBlocked] = useState(false);
-  useEffect(() => {
-    fetch('/api/settings/public')
-      .then((res) => res.json())
-      .then((json) => setRenewalBlocked(Boolean(json?.data?.block_membership_renewal)))
-      .catch(() => {});
-  }, []);
+  // การตั้งค่าระบบจากหน้าตั้งค่าแอดมิน (ข้อมูลสมาคม ข้อความรับใบเสร็จ การปิดรับต่ออายุ)
+  const publicSettings = usePublicSettings();
+  const renewalBlocked = publicSettings.block_membership_renewal;
   const [attendees, setAttendees] = useState<ConferenceAttendee[]>([
     {
       id: '1',
@@ -380,6 +364,10 @@ export function LoginView({
       attendanceType: 'onsite',
     },
   ]);
+
+  // คำขอใบเสร็จรับเงิน (หนึ่งรายการต่อการลงทะเบียน)
+  const [receiptRequest, setReceiptRequest] = useState<ReceiptRequest>(EMPTY_RECEIPT_REQUEST);
+  const updateReceiptRequest = (patch: Partial<ReceiptRequest>) => setReceiptRequest(prev => ({ ...prev, ...patch }));
 
   // Coupon State
   const [couponCodeInput, setCouponCodeInput] = useState('');
@@ -497,7 +485,7 @@ export function LoginView({
     setCouponError('');
     setCouponSuccessMsg('');
     const acts = Array.isArray(activeMeeting?.activities) ? activeMeeting.activities : [];
-    const defaultProgId = acts.length > 0 ? (acts.find((a: any) => a.type === 'main')?.id || acts[0].id) : 'main';
+    const defaultProgId = acts.length > 0 ? (acts.find(isMainProgram)?.id || acts[0].id) : 'main';
     setAttendees([{
       id: '1',
       nameTh: '',
@@ -540,7 +528,7 @@ export function LoginView({
           if (data.success && data.data) {
             setActiveMeeting(data.data);
             const acts = Array.isArray(data.data.activities) ? data.data.activities : [];
-            const defaultProgId = acts.length > 0 ? (acts.find((a: any) => a.type === 'main')?.id || acts[0].id) : 'main';
+            const defaultProgId = acts.length > 0 ? (acts.find(isMainProgram)?.id || acts[0].id) : 'main';
 
             // Check if returning explicitly from payment page with restore=1 flag
             try {
@@ -669,8 +657,6 @@ export function LoginView({
         type: 'main',
         name: activeMeeting.meeting_name || 'Main Program',
         date: activeMeeting ? formatMeetingDateDisplay(activeMeeting, lang) : undefined,
-        memberPrice: activeMeeting.base_price || 3500,
-        nonMemberPrice: activeMeeting.base_price ? activeMeeting.base_price + 1000 : 4500,
       }
     ];
   }, [activeMeeting, lang]);
@@ -740,7 +726,7 @@ export function LoginView({
 
   const handleAddAttendee = () => {
     const newId = Date.now().toString();
-    const defaultProgId = effectiveActivities.length > 0 ? (effectiveActivities.find(a => a.type === 'main')?.id || effectiveActivities[0].id) : 'main';
+    const defaultProgId = effectiveActivities.length > 0 ? (effectiveActivities.find(isMainProgram)?.id || effectiveActivities[0].id) : 'main';
     const newIdx = attendees.length;
     setAttendees(prev => [
       ...prev,
@@ -952,7 +938,7 @@ export function LoginView({
               verifiedMember: null,
             };
           }));
-        } else if (data.member?.membership_status && data.member.membership_status.toLowerCase() !== 'active') {
+        } else if (data.member && !isActiveMembershipStatus(data.member.membership_status)) {
           // สมาชิกหมดอายุ: ลงทะเบียนต่อได้โดยไม่ต้องต่ออายุ (คิดอัตราบุคคลทั่วไป) จึงดึงข้อมูลเดิมมาให้ แต่ไม่ล็อกช่อง
           setAttendees(prev => prev.map((att, idx) => {
             if (idx !== activeAttendeeIdx) return att;
@@ -1163,17 +1149,17 @@ export function LoginView({
     }
 
     const selectedActs = effectiveActivities.filter(a => nextProgs.includes(a.id));
-    const fmtOf = (a: MeetingActivity) => a.format || (a.type === 'workshop' ? 'onsite' : 'both');
-    const hasOnsiteOnly = selectedActs.some(a => fmtOf(a) === 'onsite');
-    const hasOnlineOnly = selectedActs.some(a => a.format === 'online');
-    // ลง main ที่เรียนออนไลน์ได้ พร้อม workshop onsite → main เลือกออนไลน์ได้ ส่วน workshop ยังเป็น onsite
-    const hasOnlineCapableMain = selectedActs.some(a => a.type === 'main' && fmtOf(a) !== 'onsite');
-    const onlineBlocked = hasOnsiteOnly && !hasOnlineCapableMain;
+    const fmtOf = configuredProgramFormat;
+    // รูปแบบที่เลือก (attendanceType) เป็นของหลักสูตรที่เปิดทั้งสองแบบ — ถ้าไม่มีหลักสูตรแบบนั้น
+    // ให้ตามรูปแบบตายตัวของการประชุมหลัก (หรือของหลักสูตรที่ลง ถ้าไม่ได้ลงการประชุมหลัก)
     let nextAttendType = currentAttendee.attendanceType;
-    if (onlineBlocked) {
-      nextAttendType = 'onsite';
-    } else if (hasOnlineOnly) {
-      nextAttendType = 'online';
+    if (selectedActs.length > 0 && !selectedActs.some(a => fmtOf(a) === 'both')) {
+      const fixedMain = selectedActs.find(isMainProgram);
+      if (fixedMain) {
+        nextAttendType = fmtOf(fixedMain) === 'online' ? 'online' : 'onsite';
+      } else {
+        nextAttendType = selectedActs.some(a => fmtOf(a) === 'onsite') ? 'onsite' : 'online';
+      }
     }
 
     setAttendees(prev => prev.map((att, idx) => {
@@ -1423,6 +1409,12 @@ export function LoginView({
       }
     }
 
+    const receiptError = receiptRequestError(receiptRequest, lang);
+    if (receiptError) {
+      alert(receiptError);
+      return;
+    }
+
     setVerifyingMember(true);
 
     try {
@@ -1468,8 +1460,7 @@ export function LoginView({
             if (result.success && result.data) {
               memberDataFound = result.data;
               // ใช้สถานะล่าสุดในฐานข้อมูล (membership_status) เป็นหลัก ให้ตรงกับหน้าจัดการสมาชิก
-              const status = (memberDataFound.membership_status || '').toLowerCase().trim();
-              const active = status === 'active' || status === '';
+              const active = isActiveMembershipStatus(memberDataFound.membership_status);
 
               if (!active) {
                 isExpiredMember = true;
@@ -1497,7 +1488,7 @@ export function LoginView({
         // การประชุมหลักแบบออนไลน์ลงได้เฉพาะสมาชิกสถานะปกติ
         const choosesOnlineMain =
           att.attendanceType === 'online' &&
-          effectiveActivities.some(a => a.type === 'main' && a.format !== 'onsite' && att.selectedPrograms.includes(a.id));
+          effectiveActivities.some(a => isMainProgram(a) && configuredProgramFormat(a) !== 'onsite' && att.selectedPrograms.includes(a.id));
         if (choosesOnlineMain && !(isMemberCalculated && !isExpiredMember)) {
           const personLabel = regMode === 'group' ? (lang === 'th' ? `ผู้ลงทะเบียนคนที่ ${i + 1}: ` : `Attendee #${i + 1}: `) : '';
           alert(
@@ -1516,31 +1507,10 @@ export function LoginView({
         const selectedActivityObjects = effectiveActivities
           .filter(a => att.selectedPrograms.includes(a.id))
           .map(a => {
-            const isMain = a.type === 'main';
-            let price = 0;
+            // รูปแบบและราคาใช้กฎกลาง (lib/registrationRules.ts) ชุดเดียวกับหน้าชำระเงินและเซิร์ฟเวอร์
             const isMemberUser = isMemberCalculated && !isExpiredMember;
-            const pricingTiers = activeMeeting.pricing_tiers;
-            const basePrice = activeMeeting.base_price ?? 0;
-
-            if (isMain) {
-              if (att.attendanceType === 'online') {
-                price = isMemberUser
-                  ? (pricingTiers?.participant?.onlineMember ?? basePrice ?? 3500)
-                  : (pricingTiers?.participant?.onlineNonMember ?? (basePrice ? basePrice + 1000 : 4500));
-              } else {
-                price = isMemberUser
-                  ? (pricingTiers?.participant?.onsiteMember ?? basePrice ?? 3500)
-                  : (pricingTiers?.participant?.onsiteNonMember ?? (basePrice ? basePrice + 1000 : 4500));
-              }
-            } else {
-              const mPrice = typeof a.memberPrice === 'number' ? a.memberPrice : 0;
-              const nonMPrice = typeof a.nonMemberPrice === 'number' ? a.nonMemberPrice : mPrice;
-              price = isMemberUser ? mPrice : nonMPrice;
-            }
-
-            const chosenFormat = isMain
-              ? (att.attendanceType || 'onsite')
-              : (a.format === 'both' ? (att.attendanceType || 'onsite') : (a.format || (a.type === 'workshop' ? 'onsite' : (att.attendanceType || 'onsite'))));
+            const chosenFormat = effectiveProgramFormat(a, att.attendanceType);
+            const price = programPrice(a, activeMeeting, isMemberUser, chosenFormat);
 
             return {
               id: a.id,
@@ -1770,6 +1740,7 @@ export function LoginView({
           email: single.email,
           totalAmount: single.subtotal,
           couponData: effectiveCoupon || undefined,
+          receiptRequest: sanitizeReceiptRequest(receiptRequest),
           registeredAt: new Date().toISOString(),
           ...(addOnForSubmit
             ? {
@@ -1838,6 +1809,7 @@ export function LoginView({
           attendees: processedAttendees,
           totalAmount: groupTotalAmount,
           couponData: effectiveCoupon || undefined,
+          receiptRequest: sanitizeReceiptRequest(receiptRequest),
           sponsorSession: sponsorSession || undefined,
           ...(specialForm
             ? {
@@ -2626,31 +2598,36 @@ export function LoginView({
                             const isFull = !isSelected && seatsLeft === 0;
 
                             return (
-                              <button
+                              <div
                                 key={act.id}
+                                className={`rounded-xl sm:rounded-2xl border transition-all relative overflow-hidden ${
+                                  isFull
+                                    ? 'bg-slate-100/80 border-slate-200 text-slate-400 opacity-70'
+                                    : isSelected
+                                      ? 'bg-brand-50 border-brand-600 text-slate-900 shadow-2xs ring-1.5 ring-brand-600/30 font-bold'
+                                      : 'bg-slate-50/80 border-slate-200 hover:border-slate-300 text-slate-700 font-medium'
+                                }`}
+                              >
+                              <button
                                 type="button"
                                 disabled={isFull}
                                 onClick={() => toggleProgramForCurrentAttendee(act.id)}
-                                className={`p-3 sm:p-4 rounded-xl sm:rounded-2xl border text-left transition-all flex items-center justify-between gap-3 relative overflow-hidden ${
-                                  isFull
-                                    ? 'bg-slate-100/80 border-slate-200 text-slate-400 cursor-not-allowed opacity-70'
-                                    : isSelected
-                                      ? 'bg-blue-50/90 border-brand-600 text-slate-900 shadow-2xs ring-1.5 ring-brand-600/30 font-bold cursor-pointer active:scale-[0.99]'
-                                      : 'bg-slate-50/80 border-slate-200 hover:border-slate-300 text-slate-700 font-medium cursor-pointer active:scale-[0.99]'
+                                className={`w-full p-3 sm:p-4 text-left flex items-center justify-between gap-3 ${
+                                  isFull ? 'cursor-not-allowed' : 'cursor-pointer active:scale-[0.99]'
                                 }`}
                               >
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center gap-1.5 mb-1 flex-wrap">
                                     <span className={`text-xs font-black uppercase tracking-wider px-2 py-0.5 rounded shrink-0 ${
-                                      act.type === 'main'
+                                      isMainProgram(act)
                                         ? (isSelected ? 'bg-brand-600 text-white' : 'bg-slate-200 text-slate-700')
                                         : (isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700')
                                     }`}>
-                                      {act.type === 'main' ? (lang === 'th' ? 'หลักสูตรหลัก' : 'Main') : (lang === 'th' ? 'เวิร์กช็อป' : 'Workshop')}
+                                      {isMainProgram(act) ? (lang === 'th' ? 'หลักสูตรหลัก' : 'Main') : (lang === 'th' ? 'เวิร์กช็อป' : 'Workshop')}
                                     </span>
 
                                     {(() => {
-                                      const fmt = act.format || (act.type === 'workshop' ? 'onsite' : 'both');
+                                      const fmt = configuredProgramFormat(act);
                                       return (
                                         <span className={`text-xs font-extrabold px-2 py-0.5 rounded shrink-0 border ${
                                           fmt === 'online'
@@ -2696,103 +2673,100 @@ export function LoginView({
                                   {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                                 </div>
                               </button>
+
+                              {/* รูปแบบการเข้าร่วมของหลักสูตรนี้ — รูปแบบที่ไม่ได้เปิดเป็นสีเทาและกดไม่ได้ */}
+                              {isSelected && (() => {
+                                const fmt = configuredProgramFormat(act);
+                                // ออนไลน์ของการประชุมหลักสงวนสิทธิ์เฉพาะสมาชิก
+                                const onlineBlocked = isMainProgram(act) && fmt === 'both' && !currentAttendee.memberNo.trim();
+                                const chosen = programFormatOf(act, currentAttendee.attendanceType);
+                                const formatOptions = [
+                                  { value: 'onsite' as const, Icon: MapPin, th: 'เข้าร่วมที่งาน', en: 'Onsite' },
+                                  { value: 'online' as const, Icon: Monitor, th: 'เข้าร่วมออนไลน์', en: 'Online' },
+                                ];
+                                return (
+                                  <div className="px-3 sm:px-4 pb-3 sm:pb-4 pt-2.5 border-t border-brand-200/70">
+                                    <p className="text-xs font-bold text-slate-500 mb-1.5">
+                                      {lang === 'th' ? 'รูปแบบการเข้าร่วม' : 'Attendance Format'}
+                                    </p>
+                                    <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                                      {formatOptions.map(({ value, Icon, th, en }) => {
+                                        const allowed = fmt === 'both' ? !(value === 'online' && onlineBlocked) : fmt === value;
+                                        const active = allowed && chosen === value;
+                                        const selectable = allowed && fmt === 'both';
+                                        return (
+                                          <button
+                                            key={value}
+                                            type="button"
+                                            disabled={!allowed}
+                                            aria-pressed={active}
+                                            onClick={() => {
+                                              if (selectable) setAttendanceTypeForCurrent(value);
+                                            }}
+                                            className={`py-2 px-3 sm:px-4 rounded-xl border text-sm font-bold transition-all flex items-center justify-center gap-2 min-h-[42px] ${
+                                              !allowed
+                                                ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-60'
+                                                : active
+                                                  ? `bg-white border-brand-600 text-brand-600 shadow-2xs ring-1 ring-brand-600/30 font-black ${selectable ? 'cursor-pointer active:scale-95' : 'cursor-default'}`
+                                                  : 'bg-white border-slate-200 hover:border-slate-300 text-slate-600 font-medium cursor-pointer active:scale-95'
+                                            }`}
+                                          >
+                                            <Icon className="w-4 h-4 shrink-0" />
+                                            <span className="truncate">{lang === 'th' ? th : en}</span>
+                                            {value === 'online' && onlineBlocked && (
+                                              <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-500 shrink-0">
+                                                {lang === 'th' ? 'เฉพาะสมาชิก' : 'Members only'}
+                                              </span>
+                                            )}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                    {/* สาเหตุที่เลือกรูปแบบอื่นไม่ได้ */}
+                                    {(fmt !== 'both' || onlineBlocked) && (
+                                      <p className="mt-2 flex items-start gap-1.5 text-[13px] font-semibold text-slate-600 leading-relaxed text-pretty">
+                                        <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-slate-400" />
+                                        <span>
+                                          {fmt !== 'both'
+                                            ? (lang === 'th'
+                                                ? `${act.name} เปิดเฉพาะ${formatLabel(fmt, lang)}`
+                                                : `${act.name} is ${formatLabel(fmt, lang).toLowerCase()} only`)
+                                            : (lang === 'th'
+                                                ? `${act.name} เข้าร่วมออนไลน์ได้เฉพาะสมาชิกสถานะปกติ กรอกเลขสมาชิกเพื่อเลือกออนไลน์`
+                                                : `${act.name} online attendance is for active members only. Enter your member number to choose online`)}
+                                        </span>
+                                      </p>
+                                    )}
+                                  </div>
+                                );
+                              })()}
+                              </div>
                             );
                           })}
                         </div>
                       </div>
 
-                      {/* Attendance Format: Onsite vs Online */}
+                      {/* คำแนะนำรูปแบบการเข้าร่วม (ปุ่มเลือกรูปแบบอยู่ในการ์ดหลักสูตรแต่ละรายการ) */}
                       {(() => {
                         const selectedActs = effectiveActivities.filter(a => currentAttendee.selectedPrograms.includes(a.id));
-                        const fmtOf = (a: MeetingActivity) => a.format || (a.type === 'workshop' ? 'onsite' : 'both');
-                        const onsiteOnlyActs = selectedActs.filter(a => fmtOf(a) === 'onsite');
-                        const onlineOnlyActs = selectedActs.filter(a => a.format === 'online');
-                        const hasOnlineOnly = onlineOnlyActs.length > 0;
-                        // ลง main พร้อม workshop onsite → เลือกออนไลน์ได้ (main = online, workshop = onsite)
-                        const hasOnlineCapableMain = selectedActs.some(a => a.type === 'main' && fmtOf(a) !== 'onsite');
-                        // ออนไลน์สงวนสิทธิ์เฉพาะสมาชิก — ไม่มีเลขสมาชิกเลือกได้เฉพาะเข้าร่วมที่งาน
-                        const onlineMembersOnly = hasOnlineCapableMain && !hasOnlineOnly && !currentAttendee.memberNo.trim();
-                        const hasOnsiteOnly = (onsiteOnlyActs.length > 0 && !hasOnlineCapableMain) || onlineMembersOnly;
-                        // ลง main พร้อมหลักสูตรที่เปิดรูปแบบเดียว → ปุ่มเลือกเป็นของการประชุมหลัก ส่วนหลักสูตรอื่นแสดงรูปแบบตายตัว
-                        const isMixed = hasOnlineCapableMain && onsiteOnlyActs.length > 0;
+                        if (selectedActs.length === 0) return null;
+                        const fmtOf = configuredProgramFormat;
+                        // รูปแบบที่เลือก (attendanceType) มีค่าเดียวต่อคน หลักสูตรที่เปิดทั้งสองแบบจึงใช้รูปแบบเดียวกัน
+                        const sharesChoice = selectedActs.filter(a => fmtOf(a) === 'both').length > 1;
 
                         return (
-                          <div className="space-y-1.5 pt-1">
-                            <label className="text-sm sm:text-sm font-black text-slate-800 block">
-                              {isMixed
-                                ? (lang === 'th' ? 'รูปแบบการเข้าร่วมการประชุมหลัก' : 'Main Program Attendance Format')
-                                : (lang === 'th' ? 'รูปแบบการเข้าร่วม' : 'Attendance Format')}
-                            </label>
-
-                            <div className="grid grid-cols-2 gap-2 sm:gap-3">
-                              <button
-                                type="button"
-                                disabled={hasOnlineOnly}
-                                onClick={() => {
-                                  if (!hasOnlineOnly) setAttendanceTypeForCurrent('onsite');
-                                }}
-                                className={`py-3 px-3 sm:px-4 rounded-xl border text-sm sm:text-sm font-bold transition-all flex items-center justify-center gap-2 min-h-[44px] ${
-                                  hasOnlineOnly
-                                    ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-60'
-                                    : currentAttendee.attendanceType === 'onsite'
-                                      ? 'bg-blue-50/90 border-brand-600 text-brand-600 shadow-2xs ring-1 ring-brand-600/30 cursor-pointer active:scale-95 font-black'
-                                      : 'bg-slate-50 border-slate-200 hover:border-slate-300 text-slate-600 font-medium cursor-pointer active:scale-95'
-                                }`}
-                              >
-                                <MapPin className="w-4 h-4 shrink-0" />
-                                <span className="truncate">{lang === 'th' ? 'เข้าร่วมที่งาน' : 'Onsite'}</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                disabled={hasOnsiteOnly}
-                                onClick={() => {
-                                  if (!hasOnsiteOnly) setAttendanceTypeForCurrent('online');
-                                }}
-                                className={`py-3 px-3 sm:px-4 rounded-xl border text-sm sm:text-sm font-bold transition-all flex items-center justify-center gap-2 min-h-[44px] ${
-                                  hasOnsiteOnly
-                                    ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-60'
-                                    : currentAttendee.attendanceType === 'online'
-                                      ? 'bg-blue-50/90 border-brand-600 text-brand-600 shadow-2xs ring-1 ring-brand-600/30 cursor-pointer active:scale-95 font-black'
-                                      : 'bg-slate-50 border-slate-200 hover:border-slate-300 text-slate-600 font-medium cursor-pointer active:scale-95'
-                                }`}
-                              >
-                                <Monitor className="w-4 h-4 shrink-0" />
-                                <span className="truncate">{lang === 'th' ? 'เข้าร่วมออนไลน์' : 'Online'}</span>
-                                {onlineMembersOnly && (
-                                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-500 shrink-0">
-                                    {lang === 'th' ? 'เฉพาะสมาชิก' : 'Members only'}
-                                  </span>
-                                )}
-                              </button>
-                            </div>
-
-                            {/* คำแนะนำบรรทัดเดียว เลือกข้อความที่สำคัญที่สุด */}
-                            {(() => {
-                              const names = (list: MeetingActivity[]) => list.map(a => a.name).join(', ');
-                              let hint: { icon: 'lock' | 'info'; text: string } | null = null;
-                              if (onlineMembersOnly) {
-                                hint = { icon: 'lock', text: lang === 'th' ? 'กรอกเลขสมาชิกสถานะปกติเพื่อเลือกเข้าร่วมออนไลน์' : 'Enter an active member number to attend online' };
-                              } else if (hasOnlineOnly) {
-                                hint = { icon: 'info', text: lang === 'th' ? `${names(onlineOnlyActs)} เรียนออนไลน์เท่านั้น` : `${names(onlineOnlyActs)} is online only` };
-                              } else if (onsiteOnlyActs.length > 0) {
-                                hint = { icon: 'lock', text: lang === 'th' ? `${names(onsiteOnlyActs)} เข้าร่วมที่งานเท่านั้น` : `${names(onsiteOnlyActs)} is onsite only` };
-                              }
-                              if (!hint) return null;
-                              return (
-                                <p className="flex items-start gap-2 px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[13px] font-semibold text-sky-900 leading-relaxed">
-                                  {hint.icon === 'lock'
-                                    ? <Lock className="w-4 h-4 shrink-0 mt-0.5 text-sky-600" />
-                                    : <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-sky-600" />}
-                                  <span>{hint.text}</span>
-                                </p>
-                              );
-                            })()}
+                          <div className="space-y-2">
+                            {sharesChoice && (
+                              <p className="flex items-start gap-2 px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[13px] font-semibold text-sky-900 leading-relaxed">
+                                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-sky-600" />
+                                <span>{lang === 'th' ? 'หลักสูตรที่เลือกได้ทั้งสองแบบจะใช้รูปแบบเดียวกัน' : 'Programs offering both formats share the same choice'}</span>
+                              </p>
+                            )}
 
                             {/* Format Change Fee Notice */}
                             {(() => {
                               const changeFeeConfig = activeMeeting?.pricing_tiers?.changeFee;
-                              const feeAmount = (activeMeeting as any)?.change_format_fee || changeFeeConfig?.onsiteMember || 1000;
+                              const feeAmount = changeFormatFee(activeMeeting);
                               const conditionDate = changeFeeConfig?.conditionDate || '';
                               const customPolicy = (activeMeeting as any)?.change_format_policy || changeFeeConfig?.policyText;
 
@@ -2869,6 +2843,128 @@ export function LoginView({
                         </div>
                       )}
 
+                      {/* คำขอใบเสร็จรับเงิน */}
+                      {(() => {
+                        const issueOptions = [
+                          {
+                            value: 'self' as const,
+                            th: regMode === 'group' ? 'ออกในนามบริษัท' : 'ออกในนามตนเอง',
+                            en: regMode === 'group' ? 'Issue to the company' : 'Issue to myself',
+                          },
+                          { value: 'other' as const, th: 'ออกในนามอื่น', en: 'Issue to another name' },
+                        ];
+                        return (
+                          <div className={`rounded-xl sm:rounded-2xl border transition-all ${
+                            receiptRequest.wanted ? 'bg-sky-50 border-sky-500 ring-1 ring-sky-500/30' : 'bg-sky-50 border-sky-300 hover:border-sky-400'
+                          }`}>
+                            <label className="flex items-center gap-3 p-3 sm:p-4 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={receiptRequest.wanted}
+                                onChange={(e) => updateReceiptRequest({ wanted: e.target.checked })}
+                                className="w-5 h-5 accent-sky-600 shrink-0"
+                              />
+                              <Receipt className="w-4 h-4 text-sky-600 shrink-0" />
+                              <span className="text-sm font-extrabold text-sky-900 leading-snug">
+                                {lang === 'th' ? 'ต้องการใบเสร็จรับเงิน' : 'I need an official receipt'}
+                              </span>
+                            </label>
+
+                            {receiptRequest.wanted && (
+                              <div className="px-3 sm:px-4 pb-3 sm:pb-4 pt-2.5 border-t border-sky-200 space-y-3">
+                                <p className="flex items-start gap-2 px-3 py-2.5 rounded-xl bg-white border border-sky-200 text-[13px] font-semibold text-sky-900 leading-relaxed text-pretty">
+                                  <MapPin className="w-4 h-4 shrink-0 mt-0.5 text-sky-600" />
+                                  <span>
+                                    {lang === 'th' ? publicSettings.receipt_pickup_note : publicSettings.receipt_pickup_note_en}
+                                  </span>
+                                </p>
+                                <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                                  {issueOptions.map(opt => {
+                                    const active = receiptRequest.issueTo === opt.value;
+                                    return (
+                                      <button
+                                        key={opt.value}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => updateReceiptRequest({ issueTo: opt.value })}
+                                        className={`py-2 px-3 sm:px-4 rounded-xl border text-sm font-bold transition-all flex items-center justify-center gap-2 min-h-[42px] cursor-pointer active:scale-95 ${
+                                          active
+                                            ? 'bg-white border-sky-500 text-sky-700 shadow-2xs ring-1 ring-sky-500/30 font-black'
+                                            : 'bg-white border-slate-200 hover:border-slate-300 text-slate-600 font-medium'
+                                        }`}
+                                      >
+                                        <span className="truncate">{lang === 'th' ? opt.th : opt.en}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+
+                                {receiptRequest.issueTo === 'self' ? (
+                                  <p className="text-[13px] font-semibold text-slate-600 leading-relaxed text-pretty">
+                                    {regMode === 'group'
+                                      ? (lang === 'th' ? 'ออกใบเสร็จในนามบริษัทที่ลงทะเบียน' : 'The receipt will be issued to the registering company')
+                                      : (lang === 'th' ? 'ออกใบเสร็จในชื่อผู้ลงทะเบียน' : 'The receipt will be issued to the registrant')}
+                                  </p>
+                                ) : (
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+                                    <div className="sm:col-span-2 space-y-1">
+                                      <label className="text-xs font-bold text-slate-600 block">
+                                        {lang === 'th' ? 'ชื่อบุคคลหรือบริษัท' : 'Name or company'}&nbsp;<span className="text-rose-500">*</span>
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={receiptRequest.name}
+                                        onChange={(e) => updateReceiptRequest({ name: e.target.value })}
+                                        maxLength={255}
+                                        className={brandInputClass}
+                                      />
+                                    </div>
+                                    <div className="sm:col-span-2 space-y-1">
+                                      <label className="text-xs font-bold text-slate-600 block">
+                                        {lang === 'th' ? 'ที่อยู่' : 'Address'}&nbsp;<span className="text-rose-500">*</span>
+                                      </label>
+                                      <textarea
+                                        value={receiptRequest.address}
+                                        onChange={(e) => updateReceiptRequest({ address: e.target.value })}
+                                        maxLength={500}
+                                        rows={2}
+                                        className={`${brandInputClass} resize-none leading-relaxed`}
+                                      />
+                                    </div>
+                                    <div className="space-y-1">
+                                      <label className="text-xs font-bold text-slate-600 block">
+                                        {lang === 'th' ? 'เลขประจำตัวผู้เสียภาษี' : 'Tax ID'}&nbsp;<span className="text-rose-500">*</span>
+                                      </label>
+                                      <input
+                                        type="text"
+                                        inputMode="numeric"
+                                        value={receiptRequest.taxId}
+                                        onChange={(e) => updateReceiptRequest({ taxId: normalizeTaxId(e.target.value) })}
+                                        placeholder={lang === 'th' ? 'ตัวเลข 13 หลัก' : '13 digits'}
+                                        className={brandInputClass}
+                                      />
+                                    </div>
+                                    <div className="space-y-1">
+                                      <label className="text-xs font-bold text-slate-600 block">
+                                        {lang === 'th' ? 'เบอร์โทรศัพท์' : 'Phone number'}&nbsp;<span className="text-rose-500">*</span>
+                                      </label>
+                                      <input
+                                        type="tel"
+                                        inputMode="tel"
+                                        value={receiptRequest.phone}
+                                        onChange={(e) => updateReceiptRequest({ phone: e.target.value })}
+                                        maxLength={30}
+                                        className={brandInputClass}
+                                      />
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+
                       {/* High-Impact Call to Action Button to Payment Page */}
                       <button
                         type="submit"
@@ -2934,48 +3030,55 @@ export function LoginView({
         </div>
       </div>
 
-      {/* Receipt Request Footer */}
-      {!hidePublicChrome && (
-      <footer className="bg-brand-500 text-white px-3.5 xs:px-5 sm:px-8 lg:px-12 pt-5 sm:pt-7 pb-5 sm:pb-7 rounded-t-[24px] sm:rounded-t-[36px] shadow-xl relative overflow-hidden mt-2">
-        <div className="absolute -top-12 -left-12 w-48 h-48 bg-blue-500/20 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute bottom-0 -right-12 w-40 h-40 bg-blossom-300/15 rounded-full blur-2xl pointer-events-none" />
+      {/* ข้อมูลสมาคม (จากหน้าตั้งค่าแอดมิน) */}
+      {!hidePublicChrome && (() => {
+        const contactEmail = contactEmailOf(publicSettings.association_contact);
+        const website = contactWebsiteOf(publicSettings.association_contact);
+        return (
+          <footer className="bg-brand-500 text-white px-3.5 xs:px-5 sm:px-8 lg:px-12 pt-5 sm:pt-7 pb-5 sm:pb-7 rounded-t-[24px] sm:rounded-t-[36px] shadow-xl relative overflow-hidden mt-2">
+            <div className="max-w-5xl xl:max-w-6xl mx-auto relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3 min-w-0">
+                {/* โลโก้สมาคมแบบเดียวกับแถบส่วนหัว */}
+                <TsrmLogo className="shrink-0 w-11 h-11 sm:w-14 sm:h-14" />
+                <div className="min-w-0 space-y-1">
+                  <p className="text-sm sm:text-base font-extrabold text-white leading-tight text-balance">
+                    {lang === 'th' ? publicSettings.association_name_th : publicSettings.association_name_en}
+                  </p>
+                  {publicSettings.association_address && (
+                    <p className="flex items-start gap-1.5 text-sm text-white/85 leading-relaxed text-pretty">
+                      <MapPin className="w-3.5 h-3.5 shrink-0 mt-1 text-blossom-300" />
+                      <span>{publicSettings.association_address}</span>
+                    </p>
+                  )}
+                </div>
+              </div>
 
-        <div className="max-w-5xl xl:max-w-6xl mx-auto relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl glass-on-color flex items-center justify-center shrink-0">
-              <Receipt className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-blossom-300" />
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {website && (
+                  <a
+                    href={website}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1.5 px-3.5 py-2 glass-on-color hover:bg-white/25 text-white rounded-xl text-sm font-bold transition active:scale-95 min-h-[38px]"
+                  >
+                    <ExternalLink className="w-4 h-4 text-blossom-300 shrink-0" />
+                    <span className="font-semibold break-all">{website.replace(/^https?:\/\//, '')}</span>
+                  </a>
+                )}
+                {contactEmail && (
+                  <a
+                    href={`mailto:${contactEmail}`}
+                    className="flex items-center justify-center gap-1.5 px-3.5 py-2 glass-on-color hover:bg-white/25 text-white rounded-xl text-sm font-bold transition active:scale-95 min-h-[38px]"
+                  >
+                    <Mail className="w-4 h-4 text-blossom-300 shrink-0" />
+                    <span className="font-semibold break-all">{contactEmail}</span>
+                  </a>
+                )}
+              </div>
             </div>
-            <div className="min-w-0 space-y-1">
-              <p className="text-sm sm:text-base font-extrabold text-white leading-tight">
-                {lang === 'th' ? 'หากต้องการใบเสร็จรับเงิน' : 'Need an official receipt?'}
-              </p>
-              <p className="text-sm sm:text-sm text-blue-100/90 leading-relaxed">
-                {lang === 'th'
-                  ? 'ขอเป็นรูปแบบการพิมพ์ ให้ออกใบเสร็จในนามใคร ที่อยู่ เลขประจำตัวผู้เสียภาษี เบอร์โทรศัพท์ กรุณาแจ้งที่'
-                  : 'For a printed receipt, please send the name to issue it to, address, tax ID and phone number to'}
-              </p>
-            </div>
-          </div>
-
-          <a
-            href={`mailto:${RECEIPT_EMAIL}?subject=${encodeURIComponent(RECEIPT_EMAIL_SUBJECT)}&body=${encodeURIComponent(RECEIPT_EMAIL_BODY)}`}
-            onClick={(e) => {
-              // Desktop browsers often have no mail client configured, so open Gmail compose instead
-              const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-              if (isMobile) return;
-              e.preventDefault();
-              const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${RECEIPT_EMAIL}&su=${encodeURIComponent(RECEIPT_EMAIL_SUBJECT)}&body=${encodeURIComponent(RECEIPT_EMAIL_BODY)}`;
-              window.open(gmailUrl, '_blank', 'noopener,noreferrer');
-            }}
-            title={lang === 'th' ? 'ส่งอีเมลขอใบเสร็จรับเงิน' : 'Email us to request a receipt'}
-            className="flex items-center justify-center gap-1.5 px-3.5 py-2 glass-on-color hover:bg-white/25 text-white rounded-xl text-sm sm:text-sm font-bold transition active:scale-95 group min-h-[38px] shrink-0"
-          >
-            <Mail className="w-4 h-4 text-blue-200 group-hover:scale-110 transition-transform shrink-0" />
-            <span className="font-semibold break-all">tsrmcongress@gmail.com</span>
-          </a>
-        </div>
-      </footer>
-      )}
+          </footer>
+        );
+      })()}
 
       {/* Expired Member Status Feedback Modal */}
       <ExpiredMemberModal

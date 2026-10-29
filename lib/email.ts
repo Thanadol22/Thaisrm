@@ -73,6 +73,7 @@ import {
   accountOtpSubject,
   type AccountOtpEmailOptions,
 } from './emailTemplates/accountOtpTemplate';
+import { contactEmailOf, contactWebsiteOf } from '@/lib/systemSettingsDefaults';
 
 export interface SmtpConfig {
   host?: string;
@@ -200,8 +201,8 @@ async function getAssociationInfo(): Promise<EmailAssociationInfo> {
     value.nameTh = get('association_name_th') || value.nameTh;
     value.nameEn = get('association_name_en') || value.nameEn;
     const contact = get('association_contact') || '';
-    value.email = contact.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/)?.[0] || value.email;
-    value.website = contact.match(/https?:\/\/[^\s]+/)?.[0]?.replace(/\/$/, '') || value.website;
+    value.email = contactEmailOf(contact) || value.email;
+    value.website = contactWebsiteOf(contact) || value.website;
   } catch (err) {
     console.error('[EMAIL] Failed to load association settings:', err);
   }

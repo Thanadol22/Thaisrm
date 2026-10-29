@@ -67,6 +67,8 @@ export async function POST(req: NextRequest) {
     if (typeof body.receipt_authorized_role === 'string') payload.receipt_authorized_role = body.receipt_authorized_role;
     if (typeof body.receipt_prepared_by === 'string') payload.receipt_prepared_by = body.receipt_prepared_by;
     if (typeof body.receipt_prepared_role === 'string') payload.receipt_prepared_role = body.receipt_prepared_role;
+    if (typeof body.receipt_pickup_note === 'string') payload.receipt_pickup_note = body.receipt_pickup_note;
+    if (typeof body.receipt_pickup_note_en === 'string') payload.receipt_pickup_note_en = body.receipt_pickup_note_en;
     if (typeof body.association_name_th === 'string') payload.association_name_th = body.association_name_th;
     if (typeof body.association_name_en === 'string') payload.association_name_en = body.association_name_en;
     if (typeof body.association_address === 'string') payload.association_address = body.association_address;

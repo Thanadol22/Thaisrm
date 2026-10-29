@@ -1,8 +1,17 @@
 import prisma from '@/lib/prisma';
+import { isActiveMembershipStatus, memberNoWhere } from '@/lib/memberRules';
+import {
+  applyCouponToAttendee,
+  createCouponPool,
+  effectiveProgramFormat,
+  isMainProgram,
+  programPrice,
+  resolveAttendanceType,
+} from '@/lib/registrationRules';
 
 /**
  * ยอดชำระขั้นต่ำของการลงทะเบียนเข้าประชุม คำนวณฝั่งเซิร์ฟเวอร์ (ไม่เชื่อราคาจากหน้าเว็บ)
- * สูตรเดียวกับหน้าชำระเงิน (components/views/PaymentFlow.tsx):
+ * ใช้กฎกลางชุดเดียวกับหน้าชำระเงิน (lib/registrationRules.ts):
  * - ราคาและประเภทกิจกรรมอ่านจาก meetings.activities / pricing_tiers / base_price
  * - สถานะสมาชิกตรวจจากฐานข้อมูล ออนไลน์ได้เฉพาะสมาชิกสถานะปกติ
  * - คูปอง (เฉพาะแบบกลุ่ม มีแบบฟรีและลดเป็นจำนวนเงิน) ให้ส่วนลดเฉพาะสมาชิกสถานะปกติ ตามลำดับผู้ลงทะเบียน
@@ -20,40 +29,14 @@ export type PricingAttendee = {
   isAddOn?: boolean;
 };
 
-const isMain = (a: any) => a?.type === 'main' || a?.id === 'main';
-const formatOf = (a: any) => a?.format || (a?.type === 'workshop' ? 'onsite' : 'both');
-
 async function isActiveMember(rawNo: unknown, cache: Map<string, boolean>): Promise<boolean> {
   const no = String(rawNo || '').trim();
   if (!no) return false;
   if (cache.has(no)) return cache.get(no)!;
-  const member = await prisma.member.findFirst({
-    where: { OR: [{ member_no: no }, { member_no: no.padStart(4, '0') }, { member_no: no.replace(/^0+/, '') }] },
-    select: { membership_status: true },
-  });
-  const status = String(member?.membership_status || '').toLowerCase().trim();
-  const active = Boolean(member) && (status === '' || status === 'active');
+  const member = await prisma.member.findFirst({ where: memberNoWhere(no), select: { membership_status: true } });
+  const active = Boolean(member) && isActiveMembershipStatus(member?.membership_status);
   cache.set(no, active);
   return active;
-}
-
-/** ราคากิจกรรมเดียวตามสูตรหน้าชำระเงิน */
-function activityPrice(act: any, meeting: any, isMem: boolean, attendType: 'onsite' | 'online'): number {
-  const tiers = (meeting?.pricing_tiers as any)?.participant;
-  const basePrice = meeting?.base_price ?? 0;
-  if (isMain(act)) {
-    if (attendType === 'online') {
-      return isMem
-        ? (tiers?.onlineMember ?? basePrice ?? 3500)
-        : (tiers?.onlineNonMember ?? tiers?.onsiteNonMember ?? (basePrice ? basePrice + 1000 : 4500));
-    }
-    return isMem
-      ? (tiers?.onsiteMember ?? basePrice ?? 3500)
-      : (tiers?.onsiteNonMember ?? (basePrice ? basePrice + 1000 : 4500));
-  }
-  const memberPrice = typeof act?.memberPrice === 'number' ? act.memberPrice : 0;
-  const nonMemberPrice = typeof act?.nonMemberPrice === 'number' ? act.nonMemberPrice : memberPrice;
-  return isMem ? memberPrice : nonMemberPrice;
 }
 
 /** อ้างอิงกิจกรรมที่ขอลงกับข้อมูลงานประชุม (ไม่ใช้ราคา/ประเภทที่ส่งมาจากหน้าเว็บ) */
@@ -77,36 +60,24 @@ export async function computeMinimumRegistrationTotal(params: {
 }): Promise<number> {
   const { meeting, attendees } = params;
   const coupon = params.coupon || null;
-  const couponType = String(coupon?.discount_type || '').toLowerCase();
-  let freeLeft = couponType === 'free' ? Math.max(0, (coupon?.max_uses ?? 0) - (coupon?.used_count ?? 0)) : 0;
-  let fixedPool = couponType === 'fixed' ? Math.max(0, Number(coupon?.discount_value) || 0) : 0;
+  const pool = createCouponPool(coupon?.discount_type, {
+    freeSeats: coupon ? (coupon.max_uses ?? 0) - (coupon.used_count ?? 0) : 0,
+    fixedValue: coupon?.discount_value,
+  });
   const memberCache = new Map<string, boolean>();
 
   let total = 0;
   for (const att of attendees) {
     const isMem = await isActiveMember(att.memberNo, memberCache);
     const acts = resolveMeetingActivities(att.activities, meeting).filter((a) => a.type !== 'unknown');
+    const attendType = resolveAttendanceType(att.attendanceType, acts, isMem);
 
-    const hasOnsiteOnly = acts.some((a) => formatOf(a) === 'onsite');
-    const hasOnlineCapableMain = acts.some((a) => isMain(a) && formatOf(a) !== 'onsite');
-    const onlineEligible = isMem && (!hasOnsiteOnly || hasOnlineCapableMain);
-    const attendType: 'onsite' | 'online' = att.attendanceType === 'online' && onlineEligible ? 'online' : 'onsite';
-
-    const prices = acts.map((a) => ({ main: isMain(a), price: Number(activityPrice(a, meeting, isMem, attendType)) || 0 }));
-    const original = prices.reduce((sum, p) => sum + p.price, 0);
-    const mainTotal = prices.filter((p) => p.main).reduce((sum, p) => sum + p.price, 0);
-
-    let discount = 0;
-    const addOnUsesCoupon = Boolean(att.isAddOn) && isMem && prices.some((p) => p.main);
-    if (coupon && isMem && (!att.isAddOn || addOnUsesCoupon)) {
-      if (freeLeft > 0) {
-        discount = mainTotal;
-        freeLeft -= 1;
-      } else if (fixedPool > 0) {
-        discount = Math.min(original, fixedPool);
-        fixedPool -= discount;
-      }
-    }
+    const items = acts.map((a) => ({
+      main: isMainProgram(a),
+      price: programPrice(a, meeting, isMem, effectiveProgramFormat(a, attendType)),
+    }));
+    const original = items.reduce((sum, i) => sum + i.price, 0);
+    const { discount } = applyCouponToAttendee(pool, items, { isActiveMember: isMem, isAddOn: att.isAddOn });
     total += Math.max(0, original - discount);
   }
   return total;

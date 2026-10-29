@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
 import { assertSeatsForReactivatedSlip, SeatUnavailableError } from '@/lib/services/activitySeatService';
+import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind';
 
 // GET: Retrieve slip & rejection details by token with full registration details
 export async function GET(request: NextRequest) {
@@ -84,7 +85,7 @@ export async function GET(request: NextRequest) {
         if (
           actObj.type === 'membership_group_registration' ||
           (actObj.isGroup === true && Array.isArray(actObj.applicants) && actObj.applicants.length > 0) ||
-          slip.ticket_code?.startsWith('MEMGRP')
+          isGroupMembershipTicket(slip.ticket_code)
         ) {
           isGroup = true;
           isMembershipRegistration = true;
@@ -92,8 +93,8 @@ export async function GET(request: NextRequest) {
         } else if (
           actObj.type === 'conference_group_registration' ||
           (actObj.isGroup === true && Array.isArray(actObj.attendees) && actObj.attendees.length > 0) ||
-          slip.ticket_code?.startsWith('GRP-') ||
-          slip.ticket_code?.startsWith('GRP_') ||
+          isGroupConferenceTicket(slip.ticket_code) ||
+          isGroupConferenceTicket(slip.ticket_code) ||
           (Array.isArray(actObj.attendees) && actObj.attendees.length > 0 && (actObj.isGroup || actObj.companyName))
         ) {
           isGroup = true;
@@ -115,13 +116,13 @@ export async function GET(request: NextRequest) {
     if (!groupPayload && (slip.ticket_code?.startsWith('MEM-') || slip.meeting_id === 'membership')) {
       isMembershipRegistration = true;
     }
-    if (slip.ticket_code?.startsWith('MEMGRP')) {
+    if (isGroupMembershipTicket(slip.ticket_code)) {
       isGroup = true;
       isMembershipRegistration = true;
       if (!groupPayload && actObj) {
         groupPayload = actObj.groupPayload || actObj;
       }
-    } else if (slip.ticket_code?.startsWith('GRP-') || slip.ticket_code?.startsWith('GRP_')) {
+    } else if (isGroupConferenceTicket(slip.ticket_code)) {
       isGroup = true;
       isMembershipRegistration = false;
       if (!groupPayload && actObj) {
@@ -131,14 +132,14 @@ export async function GET(request: NextRequest) {
 
     const isCorporate = Boolean(
       (isGroup && groupPayload) ||
-      slip.ticket_code?.startsWith('MEMGRP') ||
-      slip.ticket_code?.startsWith('GRP-') ||
-      slip.ticket_code?.startsWith('GRP_') ||
+      isGroupMembershipTicket(slip.ticket_code) ||
+      isGroupConferenceTicket(slip.ticket_code) ||
+      isGroupConferenceTicket(slip.ticket_code) ||
       (groupPayload?.isGroup === true && (
         (Array.isArray(groupPayload?.attendees) && groupPayload.attendees.length > 0) ||
         (Array.isArray(groupPayload?.applicants) && groupPayload.applicants.length > 0)
       )) ||
-      Boolean(slip.guest_name?.includes('ท่าน') && (slip.ticket_code?.startsWith('GRP') || slip.ticket_code?.startsWith('MEMGRP')))
+      Boolean(slip.guest_name?.includes('ท่าน') && (isGroupConferenceTicket(slip.ticket_code) || isGroupMembershipTicket(slip.ticket_code)))
     );
 
     let companyName = '';
@@ -495,7 +496,7 @@ export async function POST(request: NextRequest) {
       const baseAct = typeof updatedActivities === 'object' && !Array.isArray(updatedActivities) ? updatedActivities : {};
       const isMemGroup =
         customGroupPayload.type === 'membership_group_registration' ||
-        slip.ticket_code?.startsWith('MEMGRP') ||
+        isGroupMembershipTicket(slip.ticket_code) ||
         (Array.isArray(customGroupPayload.applicants) && customGroupPayload.applicants.length > 0);
 
       updatedActivities = {

@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Smartphone, Monitor, Mail, Sparkles } from 'lucide-react';
+import { usePublicSettings } from '@/lib/usePublicSettings';
+import { contactEmailOf } from '@/lib/systemSettingsDefaults';
 
 interface EmailPreviewModalProps {
   isOpen: boolean;
@@ -19,6 +21,8 @@ export function EmailPreviewModal({
 }: EmailPreviewModalProps) {
   const [mounted, setMounted] = useState(false);
   const [deviceMode, setDeviceMode] = useState<'desktop' | 'mobile'>('desktop');
+  // อีเมลติดต่อสมาคมจากหน้าตั้งค่า (ช่องทางติดต่อ)
+  const contactEmail = contactEmailOf(usePublicSettings().association_contact);
 
   useEffect(() => {
     setMounted(true);
@@ -104,7 +108,7 @@ export function EmailPreviewModal({
             <div className="bg-slate-50 border-b border-slate-200 px-4 py-2.5 flex items-center justify-between text-xs text-slate-500">
               <div className="flex items-center gap-2 truncate">
                 <span className="font-bold text-slate-700">จาก:</span>
-                <span className="truncate">TSRM &lt;tsrm.info@gmail.com&gt;</span>
+                <span className="truncate">TSRM &lt;{contactEmail}&gt;</span>
               </div>
               <span className="text-[11px] text-slate-400 shrink-0">จำลองการแสดงผล</span>
             </div>

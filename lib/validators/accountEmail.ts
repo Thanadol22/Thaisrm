@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { memberNoVariants } from '@/lib/memberRules';
 
 /**
  * อีเมลหนึ่งใช้เข้าสู่ระบบได้บัญชีเดียว: อีเมลผู้ติดต่อบริษัทห้ามเป็นอีเมลสมาชิก และกลับกัน
@@ -7,10 +8,7 @@ import prisma from '@/lib/prisma';
 
 const clean = (email: unknown) => String(email ?? '').trim().toLowerCase();
 
-const memberNoVariants = (memberNo: string) => {
-  const no = memberNo.trim();
-  return [...new Set([no, no.padStart(4, '0'), no.replace(/^0+/, '')])].filter(Boolean);
-};
+
 
 /** ข้อความแจ้งเมื่ออีเมลนี้เป็นอีเมลผู้ติดต่อบริษัท (null = ไม่ใช่) */
 export async function sponsorContactEmailConflict(email: unknown): Promise<string | null> {

@@ -5,9 +5,12 @@
  * การแก้ไขรูปแบบต้องปรับทุกที่ให้ตรงกัน เพื่อให้ทุกหน้าที่อ่านข้อมูลนี้แสดงผลตรงกัน
  */
 
-export type AttendanceFormat = 'onsite' | 'online';
+import { normalizeMemberNo } from '@/lib/memberRules';
+import { configuredProgramFormat, programFormatOf, type AttendanceFormat } from '@/lib/registrationRules';
 
-const normalizeMemberNo = (value: unknown) => String(value ?? '').trim().replace(/^0+/, '');
+// กฎรูปแบบรายหลักสูตรอยู่ที่ lib/registrationRules.ts (ส่งต่อจากที่นี่เพื่อให้จุดเดิมที่ import ไว้ใช้ได้)
+export { configuredProgramFormat, programFormatOf };
+export type { AttendanceFormat };
 
 export function isGroupFormatPayload(parsed: any): boolean {
   return Boolean(
@@ -18,13 +21,6 @@ export function isGroupFormatPayload(parsed: any): boolean {
   );
 }
 
-/** รูปแบบที่งานประชุมเปิดให้ของแต่ละหลักสูตร — เวิร์กช็อปที่ไม่ได้ระบุถือว่าออนไซต์เท่านั้น */
-export function configuredProgramFormat(program: any): 'onsite' | 'online' | 'both' {
-  const fmt = program?.format;
-  if (fmt === 'onsite' || fmt === 'online' || fmt === 'both') return fmt;
-  return program?.type === 'workshop' ? 'onsite' : 'both';
-}
-
 /** ข้อความแสดงรูปแบบสำหรับผู้ลงทะเบียน */
 export function formatLabel(format: string | null | undefined, lang: string): string {
   const th = lang === 'th';
@@ -33,26 +29,11 @@ export function formatLabel(format: string | null | undefined, lang: string): st
   return th ? 'ที่งาน' : 'Onsite';
 }
 
-/**
- * รูปแบบการเข้าร่วมของผู้ลงทะเบียนในหลักสูตรหนึ่ง
- * รูปแบบที่ผู้ลงทะเบียนเลือก (attendanceType) เป็นของการประชุมหลัก — หลักสูตรที่เปิดรูปแบบเดียว
- * (เช่น เวิร์กช็อปออนไซต์เท่านั้น) ใช้รูปแบบของหลักสูตรนั้นเสมอ
- * ทุกหน้าที่แสดงหรือนับรูปแบบรายหลักสูตรต้องใช้ฟังก์ชันนี้
- */
-export function programFormatOf(program: any, attendeeFormat: AttendanceFormat | null | undefined): AttendanceFormat {
-  const isMain = program?.type === 'main' || program?.id === 'main';
-  const fmt = configuredProgramFormat(program);
-  if (!isMain && fmt !== 'both') return fmt;
-  return attendeeFormat === 'online' ? 'online' : 'onsite';
-}
-
 /** หลักสูตรที่งานประชุมกำหนดรูปแบบตายตัว (เช่น เวิร์กช็อปออนไซต์เท่านั้น) จะไม่ถูกเปลี่ยนตามรูปแบบที่แก้ */
 function fixedFormatOf(activity: any, meetingActivities: any[]): AttendanceFormat | null {
   if (!activity || typeof activity !== 'object') return null;
-  const isMain = activity.type === 'main' || activity.id === 'main';
-  if (isMain) return null;
   const def = meetingActivities.find((m) => String(m?.id) === String(activity.id));
-  const fmt = def ? def.format || (def.type === 'workshop' ? 'onsite' : 'both') : null;
+  const fmt = def ? configuredProgramFormat(def) : null;
   return fmt === 'onsite' || fmt === 'online' ? fmt : null;
 }
 

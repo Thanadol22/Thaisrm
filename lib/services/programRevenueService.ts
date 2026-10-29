@@ -3,6 +3,7 @@ import { getPaymentSlipSnapshot, pickSlipFields } from '@/lib/services/paymentSl
 import { resolveAttendeeActivities } from '@/lib/services/sponsorCouponService';
 import { groupPeople } from '@/lib/services/sponsorRegistrationService';
 import { addOnPersonKey, isCarriedOverActivity } from '@/lib/services/registrationAddOnService';
+import { isMainProgram } from '@/lib/registrationRules';
 
 // รายได้แยกตามหลักสูตรของแต่ละรอบประชุม
 // แจกยอดเงินของทุกบิล (รวมบิลกลุ่มบริษัท) ลงหลักสูตรตามที่ผู้เข้าร่วมแต่ละคนเลือก โดยยอดรวมทุกแถวเท่ากับยอดสลิปจริงเสมอ
@@ -189,7 +190,7 @@ export function aggregateMeetingSlips(
 
   const findAct = (item: any) =>
     acts.find((a) => (item?.id && a?.id === item.id) || (item?.name && norm(a?.name) === norm(item.name))) ||
-    (item?.type === 'main' || item?.id === 'main' ? mainAct : null);
+    (isMainProgram(item) ? mainAct : null);
 
   /** น้ำหนักไว้แบ่งยอด: ราคาที่บันทึกในรายการก่อน ไม่มีจึงใช้ราคาตั้งของหลักสูตร */
   const weightOf = (item: any, act: any, isMember: boolean, online: boolean) => {
@@ -233,7 +234,7 @@ export function aggregateMeetingSlips(
       let discount = personNet !== null ? sum - personNet : 0;
       if (discount > 0) {
         const order = list
-          .map((item, i) => ({ i, main: findAct(item)?.type === 'main' || item?.type === 'main' || item?.id === 'main' }))
+          .map((item, i) => ({ i, main: findAct(item)?.type === 'main' || isMainProgram(item) }))
           .sort((a, b) => Number(b.main) - Number(a.main));
         amounts = [...amounts];
         for (const { i } of order) {

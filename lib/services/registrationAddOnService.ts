@@ -1,4 +1,6 @@
 import prisma from '@/lib/prisma';
+import { memberNoVariants, normalizeMemberNo } from '@/lib/memberRules';
+import { isGroupConferenceTicket } from '@/lib/slipKind';
 
 /**
  * การลงทะเบียนเพิ่มเติม (Add-on) สำหรับผู้ที่ลงทะเบียนและได้รับการอนุมัติแล้ว
@@ -39,7 +41,7 @@ export function slipActivityList(raw: unknown): any[] {
 
 function isGroupOrSpecialSlip(slip: { ticket_code: string | null; selected_activities: unknown }): boolean {
   const payload = parseSlipPayload(slip.selected_activities);
-  if (slip.ticket_code?.startsWith('GRP') || slip.ticket_code?.startsWith('MEM')) return true;
+  if (isGroupConferenceTicket(slip.ticket_code) || slip.ticket_code?.startsWith('MEM')) return true;
   if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
     return Boolean(
       payload.isGroup ||
@@ -248,7 +250,6 @@ export async function mergeAddOnSlip(
 // เมื่ออนุมัติ กิจกรรมที่เพิ่มของผู้เข้าร่วมแต่ละคนจะถูกรวมเข้ารายการลงทะเบียนเดิมของคนนั้น
 // ─────────────────────────────────────────────────────────────────────────────
 
-const normalizeMemberNo = (value: unknown) => String(value ?? '').trim().replace(/^0+/, '');
 
 /** กิจกรรมของผู้เข้าร่วมในรายการกลุ่ม (เก็บเป็น object หรือเป็นรหัสโปรแกรม) */
 function groupAttendeeActivities(att: any, meetingActivities: unknown): any[] {
@@ -339,7 +340,7 @@ export async function getRegistrationSummary(
     }),
     key
       ? db.member.findFirst({
-          where: { member_no: { in: [String(identity.memberNo).trim(), key, key.padStart(4, '0')] } },
+          where: { member_no: { in: memberNoVariants(identity.memberNo) } },
           select: { email: true, member_no: true },
         })
       : db.member.findFirst({
@@ -418,7 +419,7 @@ export async function getRegistrationSummary(
       payload &&
       !Array.isArray(payload) &&
       Array.isArray(payload.attendees) &&
-      (payload.isGroup || slip.ticket_code?.startsWith('GRP'))
+      (payload.isGroup || isGroupConferenceTicket(slip.ticket_code))
     ) {
       const att = payload.attendees.find((a: any) => isSamePerson(a?.memberNo || a?.member_no, a?.email));
       if (!att) continue;
@@ -466,13 +467,13 @@ export async function getRegistrationSummary(
         meeting_id: meetingId,
         attendance_status: { notIn: ['Cancelled', 'Rejected'] },
         ...(key
-          ? { member_no: { in: [String(identity.memberNo).trim(), key, key.padStart(4, '0')] } }
+          ? { member_no: { in: memberNoVariants(identity.memberNo) } }
           : {
               // ตรงกับ findGuestRegistration: แถวใดก็ได้ที่ใช้อีเมลนี้ รวมแถวของสมาชิกเจ้าของอีเมล
               OR: [
                 { attendee_email: { equals: email, mode: 'insensitive' as const } },
                 ...(emailMemberKey
-                  ? [{ member_no: { in: [member!.member_no, emailMemberKey, emailMemberKey.padStart(4, '0')] } }]
+                  ? [{ member_no: { in: memberNoVariants(member!.member_no) } }]
                   : []),
               ],
             }),
@@ -676,7 +677,7 @@ export async function collectOtherActiveRegistrants(meetingId: string, excludeSl
     }
     const isGroup =
       payload && !Array.isArray(payload) && Array.isArray(payload.attendees) &&
-      (payload.isGroup || slip.ticket_code?.startsWith('GRP'));
+      (payload.isGroup || isGroupConferenceTicket(slip.ticket_code));
     if (isGroup) {
       // รายการกลุ่ม: guest_email เป็นอีเมลผู้ประสานงาน ใช้เฉพาะรายชื่อผู้เข้าร่วม
       for (const att of payload.attendees) {
@@ -738,7 +739,7 @@ export async function findGuestRegistration(
     }
     const isGroup =
       payload && !Array.isArray(payload) && Array.isArray(payload.attendees) &&
-      (payload.isGroup || slip.ticket_code?.startsWith('GRP'));
+      (payload.isGroup || isGroupConferenceTicket(slip.ticket_code));
 
     const matched = isGroup
       ? payload.attendees.some(
@@ -807,7 +808,7 @@ export async function mergeGroupAddOnAttendees(groupSlipId: string): Promise<num
       };
 
       let nextPayload: any;
-      if (Array.isArray(origPayload?.attendees) && (origPayload.isGroup || original.ticket_code?.startsWith('GRP'))) {
+      if (Array.isArray(origPayload?.attendees) && (origPayload.isGroup || isGroupConferenceTicket(original.ticket_code))) {
         // คนนี้ถูกนำออกจากรายการเดิมแล้ว: ไม่มีที่ให้รวม รายการลงเพิ่มจึงยังเป็นสิทธิ์ของบิลนี้เอง (ไม่ใส่เครื่องหมายรวมแล้ว)
         if (!origPayload.attendees.some((o: any) => !o?.isAddOn && isSamePerson(o))) return;
         nextPayload = {

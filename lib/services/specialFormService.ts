@@ -1,6 +1,15 @@
 import crypto from 'crypto';
 import prisma from '@/lib/prisma';
 import { resolveAttendeeActivities } from '@/lib/services/sponsorCouponService';
+import { isActiveMembershipStatus, memberNoWhere } from '@/lib/memberRules';
+import {
+  applyCouponToAttendee,
+  createCouponPool,
+  effectiveProgramFormat,
+  isMainProgram,
+  programPrice,
+  resolveAttendanceType,
+} from '@/lib/registrationRules';
 
 /**
  * ฟอร์มเฉพาะ (เช่น ราคา fellow)
@@ -48,7 +57,7 @@ export function isSpecialFormOpen(form: { is_open: boolean; close_at: Date | nul
   return form.is_open && (!form.close_at || form.close_at.getTime() > Date.now());
 }
 
-const isMainActivity = (a: any) => a?.type === 'main' || a?.id === 'main';
+const isMainActivity = isMainProgram;
 
 /**
  * ราคา fellow ของการประชุมหลักที่ตั้งไว้ใน pricing_tiers.fellow
@@ -167,9 +176,14 @@ export async function priceSpecialFormAttendees(params: {
   const { meeting, items, attendees, coupon } = params;
   const byId = new Map(items.map((i) => [i.activityId, i]));
   const meetingActs: any[] = Array.isArray(meeting?.activities) ? meeting.activities : [];
+  // ราคาคิดจากงานประชุมในมุมมองของฟอร์ม (ราคาตามที่แอดมินตั้งในฟอร์ม) ด้วยกฎกลางชุดเดียวกับหน้าชำระเงิน
+  const formMeeting = buildSpecialFormMeeting(meeting, items);
+  const formActs: any[] = formMeeting.activities;
+  // ฟอร์มเฉพาะใช้ได้เฉพาะคูปองฟรี
   const isFreeCoupon = coupon && String(coupon.discount_type).toLowerCase() === 'free';
-  let freeLeft = isFreeCoupon ? Math.max(0, coupon!.max_uses - coupon!.used_count) : 0;
-  if (params.freeSeatsLimit !== null) freeLeft = Math.min(freeLeft, Math.max(0, params.freeSeatsLimit));
+  let freeSeats = isFreeCoupon ? coupon!.max_uses - coupon!.used_count : 0;
+  if (params.freeSeatsLimit !== null) freeSeats = Math.min(freeSeats, params.freeSeatsLimit);
+  const pool = createCouponPool(isFreeCoupon ? 'free' : null, { freeSeats });
 
   const result: PricedAttendee[] = [];
   for (let idx = 0; idx < attendees.length; idx++) {
@@ -184,37 +198,19 @@ export async function priceSpecialFormAttendees(params: {
     // สถานะสมาชิกตรวจจากฐานข้อมูลเท่านั้น
     const rawNo = String(att.memberNo || '').trim();
     const member = rawNo
-      ? await prisma.member.findFirst({
-          where: { OR: [{ member_no: rawNo }, { member_no: rawNo.padStart(4, '0') }] },
-          select: { membership_status: true },
-        })
+      ? await prisma.member.findFirst({ where: memberNoWhere(rawNo), select: { membership_status: true } })
       : null;
-    const status = String(member?.membership_status || '').toLowerCase().trim();
-    const isMem = Boolean(member) && !att.isExpiredMember && (status === '' || status === 'active');
+    const isMem = Boolean(member) && !att.isExpiredMember && isActiveMembershipStatus(member?.membership_status);
 
-    const acts = requested.map((a: any) => meetingActs.find((m) => String(m.id) === String(a.id)) || a);
-    const hasOnlineCapableMain = acts.some((a: any) => isMainActivity(a) && (a.format || 'both') !== 'onsite');
-    const hasOnsiteOnly = acts.some((a: any) => (a.format || (a.type === 'workshop' ? 'onsite' : 'both')) === 'onsite');
-    const onlineEligible = isMem && (!hasOnsiteOnly || hasOnlineCapableMain);
-    const attendanceType: 'onsite' | 'online' = att.attendanceType === 'online' && onlineEligible ? 'online' : 'onsite';
-
-    let originalTotal = 0;
-    let mainPrice = 0;
-    for (const a of acts) {
-      const item = byId.get(String(a.id))!;
-      const main = isMainActivity(a);
-      const price = main && attendanceType === 'online' ? item.online : isMem ? item.onsiteMember : item.onsiteNonMember;
-      originalTotal += price;
-      if (main) mainPrice += price;
-    }
-
-    let discountTotal = 0;
+    const acts = requested.map((a: any) => formActs.find((m) => String(m.id) === String(a.id)) || a);
+    const attendanceType = resolveAttendanceType(att.attendanceType, acts, isMem);
+    const priced = acts.map((a: any) => ({
+      main: isMainProgram(a),
+      price: programPrice(a, formMeeting, isMem, effectiveProgramFormat(a, attendanceType)),
+    }));
+    const originalTotal = priced.reduce((sum: number, i: { price: number }) => sum + i.price, 0);
     // เหมือนหน้าชำระเงิน: สมาชิกที่ถึงลำดับใช้สิทธิ์ 1 สิทธิ์ ได้ฟรีเฉพาะค่าการประชุมหลัก
-    // ผู้ลงเพิ่มใช้สิทธิ์ได้เฉพาะเมื่อลงการประชุมหลักเพิ่ม (ลงเพิ่มเฉพาะเวิร์กช็อปไม่ใช้สิทธิ์)
-    if ((!att.isAddOn || mainPrice > 0) && isMem && freeLeft > 0) {
-      discountTotal = mainPrice;
-      freeLeft -= 1;
-    }
+    const discountTotal = applyCouponToAttendee(pool, priced, { isActiveMember: isMem, isAddOn: Boolean(att.isAddOn) }).discount;
     result.push({ index: idx, price: Math.max(0, originalTotal - discountTotal), originalTotal, discountTotal, attendanceType });
   }
   return result;

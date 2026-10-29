@@ -397,7 +397,7 @@ export function ProfileAndSponsorUpdateModal({
   const initSlipForm = (amount: number, refCode: string): SlipFormState => ({
     file: null,
     preview: null,
-    bank: 'Kasikorn (KBANK)',
+    bank: '',
     date: new Date().toISOString().split('T')[0],
     time: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false }),
     amount,

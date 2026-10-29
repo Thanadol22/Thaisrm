@@ -3,6 +3,7 @@
 import React from 'react';
 import { ReceiptData, DEFAULT_ASSOCIATION_INFO } from '@/types/receipt';
 import { thaiBahtText } from '@/lib/thaiBahtText';
+import { DEFAULT_SYSTEM_SETTINGS } from '@/lib/systemSettingsDefaults';
 
 interface ReceiptDocumentProps {
   data: ReceiptData;
@@ -11,6 +12,8 @@ interface ReceiptDocumentProps {
 }
 
 function isIndividualOrRegistration(data: ReceiptData): boolean {
+  // มีเลขประจำตัวผู้เสียภาษี (เช่น ผู้ลงทะเบียนขอออกในนามอื่น) แสดงที่อยู่ เบอร์โทร และเลขผู้เสียภาษีเสมอ
+  if (data.payerTaxId) return false;
   if (data.payerType === 'individual') return true;
   const purpose = (data.purposeText || '').toLowerCase();
   if (purpose.includes('ลงทะเบียน') || purpose.includes('สมัคร') || purpose.includes('สมาชิก')) {
@@ -107,7 +110,7 @@ export function ReceiptDocument({ data, className = '', isPrintOnly = false }: R
       <div className="space-y-1 text-[15px] leading-relaxed mb-4 pl-8 pr-4">
         <p className="indent-10">
           <span className="font-normal">สมาคมเวชศาสตร์การเจริญพันธุ์ไทย </span>
-          <span>{data.purposeText || 'ได้รับเงินสนับสนุน ประจำปี 2569'}</span>
+          <span>{data.purposeText || DEFAULT_SYSTEM_SETTINGS.receipt_tpl3_purpose}</span>
         </p>
         <p className="flex items-baseline">
           <span className="font-normal mr-4 shrink-0">จาก</span>
@@ -236,7 +239,7 @@ export function ReceiptDocument({ data, className = '', isPrintOnly = false }: R
           <div className="space-y-1">
             <p>
               ลงชื่อ..................................................................
-              {data.authorizedSignerRole || 'เหรัญญิก / ผู้รับเงิน'}
+              {data.authorizedSignerRole || DEFAULT_SYSTEM_SETTINGS.receipt_authorized_role}
             </p>
             <p className="pl-2">
               (&nbsp;
@@ -254,7 +257,7 @@ export function ReceiptDocument({ data, className = '', isPrintOnly = false }: R
           <div className="space-y-1">
             <p>
               ลงชื่อ................................................................
-              {data.preparedByRole || 'ผู้จัดทำ'}
+              {data.preparedByRole || DEFAULT_SYSTEM_SETTINGS.receipt_prepared_role}
             </p>
             <p className="pl-2">
               (&nbsp;

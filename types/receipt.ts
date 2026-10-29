@@ -1,3 +1,5 @@
+import type { ReceiptRequest } from '@/lib/receiptRequest';
+import { DEFAULT_SYSTEM_SETTINGS } from '@/lib/systemSettingsDefaults';
 export interface ReceiptItemLine {
   id: string;
   itemNumber: number;
@@ -59,6 +61,8 @@ export interface ReceiptData {
   slipAmount?: number;
   /** ใบเสร็จรายคนของผู้ลงทะเบียนในบิลกลุ่มบริษัท (ยอดเป็นส่วนหนึ่งของใบเสร็จบริษัท) */
   isGroupAttendee?: boolean;
+  /** คำขอใบเสร็จที่ผู้ลงทะเบียนแจ้งไว้ในบิลที่ผูกไว้ (คำนวณตอนโหลด ไม่ได้เก็บในตาราง) */
+  receiptRequest?: ReceiptRequest | null;
 }
 
 /** attendee_id ของใบเสร็จรายคนในบิลกลุ่ม: grp:<slip_id>:<เลขสมาชิกหรืออีเมล> */
@@ -83,12 +87,13 @@ function fnv1a(text: string): string {
 /** received = รับเงินแล้ว, payLater = ชำระภายหลังยังไม่แนบสลิป, review = รอตรวจ, rejected = บิลถูกปฏิเสธหรือยกเลิก, none = ไม่ได้ผูกกับบิล */
 export type ReceiptPaymentState = 'received' | 'payLater' | 'review' | 'rejected' | 'none';
 
+/** ข้อมูลสมาคมสำรองบนใบเสร็จ (มาจากค่าเริ่มต้นชุดกลางของหน้าตั้งค่า) */
 export const DEFAULT_ASSOCIATION_INFO = {
-  nameTh: 'สมาคมเวชศาสตร์การเจริญพันธุ์ไทย',
-  nameEn: 'THAI SOCIETY FOR REPRODUCTIVE MEDICINE',
-  address: 'ชั้น 8 อาคารเฉลิมพระบารมี ๕๐ ปี เลขที่ 2 ซอยศูนย์วิจัย ถนนเพชรบุรีตัดใหม่ กรุงเทพฯ',
-  contact: 'Website: https://tsrm.com/ E-mail: tsrm.info@gmail.com',
-  taxId: '0-9930-00367-70-7',
+  nameTh: DEFAULT_SYSTEM_SETTINGS.association_name_th,
+  nameEn: DEFAULT_SYSTEM_SETTINGS.association_name_en.toUpperCase(),
+  address: DEFAULT_SYSTEM_SETTINGS.association_address,
+  contact: DEFAULT_SYSTEM_SETTINGS.association_contact,
+  taxId: DEFAULT_SYSTEM_SETTINGS.association_tax_id,
 };
 
 

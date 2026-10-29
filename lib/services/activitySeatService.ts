@@ -8,6 +8,7 @@ import {
 } from '@/lib/services/registrationAddOnService';
 import { resolveAttendeeActivities } from '@/lib/services/sponsorCouponService';
 import { getPaymentSlipSnapshot } from '@/lib/services/paymentSlipSnapshot';
+import { isGroupConferenceTicket } from '@/lib/slipKind';
 
 /**
  * ระบบตัดที่นั่งรายกิจกรรม (เวิร์กช็อปที่กำหนด maxSeats ไว้)
@@ -79,7 +80,7 @@ function isGroupPayload(payload: any, ticketCode: string | null | undefined): bo
     payload &&
       !Array.isArray(payload) &&
       Array.isArray(payload.attendees) &&
-      (payload.isGroup || payload.type === 'conference_group_registration' || ticketCode?.startsWith('GRP'))
+      (payload.isGroup || payload.type === 'conference_group_registration' || isGroupConferenceTicket(ticketCode))
   );
 }
 

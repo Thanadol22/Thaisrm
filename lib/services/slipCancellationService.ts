@@ -5,6 +5,8 @@ import {
   isCouponApplicableToActivities,
   resolveAttendeeActivities,
 } from '@/lib/services/sponsorCouponService';
+import { memberNoVariants, normalizeMemberNo } from '@/lib/memberRules';
+import { isGroupConferenceTicket } from '@/lib/slipKind';
 
 /**
  * ยกเลิกรายการลงทะเบียนที่ถูกปฏิเสธ (แจ้งแก้ไขแล้วแต่ไม่มีการอัปเดตกลับมา)
@@ -22,13 +24,12 @@ export const SLIP_CANCELLED_STATUS = 'cancelled';
 
 export class SlipCancelError extends Error {}
 
-const normalizeMemberNo = (value: unknown) => String(value ?? '').trim().replace(/^0+/, '');
 const toInt = (value: unknown) => Math.max(0, Math.round(Number(value) || 0));
 
 function isGroupSlip(payload: any, ticketCode: string | null): boolean {
   return Boolean(
     payload && !Array.isArray(payload) && Array.isArray(payload.attendees) &&
-      (payload.isGroup || ticketCode?.startsWith('GRP'))
+      (payload.isGroup || isGroupConferenceTicket(ticketCode))
   );
 }
 
@@ -149,7 +150,7 @@ export async function cancelRejectedSlip(slipId: string, reviewer: string, reaso
       const rawNo = person.memberNo.trim();
       const no = normalizeMemberNo(rawNo);
       const where = rawNo
-        ? { meeting_id: slip.meeting_id, member_no: { in: [rawNo, no, no.padStart(4, '0')] } }
+        ? { meeting_id: slip.meeting_id, member_no: { in: memberNoVariants(rawNo) } }
         : person.email
           ? { meeting_id: slip.meeting_id, member_no: null, attendee_email: { equals: person.email, mode: 'insensitive' as const } }
           : null;

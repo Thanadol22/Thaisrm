@@ -20,6 +20,8 @@ import {
   formatThaiDateRange,
   type EmailLayoutContext,
 } from './components';
+import { isMainProgram } from '@/lib/registrationRules';
+import { isGroupConferenceTicket } from '@/lib/slipKind';
 
 export interface MembershipApprovalEmailOptions {
   recipientName: string;
@@ -95,7 +97,7 @@ export function parseMeetingActivities(raw: any, fallbackAmount?: number): Meeti
         return { name: item, price: data.length === 1 ? fallbackAmount : undefined };
       }
       const rawFmt = item.format || item.attendanceType;
-      const isMain = item.type === 'main' || item.id === 'main';
+      const isMain = isMainProgram(item);
       const resolvedFormat = (rawFmt === 'both' || isMain)
         ? (item.attendanceType || (rawFmt !== 'both' ? rawFmt : undefined))
         : rawFmt;
@@ -257,7 +259,7 @@ function renderGroupRegistrationApprovedEmail(options: MeetingApprovalEmailOptio
     ${greet(options.recipientName)}
     ${card('สรุปการลงทะเบียน', kv([
       ['บริษัท', esc(company)],
-      options.ticketCode && !options.ticketCode.startsWith('GRP-') ? ['รหัสอ้างอิง', esc(options.ticketCode), { color: C.brand, mono: true }] : null,
+      options.ticketCode && !isGroupConferenceTicket(options.ticketCode) ? ['รหัสอ้างอิง', esc(options.ticketCode), { color: C.brand, mono: true }] : null,
       ['งานประชุม', esc(options.meetingName)],
       options.meetingDate && !options.layout?.event?.dateRange ? ['วันที่จัดงาน', esc(options.meetingDate)] : null,
       ['จำนวนผู้เข้าร่วม', `${attendees.length} ท่าน`],
@@ -415,8 +417,8 @@ export function renderAttendeeSponsoredRegistrationEmail(options: AttendeeSponso
       options.meetingDate && !options.layout?.event?.dateRange ? ['วันที่จัดงาน', esc(options.meetingDate)] : null,
     ]))}
     ${items.length > 0 ? card(`รายการที่ได้รับ ${items.length} รายการ`, programList(items.map((item) => {
-      const isMain = item.type === 'main' || item.id === 'main';
-      const fmt = itemFormat(isMain && options.format ? { ...item, format: undefined } : item, options.format);
+      const isMain = isMainProgram(item);
+      const fmt = itemFormat(isMain && options.format && item.format !== 'onsite' ? { ...item, format: undefined } : item, options.format);
       return { name: item.name, date: item.date, format: fmt };
     })), { pad: false }) : ''}
     ${notice('info', 'การรับบัตรเข้างาน', 'ระบบจะส่งบัตรเข้างานพร้อม QR Code หรือลิงก์ห้องประชุมออนไลน์มาที่อีเมลนี้ก่อนวันงาน ท่านไม่ต้องชำระเงินเพิ่ม')}

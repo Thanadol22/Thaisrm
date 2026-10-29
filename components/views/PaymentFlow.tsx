@@ -9,6 +9,16 @@ import { RegistrationSuccessModal } from '@/components/RegistrationSuccessModal'
 import { ToastNotification } from '@/components/ToastNotification';
 import { useLanguage } from '@/context/LanguageContext';
 import { formatLabel } from '@/lib/services/attendanceFormatService';
+import { sanitizeReceiptRequest } from '@/lib/receiptRequest';
+import { usePublicSettings } from '@/lib/usePublicSettings';
+import {
+  applyCouponToAttendee,
+  createCouponPool,
+  effectiveProgramFormat,
+  isMainProgram,
+  programPrice,
+  resolveAttendanceType,
+} from '@/lib/registrationRules';
 
 export type RegistrationPaymentData = {
   isGroup?: boolean;
@@ -114,34 +124,8 @@ export function PaymentFlow({
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const [systemSettings, setSystemSettings] = useState<{
-    bank_name: string;
-    bank_account_no: string;
-    bank_account_name: string;
-    annual_membership_fee: number;
-  }>({
-    bank_name: 'Kasikorn (KBANK)',
-    bank_account_no: '020-8-16398-1',
-    bank_account_name: 'สมาคมเวชศาสตร์การเจริญพันธุ์ไทย',
-    annual_membership_fee: 1000,
-  });
-
-  // Fetch dynamic system settings
-  React.useEffect(() => {
-    fetch('/api/settings/public')
-      .then((res) => res.json())
-      .then((json) => {
-        if (json.success && json.data) {
-          setSystemSettings({
-            bank_name: json.data.bank_name || 'Kasikorn (KBANK)',
-            bank_account_no: json.data.bank_account_no || '020-8-16398-1',
-            bank_account_name: json.data.bank_account_name || 'สมาคมเวชศาสตร์การเจริญพันธุ์ไทย',
-            annual_membership_fee: Number(json.data.annual_membership_fee) || 1000,
-          });
-        }
-      })
-      .catch((err) => console.warn('Could not load dynamic settings in payment page:', err));
-  }, []);
+  // บัญชีรับเงินและค่าสมัครสมาชิกจากหน้าตั้งค่าแอดมิน (ค่าเริ่มต้นชุดกลางระหว่างโหลด)
+  const systemSettings = usePublicSettings();
 
   // Dynamic Pricing Calculation (Main Program uses Participant pricing + Workshops + Coupon deduction)
   const calculationResult = React.useMemo(() => {
@@ -212,23 +196,20 @@ export function PaymentFlow({
     // Check if Corporate / Group Conference Registration
     if (regData.isGroup && (regData as any).attendees) {
       const attendees = (regData as any).attendees as any[];
-      const pricingTiers = regData.pricingTiers;
-      const basePrice = regData.basePrice ?? 0;
+      const meetingPricing = { pricingTiers: regData.pricingTiers, basePrice: regData.basePrice };
       const allActivities = regData.selectedActivities || regData.activities || [];
       const couponData = regData.couponData as any;
 
-      // Initialize coupon quota & pool
-      let remainingFreeSeats = 0;
-      if (couponData && (couponData.isFullFree || couponData.discountType?.toLowerCase() === 'free')) {
-        remainingFreeSeats = typeof couponData.remainingSeats === 'number'
-          ? couponData.remainingSeats
-          : (typeof couponData.remainingUses === 'number'
-              ? couponData.remainingUses
-              : (typeof couponData.totalSeats === 'number' ? couponData.totalSeats : 9999));
-      }
-      let remainingFixedPool = (couponData && couponData.discountType?.toLowerCase() === 'fixed') ? (couponData.discountValue || 0) : 0;
+      // โควตาคูปอง (สิทธิ์ฟรีที่เหลือ / ยอดส่วนลดรวม) ใช้กฎกลางชุดเดียวกับเซิร์ฟเวอร์
+      const couponPool = createCouponPool(
+        couponData ? (couponData.isFullFree ? 'free' : couponData.discountType) : null,
+        {
+          freeSeats: couponData?.remainingSeats ?? couponData?.remainingUses ?? couponData?.totalSeats ?? null,
+          fixedValue: couponData?.discountValue,
+        }
+      );
 
-      const groupList = attendees.map((att: any, attIndex: number) => {
+      const groupList = attendees.map((att: any) => {
         const isMem = Boolean(att.isMember) && !att.isExpiredMember && Boolean(att.memberNo?.trim());
 
         // Determine attendee's selected activities
@@ -244,59 +225,33 @@ export function PaymentFlow({
           }
         }
 
-        const fmtOf = (a: any) => a.format || (a.type === 'workshop' ? 'onsite' : 'both');
-        const hasOnsiteOnly = rawAttendeeActivities.some((a: any) => fmtOf(a) === 'onsite');
-        // main ที่เรียนออนไลน์ได้ + workshop onsite → main เป็น online ได้ ส่วน workshop คง onsite
-        const hasOnlineCapableMain = rawAttendeeActivities.some((a: any) => (a.type === 'main' || a.id === 'main') && fmtOf(a) !== 'onsite');
-        const isOnlineEligible = (!hasOnsiteOnly || hasOnlineCapableMain) && isMem;
-        const attType: 'onsite' | 'online' = (att.attendanceType === 'online' && isOnlineEligible) ? 'online' : 'onsite';
-
-        // Calculate each activity's base price
-        let itemizedActs = rawAttendeeActivities.map((act: any) => {
-          let actPrice = 0;
-          if (act.type === 'main') {
-            if (attType === 'online') {
-              actPrice = isMem
-                ? (pricingTiers?.participant?.onlineMember ?? basePrice ?? 3500)
-                : (pricingTiers?.participant?.onlineNonMember ?? (basePrice ? basePrice + 1000 : 4500));
-            } else {
-              actPrice = isMem
-                ? (pricingTiers?.participant?.onsiteMember ?? basePrice ?? 3500)
-                : (pricingTiers?.participant?.onsiteNonMember ?? (basePrice ? basePrice + 1000 : 4500));
-            }
-          } else {
-            // Workshop
-            const mPrice = typeof act.memberPrice === 'number' ? act.memberPrice : 0;
-            const nonMPrice = typeof act.nonMemberPrice === 'number' ? act.nonMemberPrice : mPrice;
-            actPrice = isMem ? mPrice : nonMPrice;
-          }
-
-          const isMainAct = act.type === 'main' || act.id === 'main';
-          const resolvedFormat = isMainAct
-            ? (attType || 'onsite')
-            : (act.format === 'both' ? attType : (act.format || (act.type === 'workshop' ? 'onsite' : attType)));
-
-          return {
-            id: act.id,
-            name: act.name,
-            type: act.type || 'main',
-            format: resolvedFormat,
-            originalPrice: actPrice,
-            discount: 0,
-            netPrice: actPrice,
-            isDiscounted: false,
-          };
+        const attType = resolveAttendanceType(att.attendanceType, rawAttendeeActivities, isMem);
+        const pricedActs = rawAttendeeActivities.map((act: any) => {
+          const format = effectiveProgramFormat(act, attType);
+          return { act, format, price: programPrice(act, meetingPricing, isMem, format) };
         });
+        const attendeeOriginalTotal = pricedActs.reduce((sum, a) => sum + a.price, 0);
+        const coupon = applyCouponToAttendee(
+          couponPool,
+          pricedActs.map((a) => ({ main: isMainProgram(a.act), price: a.price })),
+          { isActiveMember: isMem, isAddOn: Boolean(att.isAddOn) }
+        );
+        const attendeeDiscount = coupon.discount;
+        const itemizedActs = pricedActs.map(({ act, format, price }, i) => ({
+          id: act.id,
+          name: act.name,
+          type: act.type || 'main',
+          format,
+          originalPrice: price,
+          discount: coupon.itemDiscounts[i],
+          netPrice: price - coupon.itemDiscounts[i],
+          isDiscounted: coupon.itemDiscounts[i] > 0,
+        }));
 
-        const attendeeOriginalTotal = itemizedActs.reduce((sum, a) => sum + a.originalPrice, 0);
-        let attendeeDiscount = 0;
+        // ข้อความแจ้งผลคูปองของผู้ลงทะเบียนคนนี้
+        const addOnUsesCoupon = Boolean(att.isAddOn) && coupon.result !== 'add_on_only';
         let discountNotice: string | undefined = undefined;
-
-        // ลงเพิ่มที่มีการประชุมหลัก (ยังไม่เคยลง) ของสมาชิกสถานะปกติ: ใช้สิทธิ์คูปองบริษัทได้เหมือนผู้ลงทะเบียนใหม่
-        const addOnUsesCoupon = Boolean(att.isAddOn) && isMem && itemizedActs.some(a => a.type === 'main' || a.id === 'main');
-
-        // Apply chronological coupon discount
-        if (att.isAddOn && !addOnUsesCoupon) {
+        if (coupon.result === 'add_on_only') {
           // ลงทะเบียนเพิ่มเติมเฉพาะเวิร์กช็อป: ไม่ใช้สิทธิ์คูปอง และไม่ตัดโควต้าฟรีของบริษัท
           discountNotice = lang === 'th'
             ? `➕ ลงทะเบียนเพิ่มเติม${att.addOnOriginalTicketCode ? ` สำหรับรายการ ${att.addOnOriginalTicketCode}` : ''} คิดเฉพาะกิจกรรมที่เพิ่ม`
@@ -314,29 +269,8 @@ export function PaymentFlow({
               ? `⚠️ ไม่ใช่สมาชิก คิดอัตราบุคคลทั่วไป${couponTh}`
               : `⚠️ Non-member rate${couponEn}`;
           }
-        } else if (remainingFreeSeats > 0) {
-          // Free sponsor coupon covers ONLY the Main Program
-          let attDisc = 0;
-          itemizedActs = itemizedActs.map(a => {
-            if (a.type === 'main' || a.id === 'main') {
-              attDisc += a.originalPrice;
-              return {
-                ...a,
-                discount: a.originalPrice,
-                netPrice: 0,
-                isDiscounted: true,
-              };
-            }
-            return {
-              ...a,
-              discount: 0,
-              netPrice: a.originalPrice,
-              isDiscounted: false,
-            };
-          });
-
-          attendeeDiscount = attDisc;
-          const hasNonMain = itemizedActs.some(a => a.type !== 'main' && a.id !== 'main');
+        } else if (coupon.result === 'free') {
+          const hasNonMain = pricedActs.some((a) => !isMainProgram(a.act));
           discountNotice = lang === 'th'
             ? (hasNonMain
                 ? '✅ ได้รับสิทธิ์ฟรีค่าลงทะเบียนการประชุมหลักจากคูปองบริษัท ชำระเฉพาะเวิร์กช็อปเพิ่มเติม'
@@ -344,29 +278,11 @@ export function PaymentFlow({
             : (hasNonMain
                 ? '✅ Free Main Program Pass Granted (Workshops billed separately)'
                 : '✅ Free Main Program Pass Granted');
-          remainingFreeSeats -= 1;
-        } else if (remainingFixedPool > 0) {
-          const applied = Math.min(attendeeOriginalTotal, remainingFixedPool);
-          attendeeDiscount = applied;
-          remainingFixedPool -= applied;
-          discountNotice = applied > 0
-            ? (lang === 'th' ? `✅ ได้รับส่วนลดจากคูปอง: -${applied.toLocaleString()} บาท` : `✅ Coupon Discount: -${applied.toLocaleString()} THB`)
-            : undefined;
-
-          // Deduct from activities in order
-          let poolLeft = applied;
-          itemizedActs = itemizedActs.map(a => {
-            if (poolLeft <= 0) return a;
-            const itemDisc = Math.min(a.originalPrice, poolLeft);
-            poolLeft -= itemDisc;
-            return {
-              ...a,
-              discount: itemDisc,
-              netPrice: a.originalPrice - itemDisc,
-              isDiscounted: itemDisc > 0,
-            };
-          });
-        } else if (couponData && (couponData.discountType?.toLowerCase() === 'free' || couponData.isFullFree)) {
+        } else if (coupon.result === 'fixed') {
+          discountNotice = lang === 'th'
+            ? `✅ ได้รับส่วนลดจากคูปอง: -${attendeeDiscount.toLocaleString()} บาท`
+            : `✅ Coupon Discount: -${attendeeDiscount.toLocaleString()} THB`;
+        } else if (coupon.result === 'quota_exceeded') {
           discountNotice = lang === 'th'
             ? '⚠️ เกินโควตาสิทธิ์ฟรีของคูปอง คิดราคาสมาชิกตามปกติ'
             : '⚠️ Exceeded free pass quota: member rate';
@@ -424,8 +340,7 @@ export function PaymentFlow({
 
     // A member is only granted member rate if active (not expired) and isMember is true
     const isMemberUser = Boolean(regData.isMember) && !regData.isExpiredMember && Boolean(regData.memberNo?.trim());
-    const pricingTiers = regData.pricingTiers;
-    const basePrice = regData.basePrice ?? 0;
+    const meetingPricing = { pricingTiers: regData.pricingTiers, basePrice: regData.basePrice };
 
     // Get list of activity items to evaluate
     const allActivities = (regData.selectedActivities && regData.selectedActivities.length > 0)
@@ -439,51 +354,15 @@ export function PaymentFlow({
     const selectedIds = regData.selectedProgramIds || allActivities.map(a => a.id);
     const activitiesToCalculate = allActivities.filter(a => selectedIds.includes(a.id));
 
-    // Enforce attendance rule:
-    // 1. If any selected activity is strictly 'onsite' and no online-capable main is selected -> force 'onsite'
-    // 2. Main + onsite workshop -> main may be online, workshops stay onsite
-    // 3. Online rate is only eligible for active members
-    const fmtOf = (a: any) => a.format || (a.type === 'workshop' ? 'onsite' : 'both');
-    const hasOnsiteOnly = activitiesToCalculate.some(a => fmtOf(a) === 'onsite');
-    const hasOnlineCapableMain = activitiesToCalculate.some(a => (a.type === 'main' || a.id === 'main') && fmtOf(a) !== 'onsite');
-    const isOnlineEligible = (!hasOnsiteOnly || hasOnlineCapableMain) && isMemberUser;
-    const attendType: 'onsite' | 'online' = (regData.attendanceType === 'online' && isOnlineEligible) ? 'online' : 'onsite';
+    // รูปแบบและราคาใช้กฎกลาง (ออนไลน์ได้เฉพาะสมาชิกสถานะปกติ หลักสูตรที่เปิดแบบเดียวใช้รูปแบบของตัวเอง)
+    const attendType = resolveAttendanceType(regData.attendanceType, activitiesToCalculate, isMemberUser);
+    const rateLabel = isMemberUser ? 'ราคาสมาชิก' : 'ราคาบุคคลทั่วไป';
+    const rateLabelEn = isMemberUser ? 'Member Rate' : 'Non-Member Rate';
 
-    // Calculate each item
-    let calculatedItems = activitiesToCalculate.map((act) => {
-      let price = 0;
-      let rateBadgeTh = '';
-      let rateBadgeEn = '';
-
-      if (act.type === 'main') {
-        if (attendType === 'online') {
-          price = isMemberUser
-            ? (pricingTiers?.participant?.onlineMember ?? basePrice ?? 3500)
-            : (pricingTiers?.participant?.onlineNonMember ?? pricingTiers?.participant?.onsiteNonMember ?? (basePrice ? basePrice + 1000 : 4500));
-          rateBadgeTh = isMemberUser ? 'Online (ราคาสมาชิก)' : 'Online (ราคาบุคคลทั่วไป)';
-          rateBadgeEn = isMemberUser ? 'Online (Member Rate)' : 'Online (Non-Member Rate)';
-        } else {
-          // Onsite
-          price = isMemberUser
-            ? (pricingTiers?.participant?.onsiteMember ?? basePrice ?? 3500)
-            : (pricingTiers?.participant?.onsiteNonMember ?? (basePrice ? basePrice + 1000 : 4500));
-          rateBadgeTh = isMemberUser ? 'Onsite (ราคาสมาชิก)' : 'Onsite (ราคาบุคคลทั่วไป)';
-          rateBadgeEn = isMemberUser ? 'Onsite (Member Rate)' : 'Onsite (Non-Member Rate)';
-        }
-      } else {
-        // Workshop
-        const mPrice = typeof act.memberPrice === 'number' ? act.memberPrice : 0;
-        const nonMPrice = typeof act.nonMemberPrice === 'number' ? act.nonMemberPrice : mPrice;
-        price = isMemberUser ? mPrice : nonMPrice;
-        rateBadgeTh = isMemberUser ? 'Workshop (ราคาสมาชิก)' : 'Workshop (ราคาบุคคลทั่วไป)';
-        rateBadgeEn = isMemberUser ? 'Workshop (Member Rate)' : 'Workshop (Non-Member Rate)';
-      }
-
-      const isMainAct = act.type === 'main' || act.id === 'main';
-      const resolvedFormat = isMainAct
-        ? (attendType || 'onsite')
-        : (act.format === 'both' ? attendType : (act.format || (act.type === 'workshop' ? 'onsite' : attendType)));
-
+    const calculatedItems = activitiesToCalculate.map((act) => {
+      const resolvedFormat = effectiveProgramFormat(act, attendType);
+      const price = programPrice(act, meetingPricing, isMemberUser, resolvedFormat);
+      const kindEn = isMainProgram(act) ? (resolvedFormat === 'online' ? 'Online' : 'Onsite') : 'Workshop';
       return {
         id: act.id,
         name: act.name,
@@ -494,8 +373,8 @@ export function PaymentFlow({
         discount: 0,
         netPrice: price,
         price,
-        rateBadgeTh,
-        rateBadgeEn,
+        rateBadgeTh: `${kindEn} (${rateLabel})`,
+        rateBadgeEn: `${kindEn} (${rateLabelEn})`,
       };
     });
 
@@ -625,7 +504,7 @@ export function PaymentFlow({
               attendanceType: attType,
               selectedActivities: Array.isArray(att.selectedActivities)
                 ? att.selectedActivities.map((a: any) =>
-                    (a.type === 'main' || a.id === 'main') && a.format === 'online' && attType !== 'online'
+                    isMainProgram(a) && a.format === 'online' && attType !== 'online'
                       ? { ...a, format: attType }
                       : a
                   )
@@ -656,6 +535,7 @@ export function PaymentFlow({
                 coordinatorPhone: '',
               } : undefined),
               attendees: enrichedAttendees,
+              receiptRequest: sanitizeReceiptRequest((regData as any)?.receiptRequest),
               amount: calculationResult.totalAmount,
               originalAmount: calculationResult.originalAmount,
               discountAmount: calculationResult.discountAmount,
@@ -704,6 +584,7 @@ export function PaymentFlow({
             positionCode: regData?.positionCode,
             memberNo: regData?.memberNo,
             attendanceType: calculationResult.attendType,
+            receiptRequest: sanitizeReceiptRequest((regData as any)?.receiptRequest),
             attendees: [
               {
                 nameTh: regData?.nameTh,

@@ -23,6 +23,7 @@ import {
   CorporateFormData,
 } from '@/components/resubmit/CorporateResubmitForm';
 import { SharedSlipResubmitSection } from '@/components/resubmit/SharedSlipResubmitSection';
+import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind';
 
 interface ResubmitPageProps {
   params: Promise<{ token: string }>;
@@ -255,10 +256,10 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
           }
 
           const isMemGroup = Boolean(
-            d.ticketCode?.startsWith('MEMGRP') ||
+            isGroupMembershipTicket(d.ticketCode) ||
             d.groupPayload?.type === 'membership_group_registration' ||
             (initialApplicants.length > 0 && initialAttendees.length === 0) ||
-            (d.isMembershipRegistration && !d.ticketCode?.startsWith('GRP-') && d.groupPayload?.type !== 'conference_group_registration')
+            (d.isMembershipRegistration && !isGroupConferenceTicket(d.ticketCode) && d.groupPayload?.type !== 'conference_group_registration')
           );
 
           setCorporateData({

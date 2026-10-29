@@ -43,6 +43,7 @@ import {
   lockAndAssertSeats,
   SeatUnavailableError,
 } from '@/lib/services/activitySeatService';
+import { memberNoWhere } from '@/lib/memberRules';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -502,7 +503,7 @@ export async function POST(request: NextRequest) {
     let linkedMember: { member_no: string; membership_status: string | null } | null = null;
     if (rawMemberNo) {
       linkedMember = await prisma.member.findFirst({
-        where: { OR: [{ member_no: rawMemberNo }, { member_no: rawMemberNo.padStart(4, '0') }] },
+        where: memberNoWhere(rawMemberNo),
         select: { member_no: true, membership_status: true },
       });
       if (!linkedMember) {

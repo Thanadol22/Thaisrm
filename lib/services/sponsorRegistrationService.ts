@@ -4,6 +4,8 @@ import { ADD_ON_MERGED_STATUS, isCarriedOverActivity } from '@/lib/services/regi
 import { getAttendeePricingReason, type AttendeePricingKind } from '@/lib/attendeePricingReason';
 import { deriveRegistrationStatus, registrationStatusLabel, type RegistrationStatusKey, type RegistrationStatusKind } from '@/lib/registrationStatus';
 import { byCreatedAtDesc, getPaymentSlipSnapshot } from '@/lib/services/paymentSlipSnapshot';
+import { normalizeMemberNo } from '@/lib/memberRules';
+import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind';
 
 // ประวัติการลงทะเบียนของบริษัท แตกทุกบิลเป็นรายผู้เข้าร่วม
 // ใช้ร่วมกันระหว่างหน้าประวัติการลงทะเบียนของบริษัทและการส่งอีเมลประวัติ/แจ้งค้างชำระ
@@ -96,7 +98,7 @@ export function groupPeople(payload: any): any[] {
   return attendees.length > 0 ? attendees : applicants;
 }
 
-const cleanNo = (v: unknown) => String(v ?? '').trim().replace(/^0+/, '');
+const cleanNo = normalizeMemberNo;
 
 export async function getSponsorRegistrationRows(): Promise<SponsorRegistrationRow[]> {
   const [snapshot, meetingRows, groupMembers, attendances] = await Promise.all([
@@ -122,8 +124,8 @@ export async function getSponsorRegistrationRows(): Promise<SponsorRegistrationR
       (s) =>
         s.status !== ADD_ON_MERGED_STATUS &&
         s.status !== 'cancelled' &&
-        (s.ticket_code?.startsWith('GRP') ||
-          s.ticket_code?.startsWith('MEMGRP') ||
+        (isGroupConferenceTicket(s.ticket_code) ||
+          isGroupMembershipTicket(s.ticket_code) ||
           s.slip_id.startsWith('SLIP-GRP') ||
           s.slip_id.startsWith('SLIP-SPON') ||
           s.guest_workplace !== null)

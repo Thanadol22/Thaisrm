@@ -4,6 +4,9 @@ import { attendeeBackdatedCharges, resolveAttendeeActivities } from '@/lib/servi
 import { isCarriedOverActivity } from '@/lib/services/registrationAddOnService';
 import { getAttendeePricingReason } from '@/lib/attendeePricingReason';
 import { registrationStatusLabel, type RegistrationStatusKey } from '@/lib/registrationStatus';
+import { configuredProgramFormat, isMainProgram } from '@/lib/registrationRules';
+import { normalizeMemberNo } from '@/lib/memberRules';
+import { isGroupMembershipTicket } from '@/lib/slipKind';
 
 /**
  * ข้อมูลหน้าบริษัท (ตรวจสอบสถานะและสลิปการชำระเงินบริษัท)
@@ -91,7 +94,7 @@ const thaiDateTime = (value: unknown): string => {
   });
 };
 
-const cleanNo = (v: unknown) => String(v ?? '').trim().replace(/^0+/, '');
+const cleanNo = normalizeMemberNo;
 const cleanMail = (v: unknown) => String(v ?? '').trim().toLowerCase();
 
 export interface PortalProgram {
@@ -183,7 +186,7 @@ export async function buildSponsorPortalData(email: string) {
         : [];
     const attendeesCount = people.length || 1;
     const isGroupMembership = Boolean(
-      s.ticket_code?.startsWith('MEMGRP') || payload.isGroupMembership || payload.membershipType ||
+      isGroupMembershipTicket(s.ticket_code) || payload.isGroupMembership || payload.membershipType ||
         payload.type === 'membership_group_registration'
     );
     const isFellowSlip = Boolean(payload.isFellow || payload.priceTier === 'fellow');
@@ -321,9 +324,9 @@ export async function buildSponsorPortalData(email: string) {
       let discountLeft = Math.max(0, Number(att.discountTotal ?? att.discountAmount ?? 0) || 0);
       const isFellowAttendee = Boolean(isFellowSlip || att.priceTier === 'fellow');
       const programs: PortalProgram[] = acts.map((a: any) => {
-        const isMain = a?.type === 'main' || a?.id === 'main';
+        const isMain = isMainProgram(a);
         const def = meetingActs.find((m: any) => String(m?.id) === String(a?.id)) || a;
-        const fixed = isMain ? 'both' : def?.format || (def?.type === 'workshop' ? 'onsite' : 'both');
+        const fixed = configuredProgramFormat(def);
         const listPrice = Number(a?.price);
         let progPrice: number | undefined;
         if (Number.isFinite(listPrice)) {

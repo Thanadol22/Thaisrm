@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { isMainProgram } from '@/lib/registrationRules';
 
 const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
@@ -19,7 +20,7 @@ const MAIN_PROGRAM_LABELS = ['การประชุมหลัก', 'main pr
 const normalizeProgramName = (name: unknown) =>
   String(name || '').replace(/\s*\(Main Congress\)/gi, '').trim().toLowerCase();
 
-const isMainActivity = (act: any) => act?.type === 'main' || act?.id === 'main';
+const isMainActivity = isMainProgram;
 
 /**
  * โปรแกรมที่คูปองครอบคลุม (เก็บใน remarks เป็น JSON จากหน้าจัดการคูปอง)

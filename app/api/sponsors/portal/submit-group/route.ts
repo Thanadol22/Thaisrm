@@ -5,6 +5,7 @@ import { isCouponApplicableToActivities, retireUsedSponsorCoupon } from '@/lib/s
 import crypto from 'crypto';
 import { resolveSponsorAccess, SPONSOR_SESSION_EXPIRED_MESSAGE } from '@/lib/security/sponsorAccess';
 import { sendAttendeeTicketEmail, sendAttendeeSponsoredRegistrationEmail, sendRegistrationApprovedEmail } from '@/lib/email';
+import { isActiveMembershipStatus } from '@/lib/memberRules';
 
 // ส่งอีเมล (รวมงานใน after()) ทีละฉบับ — ให้เวลาพอสำหรับกลุ่มใหญ่
 export const maxDuration = 300;
@@ -156,7 +157,7 @@ export async function POST(req: NextRequest) {
       }
 
       // ตรวจสอบสถานะสมาชิกภาพ
-      if (dbMember.membership_status && dbMember.membership_status.toLowerCase() !== 'active') {
+      if (!isActiveMembershipStatus(dbMember.membership_status)) {
         errors.push(
           `ลำดับที่ ${i + 1}: สมาชิก ${dbMember.member_no} (${dbMember.fullNameTh}) สถานะเป็น "${dbMember.membership_status}" ไม่อนุญาตให้ลงทะเบียน`
         );

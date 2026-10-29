@@ -3,6 +3,7 @@ import { programFormatOf } from '@/lib/services/attendanceFormatService';
 import { assignListNumbers, printedPlaceOf } from '@/lib/attendeeListOrder';
 import type { ExportTone } from '@/lib/export/tableExport';
 import type { AttendeeItem, MeetingItem } from './types';
+import { isMainProgram } from '@/lib/registrationRules';
 
 /* ─── ประวัติการส่งออกรายชื่อ (ใช้ร่วมกันระหว่างหน้าต่างส่งออกและเมนูส่งออกรายชื่อ) ─── */
 
@@ -162,7 +163,6 @@ export const programsOf = (m?: MeetingItem): ExportProgram[] =>
         .map((act) => ({ id: String(act.id), name: String(act.name || act.id), type: act.type, format: act.format }))
     : [];
 
-const isMainProgram = (p: ExportProgram) => p.type === 'main' || p.id === 'main';
 
 /**
  * ชื่อย่อโปรแกรมสำหรับชื่อไฟล์: การประชุมหลัก = Main, ชื่อขึ้นต้น WS/Workshop + เลข ใช้เลขนั้น
@@ -216,7 +216,7 @@ export function selectionForList(meetingId: string, key: string): Record<string,
 
 /** ผู้ที่ไม่มีข้อมูลโปรแกรมในสลิป ถือว่าลงทะเบียนเฉพาะการประชุมหลัก */
 export const attendeeHasProgram = (a: AttendeeItem, prog: { id: string; name: string; type?: string }) => {
-  if (!a.programs || a.programs.length === 0) return prog.type === 'main' || prog.id === 'main';
+  if (!a.programs || a.programs.length === 0) return isMainProgram(prog);
   return a.programs.some((p) => p.id === prog.id || (!!p.name && p.name === prog.name));
 };
 

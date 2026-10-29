@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma';
 import { formatBangkokDate, getMeetingProgramsAndDates } from '@/lib/services/dailyCheckinService';
+import { memberNoVariants, normalizeMemberNo } from '@/lib/memberRules';
 
 /**
  * การเช็คอินของผู้ที่บริษัทส่งลงทะเบียน (หน้า /account ของบริษัท)
@@ -35,7 +36,7 @@ export interface CheckinPerson {
   online: boolean;
 }
 
-const cleanNo = (v: unknown) => String(v ?? '').trim().replace(/^0+/, '');
+const cleanNo = normalizeMemberNo;
 const cleanMail = (v: unknown) => String(v ?? '').trim().toLowerCase();
 const cleanName = (v: unknown) => String(v ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -53,7 +54,7 @@ export async function getCheckinsForPeople(people: CheckinPerson[]): Promise<Map
   if (meetingIds.length === 0) return result;
 
   const nos = [...new Set(people.map((p) => cleanNo(p.memberNo)).filter(Boolean))];
-  const noVariants = [...new Set(nos.flatMap((n) => [n, n.padStart(4, '0')]))];
+  const noVariants = [...new Set(nos.flatMap(memberNoVariants))];
   const emails = [...new Set(people.filter((p) => !cleanNo(p.memberNo)).map((p) => cleanMail(p.email)).filter(Boolean))];
 
   const [meetings, attendances] = await Promise.all([

@@ -18,6 +18,7 @@ import { formatBangkokDate, getMeetingProgramsAndDates } from '@/lib/services/da
 import { parseSlipPayload } from '@/lib/services/registrationAddOnService';
 import { byCreatedAtDesc, getPaymentSlipSnapshot, pickSlipFields } from '@/lib/services/paymentSlipSnapshot';
 import { printedPlaceOf, type ListOrderBatch } from '@/lib/attendeeListOrder';
+import { isActiveMembershipStatus, normalizeMemberNo } from '@/lib/memberRules';
 
 /**
  * บัตรเข้างานรายหลักสูตร (ตาราง meeting_daily_checkins)
@@ -87,7 +88,7 @@ export function memberStatusOf(att: {
   members?: { membership_status?: string | null } | null;
 }): AttendeeMemberStatus {
   if (!att.members || att.attendance_status === 'Non-Member') return 'non_member';
-  return (att.members.membership_status || 'Active').trim().toLowerCase() === 'active' ? 'member' : 'inactive_member';
+  return isActiveMembershipStatus(att.members.membership_status) ? 'member' : 'inactive_member';
 }
 
 export interface EventAttendee {
@@ -137,7 +138,7 @@ interface Registration {
 }
 
 // ตัดเลข 0 นำหน้าแต่คงไว้อย่างน้อย 1 หลัก (เลขสมาชิก 0000 ต้องไม่กลายเป็นค่าว่าง)
-const normalizeNo = (v: unknown) => String(v ?? '').trim().replace(/^0+(?=\d)/, '');
+const normalizeNo = normalizeMemberNo;
 const normalizeMail = (v: unknown) => String(v ?? '').trim().toLowerCase();
 
 const NON_REGISTRATION_TYPES = new Set(['format_change', 'membership_registration', 'membership_group_registration']);

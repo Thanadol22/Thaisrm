@@ -31,6 +31,7 @@ import { ThaiDateRangePicker } from '@/components/ThaiDateRangePicker';
 import { ThaiDatePicker } from '@/components/ThaiDatePicker';
 import { ThaiTimeRangePicker } from '@/components/ThaiTimeRangePicker';
 import { MeetingPricingTiers, DEFAULT_PRICING_TIERS } from '@/app/admin/page';
+import { configuredProgramFormat } from '@/lib/registrationRules';
 
 export interface MeetingItem {
   id: string;
@@ -214,7 +215,7 @@ export function MeetingEditModal({
       if (meeting.activities && Array.isArray(meeting.activities) && meeting.activities.length > 0) {
         setActivities(meeting.activities.map((a: any) => ({
           ...a,
-          format: a.format || (a.type === 'workshop' ? 'onsite' : 'both')
+          format: configuredProgramFormat(a)
         })));
       } else {
         setActivities([
@@ -252,9 +253,10 @@ export function MeetingEditModal({
         setPricing({
           ...DEFAULT_PRICING_TIERS,
           participant: {
+            // การประชุมเก่าที่ยังไม่มีชุดราคา: ใช้ราคาฐานที่บันทึกไว้ ช่องอื่นเว้นว่างให้แอดมินกรอก
             onsiteMember: meeting.basePrice || 0,
-            onsiteNonMember: (meeting.basePrice || 0) + 1000,
-            onlineMember: meeting.basePrice ? Math.max(0, meeting.basePrice - 1000) : 0,
+            onsiteNonMember: 0,
+            onlineMember: 0,
           },
         });
       }
@@ -364,6 +366,15 @@ export function MeetingEditModal({
       return;
     }
 
+    // ราคาการประชุมหลักเป็นแหล่งเดียวของราคาทุกหน้า (ไม่มีราคาสำรองในโค้ด) — เตือนเมื่อยังไม่ได้ตั้ง
+    if (
+      Number(pricing.participant.onsiteMember || 0) <= 0 &&
+      Number(pricing.participant.onsiteNonMember || 0) <= 0 &&
+      !confirm('ยังไม่ได้ตั้งราคาการประชุมหลัก ผู้ลงทะเบียนจะไม่ต้องชำระค่าการประชุมหลัก ต้องการบันทึกต่อหรือไม่')
+    ) {
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -380,7 +391,7 @@ export function MeetingEditModal({
         staff_code: formData.staffCode.trim() || null,
         description: formData.description.trim() || null,
         base_price: pricing.participant.onsiteMember || formData.basePrice || 0,
-        change_format_fee: pricing.changeFee?.onsiteMember ?? 1000,
+        change_format_fee: pricing.changeFee?.onsiteMember ?? 0,
         change_format_policy: pricing.changeFee?.policyText || null,
         pricing_tiers: pricing,
         activities: activities,

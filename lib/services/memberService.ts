@@ -12,6 +12,7 @@ import {
   MEMBER_TYPE_LABELS,
   MemberStats,
 } from '@/types/member';
+import { memberNoWhere } from '@/lib/memberRules';
 
 
 /**
@@ -477,11 +478,7 @@ export async function getMemberById(id: string | number | bigint): Promise<Membe
 
   let member = await prisma.member.findFirst({
     where: {
-      OR: [
-        { member_no: strId },
-        { member_no: strId.padStart(4, '0') },
-        { member_no: strId.replace(/^0+/, '') },
-      ],
+      OR: memberNoWhere(strId).OR,
     },
     include: {
       member_educations: true,
@@ -514,11 +511,7 @@ export async function getMemberByCodeOrNo(identifier: string): Promise<Member | 
 
   const member = await prisma.member.findFirst({
     where: {
-      OR: [
-        { member_no: trimmed },
-        { member_no: trimmed.padStart(4, '0') },
-        { member_no: trimmed.replace(/^0+/, '') },
-      ],
+      OR: memberNoWhere(trimmed).OR,
     },
     include: {
       member_educations: true,
@@ -539,11 +532,7 @@ export async function updateMember(id: string | number | bigint, rawInput: Updat
   // ตรวจสอบว่ามีสมาชิกนี้อยู่หรือไม่
   let existing = await prisma.member.findFirst({
     where: {
-      OR: [
-        { member_no: strId },
-        { member_no: strId.padStart(4, '0') },
-        { member_no: strId.replace(/^0+/, '') },
-      ],
+      OR: memberNoWhere(strId).OR,
     },
   });
 
@@ -668,11 +657,7 @@ export async function deleteMember(id: string | number | bigint): Promise<boolea
     let member_no = strId;
     const existing = await prisma.member.findFirst({
       where: {
-        OR: [
-          { member_no: strId },
-          { member_no: strId.padStart(4, '0') },
-          { member_no: strId.replace(/^0+/, '') },
-        ],
+        OR: memberNoWhere(strId).OR,
       },
       select: { member_no: true },
     });

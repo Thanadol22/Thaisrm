@@ -20,6 +20,7 @@ import {
   deriveRegistrationStatus,
   normalizeRegistrationStatus,
 } from '@/lib/registrationStatus';
+import { memberNoVariants, memberNoWhere, normalizeMemberNo } from '@/lib/memberRules';
 
 /**
  * ค้นหาประวัติการลงทะเบียนรายบุคคล (อ่านอย่างเดียว) สำหรับหน้าผู้ดูแลระบบ
@@ -86,7 +87,7 @@ export type HistoryMeeting = {
 const SEARCH_LIMIT = 30;
 const NON_MEETING_TYPES = new Set(['membership_registration', 'membership_group_registration']);
 
-const normalizeNo = (v: unknown) => String(v ?? '').trim().replace(/^0+/, '');
+const normalizeNo = normalizeMemberNo;
 const normalizeMail = (v: unknown) => String(v ?? '').trim().toLowerCase();
 const normalizeName = (v: unknown) => String(v ?? '').trim().replace(/\s+/g, ' ');
 
@@ -198,7 +199,7 @@ export async function resolvePerson(params: { memberNo?: string | null; name?: s
   if (params.memberNo) {
     const no = String(params.memberNo).trim();
     const m = await prisma.member.findFirst({
-      where: { OR: [{ member_no: no }, { member_no: no.padStart(4, '0') }] },
+      where: memberNoWhere(no),
       select: { member_no: true, fullNameTh: true, fullNameEn: true, email: true, mobile: true, workplace: true, membership_status: true },
     });
     if (!m) return null;
@@ -278,7 +279,7 @@ const fmtDateTime = (d: Date | null | undefined) =>
 
 export async function getRegistrationHistory(ref: PersonRef): Promise<HistoryMeeting[]> {
   const no = ref.memberNo ? String(ref.memberNo).trim() : null;
-  const noVariants = no ? [...new Set([no, no.padStart(4, '0'), normalizeNo(no)])].filter(Boolean) : [];
+  const noVariants = memberNoVariants(no);
 
   // 1. สิทธิ์เข้าร่วมทุกสถานะ (รวมที่ยกเลิกแล้ว เพื่อให้เห็นประวัติครบ)
   const attendances = await prisma.meeting_attendances.findMany({

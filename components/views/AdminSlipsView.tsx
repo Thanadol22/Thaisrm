@@ -50,6 +50,9 @@ import { MemberDetailModal } from '@/components/MemberDetailModal';
 import { GroupAttendeeEditorModal, type GroupAttendeeEditorTarget } from '@/components/admin/GroupAttendeeEditorModal';
 import { registrationStatusBadge, registrationStatusLabel, type RegistrationStatusKey, type RegistrationStatusKind } from '@/lib/registrationStatus';
 import { getAttendeePricingReason, getPricingTone, PRICING_KIND_LABEL_TH, PRICING_TONE_CLASSES, type AttendeePricingKind } from '@/lib/attendeePricingReason';
+import type { ReceiptRequest } from '@/lib/receiptRequest';
+import { isMainProgram } from '@/lib/registrationRules';
+import { isCorporateSlip, isGroupConferenceSlip, isGroupMembershipSlip } from '@/lib/slipKind';
 
 export interface SlipActivityItem {
   id?: string;
@@ -135,7 +138,7 @@ function attendeeHasMainProgram(att: any): boolean {
   return (
     raw.some((a: any) =>
       typeof a === 'object' && a !== null
-        ? a.type === 'main' || a.id === 'main' || isMainName(a.name || a.title)
+        ? isMainProgram(a) || isMainName(a.name || a.title)
         : a === 'main' || isMainName(a)
     ) ||
     isMainName(att?.programNameTh) ||
@@ -232,6 +235,8 @@ export interface SlipRecord {
   coordinatorEmail?: string | null;
   coordinatorPhone?: string | null;
   couponCode?: string | null;
+  /** คำขอใบเสร็จรับเงินที่ผู้ลงทะเบียนแจ้งมา (null = ไม่ต้องการ) */
+  receiptRequest?: ReceiptRequest | null;
   couponInfo?: {
     code: string;
     companyName?: string;
@@ -1024,7 +1029,7 @@ export function AdminSlipsView({
     setRejectingSlipId(id);
     const target = slips.find((s) => s.id === id) || (selectedSlip?.id === id ? selectedSlip : null);
     const isMem = target?.isMembershipRegistration || target?.ticketCode?.startsWith('MEM-');
-    const isCorp = target?.isGroupMembership || target?.isGroupConference || target?.ticketCode?.startsWith('GRP-') || target?.ticketCode?.startsWith('MEMGRP');
+    const isCorp = isCorporateSlip(target);
     setRejectType('info');
     if (isPaymentReviewSlip(target)) {
       setRejectType('slip');
@@ -1124,15 +1129,6 @@ export function AdminSlipsView({
     }
   };
 
-  const isCorporateSlip = (s: SlipRecord) =>
-    Boolean(
-      s.isGroupMembership ||
-      s.isGroupConference ||
-      s.groupPayload?.attendees ||
-      s.groupPayload?.applicants ||
-      s.ticketCode?.startsWith('MEMGRP') ||
-      s.ticketCode?.startsWith('GRP-')
-    );
 
   // รอชำระเงิน = ชำระภายหลังที่ยังไม่มีสลิป (มีสลิปรออนุมัติแล้วไปอยู่ที่รอตรวจสอบ ชำระแล้วไปอยู่ที่ลงทะเบียนสำเร็จ)
   const isPayLaterSlip = (s: SlipRecord) => isRegisteredAsPayLater(s) && !hasActualSlip(s) && !s.adminAttachedSlip;
@@ -1502,12 +1498,12 @@ export function AdminSlipsView({
                   {/* Row 1: Name & Ticket Code */}
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="font-extrabold text-sm sm:text-base text-slate-900 leading-tight">
-                      {slip.isGroupMembership || slip.isGroupConference || slip.groupPayload || slip.ticketCode?.startsWith('MEMGRP') || slip.ticketCode?.startsWith('GRP-')
+                      {isCorporateSlip(slip)
                         ? (slip.companyName || (lang === 'th' ? slip.nameTh : slip.nameEn || slip.nameTh))
                         : (lang === 'th' ? slip.nameTh : slip.nameEn || slip.nameTh)}
                     </h3>
 
-                    {slip.nameEn && !slip.isGroupMembership && !slip.isGroupConference && !slip.ticketCode?.startsWith('MEMGRP') && !slip.ticketCode?.startsWith('GRP-') && (
+                    {slip.nameEn && !isCorporateSlip(slip) && (
                       <span className="text-xs text-slate-500 font-medium">
                         ({slip.nameEn})
                       </span>
@@ -1543,7 +1539,7 @@ export function AdminSlipsView({
                         <Sparkles className="w-3 h-3 text-purple-600" />
                         <span>{lang === 'th' ? 'คำขอสมัครสมาชิกใหม่' : 'New Member'}</span>
                       </span>
-                    ) :(slip.isGroupConference || slip.ticketCode?.startsWith('GRP-') || (slip.groupPayload?.attendees && slip.groupPayload.attendees.length > 0)) ? (
+                    ) :isGroupConferenceSlip(slip) ? (
                       (() => {
                         const attendees = slip.groupPayload?.attendees;
                         const isMemberGroup = Boolean(
@@ -1565,7 +1561,7 @@ export function AdminSlipsView({
                           </span>
                         );
                       })()
-                    ) : (slip.isGroupMembership || slip.ticketCode?.startsWith('MEMGRP') || (slip.groupPayload?.applicants && slip.groupPayload.applicants.length > 0)) ? (
+                    ) : isGroupMembershipSlip(slip) ? (
                       <>
                         <span className="text-[10px] font-black bg-indigo-50 text-indigo-800 px-2 py-0.5 rounded-md border border-indigo-200 flex items-center gap-1 shadow-2xs">
                           <Building2 className="w-3 h-3 text-indigo-600" />
@@ -1590,7 +1586,7 @@ export function AdminSlipsView({
                     )}
 
                     {/* Attendance Format Badge — รายบุคคลเท่านั้น (กลุ่มแสดงรายคนในหน้ารายละเอียด) */}
-                    {!slip.isMembershipRegistration && !slip.isGroupMembership && !slip.isGroupConference && !slip.ticketCode?.startsWith('GRP-') && !slip.ticketCode?.startsWith('MEMGRP') && (() => {
+                    {!slip.isMembershipRegistration && !isCorporateSlip(slip) && (() => {
                       const isOnline = (slip.attendanceType || slip.guestPayload?.attendanceType) === 'online';
                       return (
                         <span className={`text-[10px] font-black px-2 py-0.5 rounded-md border flex items-center gap-1 shadow-2xs ${isOnline
@@ -1663,7 +1659,7 @@ export function AdminSlipsView({
                   {/* Row 3: Meta Info (ธนาคาร, ชื่องานประชุม, ตำแหน่ง, หน่วยงานบุคคล) */}
                   <div className="flex items-center gap-x-3 gap-y-1 text-xs text-slate-600 flex-wrap">
                     {/* ไม่แสดง workplace ส่วนบุคคลมาปนกับบริษัท (ข้อ 2) */}
-                    {slip.workplace && !slip.isGroupMembership && !slip.isGroupConference && !slip.ticketCode?.startsWith('GRP-') && !slip.ticketCode?.startsWith('MEMGRP') && slip.workplace !== slip.nameTh && (
+                    {slip.workplace && !isCorporateSlip(slip) && slip.workplace !== slip.nameTh && (
                       <>
                         <span className="flex items-center gap-1 font-medium">
                           <Building2 className="w-3.5 h-3.5 text-slate-400" />
@@ -1672,7 +1668,7 @@ export function AdminSlipsView({
                         <span className="text-slate-300">•</span>
                       </>
                     )}
-                    {slip.position && !slip.isGroupMembership && !slip.isGroupConference && !slip.ticketCode?.startsWith('GRP-') && !slip.ticketCode?.startsWith('MEMGRP') && (
+                    {slip.position && !isCorporateSlip(slip) && (
                       <>
                         <span className="flex items-center gap-1 font-medium text-slate-600">
                           <User className="w-3.5 h-3.5 text-slate-400" />
@@ -1785,7 +1781,7 @@ export function AdminSlipsView({
                 className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-4 sm:px-5 py-3 bg-slate-50/70 border-t border-slate-100 cursor-default"
               >
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {slip.isGroupMembership || slip.isGroupConference || slip.groupPayload?.attendees || slip.groupPayload?.applicants || slip.ticketCode?.startsWith('MEMGRP') || slip.ticketCode?.startsWith('GRP-') ? (
+                  {isCorporateSlip(slip) ? (
                     <button
                       onClick={() => setSelectedSlip(slip)}
                       className={CARD_ACTION_BTN}
@@ -1956,9 +1952,9 @@ export function AdminSlipsView({
                   </div>
                   <div>
                     <h3 className="font-extrabold text-slate-900 text-sm sm:text-base leading-tight">
-                      {selectedSlip.isGroupMembership || (Array.isArray(selectedSlip.groupPayload?.applicants) && selectedSlip.groupPayload.applicants.length > 0) || selectedSlip.ticketCode?.startsWith('MEMGRP')
+                      {isGroupMembershipSlip(selectedSlip)
                         ? (lang === 'th' ? 'คำขอสมัครสมาชิกแบบกลุ่ม & สลิปโอนเงิน' : 'Group Membership Application & Slip')
-                        : selectedSlip.isGroupConference || (Array.isArray(selectedSlip.groupPayload?.attendees) && selectedSlip.groupPayload.attendees.length > 0) || selectedSlip.ticketCode?.startsWith('GRP-')
+                        : isGroupConferenceSlip(selectedSlip)
                           ? (lang === 'th' ? 'คำขอลงทะเบียนประชุมแบบกลุ่ม & สลิปโอนเงิน' : 'Group Conference Registration & Slip')
                           : selectedSlip.isMembershipRegistration
                             ? (lang === 'th' ? 'คำขอสมัครสมาชิกสมาคม & สลิปโอนเงิน' : 'Membership Application & Slip')
@@ -2279,8 +2275,30 @@ export function AdminSlipsView({
                   </div>
                 ) : null}
 
+                {/* คำขอใบเสร็จรับเงิน */}
+                {selectedSlip.receiptRequest?.wanted && (
+                  <div className="bg-sky-50 border border-sky-200 rounded-2xl p-4 space-y-2">
+                    <div className="flex items-center gap-2 text-sky-950 font-extrabold text-xs sm:text-sm">
+                      <Receipt className="w-4 h-4 text-sky-600" />
+                      <span>
+                        {selectedSlip.receiptRequest.issueTo === 'other'
+                          ? 'ต้องการใบเสร็จรับเงิน ออกในนามอื่น'
+                          : (selectedSlip.isGroupConference ? 'ต้องการใบเสร็จรับเงิน ออกในนามบริษัท' : 'ต้องการใบเสร็จรับเงิน ออกในนามผู้ลงทะเบียน')}
+                      </span>
+                    </div>
+                    {selectedSlip.receiptRequest.issueTo === 'other' && (
+                      <div className="text-xs text-slate-700 bg-white/90 p-2.5 rounded-xl border border-sky-100 space-y-1 leading-relaxed">
+                        <p><strong>ชื่อ:</strong> {selectedSlip.receiptRequest.name || '-'}</p>
+                        <p><strong>ที่อยู่:</strong> {selectedSlip.receiptRequest.address || '-'}</p>
+                        <p><strong>เลขประจำตัวผู้เสียภาษี:</strong> {selectedSlip.receiptRequest.taxId || '-'}</p>
+                        <p><strong>เบอร์โทรศัพท์:</strong> {selectedSlip.receiptRequest.phone || '-'}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Corporate / Group Membership Detailed List (If Corporate Group Application) */}
-                {Boolean(selectedSlip.isGroupMembership || (Array.isArray(selectedSlip.groupPayload?.applicants) && selectedSlip.groupPayload.applicants.length > 0) || selectedSlip.ticketCode?.startsWith('MEMGRP')) &&
+                {Boolean(isGroupMembershipSlip(selectedSlip)) &&
                   Array.isArray(selectedSlip.groupPayload?.applicants) &&
                   selectedSlip.groupPayload.applicants.length > 0 && (
                   <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-3">
@@ -2385,7 +2403,7 @@ export function AdminSlipsView({
                 )}
 
                 {/* Corporate / Group Conference Attendees Detailed List (If Corporate Group Conference Application) */}
-                {Boolean(selectedSlip.isGroupConference || (Array.isArray(selectedSlip.groupPayload?.attendees) && selectedSlip.groupPayload.attendees.length > 0) || selectedSlip.ticketCode?.startsWith('GRP-')) &&
+                {Boolean(isGroupConferenceSlip(selectedSlip)) &&
                   Array.isArray(selectedSlip.groupPayload?.attendees) &&
                   selectedSlip.groupPayload.attendees.length > 0 && (
                     <div className="bg-sky-50/70 border border-sky-200 rounded-2xl p-4 space-y-3">
@@ -2707,7 +2725,7 @@ export function AdminSlipsView({
                   {/* ชื่อบริษัท / หน่วยงาน หรือชื่อผู้เข้าร่วม */}
                   <div className="flex items-center justify-between py-1.5 border-b border-slate-200/80 gap-3">
                     <span className="text-slate-500 font-bold text-xs sm:text-sm shrink-0">
-                      {selectedSlip.isGroupMembership || selectedSlip.isGroupConference || selectedSlip.groupPayload?.attendees || selectedSlip.groupPayload?.applicants || selectedSlip.ticketCode?.startsWith('MEMGRP') || selectedSlip.ticketCode?.startsWith('GRP-')
+                      {isCorporateSlip(selectedSlip)
                         ? (lang === 'th' ? 'ชื่อบริษัท / หน่วยงาน' : 'Company / Organization')
                         : (lang === 'th' ? 'ชื่อผู้เข้าร่วม' : 'Attendee Name')}
                     </span>
@@ -2715,7 +2733,7 @@ export function AdminSlipsView({
                       <span className="font-black text-sm sm:text-base text-slate-900 block">
                         {selectedSlip.companyName || selectedSlip.nameTh}
                       </span>
-                      {selectedSlip.nameEn && !selectedSlip.isGroupMembership && !selectedSlip.isGroupConference && !selectedSlip.ticketCode?.startsWith('GRP-') && !selectedSlip.ticketCode?.startsWith('MEMGRP') && (
+                      {selectedSlip.nameEn && !isCorporateSlip(selectedSlip) && (
                         <span className="text-xs text-slate-500 font-medium block">
                           {selectedSlip.nameEn}
                         </span>
@@ -2724,7 +2742,7 @@ export function AdminSlipsView({
                   </div>
 
                   {/* ตำแหน่ง (Position) */}
-                  {selectedSlip.position && !selectedSlip.isGroupMembership && !selectedSlip.isGroupConference && !selectedSlip.ticketCode?.startsWith('GRP-') && !selectedSlip.ticketCode?.startsWith('MEMGRP') && (
+                  {selectedSlip.position && !isCorporateSlip(selectedSlip) && (
                     <div className="flex items-center justify-between py-1.5 border-b border-slate-200/80 gap-3">
                       <span className="text-slate-500 font-bold text-xs sm:text-sm shrink-0">
                         {lang === 'th' ? 'ตำแหน่ง' : 'Position'}
@@ -2736,7 +2754,7 @@ export function AdminSlipsView({
                   )}
 
                   {/* รูปแบบการเข้าร่วม */}
-                  {(selectedSlip.attendanceType || selectedSlip.guestPayload?.attendanceType || (canEditFormat(selectedSlip) && !selectedSlip.isMembershipRegistration)) && !selectedSlip.isGroupMembership && !selectedSlip.isGroupConference && !selectedSlip.ticketCode?.startsWith('GRP-') && !selectedSlip.ticketCode?.startsWith('MEMGRP') && (() => {
+                  {(selectedSlip.attendanceType || selectedSlip.guestPayload?.attendanceType || (canEditFormat(selectedSlip) && !selectedSlip.isMembershipRegistration)) && !isCorporateSlip(selectedSlip) && (() => {
                     const rawFormat = selectedSlip.attendanceType || selectedSlip.guestPayload?.attendanceType;
                     // ไม่มีข้อมูลถือว่าเป็นออนไซต์ ตามค่าเริ่มต้นของฟอร์มลงทะเบียน
                     const currentFormat: 'onsite' | 'online' = rawFormat === 'online' ? 'online' : 'onsite';
@@ -2772,7 +2790,7 @@ export function AdminSlipsView({
                       {lang === 'th' ? 'สถานะผู้สมัคร' : 'Status'}
                     </span>
                     <span
-                      className={`font-black text-xs sm:text-sm text-right ${selectedSlip.isGroupConference || selectedSlip.ticketCode?.startsWith('GRP-')
+                      className={`font-black text-xs sm:text-sm text-right ${isGroupConferenceSlip(selectedSlip)
                           ? 'text-brand-600'
                           : selectedSlip.isGroupMembership || selectedSlip.groupPayload?.applicants
                             ? 'text-indigo-800'
@@ -2790,7 +2808,7 @@ export function AdminSlipsView({
                           (Array.isArray(attendees) && attendees.some((a: any) => a.isMember || a.memberNo))
                         );
                         const count = attendees?.length || 1;
-                        if (selectedSlip.isGroupConference || (attendees && attendees.length > 0) || selectedSlip.ticketCode?.startsWith('GRP-')) {
+                        if (isGroupConferenceSlip(selectedSlip) || (attendees && attendees.length > 0)) {
                           return lang === 'th'
                             ? (isMemberGroup ? `ลงทะเบียนประชุมแบบกลุ่ม - สมาชิกสมาคม (${count} ท่าน)` : `ลงทะเบียนประชุมแบบกลุ่ม (${count} ท่าน)`)
                             : (isMemberGroup ? `Corporate Member Group (${count} Attendees)` : `Group Conference (${count} Attendees)`);
@@ -2845,7 +2863,7 @@ export function AdminSlipsView({
                   )}
 
                   {/* หน่วยงาน (แสดงเฉพาะกรณีบุคคลทั่วไป หรือสมาชิกรายบุคคล ไม่แสดงซ้ำในกรณีบริษัท - ข้อ 2) */}
-                  {!selectedSlip.isGroupMembership && !selectedSlip.isGroupConference && !selectedSlip.groupPayload?.attendees && !selectedSlip.groupPayload?.applicants && !selectedSlip.ticketCode?.startsWith('GRP-') && !selectedSlip.ticketCode?.startsWith('MEMGRP') && (
+                  {!isCorporateSlip(selectedSlip) && (
                     <div className="flex items-center justify-between py-1.5 border-b border-slate-200/80 gap-3">
                       <span className="text-slate-500 font-bold text-xs sm:text-sm shrink-0">
                         {lang === 'th' ? 'หน่วยงาน' : 'Workplace'}
@@ -2880,7 +2898,7 @@ export function AdminSlipsView({
                   )}
 
                   {/* ข้อมูลติดต่อ (กรณีบริษัท: แสดงข้อมูลผู้ประสานงานบริษัทเท่านั้น อย่านำอีเมลส่วนบุคคลมาปน - ข้อ 2) */}
-                  {selectedSlip.isGroupMembership || selectedSlip.isGroupConference || selectedSlip.groupPayload?.attendees || selectedSlip.groupPayload?.applicants || selectedSlip.ticketCode?.startsWith('GRP-') || selectedSlip.ticketCode?.startsWith('MEMGRP') ? (
+                  {isCorporateSlip(selectedSlip) ? (
                     <div className="flex items-center justify-between py-1.5 border-b border-slate-200/80 gap-3">
                       <span className="text-slate-500 font-bold text-xs sm:text-sm shrink-0">
                         {lang === 'th' ? 'ผู้ประสานงานบริษัท' : 'Company Coordinator'}
@@ -2955,16 +2973,8 @@ export function AdminSlipsView({
 
                 {/* Registered Courses & Activities Section */}
                 {(() => {
-                  const isGroupConf = Boolean(
-                    selectedSlip.isGroupConference ||
-                    (selectedSlip.groupPayload?.attendees && selectedSlip.groupPayload.attendees.length > 0) ||
-                    selectedSlip.ticketCode?.startsWith('GRP-')
-                  );
-                  const isGroupMem = Boolean(
-                    selectedSlip.isGroupMembership ||
-                    (selectedSlip.groupPayload?.applicants && selectedSlip.groupPayload.applicants.length > 0) ||
-                    selectedSlip.ticketCode?.startsWith('MEMGRP')
-                  );
+                  const isGroupConf = isGroupConferenceSlip(selectedSlip);
+                  const isGroupMem = isGroupMembershipSlip(selectedSlip);
                   const isGroup = isGroupConf || isGroupMem;
                   const attendeesCount = selectedSlip.groupPayload?.attendees?.length || selectedSlip.groupPayload?.applicants?.length || 1;
                   const acts = parseSlipActivities(selectedSlip.selectedActivities, selectedSlip.amount);
@@ -3500,7 +3510,7 @@ export function AdminSlipsView({
                   );
                 }
                 const isMem = target?.isMembershipRegistration || target?.ticketCode?.startsWith('MEM-');
-                const isCorp = target?.isGroupMembership || target?.isGroupConference || target?.ticketCode?.startsWith('GRP-') || target?.ticketCode?.startsWith('MEMGRP');
+                const isCorp = isCorporateSlip(target);
 
                 return (
                   <>

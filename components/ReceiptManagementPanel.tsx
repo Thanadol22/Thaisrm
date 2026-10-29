@@ -66,6 +66,7 @@ export function ReceiptManagementPanel({
   const [filterMeetingId, setFilterMeetingId] = useState('all');
   const [filterType, setFilterType] = useState<'all' | 'company' | 'individual'>('all');
   const [filterPayment, setFilterPayment] = useState<'all' | ReceiptPaymentState>('all');
+  const [onlyRequested, setOnlyRequested] = useState(false);
 
   // Pagination state (Default 5 items per page)
   const [currentPage, setCurrentPage] = useState(1);
@@ -81,12 +82,12 @@ export function ReceiptManagementPanel({
   // Reset to page 1 on filter/search change
   React.useEffect(() => {
     setCurrentPage(1);
-  }, [search, filterMeetingId, filterType, filterPayment]);
+  }, [search, filterMeetingId, filterType, filterPayment, onlyRequested]);
 
   // Statistics
   const totalAmount = useMemo(() => {
     // ใบเสร็จรายคนในบิลกลุ่มเป็นยอดเดียวกับใบเสร็จบริษัท ไม่นับซ้ำ
-    return receipts.reduce((sum, r) => sum + (r.isGroupAttendee ? 0 : r.totalAmount), 0);
+    return receipts.reduce((sum, r) => sum + (r.isGroupAttendee || r.status === 'cancelled' ? 0 : r.totalAmount), 0);
   }, [receipts]);
 
   const companyReceiptsCount = useMemo(() => {
@@ -109,6 +110,7 @@ export function ReceiptManagementPanel({
       const matchMeeting = filterMeetingId === 'all' || r.meetingId === filterMeetingId;
       const matchType = filterType === 'all' || r.payerType === filterType;
       const matchPayment = filterPayment === 'all' || (r.paymentState || 'none') === filterPayment;
+      const matchRequested = !onlyRequested || Boolean(r.receiptRequest?.wanted);
       const q = search.toLowerCase().trim();
       const matchSearch =
         !q ||
@@ -118,9 +120,11 @@ export function ReceiptManagementPanel({
         (r.payerPhone && r.payerPhone.includes(q)) ||
         r.items.some((item) => item.title.toLowerCase().includes(q));
 
-      return matchMeeting && matchType && matchPayment && matchSearch;
+      return matchMeeting && matchType && matchPayment && matchRequested && matchSearch;
     });
-  }, [receipts, filterMeetingId, filterType, filterPayment, search]);
+  }, [receipts, filterMeetingId, filterType, filterPayment, onlyRequested, search]);
+
+  const requestedCount = useMemo(() => receipts.filter((r) => r.receiptRequest?.wanted).length, [receipts]);
 
   // Paginated receipts (5 items per page)
   const paginatedReceipts = useMemo(() => {
@@ -151,14 +155,10 @@ export function ReceiptManagementPanel({
   };
 
   const handleDuplicate = (receipt: ReceiptData) => {
-    let maxId = 0;
-    receipts.forEach((r) => {
-      const numId = parseInt(r.id, 10);
-      if (!isNaN(numId) && numId > maxId) maxId = numId;
-    });
+    // ให้เซิร์ฟเวอร์กำหนดรหัสใหม่ (รหัสที่คำนวณจากรายการบนหน้าจออาจซ้ำกับใบเสร็จที่เพิ่งออก แล้วเขียนทับ)
     const duplicated: ReceiptData = {
       ...receipt,
-      id: String(maxId + 1),
+      id: '',
       receiptNo: `${receipt.receiptNo}-COPY`,
       createdAt: new Date().toISOString().split('T')[0],
     };
@@ -208,6 +208,14 @@ export function ReceiptManagementPanel({
           placeholder="ค้นหาเลขที่ใบเสร็จ, ผู้ชำระเงิน, เลขผู้เสียภาษี, รายการ..."
         />
         <ToolbarGroup>
+          <Segmented
+            value={onlyRequested ? 'requested' : 'all'}
+            onChange={(v) => setOnlyRequested(v === 'requested')}
+            options={[
+              { id: 'all', label: 'ทุกใบ' },
+              { id: 'requested', label: `ผู้ลงทะเบียนขอใบเสร็จ (${requestedCount})` },
+            ]}
+          />
           <Segmented
             value={filterType}
             onChange={setFilterType}
@@ -301,6 +309,11 @@ export function ReceiptManagementPanel({
                         {r.isGroupAttendee && (
                           <span className="shrink-0 text-[10px] px-1.5 py-0.5 bg-violet-50 text-violet-700 rounded font-bold border border-violet-200 whitespace-nowrap">
                             ในบิลกลุ่ม
+                          </span>
+                        )}
+                        {r.receiptRequest?.wanted && (
+                          <span className="shrink-0 text-[10px] px-1.5 py-0.5 bg-sky-50 text-sky-700 rounded font-bold border border-sky-200 whitespace-nowrap">
+                            {r.receiptRequest.issueTo === 'other' ? 'ขอใบเสร็จในนามอื่น' : 'ขอใบเสร็จ'}
                           </span>
                         )}
                       </div>

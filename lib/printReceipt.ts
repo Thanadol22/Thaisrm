@@ -1,7 +1,10 @@
 import { ReceiptData, DEFAULT_ASSOCIATION_INFO } from '@/types/receipt';
 import { thaiBahtText } from '@/lib/thaiBahtText';
+import { DEFAULT_SYSTEM_SETTINGS } from '@/lib/systemSettingsDefaults';
 
 function isIndividualOrRegistration(data: ReceiptData): boolean {
+  // มีเลขประจำตัวผู้เสียภาษี (เช่น ผู้ลงทะเบียนขอออกในนามอื่น) แสดงที่อยู่ เบอร์โทร และเลขผู้เสียภาษีเสมอ
+  if (data.payerTaxId) return false;
   if (data.payerType === 'individual') return true;
   const purpose = (data.purposeText || '').toLowerCase();
   if (purpose.includes('ลงทะเบียน') || purpose.includes('สมัคร') || purpose.includes('สมาชิก')) {
@@ -297,7 +300,7 @@ export function generateReceiptHtml(data: ReceiptData): string {
     <div class="payer-box">
       <div class="indent-text">
         <span>สมาคมเวชศาสตร์การเจริญพันธุ์ไทย </span>
-        <span>${escapeHtml(data.purposeText || 'ได้รับเงินสนับสนุน ประจำปี 2569')}</span>
+        <span>${escapeHtml(data.purposeText || DEFAULT_SYSTEM_SETTINGS.receipt_tpl3_purpose)}</span>
       </div>
       <div style="margin-top: 2px;">
         <span style="margin-right: 12px;">จาก</span>
@@ -364,7 +367,7 @@ export function generateReceiptHtml(data: ReceiptData): string {
       <!-- Signature 2: Authorized Signer -->
       <div class="sig-row">
         <div class="sig-left">
-          <div>ลงชื่อ.................................................................. ${escapeHtml(data.authorizedSignerRole || 'เหรัญญิก / ผู้รับเงิน')}</div>
+          <div>ลงชื่อ.................................................................. ${escapeHtml(data.authorizedSignerRole || DEFAULT_SYSTEM_SETTINGS.receipt_authorized_role)}</div>
           <div style="padding-left: 12px;">
             (&nbsp;${data.authorizedSignerName ? `.............${escapeHtml(data.authorizedSignerName)}...............` : '.........................................................................'}&nbsp;)
           </div>
@@ -377,7 +380,7 @@ export function generateReceiptHtml(data: ReceiptData): string {
       <!-- Signature 3: Prepared By -->
       <div class="sig-row" style="margin-bottom: 0;">
         <div class="sig-left">
-          <div>ลงชื่อ................................................................ ${escapeHtml(data.preparedByRole || 'ผู้จัดทำ')}</div>
+          <div>ลงชื่อ................................................................ ${escapeHtml(data.preparedByRole || DEFAULT_SYSTEM_SETTINGS.receipt_prepared_role)}</div>
           <div style="padding-left: 12px;">
             (&nbsp;${data.preparedByName ? `..${escapeHtml(data.preparedByName)} ....` : '.........................................................................'}&nbsp;)
           </div>

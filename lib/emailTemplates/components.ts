@@ -1,3 +1,4 @@
+import { DEFAULT_SYSTEM_SETTINGS, contactEmailOf, contactWebsiteOf } from '@/lib/systemSettingsDefaults';
 /**
  * ชิ้นส่วน HTML ที่ใช้ร่วมกันในทุกอีเมล (inline style + table เพื่อให้แสดงผลได้ใน Gmail, Apple Mail, Outlook)
  * ออกแบบจากจอมือถือก่อน: ค่าเริ่มต้นเรียงซ้อนแนวตั้ง แล้วใช้ media query (min-width: 600px) ขยายเป็นสองคอลัมน์บนจอกว้าง
@@ -124,11 +125,12 @@ export interface EmailLayoutContext {
   event?: EmailEventHeader | null;
 }
 
+/** ค่าสำรองของส่วนหัว/ท้ายอีเมล มาจากค่าเริ่มต้นชุดกลางของหน้าตั้งค่า (ค่าจริงอ่านจาก system_settings) */
 export const DEFAULT_ASSOCIATION: EmailAssociationInfo = {
-  nameTh: 'สมาคมเวชศาสตร์การเจริญพันธุ์ไทย',
-  nameEn: 'Thai Society for Reproductive Medicine',
-  email: 'tsrm.info@gmail.com',
-  website: 'https://thaisrm.com',
+  nameTh: DEFAULT_SYSTEM_SETTINGS.association_name_th,
+  nameEn: DEFAULT_SYSTEM_SETTINGS.association_name_en,
+  email: contactEmailOf(DEFAULT_SYSTEM_SETTINGS.association_contact),
+  website: contactWebsiteOf(DEFAULT_SYSTEM_SETTINGS.association_contact),
 };
 
 /** สร้างข้อมูลส่วนหัวจากแถวในตาราง meetings (ใช้ได้ทั้งฝั่งเซิร์ฟเวอร์และหน้าแอดมิน) */

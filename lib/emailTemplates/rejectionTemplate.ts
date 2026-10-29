@@ -1,5 +1,6 @@
 import { renderBaseEmailLayout } from './baseLayout';
 import { C, button, card, esc, greet, intro, kv, money, notice, paragraph, type EmailLayoutContext } from './components';
+import { isGroupMembershipTicket } from '@/lib/slipKind';
 
 export interface SlipRejectionEmailOptions {
   recipientName: string;
@@ -19,7 +20,7 @@ export interface SlipRejectionEmailOptions {
 
 export function renderSlipRejectionEmail(options: SlipRejectionEmailOptions): string {
   const isInfoMode = options.rejectType === 'info' || (options.rejectionReason?.includes('ข้อมูล') && !options.rejectionReason?.includes('สลิป'));
-  const isCorporate = Boolean(options.isCorporate || options.ticketCode?.startsWith('MEMGRP'));
+  const isCorporate = Boolean(options.isCorporate || isGroupMembershipTicket(options.ticketCode));
   // ใบสมัครสมาชิกไม่ผูกกับงานประชุม ใช้ส่วนหัวแบบสมาคม
   const isMembership = Boolean(options.ticketCode?.startsWith('MEM')) || (options.meetingName || '').startsWith('การสมัครสมาชิก');
 

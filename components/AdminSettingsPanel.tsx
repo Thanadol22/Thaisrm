@@ -22,7 +22,7 @@ import {
   Eye,
   Images
 } from 'lucide-react';
-import { SystemSettings, DEFAULT_SYSTEM_SETTINGS } from '@/lib/services/settingsService';
+import { type SystemSettings, DEFAULT_SYSTEM_SETTINGS } from '@/lib/systemSettingsDefaults';
 import { ReceiptModal } from '@/components/ReceiptModal';
 import { SlipRejectionPreviewModal } from '@/components/SlipRejectionPreviewModal';
 import { ReceiptData, DEFAULT_ASSOCIATION_INFO } from '@/types/receipt';
@@ -131,7 +131,7 @@ export function AdminSettingsPanel({ onShowToast, initialSection }: AdminSetting
         id: 'PREVIEW-RECEIPT-1',
         receiptNo: '2569/02-021',
         receiptDate: today,
-        purposeText: settings.receipt_tpl1_purpose || 'ได้รับเงินค่าลงทะเบียน ประจำปี 2569',
+        purposeText: settings.receipt_tpl1_purpose || DEFAULT_SYSTEM_SETTINGS.receipt_tpl1_purpose,
         payerType: 'individual',
         payerName: 'ชื่อ-นามสกุล (ผู้ลงทะเบียนตัวอย่าง)',
         payerAddressLine1: '',
@@ -142,7 +142,7 @@ export function AdminSettingsPanel({ onShowToast, initialSection }: AdminSetting
           {
             id: 'item-preview-1',
             itemNumber: 1,
-            title: settings.receipt_tpl1_title || 'ค่าลงทะเบียน',
+            title: settings.receipt_tpl1_title || DEFAULT_SYSTEM_SETTINGS.receipt_tpl1_title,
             subDetails: [
               ...details,
               'จัดขึ้นวันที่ 20-22 ตุลาคม 2569',
@@ -175,7 +175,7 @@ export function AdminSettingsPanel({ onShowToast, initialSection }: AdminSetting
         id: 'PREVIEW-RECEIPT-2',
         receiptNo: '2569/02-022',
         receiptDate: today,
-        purposeText: settings.receipt_tpl2_purpose || 'ได้รับเงินค่าสมัครสมาชิกสมาคมฯ ประจำปี 2569',
+        purposeText: settings.receipt_tpl2_purpose || DEFAULT_SYSTEM_SETTINGS.receipt_tpl2_purpose,
         payerType: 'individual',
         payerName: 'ชื่อ-นามสกุล (สมาชิกตัวอย่าง)',
         payerAddressLine1: '',
@@ -214,7 +214,7 @@ export function AdminSettingsPanel({ onShowToast, initialSection }: AdminSetting
         id: 'PREVIEW-RECEIPT-3',
         receiptNo: '2569/02-094',
         receiptDate: today,
-        purposeText: settings.receipt_tpl3_purpose || 'ได้รับเงินสนับสนุน ประจำปี 2569',
+        purposeText: settings.receipt_tpl3_purpose || DEFAULT_SYSTEM_SETTINGS.receipt_tpl3_purpose,
         payerType: 'company',
         payerName: 'ชื่อบริษัท / หน่วยงานตัวอย่าง',
         branchName: 'สำนักงานใหญ่',
@@ -226,7 +226,7 @@ export function AdminSettingsPanel({ onShowToast, initialSection }: AdminSetting
           {
             id: 'item-preview-3',
             itemNumber: 1,
-            title: settings.receipt_tpl3_title || 'ค่าสนับสนุนการประชุมวิชาการ และการประชุมใหญ่สามัญประจำปี 2569',
+            title: settings.receipt_tpl3_title || DEFAULT_SYSTEM_SETTINGS.receipt_tpl3_title,
             subDetails: [
               ...details,
               'จัดขึ้นวันที่ 20-22 ตุลาคม 2569',
@@ -543,6 +543,9 @@ export function AdminSettingsPanel({ onShowToast, initialSection }: AdminSetting
                 onChange={(e) => handleChange('association_contact', e.target.value)}
                 className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:bg-white transition"
               />
+              <p className="mt-1 text-[11px] text-slate-500 leading-relaxed text-pretty">
+                อีเมลและเว็บไซต์ในช่องนี้ใช้เป็นช่องทางติดต่อท้ายอีเมลทุกฉบับและบนใบเสร็จ
+              </p>
             </div>
 
             <div className="md:col-span-2">
@@ -609,6 +612,33 @@ export function AdminSettingsPanel({ onShowToast, initialSection }: AdminSetting
                 className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:bg-white transition"
               />
             </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                ข้อความแจ้งการรับใบเสร็จ
+              </label>
+              <input
+                type="text"
+                value={settings.receipt_pickup_note}
+                onChange={(e) => handleChange('receipt_pickup_note', e.target.value)}
+                placeholder="เช่น รับใบเสร็จที่จุดลงทะเบียน วันจัดประชุม"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:bg-white transition"
+              />
+              <p className="mt-1 text-[11px] text-slate-500 leading-relaxed">แสดงในหน้าลงทะเบียนเมื่อผู้ลงทะเบียนติ๊กว่าต้องการใบเสร็จ</p>
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                ข้อความแจ้งการรับใบเสร็จ ภาษาอังกฤษ
+              </label>
+              <input
+                type="text"
+                value={settings.receipt_pickup_note_en}
+                onChange={(e) => handleChange('receipt_pickup_note_en', e.target.value)}
+                placeholder="เช่น Collect your receipt at the registration desk on the conference day"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:bg-white transition"
+              />
+            </div>
           </div>
         </div>
 
@@ -656,7 +686,7 @@ export function AdminSettingsPanel({ onShowToast, initialSection }: AdminSetting
               <span className="w-5 h-5 rounded-full bg-blue-100 text-brand-600 text-[11px] flex items-center justify-center font-black">
                 1
               </span>
-              <span>{settings.receipt_tpl1_name || 'ค่าลงทะเบียน'}</span>
+              <span>{settings.receipt_tpl1_name || DEFAULT_SYSTEM_SETTINGS.receipt_tpl1_title}</span>
             </button>
 
             <button

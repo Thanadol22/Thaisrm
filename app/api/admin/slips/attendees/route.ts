@@ -16,6 +16,8 @@ import {
   resolveAttendeeActivities,
 } from '@/lib/services/sponsorCouponService';
 import { attendeeFormatOf } from '@/lib/services/attendanceFormatService';
+import { isMainProgram, programFormatOf, programPrice } from '@/lib/registrationRules';
+import { isActiveMembershipStatus, memberNoWhere, sameMemberNo } from '@/lib/memberRules';
 import { ONLINE_MEMBERS_ONLY_MESSAGE, wantsOnlineMain } from '@/lib/services/onlineEligibilityService';
 
 export const dynamic = 'force-dynamic';
@@ -47,7 +49,6 @@ class EditError extends Error {
 
 const clean = (v: unknown) => String(v ?? '').trim();
 const lower = (v: unknown) => clean(v).toLowerCase();
-const normalizeMemberNo = (v: unknown) => clean(v).replace(/^0+/, '');
 const toInt = (v: unknown) => Math.max(0, Math.round(Number(v) || 0));
 
 function isGroupConferencePayload(p: any): boolean {
@@ -73,19 +74,12 @@ function attendeeName(att: any): string {
   return clean(att?.nameTh || att?.nameEn || att?.fullNameTh || att?.fullNameEn) || 'ผู้เข้าร่วมประชุม';
 }
 
-function sameMember(a: unknown, b: unknown): boolean {
-  const x = normalizeMemberNo(a);
-  return Boolean(x) && x === normalizeMemberNo(b);
-}
+const sameMember = sameMemberNo;
 
 async function findMember(db: Tx | typeof prisma, rawNo: string) {
   const no = clean(rawNo);
   if (!no) return null;
-  return db.member.findFirst({
-    where: {
-      OR: [{ member_no: no }, { member_no: no.padStart(4, '0') }, { member_no: no.replace(/^0+/, '') }],
-    },
-  });
+  return db.member.findFirst({ where: memberNoWhere(no) });
 }
 
 /** รายการที่ลงผ่านฟอร์มเฉพาะ: ใช้กิจกรรมและราคาของฟอร์มแทนราคาปกติของงานประชุม */
@@ -100,19 +94,9 @@ async function withSpecialFormPricing<T extends { activities: unknown; pricing_t
   return buildSpecialFormMeeting(meeting, resolveSpecialFormItems(form, meeting)) as T;
 }
 
-/** ราคาตั้งต้นของกิจกรรมตามสถานะสมาชิกและรูปแบบการเข้าร่วม (ตรงกับหน้าชำระเงิน) */
+/** ราคาตั้งต้นของกิจกรรมตามสถานะสมาชิกและรูปแบบการเข้าร่วม (กฎกลางเดียวกับหน้าชำระเงิน) */
 function activityPrice(act: any, isMember: boolean, format: 'onsite' | 'online', meeting: any): number {
-  if (act?.type === 'main' || act?.id === 'main') {
-    const tiers = (meeting?.pricing_tiers as any)?.participant;
-    const base = Number(meeting?.base_price) || 0;
-    if (format === 'online') {
-      return isMember ? tiers?.onlineMember ?? (base || 3500) : tiers?.onlineNonMember ?? (base ? base + 1000 : 4500);
-    }
-    return isMember ? tiers?.onsiteMember ?? (base || 3500) : tiers?.onsiteNonMember ?? (base ? base + 1000 : 4500);
-  }
-  const m = typeof act?.memberPrice === 'number' ? act.memberPrice : Number(act?.price) || 0;
-  const nm = typeof act?.nonMemberPrice === 'number' ? act.nonMemberPrice : m;
-  return isMember ? m : nm;
+  return programPrice(act, meeting, isMember, format);
 }
 
 /** หาว่าผู้ลงทะเบียนรายนี้มีรายการอื่นในงานประชุมเดียวกันอยู่แล้วหรือไม่ (ไม่นับรายการกลุ่มนี้) */
@@ -436,7 +420,6 @@ export async function GET(req: NextRequest) {
     if (!member) {
       return NextResponse.json({ success: false, error: `ไม่พบเลขสมาชิก "${lookupNo}" ในระบบ` }, { status: 404 });
     }
-    const status = lower(member.membership_status);
     return NextResponse.json({
       success: true,
       data: {
@@ -447,7 +430,7 @@ export async function GET(req: NextRequest) {
         phone: member.mobile || '',
         workplace: member.workplace || '',
         position: member.position || '',
-        isActive: status === '' || status === 'active',
+        isActive: isActiveMembershipStatus(member.membership_status),
         membershipStatus: member.membership_status || '',
       },
     });
@@ -597,8 +580,7 @@ export async function POST(req: NextRequest) {
             phone = phone || clean(member.mobile);
             workplace = workplace || clean(member.workplace);
             position = position || clean(member.position);
-            const status = lower(member.membership_status);
-            isActiveMember = status === '' || status === 'active';
+            isActiveMember = isActiveMembershipStatus(member.membership_status);
           }
           if (!nameTh && !nameEn) throw new EditError('กรุณากรอกชื่อผู้ลงทะเบียน');
           if (!email) throw new EditError('กรุณากรอกอีเมลผู้ลงทะเบียน');
@@ -619,14 +601,14 @@ export async function POST(req: NextRequest) {
           const selectedActivities = chosen.map((a: any) => {
             const carried = carriedBefore.get(String(a.id));
             if (carried) return carried;
-            const isMain = a.type === 'main' || a.id === 'main';
-            const fmt = isMain || a.format === 'both' || !a.format ? requestedFormat : a.format;
+            const fmt = programFormatOf(a, requestedFormat);
             return {
               id: a.id,
               name: a.name,
-              type: a.type || (isMain ? 'main' : 'workshop'),
+              type: a.type || (isMainProgram(a) ? 'main' : 'workshop'),
               format: fmt,
-              price: activityPrice(a, Boolean(memberNo), fmt, meeting),
+              // ราคาสมาชิกเฉพาะสมาชิกสถานะปกติ (กฎเดียวกับหน้าลงทะเบียน)
+              price: activityPrice(a, Boolean(memberNo) && isActiveMember, fmt, meeting),
               ...(a.date ? { date: a.date } : {}),
             };
           });

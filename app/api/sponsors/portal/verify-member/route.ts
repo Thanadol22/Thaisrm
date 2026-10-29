@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { describeRegistrationSources, getMemberRegistrationSummary } from '@/lib/services/registrationAddOnService';
 import { resolveSponsorAccess, SPONSOR_SESSION_EXPIRED_MESSAGE } from '@/lib/security/sponsorAccess';
+import { isActiveMembershipStatus } from '@/lib/memberRules';
 
 // ฟังก์ชันช่วย normalize ชื่อเพื่อเปรียบเทียบ (ตัดคำนำหน้าส่วนหัว, ช่องว่าง, อักขระพิเศษ)
 function normalizeName(name: string): string {
@@ -89,7 +90,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. ตรวจสอบสถานะสมาชิกภาพ (ต้องเป็น Active)
-    if (member.membership_status && member.membership_status.toLowerCase() !== 'active') {
+    if (!isActiveMembershipStatus(member.membership_status)) {
       return NextResponse.json({
         success: false,
         valid: false,

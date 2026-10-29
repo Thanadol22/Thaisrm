@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { AlertCircle, Check, RotateCw, Search, Trash2, UserPlus, Pencil, X } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import NamePrefixHint from '@/components/NamePrefixHint';
+import { isMainProgram, programFormatOf } from '@/lib/registrationRules';
 
 export type GroupAttendeeEditorTarget = {
   slipId: string;
@@ -40,7 +41,7 @@ type FormState = {
   discountTotal: string;
 };
 
-const isMainActivity = (a: { id?: string; type?: string }) => a.type === 'main' || a.id === 'main';
+const isMainActivity = isMainProgram;
 
 function initialProgramIds(att: any): string[] {
   if (!att) return [];
@@ -150,7 +151,7 @@ export function GroupAttendeeEditorModal({
     return form.programIds.reduce((sum, id) => {
       const act = activities.find((a) => a.id === id);
       if (!act) return sum;
-      const fmt = isMainActivity(act) || act.format === 'both' || !act.format ? form.attendanceType : act.format;
+      const fmt = programFormatOf(act, form.attendanceType);
       const key = `${fmt === 'online' ? 'online' : 'onsite'}${isMember ? 'Member' : 'NonMember'}` as keyof MeetingActivity['prices'];
       return sum + (Number(act.prices[key]) || 0);
     }, 0);
@@ -474,7 +475,7 @@ export function GroupAttendeeEditorModal({
                 <div className="space-y-1.5">
                   {activities.map((act) => {
                     const checked = form.programIds.includes(act.id);
-                    const fmt = isMainActivity(act) || act.format === 'both' || !act.format ? form.attendanceType : act.format;
+                    const fmt = programFormatOf(act, form.attendanceType);
                     const key = `${fmt === 'online' ? 'online' : 'onsite'}${isMember ? 'Member' : 'NonMember'}` as keyof MeetingActivity['prices'];
                     return (
                       <label
@@ -492,7 +493,7 @@ export function GroupAttendeeEditorModal({
                             className="w-4 h-4 accent-sky-600"
                           />
                           <span className="text-sm font-bold text-slate-800 truncate">{act.name}</span>
-                          {act.format && act.format !== 'both' && !isMainActivity(act) && (
+                          {act.format && act.format !== 'both' && (
                             <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
                               {act.format === 'online' ? 'ออนไลน์' : 'ออนไซต์'}
                             </span>

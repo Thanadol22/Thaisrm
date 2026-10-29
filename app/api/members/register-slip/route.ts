@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSystemSettings } from '@/lib/services/settingsService';
 import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
@@ -13,6 +14,8 @@ import {
 
 export async function POST(request: NextRequest) {
   try {
+    // ธนาคารรับเงินของสมาคมจากหน้าตั้งค่า (ใช้เมื่อหน้าเว็บไม่ได้ส่งชื่อธนาคารมา)
+    const defaultBankName = (await getSystemSettings()).bank_name;
     const body = cleanNameFields(await request.json());
     const {
       isGroup,
@@ -212,7 +215,7 @@ export async function POST(request: NextRequest) {
           is_member: false,
           ticket_code: ticketCode,
           amount: Number(amount) || applicants.length * 1000,
-          bank: isPayLater ? 'ชำระเงินภายหลัง (Pay Later)' : (bank || 'Kasikorn (KBANK)'),
+          bank: isPayLater ? 'ชำระเงินภายหลัง (Pay Later)' : (bank || defaultBankName),
           transfer_date: transferDate || null,
           transfer_time: transferTime || null,
           ref_no: refNo || null,
@@ -339,7 +342,7 @@ export async function POST(request: NextRequest) {
         is_member: false,
         ticket_code: ticketCode,
         amount: Number(amount) || 1000,
-        bank: isPayLater ? 'ชำระเงินภายหลัง (Pay Later)' : (bank || 'Kasikorn (KBANK)'),
+        bank: isPayLater ? 'ชำระเงินภายหลัง (Pay Later)' : (bank || defaultBankName),
         transfer_date: transferDate || null,
         transfer_time: transferTime || null,
         ref_no: refNo || null,

@@ -5,6 +5,10 @@ import { generateReceiptNo, DEFAULT_RECEIPT_START_SEQ } from '@/lib/receiptNumbe
 import { SYSTEM_SETTING_KEYS } from '@/lib/services/settingsService';
 import { getPaymentSlipSnapshot } from '@/lib/services/paymentSlipSnapshot';
 import { createTableSnapshot } from '@/lib/services/tableSnapshot';
+import { sanitizeReceiptRequest } from '@/lib/receiptRequest';
+import { parseSlipPayload } from '@/lib/services/registrationAddOnService';
+import { DEFAULT_SYSTEM_SETTINGS } from '@/lib/systemSettingsDefaults';
+import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind';
 
 interface DbReceiptRow {
   id: string;
@@ -86,7 +90,7 @@ function mapRowToReceiptData(row: DbReceiptRow): ReceiptData {
     authorizedSignerRole: row.authorized_signer_role || undefined,
     authorizedSignedDate: row.authorized_signed_date || undefined,
     preparedByName: row.prepared_by_name,
-    preparedByRole: row.prepared_by_role || 'ผู้จัดทำ',
+    preparedByRole: row.prepared_by_role || DEFAULT_SYSTEM_SETTINGS.receipt_prepared_role,
     preparedBySignedDate: row.prepared_by_signed_date || undefined,
     associationNameTh: row.association_name_th || undefined,
     associationNameEn: row.association_name_en || undefined,
@@ -231,8 +235,8 @@ export async function syncApprovedSlipsToReceipts(): Promise<DbReceiptRow[] | nu
         Boolean(parsedAct?.isGroup) ||
         parsedAct?.type === 'membership_group_registration' ||
         parsedAct?.type === 'conference_group_registration' ||
-        slip.ticket_code?.startsWith('GRP-') ||
-        slip.ticket_code?.startsWith('MEMGRP');
+        isGroupConferenceTicket(slip.ticket_code) ||
+        isGroupMembershipTicket(slip.ticket_code);
 
       const isMembership =
         parsedAct?.type === 'membership_registration' ||
@@ -251,7 +255,11 @@ export async function syncApprovedSlipsToReceipts(): Promise<DbReceiptRow[] | nu
         ? (groupPayload?.taxInvoiceAddress || groupPayload?.companyAddress || slip.guest_workplace || '')
         : (slip.member_address || slip.member_workplace || slip.guest_workplace || '');
 
-      const payerTaxId = groupPayload?.taxId || '';
+      // ผู้ลงทะเบียนขอใบเสร็จในนามอื่น: ใช้ชื่อ ที่อยู่ เลขผู้เสียภาษี และเบอร์ที่แจ้งไว้กับใบเสร็จของบิล
+      const issueToOther = sanitizeReceiptRequest(parsedAct?.receiptRequest ?? groupPayload?.receiptRequest);
+      const otherPayer = issueToOther?.issueTo === 'other' && issueToOther.name ? issueToOther : null;
+      const billPayerName = otherPayer ? otherPayer.name : payerName;
+      const payerTaxId = otherPayer ? otherPayer.taxId : (groupPayload?.taxId || '');
 
       let meetingDateStr = '';
       if (slip.meeting_start_date && slip.meeting_end_date) {
@@ -266,7 +274,7 @@ export async function syncApprovedSlipsToReceipts(): Promise<DbReceiptRow[] | nu
 
       const subDetails: string[] = [];
       if (isMembership) {
-        subDetails.push(settingsMap['association_name_th'] || 'สมาคมเวชศาสตร์การเจริญพันธุ์ไทย');
+        subDetails.push(settingsMap['association_name_th'] || DEFAULT_SYSTEM_SETTINGS.association_name_th);
         if (payerType === 'company') {
           subDetails.push(companyName || payerName);
         } else {
@@ -284,12 +292,12 @@ export async function syncApprovedSlipsToReceipts(): Promise<DbReceiptRow[] | nu
       }
 
       const itemTitle = isMembership
-        ? (payerType === 'company' ? 'ค่าสมัครสมาชิกแบบกลุ่ม' : (settingsMap['receipt_tpl2_title'] || 'ค่าสมัครสมาชิกสมาคมฯ'))
-        : (payerType === 'company' ? 'ค่าลงทะเบียนประชุมแบบกลุ่ม' : (settingsMap['receipt_tpl1_title'] || 'ค่าลงทะเบียนเข้าร่วมประชุมวิชาการ'));
+        ? (payerType === 'company' ? 'ค่าสมัครสมาชิกแบบกลุ่ม' : (settingsMap['receipt_tpl2_title'] || DEFAULT_SYSTEM_SETTINGS.receipt_tpl2_title))
+        : (payerType === 'company' ? 'ค่าลงทะเบียนประชุมแบบกลุ่ม' : (settingsMap['receipt_tpl1_title'] || DEFAULT_SYSTEM_SETTINGS.receipt_tpl1_title));
 
       const purposeText = isMembership
-        ? (settingsMap['receipt_tpl2_purpose'] || 'ได้รับเงินค่าสมัครสมาชิกสมาคมฯ ประจำปี 2569')
-        : (settingsMap['receipt_tpl1_purpose'] || 'ได้รับเงินค่าลงทะเบียน ประจำปี 2569');
+        ? (settingsMap['receipt_tpl2_purpose'] || DEFAULT_SYSTEM_SETTINGS.receipt_tpl2_purpose)
+        : (settingsMap['receipt_tpl1_purpose'] || DEFAULT_SYSTEM_SETTINGS.receipt_tpl1_purpose);
 
       if (existingSlipIds.has(slip.slip_id)) {
         const existingRow = existingReceipts.find((r) => r.slip_id === slip.slip_id && !isGroupAttendeeRow(r));
@@ -315,7 +323,7 @@ export async function syncApprovedSlipsToReceipts(): Promise<DbReceiptRow[] | nu
             await prisma.$executeRawUnsafe(
               `UPDATE receipts SET items = $1::jsonb, payer_name = $2, purpose_text = $3, updated_at = NOW() WHERE id = $4`,
               JSON.stringify(generatedItems),
-              payerName,
+              billPayerName,
               purposeText,
               existingRow.id
             );
@@ -351,14 +359,14 @@ export async function syncApprovedSlipsToReceipts(): Promise<DbReceiptRow[] | nu
             // เขียนเฉพาะเมื่อเนื้อหาต่างจากเดิมจริง (เดิมเขียนทับใบเสร็จบริษัท/กลุ่มทุกใบทุกครั้งที่เปิดดู)
             const differs =
               JSON.stringify(updatedItems) !== JSON.stringify(curItems) ||
-              existingRow.payer_name !== payerName ||
+              existingRow.payer_name !== billPayerName ||
               existingRow.purpose_text !== purposeText;
             if ((hasChanges || payerType === 'company' || isGroup) && differs) {
               wrote = true;
               await prisma.$executeRawUnsafe(
                 `UPDATE receipts SET items = $1::jsonb, payer_name = $2, purpose_text = $3, updated_at = NOW() WHERE id = $4`,
                 JSON.stringify(updatedItems),
-                payerName,
+                billPayerName,
                 purposeText,
                 existingRow.id
               );
@@ -373,10 +381,10 @@ export async function syncApprovedSlipsToReceipts(): Promise<DbReceiptRow[] | nu
         purposeText,
         payerAddressLine2: '',
         payerSignerRole: 'ผู้จ่ายเงิน',
-        authorizedSignerName: settingsMap['receipt_authorized_signer'] || 'แพทย์หญิงพิมพกา ชวนะเวสน์',
-        authorizedSignerRole: settingsMap['receipt_authorized_role'] || 'เหรัญญิก / ผู้รับเงิน',
-        preparedByName: settingsMap['receipt_prepared_by'] || 'ปณตพร ภวภูตานนท์ ณ มหาสารคาม',
-        preparedByRole: settingsMap['receipt_prepared_role'] || 'ผู้จัดทำ',
+        authorizedSignerName: settingsMap['receipt_authorized_signer'] || DEFAULT_SYSTEM_SETTINGS.receipt_authorized_signer,
+        authorizedSignerRole: settingsMap['receipt_authorized_role'] || DEFAULT_SYSTEM_SETTINGS.receipt_authorized_role,
+        preparedByName: settingsMap['receipt_prepared_by'] || DEFAULT_SYSTEM_SETTINGS.receipt_prepared_by,
+        preparedByRole: settingsMap['receipt_prepared_role'] || DEFAULT_SYSTEM_SETTINGS.receipt_prepared_role,
         associationNameTh: settingsMap['association_name_th'],
         associationNameEn: settingsMap['association_name_en'],
         associationAddress: settingsMap['association_address'],
@@ -388,18 +396,19 @@ export async function syncApprovedSlipsToReceipts(): Promise<DbReceiptRow[] | nu
         status: 'issued' as const,
       };
 
-      if (!existingSlipIds.has(slip.slip_id)) {
+      // บิลฟรีหรือสปอนเซอร์ (ยอด 0) ไม่ออกใบเสร็จของบิล เพื่อไม่ให้เสียเลขที่ใบเสร็จ
+      if (!existingSlipIds.has(slip.slip_id) && (Number(slip.amount) || 0) > 0) {
         maxSeq += 1;
         maxId += 1;
         wrote = true;
-        await saveReceipt({
+        const saved = await saveReceipt({
           ...baseReceipt,
           id: String(maxId),
           receiptNo: generateReceiptNo(receiptDate, maxSeq),
           payerType,
-          payerName,
-          payerAddressLine1,
-          payerPhone: slip.guest_phone || undefined,
+          payerName: billPayerName,
+          payerAddressLine1: otherPayer ? otherPayer.address : payerAddressLine1,
+          payerPhone: (otherPayer ? otherPayer.phone : slip.guest_phone) || undefined,
           payerTaxId: payerTaxId || undefined,
           items: [
             {
@@ -411,8 +420,15 @@ export async function syncApprovedSlipsToReceipts(): Promise<DbReceiptRow[] | nu
             },
           ],
           totalAmount: Number(slip.amount) || 0,
-        });
-        existingSlipIds.add(slip.slip_id);
+        }, { insertOnly: true });
+        if (saved.success) {
+          existingSlipIds.add(slip.slip_id);
+        } else {
+          // ไม่ให้เลขที่ใบเสร็จข้ามเมื่อบันทึกไม่สำเร็จ (เช่น มีการออกใบเสร็จพร้อมกันจากอีกคำขอ)
+          maxSeq -= 1;
+          maxId -= 1;
+          console.error(`Failed to issue receipt for slip ${slip.slip_id}:`, saved.error);
+        }
       }
 
       // บิลกลุ่ม: นอกจากใบเสร็จของบริษัท ออกใบเสร็จรายคนในนามผู้ลงทะเบียนด้วย
@@ -430,11 +446,11 @@ export async function syncApprovedSlipsToReceipts(): Promise<DbReceiptRow[] | nu
         const member = person?.memberNo ? groupMembers.get(String(person.memberNo)) : undefined;
         const personName = member?.full_name_th || person?.nameTh || person?.fullNameTh || person?.fullName || 'ผู้ลงทะเบียน';
         const personDetails = isMembership
-          ? [settingsMap['association_name_th'] || 'สมาคมเวชศาสตร์การเจริญพันธุ์ไทย', personName]
+          ? [settingsMap['association_name_th'] || DEFAULT_SYSTEM_SETTINGS.association_name_th, personName]
           : [slip.meeting_name, meetingDateStr, meetingLocationStr, personName];
         const title = isMembership
-          ? (settingsMap['receipt_tpl2_title'] || 'ค่าสมัครสมาชิกสมาคมฯ')
-          : (settingsMap['receipt_tpl1_title'] || 'ค่าลงทะเบียนเข้าร่วมประชุมวิชาการ');
+          ? (settingsMap['receipt_tpl2_title'] || DEFAULT_SYSTEM_SETTINGS.receipt_tpl2_title)
+          : (settingsMap['receipt_tpl1_title'] || DEFAULT_SYSTEM_SETTINGS.receipt_tpl1_title);
         const address = member?.address || member?.workplace || person?.workplace || '';
         const phone = person?.phone || null;
 
@@ -485,7 +501,7 @@ export async function syncApprovedSlipsToReceipts(): Promise<DbReceiptRow[] | nu
           items: [{ id: `item-${maxId}-1`, itemNumber: 1, title, subDetails: personDetails.filter(Boolean), amount }],
           totalAmount: amount,
           attendeeId: key,
-        });
+        }, { insertOnly: true });
         if (!saved.success) {
           // ไม่ให้เลขที่ใบเสร็จข้ามเมื่อบันทึกไม่สำเร็จ
           maxSeq -= 1;
@@ -558,8 +574,10 @@ async function withPaymentState(receipts: ReceiptData[]): Promise<ReceiptData[]>
     if (s.status === 'approved' || s.status === 'pending') {
       paymentState = isUnpaidPayLater(s) ? 'payLater' : s.status === 'approved' ? 'received' : 'review';
     }
+    // คำขอใบเสร็จที่ผู้ลงทะเบียนแจ้งไว้ในบิล (ใบเสร็จรายคนในบิลกลุ่มไม่นับ เพราะคำขอเป็นของทั้งบิล)
+    const request = r.isGroupAttendee ? null : sanitizeReceiptRequest(parseSlipPayload(s.selected_activities)?.receiptRequest);
     // ใบเสร็จรายคนเป็นส่วนหนึ่งของบิลกลุ่ม ยอดจึงไม่ต้องตรงกับยอดบิล
-    return { ...r, paymentState, slipAmount: r.isGroupAttendee ? undefined : s.amount };
+    return { ...r, paymentState, slipAmount: r.isGroupAttendee ? undefined : s.amount, receiptRequest: request };
   });
 }
 
@@ -601,7 +619,10 @@ export async function getNextReceiptId(): Promise<string> {
 /**
  * Save or update a receipt in the database
  */
-export async function saveReceipt(receipt: ReceiptData): Promise<{ success: boolean; data?: ReceiptData; error?: string }> {
+export async function saveReceipt(
+  receipt: ReceiptData,
+  options: { insertOnly?: boolean } = {}
+): Promise<{ success: boolean; data?: ReceiptData; error?: string }> {
   try {
     let id = receipt.id;
     if (!id || id.startsWith('REC-')) {
@@ -610,7 +631,11 @@ export async function saveReceipt(receipt: ReceiptData): Promise<{ success: bool
     const itemsJson = JSON.stringify(receipt.items || []);
     const totalAmount = Number(receipt.totalAmount) || 0;
 
-    await prisma.$executeRawUnsafe(
+    // insertOnly: ใบเสร็จใหม่ (ออกอัตโนมัติ/คัดลอก) ห้ามเขียนทับใบเสร็จเดิมที่บังเอิญได้ id เดียวกันจากคำขอที่ทำพร้อมกัน
+    const onConflict = options.insertOnly
+      ? 'ON CONFLICT (id) DO NOTHING'
+      : 'ON CONFLICT (id) DO UPDATE SET';
+    const written = await prisma.$executeRawUnsafe(
       `INSERT INTO receipts (
         id, receipt_no, receipt_date, purpose_text, payer_type, payer_name,
         branch_name, payer_address_line1, payer_address_line2, payer_phone, payer_tax_id,
@@ -628,7 +653,7 @@ export async function saveReceipt(receipt: ReceiptData): Promise<{ success: bool
         $24, $25, $26, $27,
         $28, $29, $30, $31, $32, NOW()
       )
-      ON CONFLICT (id) DO UPDATE SET
+      ${onConflict}${options.insertOnly ? '' : `
         receipt_no = EXCLUDED.receipt_no,
         receipt_date = EXCLUDED.receipt_date,
         purpose_text = EXCLUDED.purpose_text,
@@ -660,7 +685,7 @@ export async function saveReceipt(receipt: ReceiptData): Promise<{ success: bool
         attendee_id = EXCLUDED.attendee_id,
         slip_id = EXCLUDED.slip_id,
         status = EXCLUDED.status,
-        updated_at = NOW()`,
+        updated_at = NOW()`}`,
       id,
       receipt.receiptNo,
       receipt.receiptDate,
@@ -682,7 +707,7 @@ export async function saveReceipt(receipt: ReceiptData): Promise<{ success: bool
       receipt.authorizedSignerRole || null,
       receipt.authorizedSignedDate || null,
       receipt.preparedByName,
-      receipt.preparedByRole || 'ผู้จัดทำ',
+      receipt.preparedByRole || DEFAULT_SYSTEM_SETTINGS.receipt_prepared_role,
       receipt.preparedBySignedDate || null,
       receipt.associationNameTh || null,
       receipt.associationNameEn || null,
@@ -694,6 +719,9 @@ export async function saveReceipt(receipt: ReceiptData): Promise<{ success: bool
       receipt.slipId || null,
       receipt.status || 'issued'
     );
+    if (options.insertOnly && written === 0) {
+      return { success: false, error: `มีใบเสร็จรหัส ${id} อยู่แล้ว` };
+    }
 
     const saved = await getReceiptById(id);
     return { success: true, data: saved || receipt };

@@ -1,6 +1,7 @@
 import { CreateMemberInput, UpdateMemberInput } from '@/types/member';
 import prisma from '@/lib/prisma';
 import { memberEmailConflict, sponsorContactEmailConflict } from '@/lib/validators/accountEmail';
+import { memberNoWhere } from '@/lib/memberRules';
 
 export interface ValidationError {
   field: string;
@@ -352,14 +353,7 @@ export async function validateUpdateMember(
     if (!ID_LAST4_REGEX.test(input.id_last4)) {
       errors.push({ field: 'id_last4', message: 'เลขประจำตัว 4 หลักท้ายต้องเป็นตัวเลข 4 หลักเท่านั้น' });
     } else {
-      const notConditions: any[] = [
-        { member_no: strCurrentId },
-        { member_no: strCurrentId.padStart(4, '0') },
-      ];
-      const unpadded = strCurrentId.replace(/^0+/, '');
-      if (unpadded) {
-        notConditions.push({ member_no: unpadded });
-      }
+      const notConditions: any[] = memberNoWhere(strCurrentId).OR;
       if (/^\d+$/.test(strCurrentId)) {
         try {
           notConditions.push({ id: BigInt(strCurrentId) });
@@ -401,14 +395,7 @@ export async function validateUpdateMember(
     if (!EMAIL_REGEX.test(input.email)) {
       errors.push({ field: 'email', message: 'รูปแบบอีเมลไม่ถูกต้อง' });
     } else {
-      const notConditions: any[] = [
-        { member_no: strCurrentId },
-        { member_no: strCurrentId.padStart(4, '0') },
-      ];
-      const unpadded = strCurrentId.replace(/^0+/, '');
-      if (unpadded) {
-        notConditions.push({ member_no: unpadded });
-      }
+      const notConditions: any[] = memberNoWhere(strCurrentId).OR;
       if (/^\d+$/.test(strCurrentId)) {
         try {
           notConditions.push({ id: BigInt(strCurrentId) });
