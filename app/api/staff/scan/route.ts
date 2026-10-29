@@ -17,12 +17,13 @@ import {
   thaiDateLabel,
   dateKeyOf,
 } from '@/lib/services/eventPassService';
+import { getPrintBatches, type PrintBatch } from '@/lib/services/printBatchService';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 /** ข้อมูลผู้ถือบัตร พร้อมบัตรทั้งหมดของคนนั้น (ให้เจ้าหน้าที่เลือกบัตรที่ถูกต้องได้) */
-async function personOfPass(pass: PassRow) {
+async function personOfPass(pass: PassRow, printBatches: PrintBatch[]) {
   if (!pass.attendance_id) return null;
   const [att, passes] = await Promise.all([
     prisma.meeting_attendances.findUnique({
@@ -41,7 +42,7 @@ async function personOfPass(pass: PassRow) {
     memberStatus: att ? memberStatusOf(att) : 'non_member',
     email: maskEmail(att?.members?.email || att?.attendee_email || ''),
     onlineOnly: false,
-    passes: passes.map(serializePassForStaff),
+    passes: passes.map((p) => serializePassForStaff(p, printBatches)),
   };
 }
 
@@ -69,10 +70,13 @@ export async function POST(req: NextRequest) {
       ? await prisma.meeting_daily_checkins.findFirst({ where: { meeting_id: meetingId, daily_qr_token: passCode } })
       : null;
 
+    // ลำดับในรายชื่อที่ส่งออก (ชุดเดียวกับหน้าตรวจสอบ) ให้เจ้าหน้าที่หาชื่อในใบรายชื่อได้ทันที
+    const printBatches = (await getPrintBatches([meetingId]))[meetingId] || [];
+
     if (pass) {
       const result = await checkInPass(pass);
-      const person = await personOfPass(result.pass);
-      const passInfo = serializePassForStaff(result.pass);
+      const person = await personOfPass(result.pass, printBatches);
+      const passInfo = serializePassForStaff(result.pass, printBatches);
       const dateLabel = thaiDateLabel(dateKeyOf(result.pass.checkin_date), 'short');
       const base = { success: true, pass: passInfo, person, stats: await getTodayPassStats(meetingId) };
 
@@ -108,7 +112,7 @@ export async function POST(req: NextRequest) {
 
     // ไม่ใช่รหัสบัตร: ค้นหาผู้เข้าร่วมให้เจ้าหน้าที่เลือก
     const { attendees, passesByAttendance } = await searchEventAttendees(meetingId, rawCode);
-    const candidates = attendees.map((a) => serializeAttendeeForStaff(a, passesByAttendance.get(a.attendanceId.toString()) || []));
+    const candidates = attendees.map((a) => serializeAttendeeForStaff(a, passesByAttendance.get(a.attendanceId.toString()) || [], printBatches));
     const stats = await getTodayPassStats(meetingId);
 
     if (candidates.length === 0) {

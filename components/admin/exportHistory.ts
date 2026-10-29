@@ -1,4 +1,6 @@
 import { registrationStatusLabel } from '@/lib/registrationStatus';
+import { programFormatOf } from '@/lib/services/attendanceFormatService';
+import { assignListNumbers, printedPlaceOf } from '@/lib/attendeeListOrder';
 import type { ExportTone } from '@/lib/export/tableExport';
 import type { AttendeeItem, MeetingItem } from './types';
 
@@ -235,3 +237,89 @@ export const paymentGroupLabel = (g: PaymentGroup) =>
 /** รอบการประชุมที่เลือกเริ่มต้น: กำลังจัด > ใกล้ถึง > รอบแรก */
 export const defaultMeetingOf = (meetings: MeetingItem[]) =>
   meetings.find((m) => m.status === 'ongoing') || meetings.find((m) => m.status === 'upcoming') || meetings[0];
+
+/* ─── ลำดับรายชื่อของแต่ละรายการ (หน้าตรวจสอบ ไฟล์ส่งออก และประวัติการส่งออกใช้ชุดเดียวกัน) ─── */
+
+/** รูปแบบการเข้าร่วมเป็นของการประชุมหลัก — โปรแกรมที่เปิดรูปแบบเดียวใช้รูปแบบของโปรแกรมนั้น */
+export const attendeeFormatOf = (a: AttendeeItem, prog?: ExportProgram): Format => {
+  const base: Format = a.attendanceType === 'online' ? 'online' : 'onsite';
+  return prog ? programFormatOf(prog, base) : base;
+};
+
+/** ผู้ลงทะเบียนปัจจุบันของรายการ (ไม่นับที่ไม่ผ่านการตรวจสอบ) */
+export function listMembersOf(
+  meetingAttendees: AttendeeItem[],
+  list: { progs: ExportProgram[]; member: 'all' | MemberGroup; format: 'all' | Format }
+) {
+  return meetingAttendees.filter(
+    (a) =>
+      paymentGroupOf(a) !== 'rejected' &&
+      (list.progs.length === 0 || list.progs.some((p) => attendeeHasProgram(a, p))) &&
+      (list.member === 'all' || memberGroupOf(a) === list.member) &&
+      (list.format === 'all' ||
+        (list.progs.length
+          ? list.progs.some((p) => attendeeHasProgram(a, p) && attendeeFormatOf(a, p) === list.format)
+          : attendeeFormatOf(a) === list.format))
+  );
+}
+
+/** ลำดับของทุกคนในรายการ: เลขที่ส่งออกแล้วคงเดิม คนที่ยังไม่เคยส่งออกต่อท้ายตามลำดับชื่อ */
+export function listNumbersFor(
+  meetingAttendees: AttendeeItem[],
+  list: { key: string; progs: ExportProgram[]; member: 'all' | MemberGroup; format: 'all' | Format },
+  meetingBatches: PrintBatchInfo[]
+) {
+  return assignListNumbers(
+    listMembersOf(meetingAttendees, list),
+    meetingBatches.filter((b) => listKeyOf(b) === list.key)
+  );
+}
+
+export interface AttendeeListPlace {
+  no: number;
+  /** รหัสรายการ เช่น 'main|m:member|f:onsite' */
+  key: string;
+  label: string;
+  /** false = ยังไม่เคยส่งออก (เลขอาจเปลี่ยนจนกว่าจะส่งออก) */
+  printed: boolean;
+}
+
+/**
+ * ลำดับของแต่ละคนในรายการของแต่ละโปรแกรม — คีย์ 'attendanceId|programId'
+ * ส่งออกแล้ว = เลขในรายชื่อที่ส่งออก (ตรงกับหน้าสแกน) ยังไม่ส่งออก = เลขที่จะได้ในรายการล่าสุดที่คนนี้อยู่
+ * (ยังไม่มีรายการของโปรแกรมนี้ = รายการแยกประเภทผู้เข้าร่วมและรูปแบบ)
+ */
+export function buildListPlaces(meetingAttendees: AttendeeItem[], programs: ExportProgram[], meetingBatches: PrintBatchInfo[]) {
+  const out = new Map<string, AttendeeListPlace>();
+  const numbersByKey = new Map<string, Map<string, number>>();
+  const lastPrinted = new Map<string, string>();
+  meetingBatches.forEach((b) => {
+    const key = listKeyOf(b);
+    if ((lastPrinted.get(key) || '') < b.printedAt) lastPrinted.set(key, b.printedAt);
+  });
+  for (const prog of programs) {
+    const savedKeys = [...lastPrinted.keys()]
+      .filter((key) => parseListKey(key).program === prog.id)
+      .sort((x, y) => (lastPrinted.get(x)! < lastPrinted.get(y)! ? 1 : -1));
+    for (const a of meetingAttendees) {
+      if (!attendeeHasProgram(a, prog)) continue;
+      const printed = printedPlaceOf(meetingBatches, a.id, prog.id);
+      if (printed) {
+        out.set(`${a.id}|${prog.id}`, { no: printed.no, key: printed.listKey, label: printed.listLabel, printed: true });
+        continue;
+      }
+      if (paymentGroupOf(a) === 'rejected') continue;
+      const member = memberGroupOf(a);
+      const format = attendeeFormatOf(a, prog);
+      const fits = (p: ListParts) => (p.member === 'all' || p.member === member) && (p.format === 'all' || p.format === format);
+      const key = savedKeys.find((k) => fits(parseListKey(k))) || listKeyFor({ program: prog.id, member, format });
+      const parts = parseListKey(key);
+      if (!numbersByKey.has(key)) {
+        numbersByKey.set(key, listNumbersFor(meetingAttendees, { key, progs: [prog], member: parts.member, format: parts.format }, meetingBatches));
+      }
+      const no = numbersByKey.get(key)!.get(a.id);
+      if (no) out.set(`${a.id}|${prog.id}`, { no, key, label: listLabelFor(prog.name, parts), printed: false });
+    }
+  }
+  return out;
+}

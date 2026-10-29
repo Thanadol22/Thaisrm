@@ -17,6 +17,7 @@ import {
 import { formatBangkokDate, getMeetingProgramsAndDates } from '@/lib/services/dailyCheckinService';
 import { parseSlipPayload } from '@/lib/services/registrationAddOnService';
 import { byCreatedAtDesc, getPaymentSlipSnapshot, pickSlipFields } from '@/lib/services/paymentSlipSnapshot';
+import { printedPlaceOf, type ListOrderBatch } from '@/lib/attendeeListOrder';
 
 /**
  * บัตรเข้างานรายหลักสูตร (ตาราง meeting_daily_checkins)
@@ -680,12 +681,14 @@ export type AdminCheckInOutcome =
 
 /**
  * แอดมินเช็คอินจากหน้ารายชื่อ: ใช้บัตรของวันนี้และเงื่อนไขเดียวกับเจ้าหน้าที่ (รวมสิทธิ์รับเอกสาร)
+ * ระบุ programId = เช็คอินเฉพาะบัตรของรายการนั้น (คนที่ลงหลายรายการ) ไม่ระบุ = บัตรทุกใบของวันนี้
  * ไม่มีบัตรที่ใช้ได้ → แจ้งเหตุผล แอดมินเลือกเช็คอินแบบเด็ดขาด (force) ได้ ซึ่งไม่ได้สิทธิ์รับเอกสาร
  */
 export async function adminCheckInAttendance(
   attendanceId: bigint,
   meetingId: string,
-  force: boolean
+  force: boolean,
+  programId?: string
 ): Promise<AdminCheckInOutcome> {
   const today = todayKey();
   const loadToday = () =>
@@ -696,7 +699,7 @@ export async function adminCheckInAttendance(
 
   const { attendees } = await computeEventAttendees(meetingId, { onlyAttendanceId: attendanceId });
   const attendee = attendees[0];
-  const todayEntitlements = attendee?.entitlements.filter((e) => e.date === today) || [];
+  const todayEntitlements = attendee?.entitlements.filter((e) => e.date === today && (!programId || e.programId === programId)) || [];
 
   let todays = await loadToday();
   // มีสิทธิ์วันนี้แต่ยังไม่มีบัตร (เช่น อนุมัติหลังสร้างบัตร) → สร้างบัตรก่อน
@@ -707,7 +710,7 @@ export async function adminCheckInAttendance(
 
   const checkedIn: PassRow[] = [];
   const already: PassRow[] = [];
-  for (const pass of todays.filter(isActivePass)) {
+  for (const pass of todays.filter((p) => isActivePass(p) && (!programId || p.program_id === programId))) {
     const result = await checkInPass(pass);
     if (result.status === 'success') checkedIn.push(result.pass);
     else if (result.status === 'duplicate') already.push(result.pass);
@@ -736,8 +739,11 @@ export async function adminCheckInAttendance(
       reason = 'ไม่มีสิทธิ์เข้างานตามรายการลงทะเบียน เช่น ยังไม่อนุมัติ ถูกปฏิเสธ หรือยกเลิกแล้ว';
     } else if (attendee.onlineOnly) {
       reason = 'ลงทะเบียนแบบออนไลน์ จึงไม่มีบัตรเข้างานออนไซต์';
+    } else if (programId && !attendee.entitlements.some((e) => e.programId === programId)) {
+      reason = 'ไม่มีบัตรเข้างานของรายการนี้';
     } else if (attendee.entitlements.length > 0 && todayEntitlements.length === 0) {
-      const dates = [...new Set(attendee.entitlements.map((e) => thaiDateLabel(e.date, 'short')))];
+      const own = attendee.entitlements.filter((e) => !programId || e.programId === programId);
+      const dates = [...new Set(own.map((e) => thaiDateLabel(e.date, 'short')))];
       reason = `บัตรเข้างานเป็นของวันที่ ${dates.join(', ')} ไม่ใช่วันนี้`;
     }
     return { status: 'blocked', reason };
@@ -762,16 +768,22 @@ export type AdminUndoOutcome =
 
 /**
  * แอดมินยกเลิกการเช็คอิน (กรณีกดผิดชื่อ): ยกเลิกเฉพาะบัตรของวันนี้ เช็คอินใหม่ได้ด้วยบัตรใบเดิม
+ * ระบุ programId = ยกเลิกเฉพาะบัตรของรายการนั้น
  * บัตรของวันก่อนไม่แตะ เพราะเช็คอินย้อนหลังไม่ได้ — เช็คอินแบบเด็ดขาด (ไม่มีบัตร) ล้างเวลาเข้างานได้เลย
  */
-export async function adminUndoCheckInAttendance(attendanceId: bigint, meetingId: string): Promise<AdminUndoOutcome> {
+export async function adminUndoCheckInAttendance(
+  attendanceId: bigint,
+  meetingId: string,
+  programId?: string
+): Promise<AdminUndoOutcome> {
   const attended = await prisma.meeting_daily_checkins.findMany({
     where: { attendance_id: attendanceId, meeting_id: meetingId, checkin_status: PASS_STATUS.attended },
     orderBy: { checkin_time: 'asc' },
   });
   const today = todayKey();
-  const todays = attended.filter((p) => dateKeyOf(p.checkin_date) === today);
-  const earlier = attended.filter((p) => dateKeyOf(p.checkin_date) !== today);
+  const ofProgram = attended.filter((p) => !programId || p.program_id === programId);
+  const todays = ofProgram.filter((p) => dateKeyOf(p.checkin_date) === today);
+  const earlier = ofProgram.filter((p) => dateKeyOf(p.checkin_date) !== today);
   const earlierDates = [...new Set(earlier.map((p) => thaiDateLabel(dateKeyOf(p.checkin_date), 'short')))].join(', ');
 
   if (todays.length === 0 && earlier.length > 0) {
@@ -780,20 +792,27 @@ export async function adminUndoCheckInAttendance(attendanceId: bigint, meetingId
       message: `ไม่มีการเช็คอินของวันนี้ให้ยกเลิก เช็คอินไว้เมื่อวันที่ ${earlierDates} ซึ่งยกเลิกย้อนหลังไม่ได้`,
     };
   }
+  if (programId && todays.length === 0) {
+    return { status: 'refused', message: 'รายการนี้ยังไม่ได้เช็คอินของวันนี้' };
+  }
 
   for (const pass of todays) await undoCheckInPass(pass);
 
-  if (earlier.length > 0) {
-    // ยังมีการเข้าร่วมของวันก่อน: เวลาเข้างานเป็นของบัตรใบแรกที่เหลือ
+  // บัตรที่ยังเช็คอินอยู่ (วันก่อน หรือรายการอื่น): เวลาเข้างานเป็นของบัตรใบแรกที่เหลือ
+  const remaining = attended.filter((p) => !todays.includes(p));
+  if (remaining.length > 0) {
     await prisma.meeting_attendances.updateMany({
       where: { attendance_id: attendanceId },
-      data: { checkin_time: earlier[0].checkin_time },
+      data: { checkin_time: remaining[0].checkin_time },
     });
+    const otherToday = remaining.some((p) => dateKeyOf(p.checkin_date) === today);
     return {
       status: 'undone',
       stillCheckedIn: true,
-      checkinTime: earlier[0].checkin_time,
-      message: `ยกเลิกการเช็คอินของวันนี้แล้ว ยังคงการเข้าร่วมเมื่อวันที่ ${earlierDates}`,
+      checkinTime: remaining[0].checkin_time,
+      message: otherToday
+        ? 'ยกเลิกการเช็คอินของรายการนี้แล้ว รายการอื่นยังเช็คอินอยู่'
+        : `ยกเลิกการเช็คอินของวันนี้แล้ว ยังคงการเข้าร่วมเมื่อวันที่ ${earlierDates || [...new Set(remaining.map((p) => thaiDateLabel(dateKeyOf(p.checkin_date), 'short')))].join(', ')}`,
     };
   }
 
@@ -925,7 +944,11 @@ export function maskEmail(email: string): string {
   return `${shown}${'*'.repeat(Math.max(2, user.length - shown.length))}@${domain}`;
 }
 
-export function serializePassForStaff(p: PassRow) {
+/**
+ * ข้อมูลบัตรสำหรับหน้าสแกน — ส่งประวัติการส่งออกรายชื่อของงานมาด้วย เพื่อบอกลำดับในรายชื่อที่ส่งออก
+ * (เลขชุดเดียวกับหน้าตรวจสอบและไฟล์ส่งออก ยังไม่เคยส่งออก = null)
+ */
+export function serializePassForStaff(p: PassRow, printBatches?: ListOrderBatch[]) {
   const dateKey = dateKeyOf(p.checkin_date);
   return {
     id: p.id.toString(),
@@ -936,10 +959,12 @@ export function serializePassForStaff(p: PassRow) {
     isToday: dateKey === todayKey(),
     status: p.checkin_status as 'pending' | 'attended' | 'void',
     checkinTime: formatCheckinTime(p.checkin_time),
+    listPlace:
+      printBatches && p.attendance_id && p.program_id ? printedPlaceOf(printBatches, p.attendance_id.toString(), p.program_id) : null,
   };
 }
 
-export function serializeAttendeeForStaff(attendee: EventAttendee, passes: PassRow[]) {
+export function serializeAttendeeForStaff(attendee: EventAttendee, passes: PassRow[], printBatches?: ListOrderBatch[]) {
   return {
     attendanceId: attendee.attendanceId.toString(),
     name: attendee.name,
@@ -947,7 +972,7 @@ export function serializeAttendeeForStaff(attendee: EventAttendee, passes: PassR
     memberStatus: attendee.memberStatus,
     email: maskEmail(attendee.email),
     onlineOnly: attendee.onlineOnly,
-    passes: passes.filter((p) => p.checkin_status !== PASS_STATUS.void).map(serializePassForStaff),
+    passes: passes.filter((p) => p.checkin_status !== PASS_STATUS.void).map((p) => serializePassForStaff(p, printBatches)),
   };
 }
 

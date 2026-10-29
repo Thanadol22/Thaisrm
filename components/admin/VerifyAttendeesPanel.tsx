@@ -5,9 +5,21 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
 import { Btn, IconBtn, EmptyState, ContextBar, StatGrid, StatCard, Toolbar, SearchInput, Segmented, FilterSelect } from './ui';
 import { createPortal } from 'react-dom';
-import { AttendeeItem, MeetingItem, isCheckedInToday } from './types';
+import { AttendeeItem, MeetingItem, SlipItem, isCheckedInToday } from './types';
 import { AttendeeExportModal, ExportProgram } from './AttendeeExportModal';
-import { attendeeCheckedInProgram, attendeeHasProgram, defaultMeetingOf, paymentGroupLabel, paymentGroupOf } from './exportHistory';
+import { ProgramCheckInButtons, type ProgramCheckInItem } from './ProgramCheckInButtons';
+import {
+  attendeeCheckedInProgram,
+  attendeeHasProgram,
+  buildListPlaces,
+  defaultMeetingOf,
+  fetchPrintBatches,
+  parseListKey,
+  paymentGroupLabel,
+  paymentGroupOf,
+  type PrintBatchMap,
+} from './exportHistory';
+import { compareListNames } from '@/lib/attendeeListOrder';
 import { PaginationControls } from '@/components/PaginationControls';
 import { SmartEmailInput } from '@/components/SmartEmailInput';
 import { PositionSelect, POSITION_CATEGORY_OPTIONS } from '@/components/PositionSelect';
@@ -51,7 +63,8 @@ export interface VerifyAttendeesPanelProps {
   attendees: AttendeeItem[];
   meetings: MeetingItem[];
   initialMeetingId?: string;
-  onToggleCheckIn: (id: string) => void;
+  /** programId = เช็คอิน/ยกเลิกเฉพาะรายการนั้น (คนที่ลงหลายรายการ) */
+  onToggleCheckIn: (id: string, programId?: string) => void;
   onAddAttendee?: (newAttendee: AttendeeItem) => void;
   onPrintReceipt?: (attendee: AttendeeItem) => void;
   onUpdatePaymentStatus?: (
@@ -63,6 +76,9 @@ export interface VerifyAttendeesPanelProps {
   initialAction?: string;
   /** แจ้งรอบที่กำลังแสดง ('all' = ทุกรอบ) ให้หน้าหลักโหลดรายชื่อของรอบนั้น */
   onRequestAttendees?: (meetingId: string) => void;
+  /** สลิปที่รอตรวจสอบ — ผู้ลงทะเบียนที่ยังไม่อนุมัติบางรายการยังไม่อยู่ในรายชื่อ จึงแจ้งให้ไปตรวจ */
+  pendingSlips?: SlipItem[];
+  onOpenSlipReview?: () => void;
 }
 
 export function VerifyAttendeesPanel({
@@ -75,6 +91,8 @@ export function VerifyAttendeesPanel({
   onUpdatePaymentStatus,
   initialAction,
   onRequestAttendees,
+  pendingSlips = [],
+  onOpenSlipReview,
 }: VerifyAttendeesPanelProps) {
   // Find current ongoing meeting (or first upcoming, or fallback to first meeting)
   const currentOngoingMeeting = useMemo(() => defaultMeetingOf(meetings), [meetings]);
@@ -552,6 +570,35 @@ export function VerifyAttendeesPanel({
 
   const selectedProgram = meetingPrograms.find((p) => p.id === filterProgram);
 
+  // ─── ลำดับรายชื่อ: ชุดเดียวกับไฟล์ส่งออกและหน้าสแกน (ล็อกเลขเมื่อส่งออก คนที่ยังไม่ส่งออกต่อท้ายตามชื่อ A-Z) ───
+  const [printBatches, setPrintBatches] = useState<PrintBatchMap>({});
+  useEffect(() => {
+    let active = true;
+    fetchPrintBatches()
+      .then((b) => active && setPrintBatches(b))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+  const listPlaces = useMemo(
+    () => (currentMeeting ? buildListPlaces(roundAttendees, meetingPrograms, printBatches[currentMeeting.id] || []) : new Map()),
+    [currentMeeting, roundAttendees, meetingPrograms, printBatches]
+  );
+  const listPlaceOf = (a: AttendeeItem, prog: { id: string }) => listPlaces.get(`${a.id}|${prog.id}`);
+  // เรียงตามรายการของโปรแกรมที่เลือก (ไม่เลือก = การประชุมหลัก): ออนไซต์ก่อนออนไลน์ สมาชิกก่อนบุคคลทั่วไป แล้วตามลำดับ
+  const orderProgram = selectedProgram || meetingPrograms.find((p) => p.type === 'main' || p.id === 'main') || meetingPrograms[0];
+  const listRank = (key: string) => {
+    const parts = parseListKey(key);
+    return (parts.format === 'online' ? 2 : 0) + (parts.member === 'non_member' ? 1 : 0);
+  };
+  const compareListOrder = (x: AttendeeItem, y: AttendeeItem) => {
+    const px = orderProgram && listPlaceOf(x, orderProgram);
+    const py = orderProgram && listPlaceOf(y, orderProgram);
+    if (!px || !py) return Number(!px) - Number(!py) || compareListNames(x, y);
+    return listRank(px.key) - listRank(py.key) || px.key.localeCompare(py.key) || px.no - py.no || compareListNames(x, y);
+  };
+
   const getAttendanceType = (a: AttendeeItem) => a.attendanceType || 'onsite';
   // รูปแบบการเข้าร่วมของผู้ลงทะเบียนเป็นค่าของการประชุมหลัก — โปรแกรมที่เปิดรูปแบบเดียวใช้รูปแบบของโปรแกรมนั้น
   const getProgramAttendanceType = (a: AttendeeItem, prog: { id: string; type?: string; format?: string }) =>
@@ -619,13 +666,45 @@ export function VerifyAttendeesPanel({
     if (checkedIn) return 'checked_in';
     return (a.passDays || []).some((p) => !prog || p.programId === prog.id) ? 'not_checked_in' : 'no_pass';
   };
-  // ดูวันอื่น/โปรแกรมเดียวอยู่ แต่ปุ่มเช็คอินใช้กับบัตรทุกใบของวันนี้ จึงระบุ "วันนี้" ที่ปุ่ม
-  const viewingOtherThanToday = !!selectedProgram || (activeDay !== 'all' && activeDay !== todayDateKey);
   // ลงออนไลน์และไม่มีบัตรออนไซต์ของวันนี้ = ไม่ต้องเช็คอินที่หน้างาน (ปุ่มเช็คอินใช้กับบัตรของวันนี้)
+  // คนที่ลงหลายรายการแบบออนไซต์: แยกปุ่มเช็คอินรายรายการ รายการที่เช็คอินแล้วของวันนี้เป็นสีเทา
+  // (ปุ่มเช็คอิน/ยกเลิกใช้กับบัตรของวันนี้เสมอ จึงไม่ดูตามวันที่เลือกดูอยู่)
+  const programDoneToday = (a: AttendeeItem, prog: { id: string }) => dayCheckinsOf(a, todayDateKey, prog).length > 0;
+  // ปุ่มเช็คอินรายรายการของทุกคน (ระบบกลางเดียวกันทุกแถว) — ไม่มีข้อมูลรายการ = ปุ่มเดียวเช็คอินทุกรายการของวันนี้
+  const checkInItemsOf = (a: AttendeeItem): ProgramCheckInItem[] => {
+    const progs = meetingPrograms.filter((p) => attendeeHasProgram(a, p));
+    if (progs.length === 0) {
+      return [
+        {
+          label: 'ทุกรายการ',
+          fullName: 'ทุกรายการ',
+          state: isOnlineNoPassToday(a) ? 'online' : isCheckedInToday(a) ? 'done' : 'todo',
+        },
+      ];
+    }
+    return progs.map((p) => ({
+      programId: p.id,
+      label: p.name,
+      fullName: p.name,
+      state: getProgramAttendanceType(a, p) === 'online' ? 'online' : programDoneToday(a, p) ? 'done' : 'todo',
+    }));
+  };
   const isOnlineNoPassToday = (a: AttendeeItem) =>
     getAttendanceType(a) === 'online' && !hasPassOnDay(a, todayDateKey) && !isCheckedInToday(a);
 
   const matchesSearch = (a: AttendeeItem) => matchesAttendeeSearch(a, search);
+
+  // สลิปที่รอตรวจสอบของรอบนี้ (ผู้ลงทะเบียนระหว่างงาน): บางรายการจะเข้ารายชื่อหลังอนุมัติ จึงแจ้งไว้ไม่ให้เสียเวลาหา
+  const roundPendingSlips = pendingSlips.filter((sl) => activeMeetingId === 'all' || sl.meetingId === activeMeetingId);
+  const pendingSearchMatches = (() => {
+    const q = search.trim().toLowerCase().replace(/\s+/g, '');
+    if (!q) return [];
+    return roundPendingSlips.filter((sl) =>
+      [sl.nameTh, sl.nameEn, sl.email, sl.phone, sl.refNo, sl.memberCode]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().replace(/\s+/g, '').includes(q))
+    );
+  })();
 
   // ตัวกรองทุกตัว ยกเว้นตัวที่ระบุใน skip — ใช้นับจำนวนของแต่ละตัวเลือกตามตัวกรองอื่นที่เลือกอยู่
   type FilterKey = 'search' | 'checkIn' | 'program' | 'attendanceType' | 'payment';
@@ -652,9 +731,9 @@ export function VerifyAttendeesPanel({
   };
 
   const filteredAttendees = useMemo(
-    () => roundAttendees.filter((a) => matchesFilters(a)),
+    () => roundAttendees.filter((a) => matchesFilters(a)).sort(compareListOrder),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [roundAttendees, activeDay, selectedProgram, filterCheckIn, filterAttendanceType, filterPayment, search]
+    [roundAttendees, activeDay, selectedProgram, filterCheckIn, filterAttendanceType, filterPayment, search, listPlaces]
   );
 
   // จำนวนของแต่ละตัวเลือกในตัวกรอง (นับตามตัวกรองอื่นที่เลือกอยู่)
@@ -791,7 +870,25 @@ export function VerifyAttendeesPanel({
         hasProgram={attendeeHasProgram}
         paymentGroup={getPaymentGroup}
         paymentLabel={paymentGroupLabel}
+        onHistoryChange={setPrintBatches}
       />
+      )}
+
+      {roundPendingSlips.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-amber-900">
+                มีการลงทะเบียนรอตรวจสอบการชำระ {roundPendingSlips.length} รายการ
+              </p>
+              <p className="text-xs text-amber-800">
+                ผู้ลงทะเบียนที่ยังไม่อนุมัติบางรายการจะยังไม่แสดงในหน้านี้ ตรวจสอบและอนุมัติก่อนจึงเช็คอินได้
+              </p>
+            </div>
+          </div>
+          {onOpenSlipReview && <Btn size="sm" variant="warning" onClick={onOpenSlipReview}>ไปตรวจสอบการชำระ</Btn>}
+        </div>
       )}
 
       <ContextBar
@@ -1057,35 +1154,41 @@ export function VerifyAttendeesPanel({
 
       {/* ─── Attendees Table ─────────────────────────────────────────────── */}
       <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-xs bg-white">
-        <table className="w-full min-w-[1080px] text-left">
+        <table className="w-full min-w-[920px] text-left">
           <thead>
             <tr className="bg-slate-50 text-slate-600 border-b border-slate-200 text-xs font-bold">
-              <th className="px-5 py-3.5 whitespace-nowrap min-w-[110px]">รหัสสมาชิก</th>
+              <th className="px-5 py-3.5 whitespace-nowrap w-16">ลำดับ</th>
               <th className="px-5 py-3.5 whitespace-nowrap min-w-[220px]">ชื่อและสังกัด</th>
-              <th className="px-5 py-3.5 whitespace-nowrap min-w-[200px]">รอบการประชุม</th>
-              <th className="px-5 py-3.5 whitespace-nowrap min-w-[170px]">ประเภทและบัตร</th>
-              <th className="px-5 py-3.5 whitespace-nowrap min-w-[130px]">การชำระเงิน</th>
+              <th className="px-5 py-3.5 whitespace-nowrap min-w-[220px]">รอบการประชุม</th>
+              <th className="px-5 py-3.5 whitespace-nowrap min-w-[150px]">ประเภทและการชำระเงิน</th>
               <th className="px-5 py-3.5 whitespace-nowrap min-w-[130px]">สถานะเช็คอิน</th>
-              <th className="px-5 py-3.5 text-right whitespace-nowrap min-w-[180px]">การจัดการ</th>
+              <th className="px-5 py-3.5 text-right whitespace-nowrap">การจัดการ</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-sm">
             {filteredAttendees.length === 0 ? (
               <tr>
-                <td colSpan={7}>
+                <td colSpan={6}>
                   <EmptyState
                     icon={UserCheck}
                     title="ไม่พบผู้เข้าร่วมตามเงื่อนไขที่เลือก"
                     description={
                       hiddenSearchMatches > 0
                         ? `พบ "${search.trim()}" ${hiddenSearchMatches} คน แต่ถูกซ่อนด้วยตัวกรองหรือรอบการประชุมที่เลือกอยู่`
-                        : 'ลองเปลี่ยนคำค้นหา ตัวกรอง หรือรอบการประชุม'
+                        : pendingSearchMatches.length > 0
+                          ? `พบ "${search.trim()}" ในรายการรอตรวจสอบการชำระ ${pendingSearchMatches.length} รายการ ได้แก่ ${pendingSearchMatches
+                              .slice(0, 3)
+                              .map((sl) => sl.nameTh || sl.nameEn)
+                              .join(", ")} ต้องอนุมัติก่อนจึงแสดงในหน้านี้`
+                          : 'ลองเปลี่ยนคำค้นหา ตัวกรอง หรือรอบการประชุม'
                     }
                     action={
-                      // รอบอื่นอาจยังไม่ได้โหลดรายชื่อ จึงให้ค้นทุกรอบได้เสมอเมื่อมีคำค้นหา
-                      hiddenSearchMatches > 0 || (search.trim() && activeMeetingId !== 'all')
-                        ? <Btn onClick={clearFiltersKeepSearch}>ล้างตัวกรองและค้นหาทุกรอบ</Btn>
-                        : undefined
+                      pendingSearchMatches.length > 0 && hiddenSearchMatches === 0 && onOpenSlipReview ? (
+                        <Btn onClick={onOpenSlipReview}>ไปตรวจสอบการชำระ</Btn>
+                      ) : // รอบอื่นอาจยังไม่ได้โหลดรายชื่อ จึงให้ค้นทุกรอบได้เสมอเมื่อมีคำค้นหา
+                      hiddenSearchMatches > 0 || (search.trim() && activeMeetingId !== 'all') ? (
+                        <Btn onClick={clearFiltersKeepSearch}>ล้างตัวกรองและค้นหาทุกรอบ</Btn>
+                      ) : undefined
                     }
                   />
                 </td>
@@ -1096,14 +1199,32 @@ export function VerifyAttendeesPanel({
 
                 return (
                   <tr key={a.id} className="hover:bg-slate-50/80 transition group">
-                    <td className="px-5 py-4 font-mono text-slate-700 font-bold whitespace-nowrap">
-                      <div className="leading-snug">{a.code}</div>
-                      {a.id4Digits && (
-                        <div className="text-xs text-slate-400 font-normal whitespace-nowrap">ID4: {a.id4Digits}</div>
-                      )}
+                    <td className="px-5 py-4 whitespace-nowrap">
+                      {(() => {
+                        // แสดงเลขเดียว: รายการของโปรแกรมที่ใช้เรียง (ไม่ได้ลงโปรแกรมนั้น = โปรแกรมแรกที่ลง)
+                        const prog = [orderProgram, ...meetingPrograms].find((p) => p && listPlaceOf(a, p));
+                        const place = prog && listPlaceOf(a, prog);
+                        if (!place) return <span className="text-slate-300">-</span>;
+                        return (
+                          <span
+                            className={`font-mono font-bold ${place.printed ? 'text-slate-900' : 'text-slate-400'}`}
+                            title={
+                              place.printed
+                                ? `${place.label} · ลำดับที่ ${place.no} ในรายชื่อที่ส่งออก`
+                                : `${place.label} · ยังไม่ได้ส่งออก ลำดับจะยืนยันเมื่อส่งออกรายชื่อ`
+                            }
+                          >
+                            {place.no}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="px-5 py-4 min-w-[220px]">
                       <div className="leading-snug font-bold text-slate-900 group-hover:text-[#0026b3] transition whitespace-nowrap">{a.nameTh}</div>
+                      <div className="text-xs font-mono font-bold text-slate-600 whitespace-nowrap mt-0.5">
+                        {a.code}
+                        {a.id4Digits && <span className="font-normal text-slate-400"> · ID4: {a.id4Digits}</span>}
+                      </div>
                       <div className="text-xs text-slate-500 truncate max-w-[240px]" title={a.workplace}>{a.workplace}</div>
                     </td>
                     <td className="px-5 py-4 min-w-[200px]">
@@ -1138,12 +1259,10 @@ export function VerifyAttendeesPanel({
                         </div>
                       )}
                     </td>
-                    <td className="px-5 py-4 whitespace-nowrap min-w-[170px]">
+                    <td className="px-5 py-4 whitespace-nowrap min-w-[150px]">
                       <div className="text-slate-700 font-semibold whitespace-nowrap">{a.memberType}</div>
                       <div className="text-xs text-[#0026b3] font-mono font-medium whitespace-nowrap tracking-wide mt-0.5">{a.ticketCode}</div>
-                    </td>
-                    <td className="px-5 py-4 whitespace-nowrap min-w-[130px]">
-                      <div className="flex items-center gap-1.5 whitespace-nowrap">
+                      <div className="flex items-center gap-1.5 whitespace-nowrap mt-1.5">
                         <span
                           className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap ${
                             a.paymentStatus === 'paid'
@@ -1262,30 +1381,11 @@ export function VerifyAttendeesPanel({
                     </td>
                     <td className="px-5 py-4 text-right whitespace-nowrap min-w-[180px]">
                       <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                        {isOnlineNoPassToday(a) ? (
-                          <span
-                            className="inline-flex items-center justify-center min-w-[96px] px-3 py-1.5 rounded-lg text-xs font-bold bg-violet-50 text-violet-700 border border-violet-200 whitespace-nowrap"
-                            title="ลงทะเบียนแบบออนไลน์ ไม่ต้องเช็คอินที่หน้างาน"
-                          >
-                            ออนไลน์
-                          </span>
-                        ) : (
-                          <Btn
-                            size="sm"
-                            variant={isCheckedInToday(a) ? 'secondary' : 'primary'}
-                            icon={isCheckedInToday(a) ? XCircle : Check}
-                            onClick={() => onToggleCheckIn(a.id)}
-                            className="min-w-[96px] whitespace-nowrap"
-                            title={
-                              viewingOtherThanToday
-                                ? `ปุ่มนี้ใช้กับบัตรของวันนี้ (${dayLabel(todayDateKey)}) ไม่ใช่วันหรือโปรแกรมที่เลือกดูอยู่`
-                                : undefined
-                            }
-                          >
-                            {isCheckedInToday(a) ? 'ยกเลิก' : 'เช็คอิน'}
-                            {viewingOtherThanToday && 'วันนี้'}
-                          </Btn>
-                        )}
+                        <ProgramCheckInButtons
+                          items={checkInItemsOf(a)}
+                          onToggle={(programId) => onToggleCheckIn(a.id, programId)}
+                          dayText={dayLabel(todayDateKey)}
+                        />
                         <IconBtn icon={Eye} label="ดูรายละเอียด" tone="blue" onClick={() => setSelectedAttendee(a)} />
                         {onUpdatePaymentStatus && (
                           <IconBtn
@@ -1632,6 +1732,19 @@ export function VerifyAttendeesPanel({
                 </div>
               </div>
 
+              <div className="space-y-1.5">
+                <span className="text-xs font-bold text-slate-500">เช็คอินของวันนี้</span>
+                <ProgramCheckInButtons
+                  size="md"
+                  items={checkInItemsOf(selectedAttendee)}
+                  onToggle={(programId) => {
+                    onToggleCheckIn(selectedAttendee.id, programId);
+                    setSelectedAttendee(null);
+                  }}
+                  dayText={dayLabel(todayDateKey)}
+                />
+              </div>
+
               <div className="flex flex-wrap justify-end gap-2.5 pt-2">
                 {selectedAttendee.paymentStatus === 'paid' && onPrintReceipt && (
                   <button
@@ -1643,25 +1756,6 @@ export function VerifyAttendeesPanel({
                   >
                     <Printer className="w-4 h-4" />
                     <span>พิมพ์ใบเสร็จ</span>
-                  </button>
-                )}
-                {isOnlineNoPassToday(selectedAttendee) ? (
-                  <span className="px-4 py-2.5 rounded-xl font-bold text-sm bg-violet-50 text-violet-700 border border-violet-200">
-                    ลงทะเบียนแบบออนไลน์ ไม่ต้องเช็คอิน
-                  </span>
-                ) : (
-                  <button
-                    onClick={() => {
-                      onToggleCheckIn(selectedAttendee.id);
-                      setSelectedAttendee(null);
-                    }}
-                    className={`px-4 py-2.5 rounded-xl font-bold text-sm cursor-pointer shadow-xs transition ${
-                      isCheckedInToday(selectedAttendee)
-                        ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                        : 'bg-[#0026b3] hover:bg-[#001f94] text-white'
-                    }`}
-                  >
-                    {isCheckedInToday(selectedAttendee) ? 'ยกเลิกการเช็คอินของวันนี้' : 'เช็คอินผู้เข้าร่วมทันที'}
                   </button>
                 )}
                 <button

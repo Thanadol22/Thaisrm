@@ -39,6 +39,8 @@ interface StaffPass {
   isToday: boolean;
   status: 'pending' | 'attended' | 'void';
   checkinTime: string | null;
+  /** ลำดับในรายชื่อที่ส่งออก (ชุดเดียวกับหน้าตรวจสอบ) null = ยังไม่อยู่ในรายชื่อที่ส่งออก */
+  listPlace?: { no: number; listKey: string; listLabel: string } | null;
 }
 
 /** สมาชิก (สถานะปกติ) / สมาชิกสถานะไม่ปกติ / บุคคลทั่วไป */
@@ -1030,6 +1032,19 @@ function ScanResultCard({
                 <span className="text-slate-600 font-bold"> · {pass.dateLabel}</span>
               </p>
             )}
+            {pass &&
+              (pass.listPlace ? (
+                <p className="mt-1 flex flex-wrap items-baseline gap-x-2 leading-snug">
+                  <span className="text-lg sm:text-xl font-black text-slate-900 bg-white border border-slate-300 px-2.5 py-0.5 rounded-lg">
+                    {th ? 'ลำดับที่' : 'No.'} {pass.listPlace.no}
+                  </span>
+                  <span className="text-[11px] sm:text-xs font-semibold text-slate-500">{pass.listPlace.listLabel}</span>
+                </p>
+              ) : (
+                <p className="mt-1 text-[11px] sm:text-xs font-semibold text-slate-500">
+                  {th ? 'ยังไม่อยู่ในรายชื่อที่ส่งออก' : 'Not in an exported list yet'}
+                </p>
+              ))}
             <p className="text-xs sm:text-sm text-slate-700 font-semibold mt-0.5">{result.message}</p>
             {result.status === 'success' && !result.documentEligible && (
               <p className="mt-1 inline-block text-xs sm:text-sm font-black text-rose-700 bg-rose-100 border border-rose-300 px-2 py-0.5 rounded-md">
@@ -1087,6 +1102,12 @@ function ScanResultCard({
                     <div className={`font-bold truncate ${p.isToday ? 'text-slate-900' : ''}`}>{p.programName}</div>
                     <div className="font-medium">
                       {p.dateLabel} · <span className="font-mono tracking-wider">{p.code}</span>
+                      {p.listPlace && (
+                        <span className={`font-bold ${p.isToday ? 'text-slate-900' : ''}`}>
+                          {' '}
+                          · {th ? 'ลำดับที่' : 'No.'} {p.listPlace.no}
+                        </span>
+                      )}
                     </div>
                   </div>
                   {p.status === 'attended' ? (

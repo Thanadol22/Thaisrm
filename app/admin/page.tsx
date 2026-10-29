@@ -81,6 +81,9 @@ const JUST_FETCHED_MS = 3000;
 /** รีเฟรชแดชบอร์ดอัตโนมัติ: ระหว่างมีงานที่กำลังจัดถี่กว่า หลังจบงานแล้วห่างขึ้นเพื่อประหยัดปริมาณข้อมูล */
 const DASHBOARD_POLL_ONGOING_MS = 3 * 60 * 1000;
 const DASHBOARD_POLL_IDLE_MS = 10 * 60 * 1000;
+/** ตรวจว่ามีสลิป/ผู้ลงทะเบียนใหม่ (ทุกแท็บ): ระหว่างมีงานที่กำลังจัดถี่ หลังจบงานห่างขึ้น — เรียกแค่ตัวนับ ข้อมูลน้อย */
+const LIVE_POLL_ONGOING_MS = 30 * 1000;
+const LIVE_POLL_IDLE_MS = 2 * 60 * 1000;
 const TABS_KEEPING_DATA_FRESH: AdminTab[] = ['tools', 'dashboard', 'verify-attendees', 'export-history', 'revenue-report', 'receipts'];
 
 /** เวลาที่ไม่ได้ใช้งานนานเกินนี้ รีเฟรชแล้วจะกลับไปเริ่มที่กล่องเครื่องมือ */
@@ -578,6 +581,45 @@ export default function AdminPage() {
     );
   }, [attendees, currentOngoingMeeting]);
 
+  // ตรวจข้อมูลใหม่เป็นระยะทุกแท็บ (เฉพาะตอนเปิดหน้าอยู่): มีคนลงทะเบียน/ส่งสลิประหว่างงาน
+  // เลขแจ้งเตือนตรวจสอบการชำระและรายชื่อในหน้าตรวจสอบอัปเดตเอง ดึงรายการเต็มเฉพาะเมื่อมีการเปลี่ยนแปลง
+  const liveVersionsRef = useRef<{ slips?: string; attendees?: string }>({});
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const query = pollMeetingId ? `?meetingId=${encodeURIComponent(pollMeetingId)}` : '';
+        const json = await (await fetch(`/api/admin/live-status${query}`)).json();
+        if (!active || !json.success) return;
+        const prev = liveVersionsRef.current;
+        const slipsChanged = prev.slips !== undefined && prev.slips !== json.slipsVersion;
+        const attendeesChanged = prev.attendees !== undefined && prev.attendees !== json.attendeesVersion;
+        liveVersionsRef.current = { slips: json.slipsVersion, attendees: json.attendeesVersion };
+        if (slipsChanged) fetchSlips();
+        // อนุมัติสลิปแล้วผู้ลงทะเบียนจึงเข้ารายชื่อ จึงดึงรายชื่อใหม่ด้วยเมื่อสลิปเปลี่ยน
+        if (slipsChanged || attendeesChanged) {
+          refreshLoadedAttendees(true);
+          fetchMeetings();
+        }
+      } catch {
+        // เครือข่ายขัดข้องชั่วคราว: ลองใหม่รอบถัดไป
+      }
+    };
+    check();
+    const interval = setInterval(check, hasOngoingMeeting ? LIVE_POLL_ONGOING_MS : LIVE_POLL_IDLE_MS);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') check();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [isAuthenticated, pollMeetingId, hasOngoingMeeting, fetchSlips, fetchMeetings, refreshLoadedAttendees]);
+
   const pendingSlipsCount = slips.filter((s) => s.status === 'pending').length;
   const ongoingCheckedInCount = ongoingAttendees.filter((a) => a.checkInStatus === 'checked_in').length;
 
@@ -586,7 +628,7 @@ export default function AdminPage() {
   const [checkInBusy, setCheckInBusy] = useState(false);
   const closeCheckInPopup = useCallback(() => setCheckInPopup(null), []);
 
-  const submitCheckIn = async (attendeeId: string, action: 'checkin' | 'force_checkin' | 'checkout') => {
+  const submitCheckIn = async (attendeeId: string, action: 'checkin' | 'force_checkin' | 'checkout', programId?: string) => {
     const targetAttendee = attendees.find((a) => a.id === attendeeId);
     if (!targetAttendee) return;
     setCheckInBusy(true);
@@ -594,7 +636,7 @@ export default function AdminPage() {
       const res = await fetch('/api/admin/attendees', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ attendanceId: attendeeId, action }),
+        body: JSON.stringify({ attendanceId: attendeeId, action, programId }),
       });
       const json = await res.json();
       if (!json.success) {
@@ -658,12 +700,16 @@ export default function AdminPage() {
     }
   };
 
-  const handleToggleCheckIn = (attendeeId: string) => {
+  const handleToggleCheckIn = (attendeeId: string, programId?: string) => {
     if (checkInBusy) return;
     const targetAttendee = attendees.find((a) => a.id === attendeeId);
     if (!targetAttendee) return;
     // เช็คอินแยกรายวัน: เช็คอินวันก่อนแล้วยังเช็คอินของวันนี้ได้ ยกเลิกได้เฉพาะของวันนี้
-    submitCheckIn(attendeeId, isCheckedInToday(targetAttendee) ? 'checkout' : 'checkin');
+    // ระบุรายการ (คนที่ลงหลายรายการ): ดูเฉพาะการเช็คอินของรายการนั้นในวันนี้
+    const checkedToday = programId
+      ? !!targetAttendee.programCheckins?.some((c) => c.programId === programId && c.dateKey === formatBangkokDate())
+      : isCheckedInToday(targetAttendee);
+    submitCheckIn(attendeeId, checkedToday ? 'checkout' : 'checkin', programId);
   };
 
   const handleAddAttendee = async (newAttendee: AttendeeItem) => {
@@ -1063,6 +1109,8 @@ export default function AdminPage() {
             onAddAttendee={handleAddAttendee}
             onUpdatePaymentStatus={handleUpdatePaymentStatus}
             initialAction={toolAction}
+            pendingSlips={slips.filter((s) => s.status === 'pending')}
+            onOpenSlipReview={() => handleTabChange('verify-slip')}
           />
         );
       case 'export-history':

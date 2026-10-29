@@ -732,6 +732,8 @@ export async function PATCH(request: NextRequest) {
   try {
     const body = cleanNameFields(await request.json());
     const { attendanceId, action, paymentStatus, rejectionReason, slipId: requestedSlipId } = body;
+    // เช็คอิน/ยกเลิกเฉพาะรายการ (คนที่ลงหลายรายการ) ไม่ส่ง = บัตรทุกใบของวันนี้
+    const programId = typeof body.programId === 'string' && body.programId.trim() ? body.programId.trim() : undefined;
 
     if (!attendanceId) {
       return NextResponse.json(
@@ -866,7 +868,7 @@ export async function PATCH(request: NextRequest) {
     const programCheckinsNow = async () => (await loadProgramCheckins([attId])).byAttendance.get(id) || [];
 
     if (!isCheckIn) {
-      const undo = await adminUndoCheckInAttendance(attId, existing.meeting_id);
+      const undo = await adminUndoCheckInAttendance(attId, existing.meeting_id, programId);
       if (undo.status === 'refused') {
         return NextResponse.json({ success: false, error: undo.message }, { status: 409 });
       }
@@ -874,12 +876,21 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({
         success: true,
         data: undo.stillCheckedIn
-          ? { id, result: 'undone', checkInStatus: 'checked_in', checkInTime: formatCheckinTime(undo.checkinTime) || undefined, checkedInToday: false, programCheckins, message: undo.message }
+          ? {
+              id,
+              result: 'undone',
+              checkInStatus: 'checked_in',
+              checkInTime: formatCheckinTime(undo.checkinTime) || undefined,
+              // ยกเลิกเฉพาะรายการ: รายการอื่นของวันนี้อาจยังเช็คอินอยู่
+              checkedInToday: programCheckins.some((c: { dateKey?: string }) => c.dateKey === formatBangkokDate()),
+              programCheckins,
+              message: undo.message,
+            }
           : { id, result: 'undone', checkInStatus: 'not_checked_in', checkInTime: undefined, checkedInToday: false, programCheckins, message: 'ยกเลิกการเช็คอินแล้ว เช็คอินใหม่ได้' },
       });
     }
 
-    const outcome = await adminCheckInAttendance(attId, existing.meeting_id, action === 'force_checkin');
+    const outcome = await adminCheckInAttendance(attId, existing.meeting_id, action === 'force_checkin', action === 'force_checkin' ? undefined : programId);
     if (outcome.status === 'blocked') {
       return NextResponse.json({
         success: true,

@@ -7,13 +7,14 @@ import { Btn, EmptyState, Panel } from './ui';
 import { AttendeeExportModal } from './AttendeeExportModal';
 import type { ExportSelections } from './ExportDialog';
 import { downloadExcel, printPdf, TONE_HEX, type ExportCell, type ExportTone } from '@/lib/export/tableExport';
-import { programFormatOf } from '@/lib/services/attendanceFormatService';
+import { printedNumbers } from '@/lib/attendeeListOrder';
 import type { AttendeeItem, MeetingItem } from './types';
 import {
   ALL_LIST_LABEL,
   FORMAT_TEXT,
   KIND_TEXT,
   MEMBER_TEXT,
+  attendeeFormatOf,
   attendeeHasProgram,
   defaultMeetingOf,
   deletePrintBatch,
@@ -23,6 +24,8 @@ import {
   listFromSelection,
   listKeyOf,
   listLabelFor,
+  listMembersOf,
+  listNumbersFor,
   memberGroupOf,
   paymentGroupLabel,
   parseListKey,
@@ -57,6 +60,8 @@ type Base = 'none' | number;
 
 interface CompareRow {
   id: string;
+  /** ลำดับในรายการ */
+  no?: number;
   name: string;
   code: string;
   workplace: string;
@@ -137,10 +142,7 @@ export function ExportHistoryPanel({ attendees, meetings, onRequestAttendees }: 
   const meetingBatches = batches && meetingId ? batches[meetingId] || [] : [];
   const meetingAttendees = meeting ? attendees.filter((a) => a.meetingId === meeting.id || a.meetingTitle === meeting.titleTh) : [];
   /** รูปแบบการเข้าร่วมเป็นของการประชุมหลัก — โปรแกรมที่เปิดรูปแบบเดียวใช้รูปแบบของโปรแกรมนั้น */
-  const formatOf = (a: AttendeeItem, prog?: ExportProgram): Format => {
-    const base: Format = a.attendanceType === 'online' ? 'online' : 'onsite';
-    return prog ? programFormatOf(prog, base) : base;
-  };
+  const formatOf = attendeeFormatOf;
   /** รูปแบบของผู้ลงทะเบียนในโปรแกรมที่เลือก (ลงหลายโปรแกรมต่างรูปแบบกัน = ผสม) */
   const rowFormatOf = (a: AttendeeItem, progs: ExportProgram[]): RowFormat => {
     const formats = new Set(progs.filter((p) => attendeeHasProgram(a, p)).map((p) => formatOf(a, p)));
@@ -148,18 +150,12 @@ export function ExportHistoryPanel({ attendees, meetings, onRequestAttendees }: 
     return formats.size === 1 ? [...formats][0] : formatOf(a);
   };
   /** ผู้ลงทะเบียนปัจจุบันของรายการ (ไม่นับที่ไม่ผ่านการตรวจสอบ) */
-  const current = meetingAttendees.filter(
-    (a) =>
-      paymentGroupOf(a) !== 'rejected' &&
-      (list.progs.length === 0 || list.progs.some((p) => attendeeHasProgram(a, p))) &&
-      (list.member === 'all' || memberGroupOf(a) === list.member) &&
-      (list.format === 'all' ||
-        (list.progs.length
-          ? list.progs.some((p) => attendeeHasProgram(a, p) && formatOf(a, p) === list.format)
-          : formatOf(a) === list.format))
-  );
+  const current = listMembersOf(meetingAttendees, list);
   const roundsOf = (key: string) => meetingBatches.filter((b) => listKeyOf(b) === key).sort((x, y) => x.no - y.no);
   const rounds = roundsOf(list.key);
+  // ลำดับในรายการ (ชุดเดียวกับไฟล์ส่งออก หน้าตรวจสอบ และหน้าสแกน) — คนที่ไม่อยู่ในรายการแล้วใช้เลขที่ส่งออกไว้
+  const printedNos = printedNumbers(rounds).nos;
+  const listNos = listNumbersFor(meetingAttendees, list, meetingBatches);
   const byId = useMemo(() => new Map(attendees.map((a) => [a.id, a])), [attendees]);
 
   // เทียบระหว่างรอบ: ค่าเริ่มต้นรอบล่าสุดเทียบกับรอบก่อนหน้า
@@ -186,6 +182,7 @@ export function ExportHistoryPanel({ attendees, meetings, onRequestAttendees }: 
       if (a && list.progs.length && !list.progs.some((p) => attendeeHasProgram(a, p))) note = 'ไม่ได้ลงทะเบียนโปรแกรมนี้แล้ว';
       return {
         id,
+        no: printedNos.get(id) ?? listNos.get(id),
         name: a?.nameTh || snap?.name || '-',
         code: a?.code || snap?.code || '-',
         workplace: a?.workplace || '',
@@ -200,9 +197,12 @@ export function ExportHistoryPanel({ attendees, meetings, onRequestAttendees }: 
       ...targetIds.map((id) => make(id, !baseSet || baseSet.has(id) ? 'kept' : 'added')),
       ...(baseRound ? baseRound.attendanceIds.filter((id) => !targetSet.has(id)).map((id) => make(id, 'removed')) : []),
     ];
-    // เรียงตามชื่อ ก-ฮ รายชื่อที่หายไปอยู่ท้ายสุด
+    // เรียงตามลำดับในรายการ รายชื่อที่หายไปอยู่ท้ายสุด
     return rows.sort(
-      (x, y) => Number(x.status === 'removed') - Number(y.status === 'removed') || thaiCollator.compare(x.name.trim(), y.name.trim())
+      (x, y) =>
+        Number(x.status === 'removed') - Number(y.status === 'removed') ||
+        (x.no ?? Infinity) - (y.no ?? Infinity) ||
+        thaiCollator.compare(x.name.trim(), y.name.trim())
     );
   })();
   // รายชื่อที่มีหลายรอบปนกัน ไฮไลท์แยกสีตามรอบที่ส่งออกครั้งแรก รายชื่อที่หายไปสีแดง
@@ -336,8 +336,8 @@ export function ExportHistoryPanel({ attendees, meetings, onRequestAttendees }: 
             : []),
         ],
         columns: cols,
-        rows: compareRows.map((r, i): ExportCell[] => [
-          { text: String(i + 1), num: i + 1 },
+        rows: compareRows.map((r): ExportCell[] => [
+          r.no ? { text: String(r.no), num: r.no } : { text: '-' },
           { text: r.code },
           { text: r.name },
           { text: r.workplace || '-' },

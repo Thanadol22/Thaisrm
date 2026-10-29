@@ -5,6 +5,7 @@ import { History, Trash2 } from 'lucide-react';
 import { ExportDialog, type ExportColumn, type ExportFilter, type ExportSelections } from './ExportDialog';
 import type { ExportChart, ExportSummaryTable, ExportTone } from '@/lib/export/tableExport';
 import { programFormatOf } from '@/lib/services/attendanceFormatService';
+import { assignListNumbers, compareListNames, sortByListNumbers } from '@/lib/attendeeListOrder';
 import { AttendeeItem, MeetingItem } from './types';
 import {
   ALL_LIST_LABEL,
@@ -224,13 +225,17 @@ export function AttendeeExportModal({
     return list ? firstRoundOf(batchesOf(list)) : new Map<string, number>();
   };
   /**
-   * ลำดับในไฟล์: ทุกคนเป็นรายชื่อใหม่ = รันต่อจากจำนวนคนที่ส่งออกไปแล้วในรายการนี้
-   * (รอบแรก 65 คน รอบถัดไปเริ่มที่ 66) มีรายชื่อเดิมปนอยู่ = 1, 2, 3 ตามปกติ
+   * ลำดับในรายการที่เลือก (ชุดเดียวกับหน้าตรวจสอบและหน้าสแกน): คนที่ส่งออกแล้วคงเลขเดิม
+   * คนที่ยังไม่เคยส่งออกต่อท้าย เรียงชื่อภาษาอังกฤษ A-Z แล้วชื่อไทย ก-ฮ (รอบแรก 65 คน รอบถัดไปเริ่มที่ 66)
+   * ไม่ได้เลือกรอบการประชุมเดียว = ไม่มีรายการ ใช้ 1, 2, 3 ตามปกติ
    */
+  const listNumbersIn = (rows: AttendeeItem[], sel: ExportSelections) => {
+    const list = listOf(sel);
+    return list ? assignListNumbers(rows, batchesOf(list)) : null;
+  };
   const rowNumbers = (rows: AttendeeItem[], sel: ExportSelections) => {
-    const first = firstRoundIn(sel);
-    const start = first.size && rows.every((a) => !first.has(a.id)) ? first.size : 0;
-    return rows.map((_, i) => start + i + 1);
+    const nos = listNumbersIn(rows, sel);
+    return rows.map((a, i) => nos?.get(a.id) ?? i + 1);
   };
   /** รายชื่อที่มีหลายรอบปนกัน: ไฮไลท์แยกสีตามรอบที่ส่งออกครั้งแรก (null = มีรอบเดียว ไม่ต้องแยกสี) */
   const roundsIn = (rows: AttendeeItem[], sel: ExportSelections) => {
@@ -961,6 +966,14 @@ export function AttendeeExportModal({
       panel={historyPanel}
       onExported={printLoadError ? undefined : saveBatch}
       sorts={[
+        {
+          id: 'list',
+          label: 'ตามลำดับรายชื่อ',
+          arrange: (rows, sel) => {
+            const nos = listNumbersIn(rows, sel);
+            return nos ? sortByListNumbers(rows, nos) : [...rows].sort(compareListNames);
+          },
+        },
         {
           id: 'name',
           label: 'ตามชื่อ ก-ฮ',

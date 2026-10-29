@@ -72,6 +72,8 @@ export interface ExportSort<T> {
   id: string;
   label: string;
   compare?: (a: T, b: T) => number;
+  /** จัดเรียงทั้งชุดตามตัวกรองที่เลือก (ใช้แทน compare เมื่อลำดับขึ้นกับรายการที่เลือก) */
+  arrange?: (rows: T[], sel: ExportSelections) => T[];
 }
 
 export interface ExportDialogProps<T> {
@@ -325,6 +327,7 @@ export function ExportDialog<T>({
   const rows = useMemo(() => {
     const list = base.filter((r) => passes(r, filters, sel));
     const sort = sorts.find((s) => s.id === sortId);
+    if (sort?.arrange) return sort.arrange(list, sel);
     return sort?.compare ? [...list].sort(sort.compare) : list;
   }, [base, filters, sel, sorts, sortId]);
 

@@ -11,6 +11,7 @@ import {
   thaiDateLabel,
   undoCheckInPass,
 } from '@/lib/services/eventPassService';
+import { getPrintBatches } from '@/lib/services/printBatchService';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -39,19 +40,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'ไม่พบบัตรในงานนี้' }, { status: 404 });
     }
 
+    const printBatches = (await getPrintBatches([meetingId]))[meetingId] || [];
+
     if (action === 'undo') {
       const undone = await undoCheckInPass(pass);
       console.info(`[StaffCheckin] undo meeting="${meetingId}" pass=${pass.daily_qr_token} ok=${undone}`);
       return NextResponse.json({
         success: undone,
         ...(undone ? { message: 'ยกเลิกการเช็คอินแล้ว' } : { error: 'บัตรนี้ยังไม่ได้เช็คอิน' }),
-        pass: serializePassForStaff(undone ? { ...pass, checkin_status: 'pending', checkin_time: null } : pass),
+        pass: serializePassForStaff(undone ? { ...pass, checkin_status: 'pending', checkin_time: null } : pass, printBatches),
         stats: await getTodayPassStats(meetingId),
       });
     }
 
     const result = await checkInPass(pass);
-    const passInfo = serializePassForStaff(result.pass);
+    const passInfo = serializePassForStaff(result.pass, printBatches);
     const messages: Record<typeof result.status, string> = {
       success: `เช็คอิน ${passInfo.programName} สำเร็จ`,
       duplicate: `บัตรนี้เช็คอินไปแล้วเมื่อ ${formatCheckinTime(result.pass.checkin_time) || 'ก่อนหน้านี้'}`,
