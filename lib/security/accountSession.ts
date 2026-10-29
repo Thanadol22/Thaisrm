@@ -168,16 +168,19 @@ export const readSetupToken = (token: unknown) => decode<SetupPayload>(String(to
 
 /* ─── session cookie ──────────────────────────────────────────────── */
 
+/**
+ * cookie แบบ session (ไม่ตั้ง maxAge): ปิดเบราว์เซอร์แล้วต้องเข้าสู่ระบบใหม่
+ * เวลาไม่ใช้งานเกินกำหนดตรวจจาก exp ในโทเค็นที่เซิร์ฟเวอร์ลงนามไว้
+ */
 export function setSessionCookie(res: NextResponse, account: { type: AccountType; id: string }, passwordHash: string) {
-  const maxAge = ACCOUNT_IDLE_SECONDS[account.type];
+  const idleSeconds = ACCOUNT_IDLE_SECONDS[account.type];
   res.cookies.set({
     name: ACCOUNT_COOKIE_NAME,
-    value: encode({ kind: 'session', type: account.type, id: account.id, pv: passwordVersion(passwordHash), exp: Math.floor(Date.now() / 1000) + maxAge }),
+    value: encode({ kind: 'session', type: account.type, id: account.id, pv: passwordVersion(passwordHash), exp: Math.floor(Date.now() / 1000) + idleSeconds }),
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     path: '/',
-    maxAge,
   });
 }
 
@@ -203,7 +206,7 @@ export function accountJson(account: AccountRecord, body: unknown, init?: Respon
   return res;
 }
 
-/** ไม่ลบ cookie: เรียก API ผิดประเภทบัญชีต้องไม่ทำให้ session ที่ยังใช้ได้หลุด (cookie หมดอายุเองตาม maxAge) */
+/** ไม่ลบ cookie: เรียก API ผิดประเภทบัญชีต้องไม่ทำให้ session ที่ยังใช้ได้หลุด (โทเค็นหมดอายุเองตาม exp) */
 export function unauthorized(): NextResponse {
   return NextResponse.json({ success: false, message: ACCOUNT_SESSION_EXPIRED_MESSAGE, expired: true }, { status: 401 });
 }

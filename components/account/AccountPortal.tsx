@@ -60,6 +60,32 @@ const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scr
 /** ต่ออายุ session ที่เซิร์ฟเวอร์ระหว่างใช้งาน (บริษัทถี่กว่า เพราะหมดอายุใน 5 นาที) */
 const KEEPALIVE_MS = { member: 10 * 60 * 1000, sponsor: 60 * 1000 } as const;
 const IDLE_MESSAGE = 'ไม่มีการใช้งานเกินกำหนด ระบบออกจากระบบให้อัตโนมัติ กรุณาเข้าสู่ระบบอีกครั้ง';
+/** เวลาใช้งานล่าสุดที่ทุกแท็บใช้ร่วมกัน: แท็บที่เปิดค้างไว้เฉย ๆ ต้องไม่ตัด session ของแท็บที่ยังใช้งานอยู่ */
+const ACTIVITY_STORAGE_KEY = 'tsrm_account_last_activity';
+/** แจ้งแท็บอื่นเมื่อเข้าหรือออกจากระบบ ให้ทุกแท็บแสดงสถานะเดียวกัน */
+const SYNC_CHANNEL = 'tsrm_account_session';
+
+function readSharedActivity(): number {
+  try {
+    return Number(localStorage.getItem(ACTIVITY_STORAGE_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeSharedActivity(at: number) {
+  try {
+    localStorage.setItem(ACTIVITY_STORAGE_KEY, String(at));
+  } catch {}
+}
+
+function broadcast(message: 'login' | 'logout') {
+  try {
+    const channel = new BroadcastChannel(SYNC_CHANNEL);
+    channel.postMessage(message);
+    channel.close();
+  } catch {}
+}
 
 /** หน้า /account: เข้าสู่ระบบ แล้วแสดงเมนูของสมาชิกหรือบริษัท (entry 'setup' = ลิงก์ตั้งรหัสผ่าน /account/setup) */
 export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }) {
@@ -94,8 +120,10 @@ export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }
       setTab((current) => current || (data.userType === 'member' ? 'profile' : 'history'));
       lastActivity.current = Date.now();
       lastKeepAlive.current = Date.now();
+      writeSharedActivity(lastActivity.current);
       setPhase('ready');
     } catch {
+      setTab('');
       toLogin();
     }
   }, [toLogin]);
@@ -104,39 +132,89 @@ export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }
     loadMe();
   }, [loadMe]);
 
+  /** เข้าสู่ระบบจากหน้านี้สำเร็จ: โหลดเมนู แล้วให้แท็บอื่นที่เปิดหน้าบัญชีอยู่เข้าตามด้วย */
+  const onLoggedIn = useCallback(async () => {
+    await loadMe();
+    broadcast('login');
+  }, [loadMe]);
+
   const logout = useCallback(
     async (notice?: string) => {
       await fetch('/api/account/logout', { method: 'POST' }).catch(() => {});
       setTab('');
       toLogin(notice);
+      broadcast('logout');
     },
     [toLogin]
   );
+
+  // ซิงก์สถานะกับแท็บอื่น: ออกจากระบบที่แท็บหนึ่ง ทุกแท็บต้องกลับไปหน้าเข้าสู่ระบบทันที
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel(SYNC_CHANNEL);
+    channel.onmessage = (e) => {
+      if (e.data === 'logout') {
+        setTab('');
+        toLogin();
+      } else if (e.data === 'login') {
+        loadMe();
+      }
+    };
+    return () => channel.close();
+  }, [loadMe, toLogin]);
 
   // ตัดการใช้งานเมื่อไม่มีการเคลื่อนไหวเกินกำหนด และต่ออายุ session ระหว่างที่ยังใช้งานอยู่
   const userType = me?.userType;
   useEffect(() => {
     if (phase !== 'ready' || !userType) return;
     const idleMs = ACCOUNT_IDLE_SECONDS[userType] * 1000;
+    // ใช้งานล่าสุดจากแท็บใดก็ได้ (บันทึกลง localStorage ไม่เกินทุก 5 วินาที)
+    const lastActive = () => Math.max(lastActivity.current, readSharedActivity());
     const markActive = () => {
-      lastActivity.current = Date.now();
-    };
-    ACTIVITY_EVENTS.forEach((ev) => window.addEventListener(ev, markActive, { passive: true }));
-    const timer = setInterval(() => {
       const now = Date.now();
-      if (now - lastActivity.current >= idleMs) {
+      if (now - lastActivity.current >= 5000) writeSharedActivity(now);
+      lastActivity.current = now;
+    };
+    const verify = () =>
+      accountRequest('/api/account/me').catch((err) => {
+        if (err instanceof AccountExpiredError) {
+          setTab('');
+          toLogin(err.message);
+        }
+      });
+    const check = () => {
+      const now = Date.now();
+      if (now - lastActive() >= idleMs) {
         logout(IDLE_MESSAGE);
         return;
       }
       if (lastActivity.current > lastKeepAlive.current && now - lastKeepAlive.current >= KEEPALIVE_MS[userType]) {
         lastKeepAlive.current = now;
-        accountRequest('/api/account/me').catch((err) => {
-          if (err instanceof AccountExpiredError) toLogin(err.message);
-        });
+        verify();
       }
-    }, 10 * 1000);
+    };
+    // กดย้อนกลับ/ไปข้างหน้าแล้วเบราว์เซอร์คืนหน้าจากหน่วยความจำ (bfcache) หรือกลับมาที่แท็บนี้:
+    // ตรวจเวลาไม่ใช้งานและตรวจ session กับเซิร์ฟเวอร์ทันที ไม่รอรอบตัวจับเวลา
+    const recheck = () => {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastActive() >= idleMs) {
+        logout(IDLE_MESSAGE);
+        return;
+      }
+      verify();
+    };
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) recheck();
+    };
+    ACTIVITY_EVENTS.forEach((ev) => window.addEventListener(ev, markActive, { passive: true }));
+    window.addEventListener('pageshow', onPageShow);
+    document.addEventListener('visibilitychange', recheck);
+    const timer = setInterval(check, 10 * 1000);
     return () => {
       ACTIVITY_EVENTS.forEach((ev) => window.removeEventListener(ev, markActive));
+      window.removeEventListener('pageshow', onPageShow);
+      document.removeEventListener('visibilitychange', recheck);
       clearInterval(timer);
     };
   }, [phase, userType, logout, toLogin]);
@@ -219,7 +297,7 @@ export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }
 
         {phase === 'login' && (
           <main className="flex-1 flex items-start sm:items-center justify-center px-4 py-8 sm:py-12">
-            <AccountLogin onLoggedIn={loadMe} notice={loginNotice} entry={entry} />
+            <AccountLogin onLoggedIn={onLoggedIn} notice={loginNotice} entry={entry} />
           </main>
         )}
 
