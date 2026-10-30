@@ -256,20 +256,26 @@ export function ProgramImagesManager({ onShowToast }: ProgramImagesManagerProps)
         if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault();
       }}
     >
-      <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end">
-        <Field label="การประชุม" hint="รูปที่เพิ่มจะแสดงในหน้าลงทะเบียนของการประชุมนี้ ลากการ์ดด้านล่างเพื่อเปลี่ยนลำดับ">
-          <select value={meetingId} onChange={(e) => changeMeeting(e.target.value)} className={inputCls}>
-            {meetings.length === 0 && <option value="">กำลังโหลด...</option>}
-            {meetings.map((m) => (
-              <option key={m.meeting_id} value={m.meeting_id}>
-                {m.meeting_name} · {m.meeting_id}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Btn variant="primary" icon={Plus} onClick={openCreate} disabled={!meetingId || saving}>
-          เพิ่มรูปตารางกิจกรรม
-        </Btn>
+      {/* คำอธิบายอยู่ใต้แถว ให้ปุ่มตรงแนวกับช่องเลือก */}
+      <div className="space-y-1.5">
+        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end">
+          <Field label="การประชุม">
+            <select value={meetingId} onChange={(e) => changeMeeting(e.target.value)} className={inputCls}>
+              {meetings.length === 0 && <option value="">กำลังโหลด...</option>}
+              {meetings.map((m) => (
+                <option key={m.meeting_id} value={m.meeting_id}>
+                  {m.meeting_name} · {m.meeting_id}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Btn variant="primary" icon={Plus} onClick={openCreate} disabled={!meetingId || saving}>
+            เพิ่มรูปตารางกิจกรรม
+          </Btn>
+        </div>
+        <p className="text-[11px] text-slate-500 leading-relaxed text-pretty">
+          รูปที่เพิ่มจะแสดงในหน้าลงทะเบียนของการประชุมนี้ ลากการ์ดด้านล่างเพื่อเปลี่ยนลำดับ
+        </p>
       </div>
 
       {/* ฟอร์มเพิ่ม/แก้ไข */}

@@ -1209,6 +1209,9 @@ export function VerifyAttendeesPanel({
                     </td>
                     <td className="px-5 py-4 min-w-[220px]">
                       <div className="leading-snug font-bold text-slate-900 group-hover:text-brand-600 transition whitespace-nowrap">{a.nameTh}</div>
+                      {a.nameEn && a.nameEn.trim() !== a.nameTh?.trim() && (
+                        <div className="text-xs font-semibold text-slate-500 whitespace-nowrap">{a.nameEn}</div>
+                      )}
                       <div className="text-xs font-mono font-bold text-slate-600 whitespace-nowrap mt-0.5">
                         {a.code}
                         {a.id4Digits && <span className="font-normal text-slate-400"> · ID4: {a.id4Digits}</span>}
