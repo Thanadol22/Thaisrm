@@ -43,6 +43,7 @@ import {
   Store,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { BrandButton, brandInputClass } from '@/components/ui/brand';
 import { BoothSlipsPanel } from '@/components/admin/BoothSlipsPanel';
 import { uploadImageToStorage } from '@/lib/blobUpload';
 import { buildZip, type ZipEntry } from '@/lib/zipStore';
@@ -189,6 +190,8 @@ export interface SlipRecord {
   formatChangePayload?: any;
   /** ป้ายที่แอดมินฝังไว้ในรายการ เช่น เปลี่ยนผู้ลงทะเบียน / เปลี่ยนรายการ */
   adminTag?: string | null;
+  /** ข้อมูลการยกเลิกรายการโดยแอดมิน (เฉพาะสถานะ cancelled) */
+  cancelInfo?: { at: string | null; by: string | null; reason: string | null; fromStatus?: string } | null;
   /** ลงทะเบียนกิจกรรมเพิ่มเติม (อนุมัติแล้วจะรวมเข้ารายการเดิม) */
   isAddOn?: boolean;
   originalSlipId?: string | null;
@@ -453,6 +456,12 @@ function isMembershipSlip(s: SlipRecord): boolean {
   return !s.isFormatChange && (getSlipStatusKind(s) === 'membership' || s.meetingId === 'membership');
 }
 
+/** แอดมินยกเลิกทั้งบิลได้: บิลลงทะเบียนประชุมที่ยังไม่ถูกยกเลิก (ไม่รวมบิลสมัครสมาชิกและบิลเปลี่ยนรูปแบบ) */
+export const canCancelSlip = (s: SlipRecord) =>
+  (s.status === 'pending' || s.status === 'approved' || s.status === 'rejected') &&
+  !s.isFormatChange &&
+  !isMembershipSlip(s);
+
 /** บิลสมัครสมาชิกมีผู้ต่ออายุ (ใบกลุ่มที่มีทั้งสองแบบนับทั้งสมัครใหม่และต่ออายุ) */
 function hasMembershipRenewal(s: SlipRecord): boolean {
   return Boolean(s.renewMemberNo) || groupRenewalCount(s) > 0;
@@ -587,6 +596,10 @@ export function AdminSlipsView({
   const [rejectReason, setRejectReason] = useState('ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบและแก้ไขข้อมูลให้ถูกต้อง');
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingSlipId, setProcessingSlipId] = useState<string | null>(null);
+
+  // Cancel modal state
+  const [cancellingSlip, setCancellingSlip] = useState<SlipRecord | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
 
   // Admin attach slip modal state
   const [attachingSlip, setAttachingSlip] = useState<SlipRecord | null>(null);
@@ -1115,33 +1128,41 @@ export function AdminSlipsView({
     }
   };
 
-  // ยกเลิกรายการที่ถูกปฏิเสธแต่ไม่มีการแก้ไขกลับมา: คืนที่นั่ง สิทธิ์คูปอง โควต้าบริษัท และสิทธิ์เข้าร่วม
-  const handleCancelSlip = async (slip: SlipRecord, e?: React.MouseEvent) => {
+  // แอดมินยกเลิกทั้งบิล (ผู้ลงทะเบียน/บริษัทขอยกเลิก หรือถูกปฏิเสธแล้วไม่มีการแก้ไข): คืนที่นั่ง สิทธิ์คูปอง โควต้าบริษัท สิทธิ์เข้าร่วม และบัตรเข้างาน
+  const handleCancelSlip = (slip: SlipRecord, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    setCancelReason(slip.status === 'rejected' ? 'ไม่มีการแก้ไขรายการภายในเวลาที่กำหนด' : '');
+    setCancellingSlip(slip);
+  };
+
+  const handleConfirmCancel = async () => {
+    const slip = cancellingSlip;
+    if (!slip) return;
+    const reason = cancelReason.trim();
+    if (!reason) {
+      showToast('✕ กรุณาระบุเหตุผลการยกเลิก');
+      return;
+    }
     const label = slip.ticketCode || slip.id;
-    const ok = confirm(
-      `ยืนยันยกเลิกรายการ ${label}\n\n` +
-      'ระบบจะคืนที่นั่งเวิร์กช็อป สิทธิ์คูปองและโควต้าของบริษัท และยกเลิกสิทธิ์เข้าร่วมของผู้ลงทะเบียนในรายการนี้\n' +
-      'ลิงก์แก้ไขสลิปที่ส่งไปจะใช้ไม่ได้อีก และย้อนกลับไม่ได้ หากต้องการเข้าร่วมต้องลงทะเบียนใหม่'
-    );
-    if (!ok) return;
     try {
       setIsProcessing(true);
       setProcessingSlipId(slip.id);
       const res = await fetch('/api/admin/slips', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ slipId: slip.id, action: 'cancel' }),
+        body: JSON.stringify({ slipId: slip.id, action: 'cancel', notes: reason }),
       });
       const json = await res.json();
       if (!json.success) {
         showToast(`✕ ${json.error || 'ยกเลิกรายการไม่สำเร็จ'}`);
         return;
       }
+      const cancelInfo = { at: new Date().toISOString(), by: null, reason, fromStatus: slip.status };
       const patch = (s: SlipRecord): SlipRecord =>
-        s.id === slip.id ? { ...s, status: 'cancelled', resubmitToken: null } : s;
+        s.id === slip.id ? { ...s, status: 'cancelled', resubmitToken: null, cancelInfo } : s;
       setSlips((prev) => prev.map(patch));
       setSelectedSlip((prev) => (prev ? patch(prev) : prev));
+      setCancellingSlip(null);
       const rights = Number(json.data?.returnedCouponRights || 0);
       showToast(`✓ ยกเลิกรายการ ${label} แล้ว${rights > 0 ? ` คืนสิทธิ์คูปองให้บริษัท ${rights} สิทธิ์` : ''}`);
     } catch (err: any) {
@@ -3187,8 +3208,29 @@ export function AdminSlipsView({
                   );
                 })()}
 
+                {selectedSlip.status === 'cancelled' && selectedSlip.cancelInfo && (
+                  <div className="bg-slate-50 border border-slate-300 rounded-2xl p-3.5 text-xs sm:text-sm text-slate-800 flex items-start gap-2.5">
+                    <Ban className="w-5 h-5 text-slate-600 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <div>
+                        <span className="font-bold">{lang === 'th' ? 'เหตุผลการยกเลิก: ' : 'Cancellation reason: '}</span>
+                        <span>{selectedSlip.cancelInfo.reason || '-'}</span>
+                      </div>
+                      {(selectedSlip.cancelInfo.at || selectedSlip.cancelInfo.by) && (
+                        <div className="text-[11px] text-slate-500">
+                          {lang === 'th' ? 'ยกเลิกเมื่อ ' : 'Cancelled '}
+                          {selectedSlip.cancelInfo.at
+                            ? new Date(selectedSlip.cancelInfo.at).toLocaleString(lang === 'th' ? 'th-TH' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+                            : '-'}
+                          {selectedSlip.cancelInfo.by ? (lang === 'th' ? ` โดย ${selectedSlip.cancelInfo.by}` : ` by ${selectedSlip.cancelInfo.by}`) : ''}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 {/* Status & Rejection Notes */}
-                {selectedSlip.notes && (
+                {selectedSlip.notes && selectedSlip.status !== 'cancelled' && (
                   <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3.5 text-xs sm:text-sm text-rose-800 flex items-start gap-2.5">
                     <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
                     <div>
@@ -3223,7 +3265,7 @@ export function AdminSlipsView({
                   </button>
                 )}
 
-                {selectedSlip.status === 'rejected' && (
+                {canCancelSlip(selectedSlip) && (
                   <button
                     onClick={() => handleCancelSlip(selectedSlip)}
                     disabled={isProcessing}
@@ -3553,6 +3595,69 @@ export function AdminSlipsView({
                     </>
                   )}
                 </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Cancel Bill Dialog Modal */}
+      {mounted &&
+        cancellingSlip &&
+        createPortal(
+          <div className="fixed inset-0 z-[9999] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-fade-in">
+            <div className="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
+              <div className="flex items-center gap-2.5 text-rose-600">
+                <div className="p-2 rounded-xl bg-rose-50">
+                  <Ban className="w-5 h-5" />
+                </div>
+                <h3 className="font-extrabold text-slate-900 text-base text-balance leading-tight">
+                  ยกเลิกรายการ {cancellingSlip.ticketCode || cancellingSlip.id}
+                </h3>
+              </div>
+
+              <div className="text-xs text-slate-600 leading-relaxed space-y-1.5 text-pretty">
+                <p>
+                  ยกเลิกทั้งบิล{cancellingSlip.isGroupConference ? ` ของ${cancellingSlip.companyName || 'บริษัท'}` : ''}{' '}
+                  {cancellingSlip.status === 'approved' ? 'ซึ่งอนุมัติแล้ว' : cancellingSlip.status === 'pending' ? 'ซึ่งรอตรวจสอบ' : 'ซึ่งถูกปฏิเสธ'} ระบบจะ:
+                </p>
+                <ul className="list-disc pl-5 space-y-0.5">
+                  <li>ยกเลิกสิทธิ์เข้าร่วมของผู้ลงทะเบียนในบิลนี้ (ยกเว้นผู้ที่มีบิลอื่นที่ยังใช้สิทธิ์อยู่)</li>
+                  <li>ยกเลิกบัตรเข้างานที่ยังไม่เช็คอิน ส่วนที่เช็คอินแล้วเก็บไว้เป็นประวัติ</li>
+                  <li>คืนที่นั่งเวิร์กช็อป สิทธิ์คูปองและโควต้าของบริษัท</li>
+                  <li>ปิดลิงก์แก้ไขสลิปที่เคยส่งไป</li>
+                </ul>
+                <p className="font-bold text-slate-700">
+                  ระบบไม่คืนเงินและไม่ส่งอีเมลแจ้ง เรื่องเงินและการแจ้งผู้ลงทะเบียนให้ดำเนินการภายนอก ย้อนกลับไม่ได้ หากต้องการเข้าร่วมต้องลงทะเบียนใหม่
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">เหตุผลการยกเลิก&nbsp;*</label>
+                <textarea
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  rows={3}
+                  className={brandInputClass}
+                  placeholder="เช่น ผู้ลงทะเบียนแจ้งขอยกเลิกทางอีเมล"
+                  autoFocus
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <BrandButton variant="ghost" size="sm" onClick={() => setCancellingSlip(null)} disabled={isProcessing}>
+                  ปิด
+                </BrandButton>
+                <BrandButton
+                  variant="danger"
+                  size="sm"
+                  icon={Ban}
+                  loading={isProcessing}
+                  disabled={!cancelReason.trim()}
+                  onClick={handleConfirmCancel}
+                >
+                  ยืนยันยกเลิกรายการ
+                </BrandButton>
               </div>
             </div>
           </div>,

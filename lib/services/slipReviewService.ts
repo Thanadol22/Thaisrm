@@ -30,7 +30,7 @@ import {
   collectOtherActiveRegistrants,
   getMemberRegistrationSummary,
 } from '@/lib/services/registrationAddOnService';
-import { cancelRejectedSlip, SlipCancelError, SLIP_CANCELLED_STATUS } from '@/lib/services/slipCancellationService';
+import { cancelSlip, SlipCancelError, SLIP_CANCELLED_STATUS } from '@/lib/services/slipCancellationService';
 import {
   applyAttendanceFormat,
   findGroupAttendeeIndex,
@@ -322,10 +322,10 @@ export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<Nex
       );
     }
 
-    // ยกเลิกรายการที่ถูกปฏิเสธแต่ไม่มีการแก้ไขกลับมา: คืนที่นั่ง สิทธิ์คูปอง โควต้า และสิทธิ์เข้าร่วม
+    // แอดมินยกเลิกทั้งบิล: คืนที่นั่ง สิทธิ์คูปอง โควต้า สิทธิ์เข้าร่วม และยกเลิกบัตรที่ยังไม่เช็คอิน
     if (action === 'cancel') {
       try {
-        const result = await cancelRejectedSlip(slipId, reviewer || ctx.username || 'Admin', notes);
+        const result = await cancelSlip(slipId, reviewer || ctx.username || 'Admin', notes);
         return NextResponse.json({
           success: true,
           data: {
