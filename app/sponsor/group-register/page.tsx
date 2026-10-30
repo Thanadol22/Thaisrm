@@ -33,6 +33,8 @@ import { SmartEmailInput } from '@/components/SmartEmailInput';
 
 import { deriveRegistrationStatus, registrationStatusBadge, registrationStatusLabel } from '@/lib/registrationStatus';
 import NamePrefixHint from '@/components/NamePrefixHint';
+import { PositionSelect } from '@/components/PositionSelect';
+import { isCompletePosition, registrationPositionOf } from '@/lib/memberPosition';
 import { PrivacyConsentCheckbox, PRIVACY_CONSENT_REQUIRED } from '@/components/privacy/PrivacyConsentCheckbox';
 interface SponsorSession {
   sponsorId: string;
@@ -63,6 +65,10 @@ interface MemberRow {
   email: string;
   phone: string;
   workplace: string;
+  /** ทะเบียนสมาชิกยังไม่มีตำแหน่ง — ต้องเลือกในฟอร์มนี้ */
+  needsPosition: boolean;
+  position: string;
+  positionOther: string;
   isValidated: boolean;
   isValidating: boolean;
   statusMessage: string;
@@ -127,6 +133,9 @@ export default function SponsorGroupRegisterPage() {
       email: '',
       phone: '',
       workplace: '',
+      needsPosition: false,
+      position: '',
+      positionOther: '',
       isValidated: false,
       isValidating: false,
       statusMessage: '',
@@ -171,6 +180,9 @@ export default function SponsorGroupRegisterPage() {
         email: '',
         phone: '',
         workplace: '',
+        needsPosition: false,
+        position: '',
+        positionOther: '',
         isValidated: false,
         isValidating: false,
         statusMessage: '',
@@ -428,6 +440,9 @@ export default function SponsorGroupRegisterPage() {
                 email: data.member.email || r.email,
                 phone: data.member.mobile || r.phone,
                 workplace: data.member.workplace || r.workplace,
+                needsPosition: data.member.hasPosition === false,
+                position: '',
+                positionOther: '',
                 statusMessage: '✅ ตรวจสอบผ่าน (สมาชิกสถานะ Active)',
               }
             : r
@@ -458,6 +473,9 @@ export default function SponsorGroupRegisterPage() {
         email: '',
         phone: '',
         workplace: '',
+        needsPosition: false,
+        position: '',
+        positionOther: '',
         isValidated: false,
         isValidating: false,
         statusMessage: '',
@@ -476,6 +494,9 @@ export default function SponsorGroupRegisterPage() {
           email: '',
           phone: '',
           workplace: '',
+          needsPosition: false,
+          position: '',
+          positionOther: '',
           isValidated: false,
           isValidating: false,
           statusMessage: '',
@@ -519,6 +540,14 @@ export default function SponsorGroupRegisterPage() {
       return;
     }
 
+    const missingPosition = memberRows.findIndex(
+      (r) => r.needsPosition && !isCompletePosition(registrationPositionOf({ positionCode: r.position, position: r.positionOther || r.position }))
+    );
+    if (missingPosition >= 0) {
+      alert(`ลำดับที่ ${missingPosition + 1}: สมาชิกยังไม่มีตำแหน่งในระบบ กรุณาเลือกตำแหน่ง ถ้าเลือก "อื่นๆ" ต้องระบุรายละเอียดด้วย`);
+      return;
+    }
+
     if (!session || !selectedMeetingId) {
       alert('ข้อมูลเซสชันไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่');
       return;
@@ -552,6 +581,7 @@ export default function SponsorGroupRegisterPage() {
           email: r.email,
           phone: r.phone,
           workplace: r.workplace,
+          ...(r.needsPosition ? { position: r.position, positionOther: r.positionOther } : {}),
         })),
       };
 
@@ -607,6 +637,9 @@ export default function SponsorGroupRegisterPage() {
           email: '',
           phone: '',
           workplace: '',
+          needsPosition: false,
+          position: '',
+          positionOther: '',
           isValidated: false,
           isValidating: false,
           statusMessage: '',
@@ -1235,6 +1268,24 @@ export default function SponsorGroupRegisterPage() {
                           className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-blue-500"
                         />
                       </div>
+
+                      {/* ตำแหน่ง: แสดงเมื่อทะเบียนสมาชิกยังไม่มีตำแหน่ง (บันทึกลงทะเบียนสมาชิกเมื่อส่ง) */}
+                      {row.isValidated && row.needsPosition && (
+                        <div className="md:col-span-6">
+                          <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                            ตำแหน่ง / กลุ่มวิชาชีพ&nbsp;<span className="text-red-400">*</span>
+                          </label>
+                          <PositionSelect
+                            showLabel={false}
+                            required
+                            value={row.position}
+                            onChange={(v) => handleRowChange(row.id, 'position', v)}
+                            otherValue={row.positionOther}
+                            onOtherChange={(v) => handleRowChange(row.id, 'positionOther', v)}
+                          />
+                          <p className="mt-1 text-[11px] text-amber-300">สมาชิกท่านนี้ยังไม่มีตำแหน่งในระบบ กรุณาเลือกตำแหน่ง</p>
+                        </div>
+                      )}
                     </div>
 
                     {/* Status Message Footer */}

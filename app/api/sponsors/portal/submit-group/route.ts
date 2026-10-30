@@ -6,6 +6,8 @@ import crypto from 'crypto';
 import { resolveSponsorAccess, SPONSOR_SESSION_EXPIRED_MESSAGE } from '@/lib/security/sponsorAccess';
 import { sendAttendeeTicketEmail, sendAttendeeSponsoredRegistrationEmail, sendRegistrationApprovedEmail } from '@/lib/email';
 import { isActiveMembershipStatus } from '@/lib/memberRules';
+import { isCompletePosition, memberPositionOf, registrationPositionOf } from '@/lib/memberPosition';
+import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
 
 // ส่งอีเมล (รวมงานใน after()) ทีละฉบับ — ให้เวลาพอสำหรับกลุ่มใหญ่
 export const maxDuration = 300;
@@ -16,6 +18,10 @@ interface MemberEntry {
   email: string;
   phone?: string;
   workplace?: string;
+  /** ตำแหน่งที่เลือก (ค่ามาตรฐาน เช่น "1 RM") — ส่งมาเมื่อทะเบียนสมาชิกยังไม่มีตำแหน่ง */
+  position?: string;
+  /** รายละเอียดเมื่อเลือก "0 อื่นๆ" */
+  positionOther?: string;
 }
 
 export async function POST(req: NextRequest) {
@@ -179,6 +185,16 @@ export async function POST(req: NextRequest) {
         continue;
       }
 
+      // บังคับตำแหน่ง: ใช้ตำแหน่งในทะเบียนสมาชิก ถ้ายังไม่มีต้องเลือกในฟอร์ม (แอดมินทำรายการแทนเว้นได้)
+      const memberHasPosition = isCompletePosition(memberPositionOf(dbMember));
+      const selectedPosition = registrationPositionOf({ positionCode: entry.position, position: entry.positionOther || entry.position });
+      if (!memberHasPosition && !isCompletePosition(selectedPosition) && !(access.ok && access.isAdmin)) {
+        errors.push(
+          `ลำดับที่ ${i + 1}: สมาชิก ${dbMember.member_no} (${dbMember.fullNameTh}) ยังไม่มีตำแหน่งในระบบ กรุณาเลือกตำแหน่ง ถ้าเลือก "อื่นๆ" ต้องระบุรายละเอียดด้วย`
+        );
+        continue;
+      }
+
       if (entry.email && sponsor.contact_email && entry.email.trim().toLowerCase() === sponsor.contact_email.trim().toLowerCase()) {
         errors.push(
           `ลำดับที่ ${i + 1}: ไม่สามารถใช้อีเมลเดียวกับตัวแทนบริษัทสปอนเซอร์ในการลงทะเบียนได้ กรุณาระบุอีเมลของผู้เข้าร่วม`
@@ -284,6 +300,15 @@ export async function POST(req: NextRequest) {
         } catch (usageErr) {
           console.error('[SubmitGroupRegistration] Failed to create coupon_usages:', usageErr);
         }
+      }
+
+      // ตำแหน่งที่เลือกบันทึกลงทะเบียนสมาชิก (เติมเฉพาะเมื่อทะเบียนยังว่าง) เพราะรายการบริษัทไม่มีช่องเก็บตำแหน่ง
+      if (!memberHasPosition && selectedPosition) {
+        await fillBlankMemberFieldsFromRegistration(prisma, {
+          memberNo: dbMember.member_no,
+          positionCode: entry.position,
+          position: entry.positionOther || entry.position,
+        }).catch((fillErr) => console.error('[SubmitGroupRegistration] Failed to save member position:', fillErr));
       }
 
       // อัปเดต Member ให้ระบุว่าได้รับการสนับสนุนโดยบริษัท

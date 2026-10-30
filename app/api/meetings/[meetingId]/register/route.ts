@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { getSystemSettings } from '@/lib/services/settingsService';
 import { cleanNameFields } from '@/lib/personName';
+import { isCompletePosition, memberPositionOf, registrationPositionOf } from '@/lib/memberPosition';
 import prisma from '@/lib/prisma';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
 import { sendRegistrationApprovedEmail, sendAttendeeSponsoredRegistrationEmail } from '@/lib/email';
@@ -126,6 +127,27 @@ export async function POST(
       );
     }
 
+    // บังคับตำแหน่ง (หน้าเว็บบังคับแล้ว ตรวจซ้ำฝั่งเซิร์ฟเวอร์) — ลงกิจกรรมเพิ่มใช้ตำแหน่งจากรายการเดิม
+    // สมาชิกที่ทะเบียนมีตำแหน่งครบแล้ว (ฟอร์มล็อกช่องตำแหน่งไว้) ผ่านได้แม้ค่าที่ส่งมาไม่มีรายละเอียด "อื่นๆ"
+    const positionRequired = (entry: unknown) =>
+      NextResponse.json(
+        { success: false, error: `${entry}กรุณาเลือกตำแหน่ง ถ้าเลือก "อื่นๆ" ต้องระบุรายละเอียดด้วย`, code: 'POSITION_REQUIRED' },
+        { status: 400 }
+      );
+    const hasPosition = async (entry: unknown, entryMemberNo: unknown) => {
+      if (isCompletePosition(registrationPositionOf(entry as Parameters<typeof registrationPositionOf>[0]))) return true;
+      const no = String(entryMemberNo ?? '').trim();
+      if (!no) return false;
+      const member = await prisma.member.findFirst({
+        where: memberNoWhere(no),
+        select: { position: true, job_category: true, job_category_other: true },
+      });
+      return isCompletePosition(memberPositionOf(member));
+    };
+    if (!isGroup && !addOnToSlipId && !(await hasPosition(selectedActivities, isMember ? memberNo : null))) {
+      return positionRequired('');
+    }
+
     // Handle Corporate / Group Registration
     if (isGroup) {
       if (!Array.isArray(attendees) || attendees.length === 0) {
@@ -234,6 +256,13 @@ export async function POST(
         att.registeredActivities = registration.registeredActivities;
         const carried = carriedMainActivity(registration, meeting, requested.map((a: any) => String(a?.id ?? '')));
         if (carried) carriedMainByIndex.set(i, carried);
+      }
+
+      for (let i = 0; i < attendees.length; i++) {
+        const att = attendees[i];
+        if (!att.isAddOn && !(await hasPosition(att, att.memberNo))) {
+          return positionRequired(`ผู้ลงทะเบียนลำดับที่ ${i + 1} ${att.nameTh || att.nameEn || ''}: `.replace(/\s+:/, ':'));
+        }
       }
 
       // ตรวจสอบคูปองอีกครั้งฝั่งเซิร์ฟเวอร์ (คูปองที่ใช้ไปแล้วจะถูกปิด ไม่สามารถใช้ซ้ำได้)

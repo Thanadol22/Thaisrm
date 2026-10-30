@@ -171,28 +171,25 @@ function saveBlob(blob: Blob, fileName: string) {
 
 /* ─── Excel ─────────────────────────────────────────────────────────── */
 
-export async function downloadExcel(doc: ExportDocument) {
-  const ExcelJS = (await import('exceljs')).default;
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'TSRM';
-  wb.created = new Date();
-
-  const font = { name: 'Tahoma', size: 10 };
-  const thin = { style: 'thin' as const, color: { argb: 'FFD5DCE8' } };
-  const border = { top: thin, left: thin, bottom: thin, right: thin };
-  const fill = (hex: string) => ({ type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: `FF${hex}` } });
-  const headerCell = (cell: import('exceljs').Cell, label: string, align: 'left' | 'center' = 'center') => {
-    cell.value = label;
-    cell.font = { ...font, bold: true, color: { argb: 'FFFFFFFF' } };
-    cell.fill = fill(BRAND);
-    cell.alignment = { vertical: 'middle', horizontal: align, wrapText: true };
-    cell.border = {
-      top: { style: 'thin', color: { argb: `FF${BRAND}` } },
-      bottom: { style: 'thin', color: { argb: `FF${BRAND}` } },
-      left: { style: 'thin', color: { argb: 'FF3355CC' } },
-      right: { style: 'thin', color: { argb: 'FF3355CC' } },
-    };
+const font = { name: 'Tahoma', size: 10 };
+const thin = { style: 'thin' as const, color: { argb: 'FFD5DCE8' } };
+const border = { top: thin, left: thin, bottom: thin, right: thin };
+const fill = (hex: string) => ({ type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: `FF${hex}` } });
+const headerCell = (cell: import('exceljs').Cell, label: string, align: 'left' | 'center' = 'center') => {
+  cell.value = label;
+  cell.font = { ...font, bold: true, color: { argb: 'FFFFFFFF' } };
+  cell.fill = fill(BRAND);
+  cell.alignment = { vertical: 'middle', horizontal: align, wrapText: true };
+  cell.border = {
+    top: { style: 'thin', color: { argb: `FF${BRAND}` } },
+    bottom: { style: 'thin', color: { argb: `FF${BRAND}` } },
+    left: { style: 'thin', color: { argb: 'FF3355CC' } },
+    right: { style: 'thin', color: { argb: 'FF3355CC' } },
   };
+};
+
+/** เพิ่มแผ่นงานรายการข้อมูลรูปแบบเดียวกับปุ่มส่งออกของระบบ (สคริปต์ส่งออกหลายแผ่นงานเรียกใช้ซ้ำได้) */
+export function addExportDataSheet(wb: import('exceljs').Workbook, doc: ExportDocument) {
   const exportedAt = exportedAtText();
 
   /* แผ่นงานข้อมูล */
@@ -254,62 +251,73 @@ export async function downloadExcel(doc: ExportDocument) {
     ws.autoFilter = { from: { row: headerRowNo, column: 1 }, to: { row: headerRowNo + doc.rows.length, column: nCols } };
   }
   ws.pageSetup.printTitlesRow = `${headerRowNo}:${headerRowNo}`;
+  return ws;
+}
 
-  /* แผ่นงานสรุป */
-  if (doc.stats.length > 0 || doc.tables.length > 0) {
-    const widest = Math.max(2, ...doc.tables.map((t) => t.headers.length));
-    const ss = wb.addWorksheet('สรุป', { views: [{ showGridLines: false }] });
-    ss.columns = Array.from({ length: widest }, (_, i) => ({ width: i === 0 ? 44 : 16 }));
-    ss.getCell('A1').value = `สรุป${doc.title}`;
-    ss.getCell('A1').font = { ...font, size: 15, bold: true, color: { argb: `FF${BRAND}` } };
-    ss.getCell('A2').value = [doc.subtitle, ...doc.filters].filter(Boolean).join('   |   ');
-    ss.getCell('A2').font = { ...font, color: { argb: 'FF475569' } };
-    ss.mergeCells(1, 1, 1, widest);
-    ss.mergeCells(2, 1, 2, widest);
+/** เพิ่มแผ่นงานสรุป (ตัวเลขสรุป + ตารางสรุป) รูปแบบเดียวกับปุ่มส่งออกของระบบ */
+export function addExportSummarySheet(wb: import('exceljs').Workbook, doc: ExportDocument, sheetName = 'สรุป') {
+  const widest = Math.max(2, ...doc.tables.map((t) => t.headers.length));
+  const ss = wb.addWorksheet(sheetSafe(sheetName), { views: [{ showGridLines: false }] });
+  ss.columns = Array.from({ length: widest }, (_, i) => ({ width: i === 0 ? 44 : 16 }));
+  ss.getCell('A1').value = `สรุป${doc.title}`;
+  ss.getCell('A1').font = { ...font, size: 15, bold: true, color: { argb: `FF${BRAND}` } };
+  ss.getCell('A2').value = [doc.subtitle, ...doc.filters].filter(Boolean).join('   |   ');
+  ss.getCell('A2').font = { ...font, color: { argb: 'FF475569' } };
+  ss.mergeCells(1, 1, 1, widest);
+  ss.mergeCells(2, 1, 2, widest);
 
-    let r = 4;
-    doc.stats.forEach((s) => {
+  let r = 4;
+  doc.stats.forEach((s) => {
+    const row = ss.getRow(r++);
+    const [fg, bg] = s.tone ? TONE_HEX[s.tone] : [BRAND, 'E8EEFC'];
+    row.getCell(1).value = s.label;
+    row.getCell(2).value = s.value;
+    row.getCell(1).font = { ...font, bold: true, color: { argb: `FF${fg}` } };
+    row.getCell(2).font = { ...font, bold: true, size: 11, color: { argb: `FF${fg}` } };
+    row.getCell(2).alignment = { horizontal: 'center' };
+    if (typeof s.value === 'number') row.getCell(2).numFmt = '#,##0';
+    [1, 2].forEach((c) => {
+      row.getCell(c).fill = fill(bg);
+      row.getCell(c).border = border;
+    });
+    row.height = 20;
+  });
+
+  doc.tables.forEach((t) => {
+    r += 1;
+    const titleRow = ss.getRow(r++);
+    titleRow.getCell(1).value = t.title;
+    titleRow.getCell(1).font = { ...font, size: 11, bold: true, color: { argb: 'FF1E293B' } };
+    const h = ss.getRow(r++);
+    t.headers.forEach((label, i) => headerCell(h.getCell(i + 1), label, i === 0 ? 'left' : 'center'));
+    h.height = 26;
+    const body = t.total ? [...t.rows, t.total] : t.rows;
+    body.forEach((values, idx) => {
       const row = ss.getRow(r++);
-      const [fg, bg] = s.tone ? TONE_HEX[s.tone] : [BRAND, 'E8EEFC'];
-      row.getCell(1).value = s.label;
-      row.getCell(2).value = s.value;
-      row.getCell(1).font = { ...font, bold: true, color: { argb: `FF${fg}` } };
-      row.getCell(2).font = { ...font, bold: true, size: 11, color: { argb: `FF${fg}` } };
-      row.getCell(2).alignment = { horizontal: 'center' };
-      if (typeof s.value === 'number') row.getCell(2).numFmt = '#,##0';
-      [1, 2].forEach((c) => {
-        row.getCell(c).fill = fill(bg);
-        row.getCell(c).border = border;
+      const isTotal = Boolean(t.total) && idx === body.length - 1;
+      values.forEach((v, i) => {
+        const cell = row.getCell(i + 1);
+        cell.value = v;
+        if (typeof v === 'number') cell.numFmt = '#,##0';
+        cell.font = { ...font, bold: isTotal || i === 0, color: { argb: isTotal ? `FF${BRAND}` : 'FF1E293B' } };
+        cell.alignment = { vertical: 'middle', horizontal: i === 0 ? 'left' : 'center', wrapText: i === 0 };
+        cell.border = border;
+        if (isTotal) cell.fill = fill('E8EEFC');
+        else if (idx % 2 === 1) cell.fill = fill('F6F8FC');
       });
       row.height = 20;
     });
+  });
+}
 
-    doc.tables.forEach((t) => {
-      r += 1;
-      const titleRow = ss.getRow(r++);
-      titleRow.getCell(1).value = t.title;
-      titleRow.getCell(1).font = { ...font, size: 11, bold: true, color: { argb: 'FF1E293B' } };
-      const h = ss.getRow(r++);
-      t.headers.forEach((label, i) => headerCell(h.getCell(i + 1), label, i === 0 ? 'left' : 'center'));
-      h.height = 26;
-      const body = t.total ? [...t.rows, t.total] : t.rows;
-      body.forEach((values, idx) => {
-        const row = ss.getRow(r++);
-        const isTotal = Boolean(t.total) && idx === body.length - 1;
-        values.forEach((v, i) => {
-          const cell = row.getCell(i + 1);
-          cell.value = v;
-          if (typeof v === 'number') cell.numFmt = '#,##0';
-          cell.font = { ...font, bold: isTotal || i === 0, color: { argb: isTotal ? `FF${BRAND}` : 'FF1E293B' } };
-          cell.alignment = { vertical: 'middle', horizontal: i === 0 ? 'left' : 'center', wrapText: i === 0 };
-          cell.border = border;
-          if (isTotal) cell.fill = fill('E8EEFC');
-          else if (idx % 2 === 1) cell.fill = fill('F6F8FC');
-        });
-        row.height = 20;
-      });
-    });
-  }
+export async function downloadExcel(doc: ExportDocument) {
+  const ExcelJS = (await import('exceljs')).default;
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'TSRM';
+  wb.created = new Date();
+
+  addExportDataSheet(wb, doc);
+  if (doc.stats.length > 0 || doc.tables.length > 0) addExportSummarySheet(wb, doc);
 
   /* แผ่นงานกราฟ */
   if (doc.charts?.length) {

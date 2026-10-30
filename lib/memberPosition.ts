@@ -96,6 +96,14 @@ export function registrationPositionOf(
   return fromShown || fromCode;
 }
 
+/**
+ * ตำแหน่งครบถ้วนพอใช้ลงทะเบียน: มีกลุ่มวิชาชีพ และถ้าเป็น "0 อื่นๆ" ต้องมีรายละเอียด
+ * ทุกช่องทางลงทะเบียนที่ผู้ใช้กรอกเองต้องบังคับด้วยเงื่อนไขนี้ (ยกเว้นแอดมินที่อาจไม่มีข้อมูลตำแหน่ง)
+ */
+export function isCompletePosition(p: ResolvedPosition | null | undefined): p is ResolvedPosition {
+  return Boolean(p) && (p!.type !== MemberType.OTHER || Boolean(p!.other));
+}
+
 /** ข้อความแสดงตำแหน่ง เช่น "1 RM" หรือ "0 อื่นๆ — MFM" */
 export function positionLabel(p: ResolvedPosition | null | undefined): string {
   if (!p) return '';
