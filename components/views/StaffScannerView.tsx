@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import type { Html5Qrcode } from 'html5-qrcode';
 import {
@@ -25,7 +24,6 @@ import {
   Clock,
   ExternalLink,
   ChevronRight,
-  FileText
 } from 'lucide-react';
 import { TsrmLogo } from '@/components/TsrmLogo';
 import { useLanguage } from '@/context/LanguageContext';
@@ -64,17 +62,6 @@ interface ScanResult {
   pass?: StaffPass;
   person?: StaffPerson | null;
   candidates?: StaffPerson[];
-  /** เช็คอินสำเร็จแล้วมีสิทธิ์รับเอกสารหรือไม่ */
-  documentEligible?: boolean;
-}
-
-/** ป๊อปอัปแจ้งเจ้าหน้าที่ว่าผู้เช็คอินมีสิทธิ์รับเอกสาร (สมาชิกสถานะปกติ + บัตรการประชุมหลัก) */
-interface DocumentPopupInfo {
-  name: string;
-  memberNo: string | null;
-  memberStatus?: MemberStatus;
-  programName: string;
-  dateLabel: string;
 }
 
 interface TodayStats {
@@ -119,7 +106,6 @@ export function StaffScannerView() {
   const [isCameraOn, setIsCameraOn] = useState(true);
   const [cameraPermissionError, setCameraPermissionError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [documentPopup, setDocumentPopup] = useState<DocumentPopupInfo | null>(null);
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const readerId = "html5-qr-reader";
@@ -141,7 +127,6 @@ export function StaffScannerView() {
     setStaffToken('');
     setPin('');
     setLastResult(null);
-    setDocumentPopup(null);
   }, []);
 
   // จำนวนบัตรและผู้เช็คอินของวันนี้ (ทุกคำขอแนบโทเค็นเจ้าหน้าที่)
@@ -359,19 +344,7 @@ export function StaffScannerView() {
           pass: json.pass,
           person: json.person,
           candidates: json.candidates,
-          documentEligible: Boolean(json.documentEligible),
         });
-        setDocumentPopup(
-          json.status === 'success' && json.documentEligible && json.pass
-            ? {
-                name: json.person?.name || '',
-                memberNo: json.person?.memberNo || null,
-                memberStatus: json.person?.memberStatus,
-                programName: json.pass.programName,
-                dateLabel: json.pass.dateLabel,
-              }
-            : null
-        );
         if (json.stats) setStats(json.stats);
       } else {
         playBeepSound('error');
@@ -417,21 +390,6 @@ export function StaffScannerView() {
       const updated: StaffPass | undefined = json.pass;
       if (action === 'checkin') {
         playBeepSound(json.status === 'success' ? 'success' : json.status === 'duplicate' ? 'warning' : 'error');
-        if (json.status === 'success' && json.documentEligible && updated) {
-          const owner =
-            lastResult?.person?.passes.some((x) => x.id === updated.id)
-              ? lastResult.person
-              : lastResult?.candidates?.find((c) => c.passes.some((x) => x.id === updated.id));
-          setDocumentPopup({
-            name: owner?.name || personName,
-            memberNo: owner?.memberNo || null,
-            memberStatus: owner?.memberStatus,
-            programName: updated.programName,
-            dateLabel: updated.dateLabel,
-          });
-        }
-      } else {
-        setDocumentPopup(null);
       }
       // ปรับสถานะบัตรในผลลัพธ์ที่แสดงอยู่
       setLastResult((prev) => {
@@ -446,7 +404,6 @@ export function StaffScannerView() {
                 status: (json.status === 'success' ? 'success' : json.status) as ScanResult['status'],
                 message: json.message,
                 pass: updated,
-                documentEligible: Boolean(json.documentEligible),
               }
             : { status: 'select' as const, message: json.message || 'ยกเลิกการเช็คอินแล้ว', pass: prev.pass?.id === updated.id ? updated : prev.pass };
         return {
@@ -469,12 +426,6 @@ export function StaffScannerView() {
   useEffect(() => {
     isProcessingRef.current = isProcessing;
   }, [isProcessing]);
-
-  // หยุดรับภาพจากกล้องระหว่างแสดงป๊อปอัปสิทธิ์รับเอกสาร เพื่อไม่ให้สแกนคนถัดไปทับ
-  const documentPopupOpenRef = useRef(false);
-  useEffect(() => {
-    documentPopupOpenRef.current = documentPopup !== null;
-  }, [documentPopup]);
 
   const handleProcessScanRef = useRef(handleProcessScan);
   useEffect(() => {
@@ -505,7 +456,7 @@ export function StaffScannerView() {
           { facingMode: 'environment' },
           config,
           (decodedText: string) => {
-            if (!isProcessingRef.current && !documentPopupOpenRef.current) {
+            if (!isProcessingRef.current) {
               handleProcessScanRef.current(decodedText);
             }
           },
@@ -907,8 +858,6 @@ export function StaffScannerView() {
               onPassAction={handlePassAction}
             />
           )}
-
-          <DocumentEligiblePopup info={documentPopup} lang={lang} onClose={() => setDocumentPopup(null)} />
         </div>
 
         {/* Manual Code Search Fallback Input */}
@@ -1046,11 +995,6 @@ function ScanResultCard({
                 </p>
               ))}
             <p className="text-xs sm:text-sm text-slate-700 font-semibold mt-0.5">{result.message}</p>
-            {result.status === 'success' && !result.documentEligible && (
-              <p className="mt-1 inline-block text-xs sm:text-sm font-black text-rose-700 bg-rose-100 border border-rose-300 px-2 py-0.5 rounded-md">
-                {th ? 'ไม่มีสิทธิ์รับเอกสาร' : 'Not eligible for documents'}
-              </p>
-            )}
           </div>
         </div>
         <span className={`text-[10px] sm:text-xs font-black px-2.5 py-1 rounded-full border text-white shrink-0 whitespace-nowrap ${badge.cls}`}>
@@ -1141,75 +1085,5 @@ function ScanResultCard({
         </div>
       )}
     </div>
-  );
-}
-
-/** ป๊อปอัปเด่นชัดเต็มจอ: สมาชิกสถานะปกติที่เช็คอินการประชุมหลักสำเร็จ มีสิทธิ์รับเอกสาร */
-function DocumentEligiblePopup({
-  info,
-  lang,
-  onClose,
-}: {
-  info: DocumentPopupInfo | null;
-  lang: string;
-  onClose: () => void;
-}) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-  useEffect(() => {
-    if (!info) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' || e.key === 'Enter') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [info, onClose]);
-
-  if (!info || !mounted) return null;
-  const th = lang === 'th';
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in"
-      onClick={onClose}
-      role="alertdialog"
-      aria-modal="true"
-    >
-      <div
-        className="w-full max-w-sm rounded-[28px] overflow-hidden bg-white shadow-[0_0_60px_rgba(74,222,128,0.55)] ring-4 ring-[#4ade80] animate-scale-up"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="bg-gradient-to-b from-emerald-500 to-emerald-700 px-6 pt-8 pb-7 text-center text-white">
-          <div className="w-24 h-24 mx-auto rounded-full bg-white flex items-center justify-center shadow-lg ring-8 ring-white/30 animate-pulse">
-            <FileText className="w-12 h-12 text-emerald-600 stroke-[2.5]" />
-          </div>
-          <h2 className="mt-5 text-3xl sm:text-4xl font-black leading-tight tracking-tight drop-shadow">
-            {th ? 'มีสิทธิ์รับเอกสาร' : 'Eligible for documents'}
-          </h2>
-          <p className="mt-2 text-sm sm:text-base font-bold text-emerald-50">
-            {th ? 'สมาชิกสถานะปกติ เช็คอินการประชุมหลักสำเร็จ' : 'Active member checked in to the main program'}
-          </p>
-        </div>
-        <div className="px-6 py-5 space-y-3 text-center">
-          {info.name && <p className="text-xl sm:text-2xl font-black text-slate-900 leading-snug">{info.name}</p>}
-          <MemberStatusBadge status={info.memberStatus} memberNo={info.memberNo} lang={lang} size="lg" />
-          <p className="text-sm sm:text-base font-bold text-brand-600">
-            {info.programName}
-            <span className="text-slate-500"> · {info.dateLabel}</span>
-          </p>
-          <button
-            type="button"
-            onClick={onClose}
-            autoFocus
-            className="w-full mt-2 py-4 rounded-2xl bg-[#4ade80] hover:bg-[#3ec424] text-[#061d08] text-lg font-black shadow-md cursor-pointer active:scale-[0.98] transition"
-          >
-            {th ? 'มอบเอกสารแล้ว สแกนคนถัดไป' : 'Done, scan next'}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body
   );
 }

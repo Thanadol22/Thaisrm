@@ -2,13 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, CheckCircle2, FileText, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
 
 export type AdminCheckInResult =
   | {
       kind: 'checked_in';
       via: 'pass' | 'override';
-      documentEligible: boolean;
       programNames: string[];
       checkInTime?: string;
     }
@@ -40,7 +39,7 @@ export interface AdminCheckInPopup {
   result: AdminCheckInResult;
 }
 
-/** ผลการเช็คอินจากเมนูแอดมิน: แจ้งสิทธิ์รับเอกสารแบบเดียวกับเจ้าหน้าที่ หรือให้เลือกเช็คอินแบบเด็ดขาด */
+/** ผลการเช็คอินจากเมนูแอดมิน: แจ้งผลแบบเดียวกับเจ้าหน้าที่ หรือให้เลือกเช็คอินแบบเด็ดขาด */
 export function AdminCheckInResultModal({
   popup,
   busy,
@@ -68,19 +67,16 @@ export function AdminCheckInResultModal({
   if (!popup || !mounted) return null;
   const { result } = popup;
 
-  const eligible = result.kind === 'checked_in' && result.documentEligible;
-  const tone = eligible
-    ? { head: 'from-emerald-500 to-emerald-700', ring: 'ring-[#4ade80]', icon: FileText, iconCls: 'text-emerald-600' }
-    : result.kind === 'blocked'
+  const tone =
+    result.kind === 'blocked'
       ? { head: 'from-amber-500 to-amber-600', ring: 'ring-amber-300', icon: AlertTriangle, iconCls: 'text-amber-600' }
       : result.kind === 'checked_in' && result.via === 'override'
         ? { head: 'from-slate-600 to-slate-800', ring: 'ring-slate-300', icon: ShieldAlert, iconCls: 'text-slate-700' }
         : { head: 'from-brand-600 to-brand-800', ring: 'ring-blue-200', icon: CheckCircle2, iconCls: 'text-brand-600' };
   const Icon = tone.icon;
 
-  const title = eligible
-    ? 'มีสิทธิ์รับเอกสาร'
-    : result.kind === 'blocked'
+  const title =
+    result.kind === 'blocked'
       ? 'เช็คอินด้วยบัตรเข้างานไม่ได้'
       : result.kind === 'already'
         ? 'เช็คอินไปแล้ว'
@@ -88,13 +84,14 @@ export function AdminCheckInResultModal({
           ? 'เช็คอินแบบเด็ดขาดแล้ว'
           : 'เช็คอินสำเร็จ';
 
-  const subtitle = eligible
-    ? 'สมาชิกสถานะปกติ เช็คอินการประชุมหลักสำเร็จ'
-    : result.kind === 'blocked'
+  const subtitle =
+    result.kind === 'blocked'
       ? result.reason
       : result.kind === 'already'
-        ? `เช็คอินที่จุดลงทะเบียนแล้ว${result.checkInTime ? `เมื่อ ${result.checkInTime}` : ''} ไม่ต้องมอบเอกสารซ้ำ`
-        : 'ไม่มีสิทธิ์รับเอกสาร';
+        ? `เช็คอินที่จุดลงทะเบียนแล้ว${result.checkInTime ? `เมื่อ ${result.checkInTime}` : ''}`
+        : result.via === 'override'
+          ? 'บันทึกการเข้าร่วมโดยไม่ใช้บัตรเข้างาน'
+          : 'บันทึกการเข้าร่วมแล้ว';
 
   const programNames = result.kind === 'blocked' ? [] : result.programNames.filter(Boolean);
 
@@ -120,9 +117,6 @@ export function AdminCheckInResultModal({
           {popup.name && <p className="text-xl font-black text-slate-900 leading-snug">{popup.name}</p>}
           <MemberStatusLabel status={popup.memberStatus || (popup.memberNo ? 'member' : 'non_member')} memberNo={popup.memberNo} />
           {programNames.length > 0 && <p className="text-sm font-bold text-brand-600">{programNames.join(' · ')}</p>}
-          {result.kind === 'checked_in' && !result.documentEligible && (
-            <p className="text-xs text-slate-500">สิทธิ์รับเอกสารให้เฉพาะสมาชิกสถานะปกติที่เช็คอินการประชุมหลักด้วยบัตรของวันนี้</p>
-          )}
 
           {result.kind === 'blocked' ? (
             <div className="grid grid-cols-2 gap-2 pt-1">
@@ -141,18 +135,16 @@ export function AdminCheckInResultModal({
               >
                 {busy ? 'กำลังบันทึก...' : 'เช็คอินแบบเด็ดขาด'}
               </button>
-              <p className="col-span-2 text-xs text-slate-500">เช็คอินแบบเด็ดขาดจะบันทึกการเข้าร่วม แต่ไม่ได้รับสิทธิ์รับเอกสาร</p>
+              <p className="col-span-2 text-xs text-slate-500">เช็คอินแบบเด็ดขาดจะบันทึกการเข้าร่วมโดยไม่ใช้บัตรเข้างาน</p>
             </div>
           ) : (
             <button
               type="button"
               onClick={onClose}
               autoFocus
-              className={`w-full mt-1 py-3.5 rounded-2xl text-base font-black shadow-md cursor-pointer active:scale-[0.98] transition ${
-                eligible ? 'bg-[#4ade80] hover:bg-[#3ec424] text-[#061d08]' : 'bg-cta text-white'
-              }`}
+              className="w-full mt-1 py-3.5 rounded-2xl text-base font-black shadow-md cursor-pointer active:scale-[0.98] transition bg-cta text-white"
             >
-              {eligible ? 'มอบเอกสารแล้ว' : 'ตกลง'}
+              ตกลง
             </button>
           )}
         </div>

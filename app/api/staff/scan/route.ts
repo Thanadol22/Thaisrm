@@ -6,7 +6,6 @@ import {
   checkInPass,
   formatCheckinTime,
   getTodayPassStats,
-  isDocumentEligiblePass,
   maskEmail,
   memberStatusOf,
   normalizePassCode,
@@ -85,7 +84,6 @@ export async function POST(req: NextRequest) {
           ...base,
           status: 'success',
           message: `เช็คอิน ${passInfo.programName} สำเร็จ`,
-          documentEligible: await isDocumentEligiblePass(result.pass),
         });
       }
       if (result.status === 'duplicate') {
