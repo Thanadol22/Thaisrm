@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { AdminPageHeader, HeaderButton, HeaderTabs } from '@/components/admin/AdminPageHeader';
-import { Btn, EmptyState, FilterSelect, SortSelect, StatGrid, StatCard, Toolbar, SearchInput } from '@/components/admin/ui';
+import { Btn, EmptyState, FilterSelect, Segmented, SortSelect, StatGrid, StatCard, Toolbar, SearchInput } from '@/components/admin/ui';
 import { sortAmountAsc, sortAmountDesc, sortNameAsc, sortNewest, sortOldest, timeOf, useListSort } from '@/lib/listSort';
 import { createPortal } from 'react-dom';
 import {
@@ -448,6 +448,23 @@ function groupRenewalCount(s: SlipRecord): number {
   return Array.isArray(applicants) ? applicants.filter((a: any) => a?.renewMemberNo).length : 0;
 }
 
+/** บิลสมัครสมาชิก (ไม่ผูกกับการประชุม) — นอกนั้นคือบิลลงทะเบียนประชุม */
+function isMembershipSlip(s: SlipRecord): boolean {
+  return !s.isFormatChange && (getSlipStatusKind(s) === 'membership' || s.meetingId === 'membership');
+}
+
+/** บิลสมัครสมาชิกมีผู้ต่ออายุ (ใบกลุ่มที่มีทั้งสองแบบนับทั้งสมัครใหม่และต่ออายุ) */
+function hasMembershipRenewal(s: SlipRecord): boolean {
+  return Boolean(s.renewMemberNo) || groupRenewalCount(s) > 0;
+}
+
+/** บิลสมัครสมาชิกมีผู้สมัครใหม่ */
+function hasMembershipNew(s: SlipRecord): boolean {
+  const applicants = s.groupPayload?.applicants;
+  if (Array.isArray(applicants) && applicants.length > 0) return groupRenewalCount(s) < applicants.length;
+  return !s.renewMemberNo;
+}
+
 function renderLifecycleBadge(s: SlipRecord, lang: 'th' | 'en') {
   const key = getSlipRegistrationStatus(s);
   return (
@@ -532,6 +549,9 @@ type SlipStatusFilter = 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled
 
 /** booth = สลิปค่าบูธจากหน้า /account ของบริษัท (ตาราง sponsor_booth_slips แยกจาก payment_slips) */
 type SlipCategoryFilter = 'all' | 'individual' | 'corporate' | 'corporate_pay_later' | 'booth';
+/** ลงทะเบียน = ผูกกับการประชุม / สมัครสมาชิก = ไม่ผูกการประชุม */
+type SlipKindFilter = 'all' | 'registration' | 'membership';
+type MembershipTypeFilter = 'all' | 'new' | 'renewal';
 
 export function AdminSlipsView({
   initialStatusFilter = 'all',
@@ -545,6 +565,8 @@ export function AdminSlipsView({
   const [statusFilter, setStatusFilter] = useState<SlipStatusFilter>(initialStatusFilter);
   const [categoryFilter, setCategoryFilter] = useState<SlipCategoryFilter>(initialCategoryFilter);
   const [meetingFilter, setMeetingFilter] = useState('all');
+  const [kindFilter, setKindFilter] = useState<SlipKindFilter>('all');
+  const [membershipTypeFilter, setMembershipTypeFilter] = useState<MembershipTypeFilter>('all');
   const [selectedSlip, setSelectedSlip] = useState<SlipRecord | null>(null);
   const [viewingApplicant, setViewingApplicant] = useState<any | null>(null);
   const [viewingAttendee, setViewingAttendee] = useState<any | null>(null);
@@ -635,7 +657,7 @@ export function AdminSlipsView({
   // Reset to page 1 on filter or search change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, statusFilter, categoryFilter, meetingFilter]);
+  }, [searchQuery, statusFilter, categoryFilter, meetingFilter, kindFilter, membershipTypeFilter]);
 
   const fetchSlips = async () => {
     try {
@@ -1134,22 +1156,47 @@ export function AdminSlipsView({
   // รอชำระเงิน = ชำระภายหลังที่ยังไม่มีสลิป (มีสลิปรออนุมัติแล้วไปอยู่ที่รอตรวจสอบ ชำระแล้วไปอยู่ที่ลงทะเบียนสำเร็จ)
   const isPayLaterSlip = (s: SlipRecord) => isRegisteredAsPayLater(s) && !hasActualSlip(s) && !s.adminAttachedSlip;
 
-  // รอบประชุมที่มีรายการชำระเงิน (เรียงตามรายการล่าสุด)
+  // จำนวนบิลแยกลงทะเบียน/สมัครสมาชิก (สำหรับตัวเลขในตัวเลือก)
+  const kindCounts = React.useMemo(() => {
+    const membership = slips.filter(isMembershipSlip);
+    return {
+      all: slips.length,
+      membership: membership.length,
+      registration: slips.length - membership.length,
+      new: membership.filter(hasMembershipNew).length,
+      renewal: membership.filter(hasMembershipRenewal).length,
+    };
+  }, [slips]);
+
+  // รอบประชุมที่มีรายการลงทะเบียน (เรียงตามรายการล่าสุด) — บิลสมัครสมาชิกไม่ผูกการประชุม
   const meetingOptions = React.useMemo(() => {
     const map = new Map<string, string>();
     slips.forEach((s) => {
+      if (isMembershipSlip(s)) return;
       if (s.meetingId && !map.has(s.meetingId)) map.set(s.meetingId, s.meetingName || s.meetingId);
     });
     return [...map].map(([value, label]) => ({ value, label }));
   }, [slips]);
 
-  // รอบประชุมที่เลือกไม่มีรายการแล้ว (เช่น หลังรีเฟรช) ให้กลับไปแสดงทุกรอบ
-  const activeMeetingFilter = meetingFilter !== 'all' && meetingOptions.some((m) => m.value === meetingFilter) ? meetingFilter : 'all';
+  // รอบประชุมที่เลือกไม่มีรายการแล้ว (เช่น หลังรีเฟรช) หรือกำลังดูบิลสมัครสมาชิก ให้กลับไปแสดงทุกรอบ
+  const activeMeetingFilter =
+    kindFilter !== 'membership' && meetingFilter !== 'all' && meetingOptions.some((m) => m.value === meetingFilter) ? meetingFilter : 'all';
+  const activeMembershipTypeFilter = kindFilter === 'membership' ? membershipTypeFilter : 'all';
 
-  // Slips filtered by meeting (ตัวเลขทุกแท็บและการ์ดสรุปนับตามรอบประชุมที่เลือก)
+  // Slips filtered by kind + meeting/membership type (ตัวเลขทุกแท็บและการ์ดสรุปนับตามตัวกรองที่เลือก)
   const meetingSlips = React.useMemo(
-    () => (activeMeetingFilter === 'all' ? slips : slips.filter((s) => s.meetingId === activeMeetingFilter)),
-    [slips, activeMeetingFilter]
+    () =>
+      slips.filter((s) => {
+        const membership = isMembershipSlip(s);
+        if (kindFilter === 'registration' && membership) return false;
+        if (kindFilter === 'membership' && !membership) return false;
+        // เลือกรอบประชุม = แสดงเฉพาะบิลลงทะเบียนของรอบนั้น
+        if (activeMeetingFilter !== 'all' && (membership || s.meetingId !== activeMeetingFilter)) return false;
+        if (activeMembershipTypeFilter === 'new' && !hasMembershipNew(s)) return false;
+        if (activeMembershipTypeFilter === 'renewal' && !hasMembershipRenewal(s)) return false;
+        return true;
+      }),
+    [slips, kindFilter, activeMeetingFilter, activeMembershipTypeFilter]
   );
 
   // Slips filtered by meeting and Category (used for scoped metrics and status filter counts)
@@ -1417,16 +1464,37 @@ export function AdminSlipsView({
         }
         filters={
           <>
-            <FilterSelect
-              value={activeMeetingFilter}
-              onChange={setMeetingFilter}
-              icon={CalendarDays}
-              label={lang === 'th' ? 'รอบประชุม' : 'Meeting'}
+            <Segmented<SlipKindFilter>
+              value={kindFilter}
+              onChange={setKindFilter}
               options={[
-                { value: 'all', label: lang === 'th' ? 'ทุกรอบประชุม' : 'All meetings' },
-                ...meetingOptions,
+                { id: 'all', label: lang === 'th' ? 'ทั้งหมด' : 'All', icon: Layers, count: kindCounts.all },
+                { id: 'registration', label: lang === 'th' ? 'ลงทะเบียน' : 'Registration', icon: CalendarDays, count: kindCounts.registration },
+                { id: 'membership', label: lang === 'th' ? 'สมัครสมาชิก' : 'Membership', icon: UserPlus, count: kindCounts.membership },
               ]}
             />
+            {kindFilter === 'membership' ? (
+              <Segmented<MembershipTypeFilter>
+                value={membershipTypeFilter}
+                onChange={setMembershipTypeFilter}
+                options={[
+                  { id: 'all', label: lang === 'th' ? 'ทั้งหมด' : 'All', count: kindCounts.membership },
+                  { id: 'new', label: lang === 'th' ? 'สมัครใหม่' : 'New', icon: Sparkles, count: kindCounts.new },
+                  { id: 'renewal', label: lang === 'th' ? 'ต่ออายุ' : 'Renewal', icon: RotateCw, count: kindCounts.renewal },
+                ]}
+              />
+            ) : (
+              <FilterSelect
+                value={activeMeetingFilter}
+                onChange={setMeetingFilter}
+                icon={CalendarDays}
+                label={lang === 'th' ? 'รอบประชุม' : 'Meeting'}
+                options={[
+                  { value: 'all', label: lang === 'th' ? 'ทุกรอบประชุม' : 'All meetings' },
+                  ...meetingOptions,
+                ]}
+              />
+            )}
             <span className="sm:ml-auto text-xs font-semibold text-slate-500">
               {lang === 'th' ? `แสดง ${filteredSlips.length} รายการ` : `${filteredSlips.length} items`}
             </span>
