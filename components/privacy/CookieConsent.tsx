@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Analytics } from '@vercel/analytics/next';
 import { Cookie, X } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
@@ -46,12 +47,17 @@ const TEXT = {
   },
 } as const;
 
+// หน้าสำหรับเจ้าหน้าที่: ใช้เฉพาะคุกกี้ที่จำเป็นต่อการเข้าสู่ระบบ ไม่เก็บสถิติการใช้งาน จึงไม่ต้องขอความยินยอม
+const STAFF_ONLY_PATHS = ['/admin', '/staff'];
+
 /**
  * แถบขอความยินยอมคุกกี้ (แสดงจนกว่าจะเลือก) + หน้าต่างตั้งค่า + เปิด Vercel Analytics เมื่อยินยอมเท่านั้น
  * วางครั้งเดียวที่ app/layout.tsx
  */
 export function CookieConsent() {
   const { lang } = useLanguage();
+  const pathname = usePathname() || '';
+  const staffOnly = STAFF_ONLY_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
   const text = TEXT[lang];
   // ฝั่งเซิร์ฟเวอร์ได้ undefined = ยังไม่ mount (กัน hydration mismatch)
   const raw = useSyncExternalStore(onConsentChange, readConsentRaw, () => undefined);
@@ -74,7 +80,7 @@ export function CookieConsent() {
     setSettingsOpen(false);
   };
 
-  if (!mounted) return null;
+  if (!mounted || staffOnly) return null;
 
   return (
     <>
