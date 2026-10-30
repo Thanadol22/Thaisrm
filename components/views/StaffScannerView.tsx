@@ -28,6 +28,7 @@ import {
 import { TsrmLogo } from '@/components/TsrmLogo';
 import { MemberAvatar } from '@/components/MemberAvatar';
 import { useLanguage } from '@/context/LanguageContext';
+import { BrandCard } from '@/components/ui/brand';
 
 interface StaffPass {
   id: string;
@@ -64,6 +65,54 @@ interface ScanResult {
   pass?: StaffPass;
   person?: StaffPerson | null;
   candidates?: StaffPerson[];
+}
+
+/** ประวัติการสแกนล่าสุดในเครื่องนี้ ให้เจ้าหน้าที่ย้อนดูว่าเพิ่งสแกนใครไป */
+interface ScanHistoryEntry {
+  id: string;
+  time: string;
+  status: ScanResult['status'] | 'undone';
+  name: string | null;
+  memberStatus?: MemberStatus;
+  memberNo: string | null;
+  programName: string | null;
+  dateLabel: string | null;
+  listNo: number | null;
+  passId: string | null;
+  message: string;
+}
+
+const SCAN_HISTORY_LIMIT = 5;
+const SCAN_HISTORY_KEY = 'tsrm_staff_scan_history';
+
+function loadScanHistory(): ScanHistoryEntry[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(SCAN_HISTORY_KEY) || '[]');
+    return Array.isArray(saved) ? saved.slice(0, SCAN_HISTORY_LIMIT) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** แปลงผลการสแกนเป็นรายการประวัติ (ผลค้นหาที่ยังไม่ได้เลือกบัตรไม่นับ) */
+function historyEntryOf(result: ScanResult, owner?: StaffPerson | null): ScanHistoryEntry | null {
+  if (result.status === 'select' && !result.pass) return null;
+  const pass = result.pass;
+  const person = owner ?? result.person ?? null;
+  return {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    time: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    status: result.status,
+    name: person?.name || null,
+    memberStatus: person?.memberStatus,
+    memberNo: person?.memberNo ?? null,
+    programName: pass?.programName || null,
+    dateLabel: pass?.dateLabel || null,
+    listNo: pass?.listPlace?.no ?? null,
+    passId: pass?.id || null,
+    message: result.message,
+  };
 }
 
 interface TodayStats {
@@ -113,6 +162,7 @@ export function StaffScannerView() {
   const [isCameraOn, setIsCameraOn] = useState(true);
   const [cameraPermissionError, setCameraPermissionError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [scanHistory, setScanHistory] = useState<ScanHistoryEntry[]>(loadScanHistory);
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const readerId = "html5-qr-reader";
@@ -128,7 +178,9 @@ export function StaffScannerView() {
       sessionStorage.removeItem('thaisrm_staff_authed');
       sessionStorage.removeItem('thaisrm_staff_meeting');
       sessionStorage.removeItem('thaisrm_staff_pin');
+      sessionStorage.removeItem(SCAN_HISTORY_KEY);
     }
+    setScanHistory([]);
     setIsAuthenticated(false);
     setActiveMeeting(null);
     setStaffToken('');
@@ -325,6 +377,25 @@ export function StaffScannerView() {
   // QR ล่าสุดที่กล้องอ่าน: บัตรที่ยังถือค้างหน้ากล้องไม่ต้องส่งไปเช็คอินซ้ำ
   const lastCameraScanRef = useRef<{ code: string; seenAt: number } | null>(null);
 
+  const pushHistory = useCallback((result: ScanResult, owner?: StaffPerson | null) => {
+    const entry = historyEntryOf(result, owner);
+    if (!entry) return;
+    setScanHistory((prev) => {
+      const next = [entry, ...prev].slice(0, SCAN_HISTORY_LIMIT);
+      sessionStorage.setItem(SCAN_HISTORY_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  // ยกเลิกการเช็คอิน: ทำเครื่องหมายในประวัติ ไม่ลบทิ้ง
+  const markHistoryUndone = useCallback((passId: string) => {
+    setScanHistory((prev) => {
+      const next = prev.map((e) => (e.passId === passId && e.status === 'success' ? { ...e, status: 'undone' as const } : e));
+      sessionStorage.setItem(SCAN_HISTORY_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
   // Real Database Scan Processing Function
   const handleProcessScan = useCallback(async (decodedText: string) => {
     const trimmed = (decodedText || '').trim();
@@ -350,27 +421,33 @@ export function StaffScannerView() {
         else if (json.status === 'duplicate' || json.status === 'select') playBeepSound('warning');
         else playBeepSound('error');
 
-        setLastResult({
+        const result: ScanResult = {
           status: json.status,
           message: json.message,
           query: trimmed,
           pass: json.pass,
           person: json.person,
           candidates: json.candidates,
-        });
+        };
+        setLastResult(result);
+        pushHistory(result);
         if (json.stats) setStats(json.stats);
       } else {
         playBeepSound('error');
-        setLastResult({ status: 'invalid', message: json.error || t.staff.unidentified, query: trimmed });
+        const result: ScanResult = { status: 'invalid', message: json.error || t.staff.unidentified, query: trimmed };
+        setLastResult(result);
+        pushHistory(result);
       }
     } catch (err) {
       console.error('Scan processing error:', err);
       playBeepSound('error');
-      setLastResult({
+      const result: ScanResult = {
         status: 'invalid',
         message: 'เชื่อมต่อระบบไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วสแกนใหม่',
         query: trimmed,
-      });
+      };
+      setLastResult(result);
+      pushHistory(result);
     } finally {
       // พักสั้น ๆ ก่อนรับ QR ถัดไป (QR ใบเดิมกันด้วย lastCameraScanRef แล้ว)
       setTimeout(() => {
@@ -378,7 +455,7 @@ export function StaffScannerView() {
         setIsProcessing(false);
       }, SCAN_COOLDOWN_MS);
     }
-  }, [staffToken, t.staff.unidentified, clearStaffSession]);
+  }, [staffToken, t.staff.unidentified, clearStaffSession, pushHistory]);
 
   // เจ้าหน้าที่เลือกบัตรจากผลการค้นหาเพื่อเช็คอิน หรือยกเลิกการเช็คอินที่บันทึกผิด
   const handlePassAction = async (pass: StaffPass, action: 'checkin' | 'undo', personName: string) => {
@@ -404,6 +481,16 @@ export function StaffScannerView() {
       const updated: StaffPass | undefined = json.pass;
       if (action === 'checkin') {
         playBeepSound(json.status === 'success' ? 'success' : json.status === 'duplicate' ? 'warning' : 'error');
+        if (updated) {
+          const owner =
+            [lastResult?.person, ...(lastResult?.candidates || [])].find((p) => p?.passes.some((x) => x.id === updated.id)) || null;
+          pushHistory(
+            { status: json.status === 'success' ? 'success' : json.status, message: json.message, query: updated.code, pass: updated },
+            owner
+          );
+        }
+      } else {
+        markHistoryUndone(pass.id);
       }
       // ปรับสถานะบัตรในผลลัพธ์ที่แสดงอยู่
       setLastResult((prev) => {
@@ -865,6 +952,38 @@ export function StaffScannerView() {
             </button>
           </div>
 
+          {/* Manual Code Search Fallback Input */}
+          <form onSubmit={handleManualCheckIn} className="space-y-1.5">
+            <label className="text-[11px] sm:text-xs font-extrabold text-slate-600 block">
+              {lang === 'th' ? 'สแกนไม่ได้: กรอกรหัสบัตร 6 ตัว หรือค้นหาด้วยชื่อ เลขสมาชิก เบอร์โทร' : t.staff.manualTitle}
+            </label>
+            <div className="flex gap-2">
+              <div className="relative flex-1 bg-white border border-slate-200 focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/20 rounded-2xl flex items-center px-3 sm:px-3.5 shadow-2xs transition min-w-0">
+                <Search className="w-4 h-4 text-brand-600 mr-2 shrink-0" />
+                <input
+                  type="text"
+                  value={manualCode}
+                  onChange={(e) => setManualCode(e.target.value)}
+                  placeholder={lang === 'th' ? 'เช่น K7M2QX, สมชาย, 0123, 0812345678' : t.staff.manualPlaceholder}
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  className="bg-transparent w-full text-[11px] sm:text-xs text-slate-800 outline-none py-2.5 sm:py-3 placeholder:text-slate-400 font-medium min-w-0"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={!manualCode.trim() || isProcessing}
+                className={`text-[11px] sm:text-xs font-black px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl transition shadow-sm shrink-0 whitespace-nowrap ${
+                  !manualCode.trim() || isProcessing
+                    ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                    : 'bg-cta text-white cursor-pointer active:scale-95'
+                }`}
+              >
+                {t.staff.checkInButton}
+              </button>
+            </div>
+          </form>
+
           {/* ผลการสแกน / ค้นหา */}
           {lastResult && (
             <ScanResultCard
@@ -874,39 +993,9 @@ export function StaffScannerView() {
               onPassAction={handlePassAction}
             />
           )}
-        </div>
 
-        {/* Manual Code Search Fallback Input */}
-        <form onSubmit={handleManualCheckIn} className="space-y-1.5 pt-2 pb-1">
-          <label className="text-[11px] sm:text-xs font-extrabold text-slate-600 block">
-            {lang === 'th' ? 'สแกนไม่ได้: กรอกรหัสบัตร 6 ตัว หรือค้นหาด้วยชื่อ เลขสมาชิก เบอร์โทร' : t.staff.manualTitle}
-          </label>
-          <div className="flex gap-2">
-            <div className="relative flex-1 bg-white border border-slate-200 focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/20 rounded-2xl flex items-center px-3 sm:px-3.5 shadow-2xs transition min-w-0">
-              <Search className="w-4 h-4 text-brand-600 mr-2 shrink-0" />
-              <input
-                type="text"
-                value={manualCode}
-                onChange={(e) => setManualCode(e.target.value)}
-                placeholder={lang === 'th' ? 'เช่น K7M2QX, สมชาย, 0123, 0812345678' : t.staff.manualPlaceholder}
-                autoCapitalize="characters"
-                autoCorrect="off"
-                className="bg-transparent w-full text-[11px] sm:text-xs text-slate-800 outline-none py-2.5 sm:py-3 placeholder:text-slate-400 font-medium min-w-0"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={!manualCode.trim() || isProcessing}
-              className={`text-[11px] sm:text-xs font-black px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl transition shadow-sm shrink-0 whitespace-nowrap ${
-                !manualCode.trim() || isProcessing
-                  ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                  : 'bg-cta text-white cursor-pointer active:scale-95'
-              }`}
-            >
-              {t.staff.checkInButton}
-            </button>
-          </div>
-        </form>
+          {scanHistory.length > 0 && <ScanHistoryList entries={scanHistory} lang={lang} />}
+        </div>
       </div>
     </div>
   );
@@ -938,6 +1027,65 @@ function MemberStatusBadge({
       {lang === 'th' ? badge.th : badge.en}
       {key !== 'non_member' && memberNo ? ` ${memberNo}` : ''}
     </span>
+  );
+}
+
+const HISTORY_STATUS: Record<ScanHistoryEntry['status'], { th: string; en: string; cls: string }> = {
+  success: { th: 'สำเร็จ', en: 'Checked in', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+  duplicate: { th: 'สแกนซ้ำ', en: 'Duplicate', cls: 'bg-amber-100 text-amber-800 border-amber-300' },
+  select: { th: 'ค้นหา', en: 'Search', cls: 'bg-amber-100 text-amber-800 border-amber-300' },
+  invalid: { th: 'ใช้ไม่ได้', en: 'Invalid', cls: 'bg-rose-100 text-rose-800 border-rose-300' },
+  undone: { th: 'ยกเลิกแล้ว', en: 'Undone', cls: 'bg-slate-100 text-slate-600 border-slate-300' },
+};
+
+/** ประวัติการสแกนล่าสุด 5 รายการ (ใหม่สุดอยู่บน) */
+function ScanHistoryList({ entries, lang }: { entries: ScanHistoryEntry[]; lang: string }) {
+  const th = lang === 'th';
+  return (
+    <BrandCard
+      title={th ? `สแกนล่าสุด ${entries.length} รายการ` : `Last ${entries.length} scans`}
+      icon={Clock}
+      bodyClassName="px-3 sm:px-4 py-1"
+    >
+      <ul className="divide-y divide-slate-100">
+        {entries.map((e) => {
+          const st = HISTORY_STATUS[e.status];
+          return (
+            <li key={e.id} className={`flex items-center gap-2 py-2 ${e.status === 'undone' ? 'opacity-60' : ''}`}>
+              <span className="font-mono text-[11px] text-slate-500 shrink-0 w-[58px]">{e.time}</span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className={`font-bold text-sm text-slate-900 truncate ${e.status === 'undone' ? 'line-through' : ''}`}>
+                    {e.name || e.message}
+                  </span>
+                  {e.name && (
+                    <span className="shrink-0">
+                      <MemberStatusBadge status={e.memberStatus} memberNo={e.memberNo} lang={lang} />
+                    </span>
+                  )}
+                </div>
+                {e.programName && (
+                  <div className="text-[11px] text-slate-500 font-medium truncate">
+                    {e.listNo !== null ? (
+                      <span className="font-black text-slate-900">
+                        {th ? 'ลำดับที่' : 'No.'} {e.listNo}
+                      </span>
+                    ) : (
+                      <span className="font-black text-amber-800">{th ? 'ไม่อยู่ในรายชื่อ' : 'Not listed'}</span>
+                    )}
+                    {' · '}
+                    {e.programName} · {e.dateLabel}
+                  </div>
+                )}
+              </div>
+              <span className={`text-[10px] sm:text-xs font-black px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap ${st.cls}`}>
+                {th ? st.th : st.en}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </BrandCard>
   );
 }
 
