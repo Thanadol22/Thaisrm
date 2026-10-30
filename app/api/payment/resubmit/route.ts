@@ -3,6 +3,9 @@ import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
 import { assertSeatsForReactivatedSlip, SeatUnavailableError } from '@/lib/services/activitySeatService';
 import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind';
+import { scientistLicenseOf } from '@/lib/memberPosition';
+import { normalizeMemberNo } from '@/lib/memberRules';
+import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
 
 // GET: Retrieve slip & rejection details by token with full registration details
 export async function GET(request: NextRequest) {
@@ -261,6 +264,38 @@ export async function GET(request: NextRequest) {
       ? ''
       : (slip.members?.position || actObj?.position || actObj?.guestPosition || actObj?.attendees?.[0]?.position || groupPayload?.attendees?.[0]?.position || memberPayload?.position || matchedMember?.position || '');
 
+    // เลขทะเบียน นว.: ค่าที่ทะเบียนสมาชิกมีแล้วฟอร์มจะล็อกไว้ ส่วนค่าที่เคยกรอกในบิลใช้เป็นค่าตั้งต้น
+    const memberScientistNo = scientistLicenseOf(slip.members?.scientist_license_no || matchedMember?.scientist_license_no);
+    const scientistNo = memberScientistNo || scientistLicenseOf(
+      actObj?.scientistNo ||
+      actObj?.attendees?.[0]?.scientistNo ||
+      groupPayload?.attendees?.[0]?.scientistNo ||
+      memberPayload?.scientist_reg_no
+    );
+
+    // รายชื่อกลุ่ม: แนบเลขทะเบียน นว. ที่ทะเบียนสมาชิกมีอยู่แล้ว เพื่อให้ฟอร์มแสดงแบบแก้ไขไม่ได้
+    type GroupAttendee = Record<string, unknown>;
+    let groupAttendees: GroupAttendee[] = Array.isArray(groupPayload?.attendees) ? groupPayload.attendees : [];
+    if (groupAttendees.length > 0) {
+      const attendeeNos = groupAttendees
+        .map((a) => String(a?.memberNo || a?.member_no || '').trim())
+        .filter(Boolean)
+        .flatMap((no: string) => [no, no.padStart(4, '0')]);
+      if (attendeeNos.length > 0) {
+        const licenseRows = await prisma.member.findMany({
+          where: { member_no: { in: Array.from(new Set(attendeeNos)) } },
+          select: { member_no: true, scientist_license_no: true },
+        });
+        const licenseByNo = new Map(
+          licenseRows.map((m) => [normalizeMemberNo(m.member_no), scientistLicenseOf(m.scientist_license_no)])
+        );
+        groupAttendees = groupAttendees.map((a) => {
+          const license = licenseByNo.get(normalizeMemberNo(a?.memberNo || a?.member_no)) || '';
+          return license ? { ...a, memberScientistNo: license, scientistNo: scientistLicenseOf(a?.scientistNo) || license } : a;
+        });
+      }
+    }
+
     const address = slip.members?.address || actObj?.address || memberPayload?.address || matchedMember?.address || '';
     const jobCategory = slip.members?.job_category || actObj?.jobCategory || memberPayload?.job_category || matchedMember?.job_category || '';
 
@@ -374,6 +409,8 @@ export async function GET(request: NextRequest) {
         phone,
         workplace,
         position,
+        scientistNo,
+        memberScientistNo,
         address,
         jobCategory,
         isMember: slip.is_member,
@@ -390,7 +427,7 @@ export async function GET(request: NextRequest) {
             coordinatorEmail,
             coordinatorPhone,
           },
-          attendees: groupPayload.attendees || [],
+          attendees: groupAttendees,
           applicants: groupPayload.applicants || [],
         } : null,
         amount: slip.amount,
@@ -438,6 +475,7 @@ export async function POST(request: NextRequest) {
       address,
       jobCategory,
     } = body;
+    const cleanScientistNo = scientistLicenseOf(body.scientistNo);
 
     const customMemberPayload = body.customMemberPayload || body.memberPayload || null;
     const customGroupPayload = body.customGroupPayload || body.groupPayload || null;
@@ -578,6 +616,7 @@ export async function POST(request: NextRequest) {
           mobile: cleanPhone,
           workplace: cleanWorkplace,
           position: position?.trim() || '',
+          ...(cleanScientistNo ? { scientistNo: cleanScientistNo } : {}),
           rejectType: undefined,
         };
         if (Array.isArray(updatedActivities.attendees) && updatedActivities.attendees.length === 1) {
@@ -592,6 +631,7 @@ export async function POST(request: NextRequest) {
             mobile: cleanPhone,
             workplace: cleanWorkplace,
             position: position?.trim() || '',
+            ...(cleanScientistNo ? { scientistNo: cleanScientistNo } : {}),
           };
         }
       }
@@ -606,6 +646,7 @@ export async function POST(request: NextRequest) {
         mobile: cleanPhone,
         workplace: cleanWorkplace,
         position: position?.trim() || '',
+        ...(cleanScientistNo ? { scientistNo: cleanScientistNo } : {}),
       };
     }
 
@@ -661,6 +702,12 @@ export async function POST(request: NextRequest) {
         rejection_reason: null,
       },
     });
+
+    // ช่องที่ทะเบียนสมาชิกยังว่าง (รวมเลขทะเบียน นว.) บันทึกครั้งเดียวจากข้อมูลที่แก้ไขเข้ามา
+    // ช่องที่ทะเบียนมีข้อมูลแล้วไม่ถูกเขียนทับ และฟอร์มครั้งถัดไปจะดึงมาแสดงแบบแก้ไขไม่ได้
+    await fillBlankMemberFieldsFromRegistration(prisma, updatedActivities, slip.member_no).catch((fillErr) =>
+      console.error('[Resubmit] Failed to fill blank member fields:', fillErr)
+    );
 
     // Synchronize meeting_attendances back to pending and update details
     if (isGroupResubmit && customGroupPayload?.attendees && Array.isArray(customGroupPayload.attendees)) {

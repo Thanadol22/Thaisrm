@@ -14,6 +14,10 @@ export interface ConferenceFormData {
   workplace: string;
   position: string;
   positionOther: string;
+  /** เลขทะเบียน นว. (ตำแหน่ง 1 RM และ 2 Fellow RM) */
+  scientistNo: string;
+  /** ทะเบียนสมาชิกมีเลขทะเบียน นว. แล้ว — แสดงอย่างเดียว ห้ามแก้ไข */
+  memberScientistNo?: string;
 }
 
 interface ConferenceResubmitFormProps {
@@ -124,6 +128,10 @@ export function ConferenceResubmitForm({ formData, onChange, hidePhone = false }
             otherLabel="ระบุตำแหน่ง / สาขาวิชาชีพอื่นๆ"
             otherPlaceholder="โปรดระบุตำแหน่งของคุณ..."
             selectClassName="px-3.5 py-2.5 text-xs font-semibold shadow-xs"
+            scientistNo={formData.scientistNo}
+            onScientistNoChange={(val) => onChange('scientistNo', val)}
+            scientistNoLocked={Boolean(formData.memberScientistNo)}
+            scientistNoInputClassName="text-xs"
           />
         </div>
       </div>

@@ -16,6 +16,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { PositionSelect } from '@/components/PositionSelect';
+import { requiresScientistLicense } from '@/lib/memberPosition';
 import { ThaiDatePicker } from '@/components/ThaiDatePicker';
 import { SmartEmailInput } from '@/components/SmartEmailInput';
 import NamePrefixHint from '@/components/NamePrefixHint';
@@ -68,7 +69,8 @@ const isPdfFile = (file: File | null, previewUrl: string | null): boolean => {
 };
 
 export function MembershipResubmitForm({ formData, onChange }: MembershipResubmitFormProps) {
-  const isDoctorOrFellow = formData.position.startsWith('1') || formData.position.startsWith('2');
+  // ตำแหน่ง 1 RM และ 2 Fellow RM ต้องมีเลขทะเบียน นว. (กฎกลางที่ lib/memberPosition.ts)
+  const isDoctorOrFellow = requiresScientistLicense(formData.position);
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

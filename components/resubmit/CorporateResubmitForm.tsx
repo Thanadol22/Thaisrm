@@ -81,6 +81,7 @@ export function CorporateResubmitForm({ formData, onChange }: CorporateResubmitF
     workplace: formData.companyName || '',
     position: '',
     positionOther: '',
+    scientistNo: '',
   };
 
   const triggerSwitch = (newIdx: number) => {
@@ -148,6 +149,7 @@ export function CorporateResubmitForm({ formData, onChange }: CorporateResubmitF
         email: '',
         phone: '',
         workplace: formData.companyName || '',
+        scientistNo: '',
         position: '',
         positionOther: '',
       };

@@ -5,6 +5,10 @@
  * ใช้ร่วมกันทั้งหน้าเว็บและ API เพื่อให้ข้อมูลที่ส่งจากระบบไม่มีช่องว่าง
  */
 
+/** กฎว่าตำแหน่งใดต้องมีเลขทะเบียน นว. อยู่ที่ lib/memberPosition.ts ที่เดียว */
+import { requiresScientistLicense, scientistLicenseOf } from '@/lib/memberPosition';
+export { requiresScientistLicense };
+
 export interface MemberProfileFields {
   fullNameTh?: string | null;
   fullNameEn?: string | null;
@@ -52,12 +56,6 @@ export function isBlankValue(value: unknown): boolean {
   return s === '' || s === '-' || s.toLowerCase() === 'null';
 }
 
-/** ตำแหน่ง 1 RM และ 2 Fellow RM ต้องมีเลขทะเบียนนักวิทยาศาสตร์ */
-export function requiresScientistLicense(position: unknown): boolean {
-  const p = String(position ?? '').trim();
-  return p.startsWith('1') || p.startsWith('2');
-}
-
 /** ตำแหน่ง 2 Fellow RM ต้องแนบหลักฐานตำแหน่ง Fellow */
 export function requiresFellowProof(position: unknown): boolean {
   return String(position ?? '').trim().startsWith('2');
@@ -80,7 +78,7 @@ export function missingMemberProfileFields(input: MemberProfileFields, lang: Lan
   if (OTHER_POSITION_VALUES.includes(String(input.position ?? '').trim())) {
     need(input.job_category_other, 'positionOther');
   }
-  if (requiresScientistLicense(input.position)) need(input.scientist_license_no, 'scientistNo');
+  if (requiresScientistLicense(input.position)) need(scientistLicenseOf(input.scientist_license_no), 'scientistNo');
   need(input.photo_url, 'photo');
   need(input.work_cert_doc, 'workCert');
   if (requiresFellowProof(input.position)) need(input.fellow_proof_doc, 'fellowProof');

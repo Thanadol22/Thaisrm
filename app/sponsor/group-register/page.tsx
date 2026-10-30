@@ -34,7 +34,7 @@ import { SmartEmailInput } from '@/components/SmartEmailInput';
 import { deriveRegistrationStatus, registrationStatusBadge, registrationStatusLabel } from '@/lib/registrationStatus';
 import NamePrefixHint from '@/components/NamePrefixHint';
 import { PositionSelect } from '@/components/PositionSelect';
-import { isCompletePosition, registrationPositionOf } from '@/lib/memberPosition';
+import { isCompletePosition, registrationPositionOf, requiresScientistLicense } from '@/lib/memberPosition';
 import { PrivacyConsentCheckbox, PRIVACY_CONSENT_REQUIRED } from '@/components/privacy/PrivacyConsentCheckbox';
 interface SponsorSession {
   sponsorId: string;
@@ -69,6 +69,12 @@ interface MemberRow {
   needsPosition: boolean;
   position: string;
   positionOther: string;
+  /** ตำแหน่งในทะเบียนสมาชิกเป็น RM หรือ Fellow RM จึงต้องมีเลขทะเบียน นว. */
+  needsScientistNo: boolean;
+  /** เลขทะเบียน นว. ที่ใช้ส่ง (บันทึกลงทะเบียนสมาชิกเมื่อทะเบียนยังว่าง) */
+  scientistNo: string;
+  /** เลขทะเบียน นว. ที่ทะเบียนสมาชิกมีอยู่แล้ว — แสดงอย่างเดียว ห้ามแก้ไข */
+  memberScientistNo: string;
   isValidated: boolean;
   isValidating: boolean;
   statusMessage: string;
@@ -134,6 +140,9 @@ export default function SponsorGroupRegisterPage() {
       phone: '',
       workplace: '',
       needsPosition: false,
+      needsScientistNo: false,
+      scientistNo: '',
+      memberScientistNo: '',
       position: '',
       positionOther: '',
       isValidated: false,
@@ -181,6 +190,9 @@ export default function SponsorGroupRegisterPage() {
         phone: '',
         workplace: '',
         needsPosition: false,
+        needsScientistNo: false,
+        scientistNo: '',
+        memberScientistNo: '',
         position: '',
         positionOther: '',
         isValidated: false,
@@ -441,6 +453,9 @@ export default function SponsorGroupRegisterPage() {
                 phone: data.member.mobile || r.phone,
                 workplace: data.member.workplace || r.workplace,
                 needsPosition: data.member.hasPosition === false,
+                needsScientistNo: data.member.needsScientistNo === true,
+                scientistNo: data.member.scientistNo || '',
+                memberScientistNo: data.member.scientistNo || '',
                 position: '',
                 positionOther: '',
                 statusMessage: '✅ ตรวจสอบผ่าน (สมาชิกสถานะ Active)',
@@ -474,6 +489,9 @@ export default function SponsorGroupRegisterPage() {
         phone: '',
         workplace: '',
         needsPosition: false,
+        needsScientistNo: false,
+        scientistNo: '',
+        memberScientistNo: '',
         position: '',
         positionOther: '',
         isValidated: false,
@@ -495,6 +513,9 @@ export default function SponsorGroupRegisterPage() {
           phone: '',
           workplace: '',
           needsPosition: false,
+          needsScientistNo: false,
+          scientistNo: '',
+          memberScientistNo: '',
           position: '',
           positionOther: '',
           isValidated: false,
@@ -529,6 +550,10 @@ export default function SponsorGroupRegisterPage() {
     );
   };
 
+  /** แถวนี้ต้องมีเลขทะเบียน นว. — จากตำแหน่งในทะเบียนสมาชิก หรือตำแหน่งที่เพิ่งเลือกในฟอร์ม (กฎกลาง) */
+  const rowNeedsScientistNo = (r: MemberRow) =>
+    r.isValidated && (r.needsScientistNo || (r.needsPosition && requiresScientistLicense(r.position)));
+
   // ----------------------------------------------------
   // Group Submission Handler
   // ----------------------------------------------------
@@ -537,6 +562,12 @@ export default function SponsorGroupRegisterPage() {
     const unvalidated = memberRows.filter((r) => !r.isValidated || r.isError);
     if (unvalidated.length > 0) {
       alert('กรุณาตรวจสอบความถูกต้องของเลขสมาชิกและชื่อให้ผ่านครบทุกรายการก่อนส่ง');
+      return;
+    }
+
+    const missingScientistNo = memberRows.findIndex((r) => rowNeedsScientistNo(r) && !r.scientistNo.trim());
+    if (missingScientistNo >= 0) {
+      alert(`ลำดับที่ ${missingScientistNo + 1}: ตำแหน่ง RM และ Fellow RM ต้องกรอกเลขทะเบียน นว.`);
       return;
     }
 
@@ -582,6 +613,8 @@ export default function SponsorGroupRegisterPage() {
           phone: r.phone,
           workplace: r.workplace,
           ...(r.needsPosition ? { position: r.position, positionOther: r.positionOther } : {}),
+          // ส่งเฉพาะค่าที่กรอกใหม่ ค่าที่ทะเบียนมีแล้วไม่ถูกเขียนทับ
+          ...(r.scientistNo.trim() && !r.memberScientistNo ? { scientistNo: r.scientistNo.trim() } : {}),
         })),
       };
 
@@ -638,6 +671,9 @@ export default function SponsorGroupRegisterPage() {
           phone: '',
           workplace: '',
           needsPosition: false,
+          needsScientistNo: false,
+          scientistNo: '',
+          memberScientistNo: '',
           position: '',
           positionOther: '',
           isValidated: false,
@@ -1282,8 +1318,37 @@ export default function SponsorGroupRegisterPage() {
                             onChange={(v) => handleRowChange(row.id, 'position', v)}
                             otherValue={row.positionOther}
                             onOtherChange={(v) => handleRowChange(row.id, 'positionOther', v)}
+                            scientistNo={row.scientistNo}
+                            onScientistNoChange={(v) => handleRowChange(row.id, 'scientistNo', v)}
+                            scientistNoLocked={Boolean(row.memberScientistNo)}
                           />
                           <p className="mt-1 text-[11px] text-amber-300">สมาชิกท่านนี้ยังไม่มีตำแหน่งในระบบ กรุณาเลือกตำแหน่ง</p>
+                        </div>
+                      )}
+
+                      {/* เลขทะเบียน นว.: ทะเบียนมีตำแหน่ง RM หรือ Fellow RM แล้ว (บันทึกครั้งเดียว ครั้งถัดไปแสดงอย่างเดียว) */}
+                      {row.isValidated && row.needsScientistNo && !row.needsPosition && (
+                        <div className="md:col-span-6">
+                          <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                            เลขทะเบียน นว.{!row.memberScientistNo && <span className="text-red-400">&nbsp;*</span>}
+                          </label>
+                          <input
+                            type="text"
+                            value={row.scientistNo}
+                            onChange={(e) => handleRowChange(row.id, 'scientistNo', e.target.value)}
+                            readOnly={Boolean(row.memberScientistNo)}
+                            placeholder="เช่น นว.1234"
+                            className={`w-full px-3 py-2 rounded-lg border text-xs focus:outline-none ${
+                              row.memberScientistNo
+                                ? 'bg-slate-800 border-slate-700 text-slate-300 cursor-not-allowed select-none'
+                                : 'bg-slate-900 border-slate-700 text-white focus:border-blue-500'
+                            }`}
+                          />
+                          <p className={`mt-1 text-[11px] ${row.memberScientistNo ? 'text-slate-400' : 'text-amber-300'}`}>
+                            {row.memberScientistNo
+                              ? 'ดึงจากทะเบียนสมาชิก แก้ไขไม่ได้'
+                              : 'ตำแหน่ง RM และ Fellow RM ต้องมีเลขทะเบียน นว. ระบบจะบันทึกลงทะเบียนสมาชิกให้ครั้งเดียว'}
+                          </p>
                         </div>
                       )}
                     </div>

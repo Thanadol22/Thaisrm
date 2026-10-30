@@ -5,7 +5,7 @@
  *
  * รัน:  npx tsx scripts/backfill-member-fields.ts                      (Local, ดูอย่างเดียว)
  *       npx tsx scripts/backfill-member-fields.ts --neon               (Neon, ดูอย่างเดียว)
- *       --fields=position,workplace,nameEn  เลือกช่อง (ค่าเริ่มต้น position)
+ *       --fields=position,workplace,nameEn,scientistNo  เลือกช่อง (ค่าเริ่มต้น position)
  *       --apply  บันทึกจริง
  */
 process.loadEnvFile('.env');
@@ -35,16 +35,32 @@ if (USE_NEON) process.env.DATABASE_URL = process.env.NEON_URL;
         email: '',
         workplace: r.workplace || prev?.workplace || '',
         position: r.position || prev?.position || null,
+        scientistNo: r.scientistNo || prev?.scientistNo || '',
       });
     }
   }
 
   const members = await prisma.member.findMany({
-    select: { member_no: true, fullNameTh: true, fullNameEn: true, email: true, workplace: true, position: true, job_category: true, job_category_other: true },
+    select: {
+      member_no: true,
+      fullNameTh: true,
+      fullNameEn: true,
+      email: true,
+      workplace: true,
+      position: true,
+      job_category: true,
+      job_category_other: true,
+      scientist_license_no: true,
+    },
   });
   const byNo = new Map(members.map((m) => [normalizeMemberNo(m.member_no), m]));
 
-  const fieldKeys: Record<string, string[]> = { position: ['position', 'job_category_other'], workplace: ['workplace'], nameEn: ['fullNameEn'] };
+  const fieldKeys: Record<string, string[]> = {
+    position: ['position', 'job_category_other'],
+    workplace: ['workplace'],
+    nameEn: ['fullNameEn'],
+    scientistNo: ['scientist_license_no'],
+  };
   const allowed = new Set(FIELDS.flatMap((f) => fieldKeys[f] || []));
   const updates: Array<{ member_no: string; name: string; data: Record<string, string> }> = [];
   for (const [no, incoming] of latest) {

@@ -3,7 +3,7 @@ import prisma from '@/lib/prisma';
 import { describeRegistrationSources, getMemberRegistrationSummary } from '@/lib/services/registrationAddOnService';
 import { resolveSponsorAccess, SPONSOR_SESSION_EXPIRED_MESSAGE } from '@/lib/security/sponsorAccess';
 import { isActiveMembershipStatus } from '@/lib/memberRules';
-import { isCompletePosition, memberPositionOf } from '@/lib/memberPosition';
+import { isCompletePosition, memberPositionOf, requiresScientistLicense, scientistLicenseOf } from '@/lib/memberPosition';
 
 // ฟังก์ชันช่วย normalize ชื่อเพื่อเปรียบเทียบ (ตัดคำนำหน้าส่วนหัว, ช่องว่าง, อักขระพิเศษ)
 function normalizeName(name: string): string {
@@ -234,6 +234,10 @@ export async function POST(req: NextRequest) {
         position: member.position || member.job_category || '',
         /** ทะเบียนมีตำแหน่งครบแล้ว — false = ฟอร์มบริษัทต้องให้เลือกตำแหน่ง */
         hasPosition: isCompletePosition(memberPositionOf(member)),
+        /** เลขทะเบียน นว. ในทะเบียนสมาชิก (ตำแหน่ง 1 RM / 2 Fellow RM) — ฟอร์มนำมาแสดงและล็อกไว้ */
+        scientistNo: scientistLicenseOf(member.scientist_license_no),
+        /** ตำแหน่งในทะเบียนต้องมีเลขทะเบียน นว. — ใช้ตัดสินว่าฟอร์มต้องให้กรอกหรือไม่ */
+        needsScientistNo: requiresScientistLicense(memberPositionOf(member)),
         membership_status: member.membership_status,
         membership_type: member.membership_type,
         expire_date: member.expire_date,

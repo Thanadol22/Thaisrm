@@ -4,14 +4,14 @@
  * กฎ (ตรงกับหน้าลงทะเบียน):
  * - ช่องที่ทะเบียนสมาชิกมีข้อมูลแล้ว ฟอร์มล็อกไว้ ไม่แก้ทะเบียน ค่าที่ส่งมาเก็บไว้ในบิลอย่างเดียว
  * - ช่องที่ทะเบียนยังว่าง (ฟอร์มให้กรอก) → บันทึกค่าที่กรอกลงทะเบียนสมาชิก
- * ช่องที่ใช้: ชื่อภาษาอังกฤษ อีเมล สถานที่ทำงาน ตำแหน่ง (ชื่อไทยมีในทะเบียนเสมอ)
+ * ช่องที่ใช้: ชื่อภาษาอังกฤษ อีเมล สถานที่ทำงาน ตำแหน่ง เลขทะเบียน นว. (ชื่อไทยมีในทะเบียนเสมอ)
  * อีเมลเติมได้เฉพาะช่องทางที่แอดมินกรอก (allowEmail) เพราะหน้าลงทะเบียนสาธารณะไม่ได้ยืนยันตัวตน
  * ถ้าเติมอีเมลจากหน้าสาธารณะ คนอื่นจะใส่อีเมลตัวเองให้สมาชิกที่ยังไม่มีอีเมล แล้วเข้าบัญชีนั้นด้วย OTP ได้
  * ทุกช่องทางที่สร้างหรือแก้รายชื่อในบิลต้องเรียกฟังก์ชันนี้
  */
 import prisma from '@/lib/prisma';
 import { memberNoWhere, normalizeMemberNo } from '@/lib/memberRules';
-import { memberPositionOf, registrationPositionOf, type ResolvedPosition } from '@/lib/memberPosition';
+import { memberPositionOf, registrationPositionOf, scientistLicenseOf, type ResolvedPosition } from '@/lib/memberPosition';
 import { memberEmailConflict } from '@/lib/validators/accountEmail';
 import { isBlankValue } from '@/lib/validators/memberProfileRequired';
 import { MemberType } from '@/types/member';
@@ -26,6 +26,7 @@ export interface MemberFillRow {
   position: string | null;
   job_category: string | null;
   job_category_other: string | null;
+  scientist_license_no: string | null;
 }
 
 /** ข้อมูลของผู้ลงทะเบียนหนึ่งคนจากบิล */
@@ -35,9 +36,11 @@ export interface RegistrationFields {
   email: string;
   workplace: string;
   position: ResolvedPosition | null;
+  /** เลขทะเบียน นว. ที่กรอกในฟอร์ม (ตำแหน่ง 1 RM และ 2 Fellow RM) */
+  scientistNo: string;
 }
 
-export type MemberFillData = { fullNameEn?: string; email?: string; workplace?: string; position?: string; job_category_other?: string };
+export type MemberFillData = { fullNameEn?: string; email?: string; workplace?: string; position?: string; job_category_other?: string; scientist_license_no?: string };
 
 // ค่าแทนช่องว่างที่ไม่ใช่ข้อมูลจริง ไม่บันทึกลงทะเบียนสมาชิก
 const PLACEHOLDER = /^(-+|n\/?a|null|none|ไม่ได้แจ้ง|ไม่ระบุ|ไม่มี)$/i;
@@ -56,6 +59,8 @@ export function planMemberFill(member: MemberFillRow, incoming: RegistrationFiel
     data.position = incoming.position.code;
     if (incoming.position.type === MemberType.OTHER && incoming.position.other) data.job_category_other = incoming.position.other;
   }
+  // เลขทะเบียน นว. บันทึกครั้งเดียว ครั้งถัดไปฟอร์มจะดึงจากทะเบียนมาแสดงและล็อกไว้
+  if (!scientistLicenseOf(member.scientist_license_no) && incoming.scientistNo) data.scientist_license_no = incoming.scientistNo;
   return data;
 }
 
@@ -69,6 +74,9 @@ interface SlipPersonEntry {
   workplace?: unknown;
   position?: unknown;
   positionCode?: unknown;
+  scientistNo?: unknown;
+  scientist_reg_no?: unknown;
+  scientist_license_no?: unknown;
   isFellow?: unknown;
   priceTier?: unknown;
 }
@@ -92,6 +100,7 @@ export function registrationFieldsOf(payload: unknown, fallbackMemberNo?: string
       email: text(entry.email),
       workplace: text(entry.workplace),
       position: registrationPositionOf(entry),
+      scientistNo: scientistLicenseOf(text(entry.scientistNo ?? entry.scientist_reg_no ?? entry.scientist_license_no)),
     });
   };
   const isGroup = Boolean(p.isGroup || p.type === 'conference_group_registration') && Array.isArray(p.attendees);
@@ -123,7 +132,16 @@ export async function fillBlankMemberFieldsFromRegistration(
   for (const incoming of registrationFieldsOf(payload, fallbackMemberNo)) {
     const member = await db.member.findFirst({
       where: memberNoWhere(incoming.memberNo),
-      select: { member_no: true, fullNameEn: true, email: true, workplace: true, position: true, job_category: true, job_category_other: true },
+      select: {
+        member_no: true,
+        fullNameEn: true,
+        email: true,
+        workplace: true,
+        position: true,
+        job_category: true,
+        job_category_other: true,
+        scientist_license_no: true,
+      },
     });
     if (!member) continue;
     const data = planMemberFill(member, incoming);

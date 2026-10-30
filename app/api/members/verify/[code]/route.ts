@@ -54,6 +54,8 @@ export async function GET(
             workplace: member.workplace,
             position: member.position,
             job_category: member.job_category,
+            // เลขทะเบียน นว.: ฟอร์มลงทะเบียนนำมาแสดงและล็อกไว้เมื่อทะเบียนมีแล้ว
+            scientist_reg_no: member.scientist_reg_no,
             membership_status: member.membership_status,
           },
         },

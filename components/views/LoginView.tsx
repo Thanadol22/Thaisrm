@@ -56,6 +56,7 @@ import { SignupView } from '@/components/views/SignupView';
 import { MembershipClosedBanner, MEMBERSHIP_SIGNUP_CLOSED } from '@/components/MembershipClosedBanner';
 import { SponsorAuthModal, SponsorSessionData } from '@/components/SponsorAuthModal';
 import { PositionSelect } from '@/components/PositionSelect';
+import { requiresScientistLicense } from '@/lib/memberPosition';
 import { SmartEmailInput } from '@/components/SmartEmailInput';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
 import { useLanguage } from '@/context/LanguageContext';
@@ -87,6 +88,8 @@ export interface ConferenceAttendee {
   workplace: string;
   position: string;
   positionOther: string;
+  /** เลขทะเบียน นว. (ตำแหน่ง 1 RM และ 2 Fellow RM) — ล็อกเมื่อทะเบียนสมาชิกมีแล้ว */
+  scientistNo: string;
   memberNo: string;
   selectedPrograms: string[];
   attendanceType: 'onsite' | 'online';
@@ -156,7 +159,7 @@ const expiredMemberMessage = (lang: string, renewalBlocked: boolean) =>
 
 const isValidEmailFormat = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
-type MemberLockableField = 'nameTh' | 'nameEn' | 'email' | 'workplace' | 'position';
+type MemberLockableField = 'nameTh' | 'nameEn' | 'email' | 'workplace' | 'position' | 'scientistNo';
 
 /** ข้อมูลรายการลงทะเบียนเดิม (อนุมัติแล้ว) สำหรับการลงทะเบียนกิจกรรมเพิ่มเติม */
 interface AddOnInfo {
@@ -361,6 +364,7 @@ export function LoginView({
       workplace: '',
       position: '',
       positionOther: '',
+      scientistNo: '',
       memberNo: '',
       selectedPrograms: ['main'],
       attendanceType: 'onsite',
@@ -496,6 +500,7 @@ export function LoginView({
       workplace: '',
       position: '',
       positionOther: '',
+      scientistNo: '',
       memberNo: '',
       selectedPrograms: [defaultProgId],
       attendanceType: 'onsite',
@@ -555,13 +560,14 @@ export function LoginView({
                       workplace: att.workplace || '',
                       position: att.positionCode || att.position || '',
                       positionOther: (att.positionCode === 'อื่นๆ' || att.positionCode === '0 อื่นๆ') ? (att.position || '') : '',
+                      scientistNo: att.scientistNo || '',
                       memberNo: att.memberNo || '',
                       selectedPrograms: att.selectedProgramIds || att.selectedPrograms || [defaultProgId],
                       attendanceType: att.attendanceType || 'onsite',
                       memberCheckStatus: att.memberNo ? 'valid' : 'idle',
                       memberCheckMessage: att.memberNo ? '✓ ข้อมูลที่เคยตรวจสอบแล้ว' : '',
                       lockedFields: att.memberNo
-                        ? (att.lockedFields || lockedFieldsFrom({ nameTh: att.nameTh, nameEn: att.nameEn, email: att.email, workplace: att.workplace, position: att.positionCode || att.position }))
+                        ? (att.lockedFields || lockedFieldsFrom({ nameTh: att.nameTh, nameEn: att.nameEn, email: att.email, workplace: att.workplace, position: att.positionCode || att.position, scientistNo: att.memberScientistNo }))
                         : [],
                     })));
                   } else {
@@ -574,13 +580,14 @@ export function LoginView({
                       workplace: savedDraft.workplace || '',
                       position: savedDraft.positionCode || savedDraft.position || '',
                       positionOther: (savedDraft.positionCode === 'อื่นๆ' || savedDraft.positionCode === '0 อื่นๆ') ? (savedDraft.position || '') : '',
+                      scientistNo: savedDraft.scientistNo || '',
                       memberNo: savedDraft.memberNo || '',
                       selectedPrograms: savedDraft.selectedProgramIds || [defaultProgId],
                       attendanceType: savedDraft.attendanceType || 'onsite',
                       memberCheckStatus: savedDraft.memberNo ? 'valid' : 'idle',
                       memberCheckMessage: '',
                       lockedFields: savedDraft.memberNo
-                        ? (savedDraft.lockedFields || lockedFieldsFrom({ nameTh: savedDraft.nameTh, nameEn: savedDraft.nameEn, email: savedDraft.email, workplace: savedDraft.workplace, position: savedDraft.positionCode || savedDraft.position }))
+                        ? (savedDraft.lockedFields || lockedFieldsFrom({ nameTh: savedDraft.nameTh, nameEn: savedDraft.nameEn, email: savedDraft.email, workplace: savedDraft.workplace, position: savedDraft.positionCode || savedDraft.position, scientistNo: savedDraft.memberScientistNo }))
                         : [],
                     }]);
                   }
@@ -715,6 +722,7 @@ export function LoginView({
             email: '',
             position: '',
             positionOther: '',
+            scientistNo: '',
             workplace: '',
             memberCheckStatus: 'idle',
             memberCheckMessage: '',
@@ -740,6 +748,7 @@ export function LoginView({
         workplace: '',
         position: '',
         positionOther: '',
+        scientistNo: '',
         memberNo: '',
         selectedPrograms: [defaultProgId],
         attendanceType: 'onsite',
@@ -785,6 +794,7 @@ export function LoginView({
             email: '',
             position: '',
             positionOther: '',
+            scientistNo: '',
             workplace: '',
             memberCheckStatus: 'idle',
             memberCheckMessage: '',
@@ -845,6 +855,7 @@ export function LoginView({
               email: m.email || '',
               workplace: m.workplace || '',
               position: m.position || m.job_category || '',
+              scientistNo: m.scientist_reg_no || '',
               membership_status: status,
             };
             let alreadyRegistered = false;
@@ -884,6 +895,8 @@ export function LoginView({
             const nextEmail = data.member.email || att.email || '';
             const nextPosition = data.member.position || '';
             const nextWorkplace = data.member.workplace || att.workplace || '';
+            // เลขทะเบียน นว. ที่ทะเบียนสมาชิกมีแล้ว: นำมาแสดงและล็อก ถ้ายังไม่มีให้กรอกครั้งนี้ครั้งเดียว
+            const nextScientistNo = data.member.scientistNo || data.member.scientist_reg_no || '';
 
             return {
               ...att,
@@ -892,6 +905,7 @@ export function LoginView({
               email: nextEmail,
               position: nextPosition,
               workplace: nextWorkplace,
+              scientistNo: nextScientistNo || att.scientistNo,
               memberCheckStatus: 'valid',
               lockedFields: lockedFieldsFrom({
                 nameTh: data.member.fullNameTh,
@@ -899,6 +913,7 @@ export function LoginView({
                 email: data.member.email,
                 workplace: data.member.workplace,
                 position: data.member.position,
+                scientistNo: nextScientistNo,
               }),
               memberCheckMessage: data.prior
                 ? (lang === 'th'
@@ -932,6 +947,7 @@ export function LoginView({
               email: '',
               position: '',
               positionOther: '',
+              scientistNo: '',
               workplace: '',
               memberCheckStatus: 'invalid',
               memberCheckMessage: lang === 'th'
@@ -951,6 +967,7 @@ export function LoginView({
               email: data.member.email || '',
               position: data.member.position || '',
               positionOther: '',
+              scientistNo: data.member.scientistNo || data.member.scientist_reg_no || '',
               workplace: data.member.workplace || '',
               memberCheckStatus: 'expired',
               memberCheckMessage: expiredMemberMessage(lang, renewalBlocked),
@@ -990,6 +1007,7 @@ export function LoginView({
               email: '',
               position: '',
               positionOther: '',
+              scientistNo: '',
               workplace: '',
               memberCheckStatus: 'invalid',
               memberCheckMessage: lang === 'th'
@@ -1411,6 +1429,14 @@ export function LoginView({
         return;
       }
 
+      // ตำแหน่ง 1 RM และ 2 Fellow RM ต้องมีเลขทะเบียน นว. (กฎกลาง) — สมาชิกที่ทะเบียนมีแล้วจะถูกเติมและล็อกไว้
+      // เจ้าหน้าที่บันทึกรายการแทนเว้นได้ เพราะอาจไม่มีข้อมูลของผู้ลงทะเบียนในมือ
+      if (!isAdminMode && !onAdminSubmit && requiresScientistLicense(att.position) && !att.scientistNo.trim()) {
+        alert(lang === 'th' ? `กรุณากรอกเลขทะเบียน นว. ${personLabel}` : `Please enter the professional license number ${personLabel}`);
+        setActiveAttendeeIdx(i);
+        return;
+      }
+
       if (!att.selectedPrograms || att.selectedPrograms.length === 0) {
         alert(lang === 'th' ? `กรุณาเลือกอย่างน้อย 1 หลักสูตร ${personLabel}` : `Please select at least 1 program ${personLabel}`);
         setActiveAttendeeIdx(i);
@@ -1563,6 +1589,9 @@ export function LoginView({
           : ((att.position === 'อื่นๆ' || att.position === '0 อื่นๆ')
             ? (att.positionOther || (lang === 'th' ? 'อื่นๆ' : 'Other'))
             : (att.position || ''));
+        // เลขทะเบียน นว.: ใช้ค่าในทะเบียนสมาชิกก่อน ถ้ายังไม่มีจึงใช้ค่าที่กรอกครั้งนี้ (ระบบจะบันทึกให้ครั้งเดียว)
+        const memberScientistNo = (isMemberCalculated && memberDataFound?.scientist_reg_no) || '';
+        const finalScientistNo = memberScientistNo || att.scientistNo.trim();
 
         const programLabel = selectedActivityObjects.map(a => a.name).join(' + ');
 
@@ -1574,6 +1603,8 @@ export function LoginView({
           workplace: finalWorkplace,
           position: finalPosition,
           positionCode: att.position,
+          scientistNo: finalScientistNo,
+          ...(memberScientistNo ? { memberScientistNo } : {}),
           memberNo: memberDataFound?.member_no || rawMemberNo,
           isMember: isMemberCalculated,
           isExpiredMember: isExpiredMember,
@@ -1746,6 +1777,8 @@ export function LoginView({
           workplace: single.workplace,
           position: single.position,
           positionCode: single.positionCode,
+          scientistNo: single.scientistNo,
+          ...(single.memberScientistNo ? { memberScientistNo: single.memberScientistNo } : {}),
           email: single.email,
           totalAmount: single.subtotal,
           couponData: effectiveCoupon || undefined,
@@ -2498,6 +2531,9 @@ export function LoginView({
                             onOtherChange={(val) => updateCurrentAttendee('positionOther', val)}
                             required
                             disabled={isMemberFieldLocked('position')}
+                            scientistNo={currentAttendee.scientistNo}
+                            onScientistNoChange={(val) => updateCurrentAttendee('scientistNo', val)}
+                            scientistNoLocked={isMemberFieldLocked('scientistNo')}
                             label={
                               <span className="flex items-center justify-between w-full">
                                 <span>{lang === 'th' ? 'ตำแหน่ง' : 'Position'}</span>

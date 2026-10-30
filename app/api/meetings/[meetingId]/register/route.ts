@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { getSystemSettings } from '@/lib/services/settingsService';
 import { cleanNameFields } from '@/lib/personName';
-import { isCompletePosition, memberPositionOf, registrationPositionOf } from '@/lib/memberPosition';
+import { isCompletePosition, memberPositionOf, missingScientistLicense, registrationPositionOf } from '@/lib/memberPosition';
 import prisma from '@/lib/prisma';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
 import { sendRegistrationApprovedEmail, sendAttendeeSponsoredRegistrationEmail } from '@/lib/email';
@@ -127,25 +127,33 @@ export async function POST(
       );
     }
 
-    // บังคับตำแหน่ง (หน้าเว็บบังคับแล้ว ตรวจซ้ำฝั่งเซิร์ฟเวอร์) — ลงกิจกรรมเพิ่มใช้ตำแหน่งจากรายการเดิม
-    // สมาชิกที่ทะเบียนมีตำแหน่งครบแล้ว (ฟอร์มล็อกช่องตำแหน่งไว้) ผ่านได้แม้ค่าที่ส่งมาไม่มีรายละเอียด "อื่นๆ"
-    const positionRequired = (entry: unknown) =>
-      NextResponse.json(
-        { success: false, error: `${entry}กรุณาเลือกตำแหน่ง ถ้าเลือก "อื่นๆ" ต้องระบุรายละเอียดด้วย`, code: 'POSITION_REQUIRED' },
-        { status: 400 }
-      );
-    const hasPosition = async (entry: unknown, entryMemberNo: unknown) => {
-      if (isCompletePosition(registrationPositionOf(entry as Parameters<typeof registrationPositionOf>[0]))) return true;
+    // บังคับตำแหน่ง และเลขทะเบียน นว. ของตำแหน่ง 1 RM / 2 Fellow RM (หน้าเว็บบังคับแล้ว ตรวจซ้ำฝั่งเซิร์ฟเวอร์)
+    // ลงกิจกรรมเพิ่มใช้ข้อมูลจากรายการเดิม — ค่าที่ทะเบียนสมาชิกมีอยู่แล้ว (ฟอร์มล็อกช่องไว้) ใช้แทนค่าที่ส่งมาได้
+    const fieldRequired = (prefix: unknown, message: string, code: string) =>
+      NextResponse.json({ success: false, error: `${prefix}${message}`, code }, { status: 400 });
+    const checkPositionFields = async (entry: unknown, entryMemberNo: unknown, prefix: unknown = '') => {
+      const sent = registrationPositionOf(entry as Parameters<typeof registrationPositionOf>[0]);
       const no = String(entryMemberNo ?? '').trim();
-      if (!no) return false;
-      const member = await prisma.member.findFirst({
-        where: memberNoWhere(no),
-        select: { position: true, job_category: true, job_category_other: true },
-      });
-      return isCompletePosition(memberPositionOf(member));
+      const member = no
+        ? await prisma.member.findFirst({
+            where: memberNoWhere(no),
+            select: { position: true, job_category: true, job_category_other: true, scientist_license_no: true },
+          })
+        : null;
+      const position = isCompletePosition(sent) ? sent : memberPositionOf(member);
+      if (!isCompletePosition(position)) {
+        return fieldRequired(prefix, 'กรุณาเลือกตำแหน่ง ถ้าเลือก "อื่นๆ" ต้องระบุรายละเอียดด้วย', 'POSITION_REQUIRED');
+      }
+      // เจ้าหน้าที่บันทึกรายการแทนเว้นได้ (ระบบแอดมิน) ช่องทางที่ผู้ใช้กรอกเองบังคับทุกช่องทาง
+      const sentLicense = (entry as { scientistNo?: unknown } | null)?.scientistNo;
+      if (!getAdminSessionFromRequest(request) && missingScientistLicense(position, sentLicense, member?.scientist_license_no)) {
+        return fieldRequired(prefix, 'ตำแหน่ง RM และ Fellow RM ต้องกรอกเลขทะเบียน นว.', 'SCIENTIST_LICENSE_REQUIRED');
+      }
+      return null;
     };
-    if (!isGroup && !addOnToSlipId && !(await hasPosition(selectedActivities, isMember ? memberNo : null))) {
-      return positionRequired('');
+    if (!isGroup && !addOnToSlipId) {
+      const positionError = await checkPositionFields(selectedActivities, isMember ? memberNo : null);
+      if (positionError) return positionError;
     }
 
     // Handle Corporate / Group Registration
@@ -260,8 +268,13 @@ export async function POST(
 
       for (let i = 0; i < attendees.length; i++) {
         const att = attendees[i];
-        if (!att.isAddOn && !(await hasPosition(att, att.memberNo))) {
-          return positionRequired(`ผู้ลงทะเบียนลำดับที่ ${i + 1} ${att.nameTh || att.nameEn || ''}: `.replace(/\s+:/, ':'));
+        if (!att.isAddOn) {
+          const positionError = await checkPositionFields(
+            att,
+            att.memberNo,
+            `ผู้ลงทะเบียนลำดับที่ ${i + 1} ${att.nameTh || att.nameEn || ''}: `.replace(/\s+:/, ':')
+          );
+          if (positionError) return positionError;
         }
       }
 
@@ -1258,6 +1271,7 @@ export async function POST(
         phone: guestPhone || body.phone || body.mobile || null,
         workplace: guestWorkplace || body.workplace || null,
         position: body.guestPosition || body.position || null,
+        scientistNo: body.scientistNo || null,
         dietaryPreference: body.dietaryPreference || null,
         foodAllergies: body.foodAllergies || null,
         specialRequirements: body.specialRequirements || null,
@@ -1272,6 +1286,7 @@ export async function POST(
         phone: effectiveSelectedActivities.phone || guestPhone || body.phone || body.mobile || null,
         workplace: effectiveSelectedActivities.workplace || guestWorkplace || body.workplace || null,
         position: effectiveSelectedActivities.position || body.guestPosition || body.position || null,
+        scientistNo: effectiveSelectedActivities.scientistNo || body.scientistNo || null,
         dietaryPreference: effectiveSelectedActivities.dietaryPreference || body.dietaryPreference || null,
         foodAllergies: effectiveSelectedActivities.foodAllergies || body.foodAllergies || null,
         specialRequirements: effectiveSelectedActivities.specialRequirements || body.specialRequirements || null,
@@ -1286,6 +1301,7 @@ export async function POST(
         phone: guestPhone || body.phone || body.mobile || null,
         workplace: guestWorkplace || body.workplace || null,
         position: body.guestPosition || body.position || null,
+        scientistNo: body.scientistNo || null,
         dietaryPreference: body.dietaryPreference || null,
         foodAllergies: body.foodAllergies || null,
         specialRequirements: body.specialRequirements || null,

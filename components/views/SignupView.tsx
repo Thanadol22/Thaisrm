@@ -626,7 +626,7 @@ export function SignupView({
       // 1.7.1 Scientist License No. (Mandatory for Position 1 and 2) — กฎเดียวกับพอร์ทัลสมาชิก
       if (requiresScientistLicense(app.position) && (!app.scientistNo || !app.scientistNo.trim())) {
         return (lang === 'th'
-            ? `กรุณากรอกเลขทะเบียนนักวิทย์ (นว) เนื่องจากเลือกตำแหน่ง ${app.position} ${personLabel}`
+            ? `กรุณากรอกเลขทะเบียน นว. เนื่องจากเลือกตำแหน่ง ${app.position} ${personLabel}`
             : `Please enter scientist registration number for position ${app.position} ${personLabel}`).trim();
       }
 

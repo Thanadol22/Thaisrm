@@ -104,6 +104,34 @@ export function isCompletePosition(p: ResolvedPosition | null | undefined): p is
   return Boolean(p) && (p!.type !== MemberType.OTHER || Boolean(p!.other));
 }
 
+/** ค่าที่ตีความแล้ว (ไม่ใช่ข้อความตำแหน่งดิบ) */
+function isResolvedPosition(value: unknown): value is ResolvedPosition {
+  return typeof value === 'object' && value !== null && 'type' in value && 'code' in value;
+}
+
+/**
+ * ตำแหน่ง 1 RM และ 2 Fellow RM ต้องมีเลขทะเบียน นว. (ตำแหน่งอื่นไม่ได้มีทุกคน)
+ * รับได้ทั้งข้อความตำแหน่ง ค่ามาตรฐาน และ ResolvedPosition — ทุกช่องทางต้องใช้กฎนี้ร่วมกัน
+ */
+export function requiresScientistLicense(value: unknown): boolean {
+  const type = isResolvedPosition(value) ? value.type : positionTypeOf(value);
+  return type === MemberType.RM || type === MemberType.FELLOW_RM;
+}
+
+/** เลขทะเบียน นว. ที่ใช้ได้จริง ค่าว่างหรือค่าที่นำเข้าจากข้อมูลเก่า ("-", "null") คืนค่าว่าง */
+export function scientistLicenseOf(value: unknown): string {
+  const s = text(value);
+  return s === '-' || s.toLowerCase() === 'null' ? '' : s;
+}
+
+/**
+ * ตำแหน่งนี้ต้องมีเลขทะเบียน นว. แต่ยังไม่มีสักค่า
+ * ส่งค่าที่ใช้เทียบได้หลายแหล่ง เช่น ค่าที่กรอกในฟอร์ม และค่าที่มีอยู่ในทะเบียนสมาชิก
+ */
+export function missingScientistLicense(position: unknown, ...licenses: unknown[]): boolean {
+  return requiresScientistLicense(position) && !licenses.some((v) => scientistLicenseOf(v));
+}
+
 /** ข้อความแสดงตำแหน่ง เช่น "1 RM" หรือ "0 อื่นๆ — MFM" */
 export function positionLabel(p: ResolvedPosition | null | undefined): string {
   if (!p) return '';
