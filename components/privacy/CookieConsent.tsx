@@ -96,7 +96,8 @@ export function CookieConsent() {
             aria-label={text.title}
             className="fixed inset-x-0 bottom-0 z-[9990] p-3 sm:p-4 animate-fade-in"
           >
-            <div className="max-w-4xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center gap-4">
+            {/* กว้างเต็มหน้าจอโดยเว้นขอบไว้: เนื้อหาเรียงแถวเดียวบนจอกว้าง จึงบังหน้าจอน้อยลง */}
+            <div className="w-full bg-white rounded-2xl border border-slate-200 shadow-2xl px-4 sm:px-5 py-3.5 sm:py-4 flex flex-col md:flex-row md:items-center gap-3 md:gap-6">
               <div className="flex items-start gap-3 min-w-0 flex-1">
                 <div className="hidden sm:flex w-10 h-10 shrink-0 items-center justify-center rounded-xl bg-brand-50">
                   <Cookie className="w-5 h-5 text-brand-600" />
