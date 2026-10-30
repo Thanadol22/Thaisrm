@@ -66,8 +66,6 @@
     "positionTitle": "Position",
     "positionOtherLabel": "Please specify other position",
     "positionOtherPlaceholder": "Enter your position...",
-    "scientistNoTitle": "Scientist License No. (N.V.)",
-    "scientistNoPlaceholder": "Enter Scientist Registration No...",
     "educationTitle": "Educational Background",
     "educationAddRow": "Add Degree",
     "degreeHeader": "Degree / Qualification",

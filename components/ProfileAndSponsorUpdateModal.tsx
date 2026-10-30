@@ -45,7 +45,8 @@ import { statusLabelTh } from '@/lib/statusLabels';
 import { registrationStatusBadge, registrationStatusLabel, type RegistrationStatusKey } from '@/lib/registrationStatus';
 import { PaginationControls } from '@/components/PaginationControls';
 import NamePrefixHint from '@/components/NamePrefixHint';
-import { missingFieldsMessage, missingMemberProfileFields, requiresScientistLicense } from '@/lib/validators/memberProfileRequired';
+import { missingFieldsMessage, missingMemberProfileFields } from '@/lib/validators/memberProfileRequired';
+import { MEDICAL_LICENSE_REQUIRED_MESSAGE } from '@/lib/memberPosition';
 interface EducationItem {
   edu_id?: string;
   degree: string;
@@ -613,7 +614,7 @@ export function ProfileAndSponsorUpdateModal({
     e.preventDefault();
     if (!memberData) return;
 
-    // ทุกช่องต้องมีข้อมูล (เลขทะเบียนนักวิทย์บังคับเฉพาะตำแหน่ง 1 และ 2) — API ตรวจซ้ำอีกชั้น
+    // ทุกช่องต้องมีข้อมูล (เลข ว. บังคับเฉพาะตำแหน่ง 1 และ 2) — API ตรวจซ้ำอีกชั้น
     const missing = missingMemberProfileFields(memberData);
     if (missing.length > 0) {
       setSaveSuccess(false);
@@ -1354,27 +1355,10 @@ export function ProfileAndSponsorUpdateModal({
                   otherLabel="ระบุตำแหน่งงานเพิ่มเติม"
                   otherPlaceholder="ระบุตำแหน่งงานของคุณ..."
                   selectClassName="px-3.5 py-2 text-xs sm:text-sm font-semibold"
+                  scientistNo={memberData.scientist_license_no}
+                  onScientistNoChange={(val) => setMemberData({ ...memberData, scientist_license_no: val })}
+                  scientistNoHint={MEDICAL_LICENSE_REQUIRED_MESSAGE}
                 />
-
-                {/* เลขทะเบียนนักวิทย์ */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
-                    <span>
-                      เลขทะเบียนนักวิทยาศาสตร์ (นว) หรือ เลขที่ใบประกอบวิชาชีพ
-                      {requiresScientistLicense(memberData.position) && <span className="text-red-500"> *</span>}
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-normal">
-                      {requiresScientistLicense(memberData.position) ? 'จำเป็นสำหรับตำแหน่งแพทย์ RM และ Fellow RM' : 'ระบุถ้ามี'}
-                    </span>
-                  </label>
-                  <input
-                    type="text"
-                    value={memberData.scientist_license_no}
-                    onChange={(e) => setMemberData({ ...memberData, scientist_license_no: e.target.value })}
-                    placeholder="เช่น วท.1234/2565"
-                    className="w-full text-xs sm:text-sm py-2 px-3 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition outline-none font-medium"
-                  />
-                </div>
 
                 {/* หลักฐานใบรับรองการทำงาน */}
                 <div className="p-3.5 rounded-2xl border border-indigo-200 bg-indigo-50/50 space-y-2.5">

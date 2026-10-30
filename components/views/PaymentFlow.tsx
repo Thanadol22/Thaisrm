@@ -582,7 +582,7 @@ export function PaymentFlow({
             workplace: regData?.workplace,
             position: regData?.position,
             positionCode: regData?.positionCode,
-            // เลขทะเบียน นว. ของตำแหน่ง RM / Fellow RM (บันทึกลงทะเบียนสมาชิกเมื่อยังว่าง)
+            // เลข ว. ของตำแหน่ง RM / Fellow RM (บันทึกลงทะเบียนสมาชิกเมื่อยังว่าง)
             scientistNo: (regData as any)?.scientistNo,
             memberNo: regData?.memberNo,
             attendanceType: calculationResult.attendType,

@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { uploadImageToStorage } from '@/lib/blobUpload';
 import NamePrefixHint from '@/components/NamePrefixHint';
+import { LICENSE_FIELD_LABEL_TH } from '@/lib/memberPosition';
 
 interface MemberFormModalProps {
   isOpen: boolean;
@@ -632,10 +633,10 @@ export function MemberFormModal({
                   />
                 </div>
 
-                {/* เลขที่ใบอนุญาตนักวิทยาศาสตร์ */}
+                {/* เลข ว. (แพทย์) / เลขที่ใบประกอบวิชาชีพ */}
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-700">
-                    เลขที่ใบประกอบวิชาชีพ / ทะเบียนนักวิทย์
+                    {LICENSE_FIELD_LABEL_TH}
                   </label>
                   <input
                     type="text"

@@ -3,7 +3,7 @@
 import React from 'react';
 import { Award, ChevronDown, Lock } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
-import { requiresScientistLicense } from '@/lib/memberPosition';
+import { MEDICAL_LICENSE_LABEL, MEDICAL_LICENSE_PLACEHOLDER, requiresScientistLicense } from '@/lib/memberPosition';
 import { JOB_CATEGORIES } from '@/types/member';
 
 export interface PositionOptionItem {
@@ -95,12 +95,12 @@ export interface PositionSelectProps {
   /** Class name for the other text input */
   otherInputClassName?: string;
   /**
-   * เลขทะเบียน นว. — ส่ง onScientistNoChange มาด้วยเพื่อให้ช่องกรอกแสดงเองเมื่อเลือกตำแหน่ง 1 RM หรือ 2 Fellow RM
+   * เลข ว. — ส่ง onScientistNoChange มาด้วยเพื่อให้ช่องกรอกแสดงเองเมื่อเลือกตำแหน่ง 1 RM หรือ 2 Fellow RM
    * ฟอร์มที่ไม่ส่ง props ชุดนี้จะไม่มีช่องกรอก (เช่น ฟอร์มที่มีช่องของตัวเองอยู่แล้ว)
    */
   scientistNo?: string;
   onScientistNoChange?: (value: string) => void;
-  /** ทะเบียนสมาชิกมีเลขทะเบียน นว. อยู่แล้ว: แสดงอย่างเดียว แก้ไขไม่ได้ */
+  /** ทะเบียนสมาชิกมีเลข ว. อยู่แล้ว: แสดงอย่างเดียว แก้ไขไม่ได้ */
   scientistNoLocked?: boolean;
   /** ข้อความช่วยใต้ช่องกรอก (ค่าเริ่มต้นอธิบายว่าบันทึกครั้งเดียว) */
   scientistNoHint?: React.ReactNode;
@@ -182,7 +182,7 @@ export function PositionSelect({
   const defaultLabel = lang === 'th' ? 'ตำแหน่ง / กลุ่มวิชาชีพ' : 'Position / Professional Category';
   const defaultPlaceholder = placeholder || unspecifiedLabel || (lang === 'th' ? '-- เลือกตำแหน่ง --' : '-- Select Position --');
   const defaultOtherPlaceholder = otherPlaceholder || (lang === 'th' ? 'โปรดระบุตำแหน่งอื่นๆ...' : 'Please specify other position...');
-  // ตำแหน่ง 1 RM และ 2 Fellow RM ต้องมีเลขทะเบียน นว. (กฎกลางที่ lib/memberPosition.ts)
+  // ตำแหน่ง 1 RM และ 2 Fellow RM ต้องมีเลข ว. (กฎกลางที่ lib/memberPosition.ts)
   const needsScientistNo = Boolean(onScientistNoChange) && requiresScientistLicense(normalizedVal);
 
   // Check if current normalized value is a custom value not in known options
@@ -239,12 +239,12 @@ export function PositionSelect({
         <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
       </div>
 
-      {/* ตำแหน่ง 1 RM / 2 Fellow RM: เลขทะเบียน นว. (มีในทะเบียนสมาชิกแล้ว = แสดงอย่างเดียว) */}
+      {/* ตำแหน่ง 1 RM / 2 Fellow RM: เลข ว. (มีในทะเบียนสมาชิกแล้ว = แสดงอย่างเดียว) */}
       {needsScientistNo && (
         <div className="pt-1.5 animate-fade-in space-y-1">
           <label className="block text-[13px] sm:text-sm font-bold text-slate-700 flex items-center justify-between gap-2">
             <span>
-              {lang === 'th' ? 'เลขทะเบียน นว.' : 'Professional license number'}
+              {MEDICAL_LICENSE_LABEL[lang === 'th' ? 'th' : 'en']}
               {!scientistNoLocked && <span className="text-rose-500 font-bold">&nbsp;*</span>}
             </span>
             {scientistNoLocked && (
@@ -260,7 +260,7 @@ export function PositionSelect({
             onChange={(e) => onScientistNoChange?.(e.target.value)}
             readOnly={scientistNoLocked}
             disabled={disabled && !scientistNoLocked}
-            placeholder={lang === 'th' ? 'เช่น นว.1234' : 'e.g. 1234'}
+            placeholder={MEDICAL_LICENSE_PLACEHOLDER[lang === 'th' ? 'th' : 'en']}
             className={`w-full px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl border text-sm sm:text-sm font-medium transition ${
               scientistNoLocked
                 ? 'bg-slate-100/90 text-slate-700 border-slate-200 cursor-not-allowed select-none font-semibold'

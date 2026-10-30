@@ -33,6 +33,8 @@ import {
 } from 'lucide-react';
 
 import { statusLabelTh } from '@/lib/statusLabels';
+import { LICENSE_FIELD_LABEL_TH } from '@/lib/memberPosition';
+
 interface MemberDetailModalProps {
   member: Member | any | null;
   isOpen: boolean;
@@ -568,7 +570,7 @@ export function MemberDetailModal({
                 )}
 
                 <div className="flex items-center justify-between py-1.5 border-b border-slate-200/60 gap-2">
-                  <span className="text-slate-500 text-xs shrink-0">เลขทะเบียนนักวิทยาศาสตร์:</span>
+                  <span className="text-slate-500 text-xs shrink-0">{LICENSE_FIELD_LABEL_TH}:</span>
                   <span className="font-mono font-semibold text-slate-800 text-right">
                     {scientistRegNo || '-'}
                   </span>

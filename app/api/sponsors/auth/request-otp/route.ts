@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { sendSponsorOtpEmail } from '@/lib/email';
 import { ensureActiveSponsorCoupon } from '@/lib/services/sponsorCouponService';
-import { issueOtp } from '@/lib/security/otpCode';
+import { isSponsorOtpBypassed, issueOtp } from '@/lib/security/otpCode';
 
 
 export async function POST(req: NextRequest) {
@@ -43,6 +43,16 @@ export async function POST(req: NextRequest) {
         },
         { status: 404 }
       );
+    }
+
+    // ปิด OTP ชั่วคราว (dev): ไม่ออกรหัส ไม่ส่งอีเมล ให้หน้าเว็บเข้าสู่ระบบต่อทันที
+    if (isSponsorOtpBypassed()) {
+      return NextResponse.json({
+        success: true,
+        otpBypass: true,
+        message: 'ปิดการตรวจรหัสชั่วคราวไว้สำหรับทดสอบ',
+        sponsorName: sponsor.name,
+      });
     }
 
     // สุ่ม OTP 6 หลัก และเก็บเฉพาะค่าแฮช (ยกเลิกรหัสเดิมที่ยังไม่ใช้)

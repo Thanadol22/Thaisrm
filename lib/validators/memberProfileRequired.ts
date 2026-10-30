@@ -1,11 +1,11 @@
 /**
  * ช่องที่ต้องกรอกในฟอร์มข้อมูลสมาชิก (สมัครสมาชิก และแก้ไขข้อมูลในพอร์ทัลสมาชิก)
- * ทุกช่องต้องมีข้อมูล ยกเว้นเลขทะเบียนนักวิทยาศาสตร์ ซึ่งบังคับเฉพาะตำแหน่ง 1 RM และ 2 Fellow RM (ตำแหน่งอื่นไม่ได้มีทุกคน)
+ * ทุกช่องต้องมีข้อมูล ยกเว้นเลข ว. ซึ่งบังคับเฉพาะตำแหน่ง 1 RM และ 2 Fellow RM (ตำแหน่งอื่นไม่ได้มีทุกคน)
  * และหลักฐานตำแหน่ง Fellow ซึ่งบังคับเฉพาะตำแหน่ง 2 Fellow RM
  * ใช้ร่วมกันทั้งหน้าเว็บและ API เพื่อให้ข้อมูลที่ส่งจากระบบไม่มีช่องว่าง
  */
 
-/** กฎว่าตำแหน่งใดต้องมีเลขทะเบียน นว. อยู่ที่ lib/memberPosition.ts ที่เดียว */
+/** กฎว่าตำแหน่งใดต้องมีเลข ว. อยู่ที่ lib/memberPosition.ts ที่เดียว */
 import { requiresScientistLicense, scientistLicenseOf } from '@/lib/memberPosition';
 export { requiresScientistLicense };
 
@@ -39,7 +39,7 @@ const LABELS = {
   workStartDate: { th: 'วันที่เริ่มปฏิบัติงาน', en: 'Work start date' },
   position: { th: 'ตำแหน่งงาน', en: 'Position' },
   positionOther: { th: 'รายละเอียดตำแหน่งงาน', en: 'Position details' },
-  scientistNo: { th: 'เลขทะเบียนนักวิทยาศาสตร์', en: 'Scientist registration number' },
+  scientistNo: { th: 'เลข ว.', en: 'Scientist registration number' },
   photo: { th: 'รูปถ่ายหน้าตรง', en: 'Portrait photo' },
   workCert: { th: 'หลักฐานใบรับรองการทำงาน', en: 'Work certificate' },
   fellowProof: { th: 'หลักฐานตำแหน่ง Fellow', en: 'Fellow position proof' },

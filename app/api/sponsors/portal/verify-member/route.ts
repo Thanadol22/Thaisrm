@@ -234,9 +234,9 @@ export async function POST(req: NextRequest) {
         position: member.position || member.job_category || '',
         /** ทะเบียนมีตำแหน่งครบแล้ว — false = ฟอร์มบริษัทต้องให้เลือกตำแหน่ง */
         hasPosition: isCompletePosition(memberPositionOf(member)),
-        /** เลขทะเบียน นว. ในทะเบียนสมาชิก (ตำแหน่ง 1 RM / 2 Fellow RM) — ฟอร์มนำมาแสดงและล็อกไว้ */
+        /** เลข ว. ในทะเบียนสมาชิก (ตำแหน่ง 1 RM / 2 Fellow RM) — ฟอร์มนำมาแสดงและล็อกไว้ */
         scientistNo: scientistLicenseOf(member.scientist_license_no),
-        /** ตำแหน่งในทะเบียนต้องมีเลขทะเบียน นว. — ใช้ตัดสินว่าฟอร์มต้องให้กรอกหรือไม่ */
+        /** ตำแหน่งในทะเบียนต้องมีเลข ว. — ใช้ตัดสินว่าฟอร์มต้องให้กรอกหรือไม่ */
         needsScientistNo: requiresScientistLicense(memberPositionOf(member)),
         membership_status: member.membership_status,
         membership_type: member.membership_type,

@@ -264,7 +264,7 @@ export async function GET(request: NextRequest) {
       ? ''
       : (slip.members?.position || actObj?.position || actObj?.guestPosition || actObj?.attendees?.[0]?.position || groupPayload?.attendees?.[0]?.position || memberPayload?.position || matchedMember?.position || '');
 
-    // เลขทะเบียน นว.: ค่าที่ทะเบียนสมาชิกมีแล้วฟอร์มจะล็อกไว้ ส่วนค่าที่เคยกรอกในบิลใช้เป็นค่าตั้งต้น
+    // เลข ว.: ค่าที่ทะเบียนสมาชิกมีแล้วฟอร์มจะล็อกไว้ ส่วนค่าที่เคยกรอกในบิลใช้เป็นค่าตั้งต้น
     const memberScientistNo = scientistLicenseOf(slip.members?.scientist_license_no || matchedMember?.scientist_license_no);
     const scientistNo = memberScientistNo || scientistLicenseOf(
       actObj?.scientistNo ||
@@ -273,7 +273,7 @@ export async function GET(request: NextRequest) {
       memberPayload?.scientist_reg_no
     );
 
-    // รายชื่อกลุ่ม: แนบเลขทะเบียน นว. ที่ทะเบียนสมาชิกมีอยู่แล้ว เพื่อให้ฟอร์มแสดงแบบแก้ไขไม่ได้
+    // รายชื่อกลุ่ม: แนบเลข ว. ที่ทะเบียนสมาชิกมีอยู่แล้ว เพื่อให้ฟอร์มแสดงแบบแก้ไขไม่ได้
     type GroupAttendee = Record<string, unknown>;
     let groupAttendees: GroupAttendee[] = Array.isArray(groupPayload?.attendees) ? groupPayload.attendees : [];
     if (groupAttendees.length > 0) {
@@ -703,7 +703,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // ช่องที่ทะเบียนสมาชิกยังว่าง (รวมเลขทะเบียน นว.) บันทึกครั้งเดียวจากข้อมูลที่แก้ไขเข้ามา
+    // ช่องที่ทะเบียนสมาชิกยังว่าง (รวมเลข ว.) บันทึกครั้งเดียวจากข้อมูลที่แก้ไขเข้ามา
     // ช่องที่ทะเบียนมีข้อมูลแล้วไม่ถูกเขียนทับ และฟอร์มครั้งถัดไปจะดึงมาแสดงแบบแก้ไขไม่ได้
     await fillBlankMemberFieldsFromRegistration(prisma, updatedActivities, slip.member_no).catch((fillErr) =>
       console.error('[Resubmit] Failed to fill blank member fields:', fillErr)

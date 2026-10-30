@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ─── Step 1.1: ทุกช่องในฟอร์มต้องมีข้อมูล (เลขทะเบียนนักวิทย์บังคับเฉพาะตำแหน่ง 1 และ 2) ─────────────
+    // ─── Step 1.1: ทุกช่องในฟอร์มต้องมีข้อมูล (เลข ว.บังคับเฉพาะตำแหน่ง 1 และ 2) ─────────────
     const missing = missingMemberProfileFields(body);
     if (missing.length > 0) {
       return NextResponse.json({ success: false, message: missingFieldsMessage(missing), missingFields: missing }, { status: 400 });

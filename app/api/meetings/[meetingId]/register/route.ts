@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { getSystemSettings } from '@/lib/services/settingsService';
 import { cleanNameFields } from '@/lib/personName';
-import { isCompletePosition, memberPositionOf, missingScientistLicense, registrationPositionOf } from '@/lib/memberPosition';
+import { isCompletePosition, MEDICAL_LICENSE_REQUIRED_MESSAGE, memberPositionOf, missingScientistLicense, registrationPositionOf } from '@/lib/memberPosition';
 import prisma from '@/lib/prisma';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
 import { sendRegistrationApprovedEmail, sendAttendeeSponsoredRegistrationEmail } from '@/lib/email';
@@ -127,7 +127,7 @@ export async function POST(
       );
     }
 
-    // บังคับตำแหน่ง และเลขทะเบียน นว. ของตำแหน่ง 1 RM / 2 Fellow RM (หน้าเว็บบังคับแล้ว ตรวจซ้ำฝั่งเซิร์ฟเวอร์)
+    // บังคับตำแหน่ง และเลข ว. ของตำแหน่ง 1 RM / 2 Fellow RM (หน้าเว็บบังคับแล้ว ตรวจซ้ำฝั่งเซิร์ฟเวอร์)
     // ลงกิจกรรมเพิ่มใช้ข้อมูลจากรายการเดิม — ค่าที่ทะเบียนสมาชิกมีอยู่แล้ว (ฟอร์มล็อกช่องไว้) ใช้แทนค่าที่ส่งมาได้
     const fieldRequired = (prefix: unknown, message: string, code: string) =>
       NextResponse.json({ success: false, error: `${prefix}${message}`, code }, { status: 400 });
@@ -147,7 +147,7 @@ export async function POST(
       // เจ้าหน้าที่บันทึกรายการแทนเว้นได้ (ระบบแอดมิน) ช่องทางที่ผู้ใช้กรอกเองบังคับทุกช่องทาง
       const sentLicense = (entry as { scientistNo?: unknown } | null)?.scientistNo;
       if (!getAdminSessionFromRequest(request) && missingScientistLicense(position, sentLicense, member?.scientist_license_no)) {
-        return fieldRequired(prefix, 'ตำแหน่ง RM และ Fellow RM ต้องกรอกเลขทะเบียน นว.', 'SCIENTIST_LICENSE_REQUIRED');
+        return fieldRequired(prefix, MEDICAL_LICENSE_REQUIRED_MESSAGE, 'SCIENTIST_LICENSE_REQUIRED');
       }
       return null;
     };

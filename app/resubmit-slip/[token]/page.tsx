@@ -10,7 +10,7 @@ import {
 import { TsrmLogo } from '@/components/TsrmLogo';
 import { uploadImageToStorage } from '@/lib/blobUpload';
 import { POSITION_CATEGORY_OPTIONS, normalizePosition } from '@/components/PositionSelect';
-import { requiresScientistLicense } from '@/lib/memberPosition';
+import { MEDICAL_LICENSE_LABEL, requiresScientistLicense } from '@/lib/memberPosition';
 import {
   MembershipResubmitForm,
   MembershipFormData,
@@ -186,7 +186,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
             workplace: d.workplace || '',
             position: resolvedPos,
             positionOther: resolvedPosOther,
-            // ทะเบียนสมาชิกมีเลขทะเบียน นว. แล้ว: แสดงอย่างเดียว ยังไม่มีให้กรอกครั้งนี้ครั้งเดียว
+            // ทะเบียนสมาชิกมีเลข ว. แล้ว: แสดงอย่างเดียว ยังไม่มีให้กรอกครั้งนี้ครั้งเดียว
             scientistNo: d.scientistNo || '',
             memberScientistNo: d.memberScientistNo || '',
           });
@@ -393,9 +393,9 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
               handleCorporateChange('activePersonIndex', i);
               return;
             }
-            // ตำแหน่ง 1 RM และ 2 Fellow RM ต้องมีเลขทะเบียน นว. (กฎกลาง)
+            // ตำแหน่ง 1 RM และ 2 Fellow RM ต้องมีเลข ว. (กฎกลาง)
             if (requiresScientistLicense(app.position) && !app.scientistNo.trim()) {
-              alert(`กรุณากรอกเลขทะเบียน นว. ของผู้สมัครคนที่ ${i + 1} เนื่องจากเลือกตำแหน่ง RM หรือ Fellow RM`);
+              alert(`กรุณากรอก${MEDICAL_LICENSE_LABEL.th} ของผู้สมัครคนที่ ${i + 1} เนื่องจากเลือกตำแหน่ง RM หรือ Fellow RM`);
               handleCorporateChange('activePersonIndex', i);
               return;
             }
@@ -414,7 +414,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
               return;
             }
             if (requiresScientistLicense(att.position) && !att.scientistNo.trim()) {
-              alert(`กรุณากรอกเลขทะเบียน นว. ของผู้เข้าร่วมคนที่ ${i + 1} เนื่องจากเลือกตำแหน่ง RM หรือ Fellow RM`);
+              alert(`กรุณากรอก${MEDICAL_LICENSE_LABEL.th} ของผู้เข้าร่วมคนที่ ${i + 1} เนื่องจากเลือกตำแหน่ง RM หรือ Fellow RM`);
               handleCorporateChange('activePersonIndex', i);
               return;
             }
@@ -438,7 +438,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
           return;
         }
         if (requiresScientistLicense(membershipData.position) && !membershipData.scientistNo.trim()) {
-          alert('กรุณากรอกเลขทะเบียน นว. เนื่องจากเลือกตำแหน่ง RM หรือ Fellow RM');
+          alert(`กรุณากรอก${MEDICAL_LICENSE_LABEL.th} เนื่องจากเลือกตำแหน่ง RM หรือ Fellow RM`);
           return;
         }
       } else {
@@ -455,7 +455,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
           return;
         }
         if (requiresScientistLicense(conferenceData.position) && !conferenceData.scientistNo.trim()) {
-          alert('กรุณากรอกเลขทะเบียน นว. เนื่องจากเลือกตำแหน่ง RM หรือ Fellow RM');
+          alert(`กรุณากรอก${MEDICAL_LICENSE_LABEL.th} เนื่องจากเลือกตำแหน่ง RM หรือ Fellow RM`);
           return;
         }
       }

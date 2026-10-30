@@ -4,7 +4,7 @@
  * กฎ (ตรงกับหน้าลงทะเบียน):
  * - ช่องที่ทะเบียนสมาชิกมีข้อมูลแล้ว ฟอร์มล็อกไว้ ไม่แก้ทะเบียน ค่าที่ส่งมาเก็บไว้ในบิลอย่างเดียว
  * - ช่องที่ทะเบียนยังว่าง (ฟอร์มให้กรอก) → บันทึกค่าที่กรอกลงทะเบียนสมาชิก
- * ช่องที่ใช้: ชื่อภาษาอังกฤษ อีเมล สถานที่ทำงาน ตำแหน่ง เลขทะเบียน นว. (ชื่อไทยมีในทะเบียนเสมอ)
+ * ช่องที่ใช้: ชื่อภาษาอังกฤษ อีเมล สถานที่ทำงาน ตำแหน่ง เลข ว. (ชื่อไทยมีในทะเบียนเสมอ)
  * อีเมลเติมได้เฉพาะช่องทางที่แอดมินกรอก (allowEmail) เพราะหน้าลงทะเบียนสาธารณะไม่ได้ยืนยันตัวตน
  * ถ้าเติมอีเมลจากหน้าสาธารณะ คนอื่นจะใส่อีเมลตัวเองให้สมาชิกที่ยังไม่มีอีเมล แล้วเข้าบัญชีนั้นด้วย OTP ได้
  * ทุกช่องทางที่สร้างหรือแก้รายชื่อในบิลต้องเรียกฟังก์ชันนี้
@@ -36,7 +36,7 @@ export interface RegistrationFields {
   email: string;
   workplace: string;
   position: ResolvedPosition | null;
-  /** เลขทะเบียน นว. ที่กรอกในฟอร์ม (ตำแหน่ง 1 RM และ 2 Fellow RM) */
+  /** เลข ว. ที่กรอกในฟอร์ม (ตำแหน่ง 1 RM และ 2 Fellow RM) */
   scientistNo: string;
 }
 
@@ -59,7 +59,7 @@ export function planMemberFill(member: MemberFillRow, incoming: RegistrationFiel
     data.position = incoming.position.code;
     if (incoming.position.type === MemberType.OTHER && incoming.position.other) data.job_category_other = incoming.position.other;
   }
-  // เลขทะเบียน นว. บันทึกครั้งเดียว ครั้งถัดไปฟอร์มจะดึงจากทะเบียนมาแสดงและล็อกไว้
+  // เลข ว. บันทึกครั้งเดียว ครั้งถัดไปฟอร์มจะดึงจากทะเบียนมาแสดงและล็อกไว้
   if (!scientistLicenseOf(member.scientist_license_no) && incoming.scientistNo) data.scientist_license_no = incoming.scientistNo;
   return data;
 }

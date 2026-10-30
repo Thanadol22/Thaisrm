@@ -6,7 +6,7 @@ import crypto from 'crypto';
 import { resolveSponsorAccess, SPONSOR_SESSION_EXPIRED_MESSAGE } from '@/lib/security/sponsorAccess';
 import { sendAttendeeTicketEmail, sendAttendeeSponsoredRegistrationEmail, sendRegistrationApprovedEmail } from '@/lib/email';
 import { isActiveMembershipStatus } from '@/lib/memberRules';
-import { isCompletePosition, memberPositionOf, missingScientistLicense, registrationPositionOf } from '@/lib/memberPosition';
+import { isCompletePosition, MEDICAL_LICENSE_REQUIRED_MESSAGE, memberPositionOf, missingScientistLicense, registrationPositionOf } from '@/lib/memberPosition';
 import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
 
 // ส่งอีเมล (รวมงานใน after()) ทีละฉบับ — ให้เวลาพอสำหรับกลุ่มใหญ่
@@ -22,7 +22,7 @@ interface MemberEntry {
   position?: string;
   /** รายละเอียดเมื่อเลือก "0 อื่นๆ" */
   positionOther?: string;
-  /** เลขทะเบียน นว. — ส่งมาเมื่อตำแหน่งเป็น RM หรือ Fellow RM และทะเบียนสมาชิกยังไม่มี */
+  /** เลข ว. — ส่งมาเมื่อตำแหน่งเป็น RM หรือ Fellow RM และทะเบียนสมาชิกยังไม่มี */
   scientistNo?: string;
 }
 
@@ -197,14 +197,14 @@ export async function POST(req: NextRequest) {
         continue;
       }
 
-      // บังคับเลขทะเบียน นว. ของตำแหน่ง 1 RM / 2 Fellow RM (ใช้ค่าในทะเบียนก่อน แอดมินทำรายการแทนเว้นได้)
+      // บังคับเลข ว. ของตำแหน่ง 1 RM / 2 Fellow RM (ใช้ค่าในทะเบียนก่อน แอดมินทำรายการแทนเว้นได้)
       const effectivePosition = memberHasPosition ? memberPositionOf(dbMember) : selectedPosition;
       if (
         missingScientistLicense(effectivePosition, entry.scientistNo, dbMember.scientist_license_no) &&
         !(access.ok && access.isAdmin)
       ) {
         errors.push(
-          `ลำดับที่ ${i + 1}: สมาชิก ${dbMember.member_no} (${dbMember.fullNameTh}) ตำแหน่ง RM และ Fellow RM ต้องกรอกเลขทะเบียน นว.`
+          `ลำดับที่ ${i + 1}: สมาชิก ${dbMember.member_no} (${dbMember.fullNameTh}) ${MEDICAL_LICENSE_REQUIRED_MESSAGE}`
         );
         continue;
       }
@@ -316,7 +316,7 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // ตำแหน่งและเลขทะเบียน นว. ที่กรอกบันทึกลงทะเบียนสมาชิก (เติมเฉพาะช่องที่ทะเบียนยังว่าง)
+      // ตำแหน่งและเลข ว. ที่กรอกบันทึกลงทะเบียนสมาชิก (เติมเฉพาะช่องที่ทะเบียนยังว่าง)
       // เพราะรายการบริษัทไม่มีช่องเก็บข้อมูลเหล่านี้ และครั้งถัดไปฟอร์มจะดึงจากทะเบียนมาแสดงแบบแก้ไขไม่ได้
       if ((!memberHasPosition && selectedPosition) || entry.scientistNo) {
         await fillBlankMemberFieldsFromRegistration(prisma, {

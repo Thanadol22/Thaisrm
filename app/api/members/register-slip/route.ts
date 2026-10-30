@@ -6,6 +6,7 @@ import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/
 import { CreateMemberInput } from '@/types/member';
 import { missingFieldsMessage, missingMemberProfileFields, profileFieldsFromCreateInput } from '@/lib/validators/memberProfileRequired';
 import { generateUniqueTicketCode, newSlipId } from '@/lib/services/ticketCodeService';
+import { hasPendingMembershipRequest, pendingMembershipRequestMessage } from '@/lib/services/pendingMembershipRequestService';
 import {
   checkMemberRenewal,
   renewalBlockedCode,
@@ -79,7 +80,7 @@ export async function POST(request: NextRequest) {
       const renewedInGroup = new Set<string>();
       for (let i = 0; i < applicants.length; i++) {
         const app = applicants[i];
-        // ทุกช่องต้องมีข้อมูล (เลขทะเบียนนักวิทย์บังคับเฉพาะตำแหน่ง 1 และ 2)
+        // ทุกช่องต้องมีข้อมูล (เลข ว.บังคับเฉพาะตำแหน่ง 1 และ 2)
         const missing = missingMemberProfileFields(profileFieldsFromCreateInput(app || {}));
         if (missing.length > 0) {
           return NextResponse.json(
@@ -102,6 +103,19 @@ export async function POST(request: NextRequest) {
                 applicantIndex: i,
                 error: `ผู้สมัครลำดับที่ ${i + 1} (${app.full_name_th || 'ผู้สมัคร'}): ${personalEmailRequiredMessage('th')}`,
                 code: 'PERSONAL_EMAIL_REQUIRED',
+              },
+              { status: 400 }
+            );
+          }
+
+          // 0.1 มีคำขอสมัครสมาชิกรอตรวจสลิปอยู่แล้ว (กฎเดียวกับรายบุคคล)
+          if (await hasPendingMembershipRequest(appEmail)) {
+            return NextResponse.json(
+              {
+                success: false,
+                applicantIndex: i,
+                error: `ผู้สมัครลำดับที่ ${i + 1} (${app.full_name_th || 'ผู้สมัคร'}): ${pendingMembershipRequestMessage(appEmail)}`,
+                code: 'PENDING_REGISTRATION_EXISTS',
               },
               { status: 400 }
             );
@@ -246,7 +260,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // ทุกช่องต้องมีข้อมูล (เลขทะเบียนนักวิทย์บังคับเฉพาะตำแหน่ง 1 และ 2)
+    // ทุกช่องต้องมีข้อมูล (เลข ว.บังคับเฉพาะตำแหน่ง 1 และ 2)
     const missingIndividual = missingMemberProfileFields(profileFieldsFromCreateInput(memberPayload));
     if (missingIndividual.length > 0) {
       return NextResponse.json(
@@ -282,19 +296,12 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // 2. ตรวจสอบว่ามีคำขอสมัครสมาชิกรออนุมัติที่มีอีเมลเดียวกันหรือไม่
-      const pendingSlips = await prisma.payment_slips.findFirst({
-        where: {
-          guest_email: { equals: email, mode: 'insensitive' },
-          status: 'pending',
-        },
-      });
-
-      if (pendingSlips) {
+      // 2. ตรวจสอบว่ามีคำขอสมัครสมาชิกรออนุมัติที่มีอีเมลเดียวกันหรือไม่ (รวมรายชื่อในใบสมัครกลุ่ม)
+      if (await hasPendingMembershipRequest(email)) {
         return NextResponse.json(
           {
             success: false,
-            error: `อีเมล ${email} มีคำขอสมัครสมาชิกอยู่ระหว่างรอเจ้าหน้าที่ตรวจสอบสลิปแล้ว ไม่สามารถส่งซ้ำได้`,
+            error: pendingMembershipRequestMessage(email),
             code: 'PENDING_REGISTRATION_EXISTS',
           },
           { status: 400 }

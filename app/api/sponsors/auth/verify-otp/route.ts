@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { consumeOtp, OTP_TOO_MANY_ATTEMPTS_MESSAGE } from '@/lib/security/otpCode';
+import { consumeOtp, isSponsorOtpBypassed, OTP_TOO_MANY_ATTEMPTS_MESSAGE } from '@/lib/security/otpCode';
 import { ensureActiveSponsorCoupon } from '@/lib/services/sponsorCouponService';
 import { createOtpSessionToken } from '@/lib/security/otpSessionAuth';
 import { SPONSOR_SESSION_MAX_AGE_SECONDS } from '@/lib/security/sponsorAccess';
@@ -11,10 +11,13 @@ export const revalidate = 0;
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const email = (body.email || '').trim().toLowerCase();
+    const otpBypassed = isSponsorOtpBypassed();
+    // ปิด OTP ชั่วคราว (dev): ไม่ส่งอีเมลมา ให้ใช้บริษัททดสอบที่ตั้งใน .env
+    const email = ((body.email || '').trim() || (otpBypassed ? process.env.SPONSOR_OTP_BYPASS_EMAIL || '' : ''))
+      .toLowerCase();
     const otp = (body.otp || '').trim();
 
-    if (!email || !otp) {
+    if (!email || (!otp && !otpBypassed)) {
       return NextResponse.json(
         { success: false, message: 'กรุณากรอกอีเมลและรหัสชั่วคราว (OTP) ให้ครบถ้วน' },
         { status: 400 }
@@ -23,7 +26,7 @@ export async function POST(req: NextRequest) {
 
     // ตรวจสอบรูปแบบ OTP — ต้องเป็นตัวเลข 6 หลักเท่านั้น
     // (ยกเลิก master pass hardcode ทุกรูปแบบ)
-    if (!/^\d{6}$/.test(otp)) {
+    if (!otpBypassed && !/^\d{6}$/.test(otp)) {
       return NextResponse.json(
         { success: false, message: 'รหัสชั่วคราว (OTP) ต้องเป็นตัวเลข 6 หลัก' },
         { status: 400 }
@@ -33,7 +36,7 @@ export async function POST(req: NextRequest) {
     const prismaAny = prisma as any;
 
     // ตรวจรหัส (ใช้ได้ครั้งเดียว / กรอกผิดเกินกำหนดต้องรอแล้วขอรหัสใหม่)
-    const otpCheck = await consumeOtp(email, otp);
+    const otpCheck = otpBypassed ? { ok: true as const } : await consumeOtp(email, otp);
     if (!otpCheck.ok) {
       return NextResponse.json(
         {

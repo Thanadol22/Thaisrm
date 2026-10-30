@@ -32,8 +32,8 @@ import {
   missingFieldsMessage,
   missingMemberProfileFields,
   requiresFellowProof,
-  requiresScientistLicense,
 } from '@/lib/validators/memberProfileRequired';
+import { MEDICAL_LICENSE_REQUIRED_MESSAGE } from '@/lib/memberPosition';
 import type { MemberProfileData } from '@/lib/services/memberProfileService';
 import {
   Alert,
@@ -479,20 +479,10 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
             otherLabel="ระบุตำแหน่งงานเพิ่มเติม"
             otherPlaceholder="ระบุตำแหน่งงานของคุณ..."
             selectClassName="px-3.5 py-2.5 text-sm font-semibold"
+            scientistNo={data.scientist_license_no}
+            onScientistNoChange={(val) => set('scientist_license_no', val)}
+            scientistNoHint={MEDICAL_LICENSE_REQUIRED_MESSAGE}
           />
-          <Field
-            label="เลขทะเบียนนักวิทยาศาสตร์หรือเลขที่ใบประกอบวิชาชีพ"
-            required={requiresScientistLicense(data.position)}
-            empty={requiresScientistLicense(data.position) && empty(data.scientist_license_no)}
-            hint={requiresScientistLicense(data.position) ? 'จำเป็นสำหรับตำแหน่งแพทย์ RM และ Fellow RM' : 'ระบุถ้ามี'}
-          >
-            <input
-              value={data.scientist_license_no}
-              onChange={(e) => set('scientist_license_no', e.target.value)}
-              placeholder="เช่น วท.1234/2565"
-              className={fieldClass(requiresScientistLicense(data.position) && empty(data.scientist_license_no))}
-            />
-          </Field>
           <DocumentUpload
             label="หลักฐานใบรับรองการทำงาน"
             value={data.work_cert_doc}

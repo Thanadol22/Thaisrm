@@ -14,9 +14,9 @@ export interface ConferenceFormData {
   workplace: string;
   position: string;
   positionOther: string;
-  /** เลขทะเบียน นว. (ตำแหน่ง 1 RM และ 2 Fellow RM) */
+  /** เลข ว. (ตำแหน่ง 1 RM และ 2 Fellow RM) */
   scientistNo: string;
-  /** ทะเบียนสมาชิกมีเลขทะเบียน นว. แล้ว — แสดงอย่างเดียว ห้ามแก้ไข */
+  /** ทะเบียนสมาชิกมีเลข ว. แล้ว — แสดงอย่างเดียว ห้ามแก้ไข */
   memberScientistNo?: string;
 }
 

@@ -56,7 +56,7 @@ import { SignupView } from '@/components/views/SignupView';
 import { MembershipClosedBanner, MEMBERSHIP_SIGNUP_CLOSED } from '@/components/MembershipClosedBanner';
 import { SponsorAuthModal, SponsorSessionData } from '@/components/SponsorAuthModal';
 import { PositionSelect } from '@/components/PositionSelect';
-import { requiresScientistLicense } from '@/lib/memberPosition';
+import { MEDICAL_LICENSE_LABEL, requiresScientistLicense } from '@/lib/memberPosition';
 import { SmartEmailInput } from '@/components/SmartEmailInput';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
 import { useLanguage } from '@/context/LanguageContext';
@@ -88,7 +88,7 @@ export interface ConferenceAttendee {
   workplace: string;
   position: string;
   positionOther: string;
-  /** เลขทะเบียน นว. (ตำแหน่ง 1 RM และ 2 Fellow RM) — ล็อกเมื่อทะเบียนสมาชิกมีแล้ว */
+  /** เลข ว. (ตำแหน่ง 1 RM และ 2 Fellow RM) — ล็อกเมื่อทะเบียนสมาชิกมีแล้ว */
   scientistNo: string;
   memberNo: string;
   selectedPrograms: string[];
@@ -895,7 +895,7 @@ export function LoginView({
             const nextEmail = data.member.email || att.email || '';
             const nextPosition = data.member.position || '';
             const nextWorkplace = data.member.workplace || att.workplace || '';
-            // เลขทะเบียน นว. ที่ทะเบียนสมาชิกมีแล้ว: นำมาแสดงและล็อก ถ้ายังไม่มีให้กรอกครั้งนี้ครั้งเดียว
+            // เลข ว. ที่ทะเบียนสมาชิกมีแล้ว: นำมาแสดงและล็อก ถ้ายังไม่มีให้กรอกครั้งนี้ครั้งเดียว
             const nextScientistNo = data.member.scientistNo || data.member.scientist_reg_no || '';
 
             return {
@@ -1429,10 +1429,10 @@ export function LoginView({
         return;
       }
 
-      // ตำแหน่ง 1 RM และ 2 Fellow RM ต้องมีเลขทะเบียน นว. (กฎกลาง) — สมาชิกที่ทะเบียนมีแล้วจะถูกเติมและล็อกไว้
+      // ตำแหน่ง 1 RM และ 2 Fellow RM ต้องมีเลข ว. (กฎกลาง) — สมาชิกที่ทะเบียนมีแล้วจะถูกเติมและล็อกไว้
       // เจ้าหน้าที่บันทึกรายการแทนเว้นได้ เพราะอาจไม่มีข้อมูลของผู้ลงทะเบียนในมือ
       if (!isAdminMode && !onAdminSubmit && requiresScientistLicense(att.position) && !att.scientistNo.trim()) {
-        alert(lang === 'th' ? `กรุณากรอกเลขทะเบียน นว. ${personLabel}` : `Please enter the professional license number ${personLabel}`);
+        alert(lang === 'th' ? `กรุณากรอก${MEDICAL_LICENSE_LABEL.th} ${personLabel}` : `Please enter the medical license number ${personLabel}`);
         setActiveAttendeeIdx(i);
         return;
       }
@@ -1589,7 +1589,7 @@ export function LoginView({
           : ((att.position === 'อื่นๆ' || att.position === '0 อื่นๆ')
             ? (att.positionOther || (lang === 'th' ? 'อื่นๆ' : 'Other'))
             : (att.position || ''));
-        // เลขทะเบียน นว.: ใช้ค่าในทะเบียนสมาชิกก่อน ถ้ายังไม่มีจึงใช้ค่าที่กรอกครั้งนี้ (ระบบจะบันทึกให้ครั้งเดียว)
+        // เลข ว.: ใช้ค่าในทะเบียนสมาชิกก่อน ถ้ายังไม่มีจึงใช้ค่าที่กรอกครั้งนี้ (ระบบจะบันทึกให้ครั้งเดียว)
         const memberScientistNo = (isMemberCalculated && memberDataFound?.scientist_reg_no) || '';
         const finalScientistNo = memberScientistNo || att.scientistNo.trim();
 

@@ -16,7 +16,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { PositionSelect } from '@/components/PositionSelect';
-import { requiresScientistLicense } from '@/lib/memberPosition';
+import { MEDICAL_LICENSE_REQUIRED_MESSAGE } from '@/lib/memberPosition';
 import { ThaiDatePicker } from '@/components/ThaiDatePicker';
 import { SmartEmailInput } from '@/components/SmartEmailInput';
 import NamePrefixHint from '@/components/NamePrefixHint';
@@ -69,9 +69,6 @@ const isPdfFile = (file: File | null, previewUrl: string | null): boolean => {
 };
 
 export function MembershipResubmitForm({ formData, onChange }: MembershipResubmitFormProps) {
-  // ตำแหน่ง 1 RM และ 2 Fellow RM ต้องมีเลขทะเบียน นว. (กฎกลางที่ lib/memberPosition.ts)
-  const isDoctorOrFellow = requiresScientistLicense(formData.position);
-
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -319,39 +316,10 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
           otherLabel="ระบุตำแหน่ง / สาขาวิชาชีพอื่นๆ"
           otherPlaceholder="โปรดระบุตำแหน่งของคุณ..."
           selectClassName="px-3.5 py-2.5 text-xs font-semibold shadow-xs"
+          scientistNo={formData.scientistNo}
+          onScientistNoChange={(val) => onChange('scientistNo', val)}
+          scientistNoHint={MEDICAL_LICENSE_REQUIRED_MESSAGE}
         />
-
-        {/* Scientist License No. */}
-        <div
-          className={`border rounded-2xl p-3 sm:p-3.5 space-y-1.5 transition-all text-xs ${
-            isDoctorOrFellow ? 'bg-blue-50/50 border-blue-300 ring-1 ring-blue-300/40' : 'bg-slate-50 border-slate-200'
-          }`}
-        >
-          <label className="block text-xs font-bold text-slate-700 flex flex-wrap items-center justify-between gap-1">
-            <span className="flex items-center gap-1 min-w-0">
-              <span>เลขทะเบียนผู้ปฏิบัติงานด้านเทคโนโลยีช่วยการเจริญพันธุ์ (นว.)</span>
-              {isDoctorOrFellow && <span className="text-rose-500 font-black">*</span>}
-            </span>
-            <span
-              className={`text-[11px] font-bold whitespace-nowrap shrink-0 ${
-                isDoctorOrFellow ? 'text-rose-600' : 'text-slate-400'
-              }`}
-            >
-              {isDoctorOrFellow ? 'จำเป็นสำหรับตำแหน่ง 1 และ 2' : 'ถ้ามี'}
-            </span>
-          </label>
-          <input
-            type="text"
-            placeholder={
-              isDoctorOrFellow
-                ? 'กรอกเลขทะเบียนนักวิทย์ (นว) *จำเป็นสำหรับตำแหน่ง 1 และ 2'
-                : 'กรอกเลขทะเบียนนักวิทย์ (ถ้ามี)...'
-            }
-            value={formData.scientistNo}
-            onChange={(e) => onChange('scientistNo', e.target.value)}
-            className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-brand-600 transition font-medium"
-          />
-        </div>
 
         {/* Work Certificate Upload Box */}
         <div className="p-3.5 sm:p-4 rounded-2xl border border-indigo-200 bg-indigo-50/50 space-y-2.5">

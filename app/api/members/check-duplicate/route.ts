@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { checkMemberRenewal, renewalBlockedMessage, RenewalApplicant } from '@/lib/services/membershipRenewalService';
+import { hasPendingMembershipRequest, pendingMembershipRequestMessage } from '@/lib/services/pendingMembershipRequestService';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,13 +22,9 @@ async function checkApplicant(applicant: RenewalApplicant): Promise<{ message: s
       };
     }
 
-    // มีคำขอที่รอตรวจสลิปอยู่แล้ว
-    const pendingSlip = await prisma.payment_slips.findFirst({
-      where: { guest_email: { equals: email, mode: 'insensitive' }, status: 'pending' },
-      select: { slip_id: true },
-    });
-    if (pendingSlip) {
-      return { message: `อีเมล ${email} มีคำขอสมัครสมาชิกรอเจ้าหน้าที่ตรวจสอบสลิปแล้ว`, isRenewal: false };
+    // มีคำขอที่รอตรวจสลิปอยู่แล้ว (ทั้งใบสมัครรายบุคคลและรายชื่อในใบสมัครกลุ่ม)
+    if (await hasPendingMembershipRequest(email)) {
+      return { message: pendingMembershipRequestMessage(email), isRenewal: false };
     }
   }
 

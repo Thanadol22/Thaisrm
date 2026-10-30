@@ -110,7 +110,8 @@ function isResolvedPosition(value: unknown): value is ResolvedPosition {
 }
 
 /**
- * ตำแหน่ง 1 RM และ 2 Fellow RM ต้องมีเลขทะเบียน นว. (ตำแหน่งอื่นไม่ได้มีทุกคน)
+ * ตำแหน่ง 1 RM และ 2 Fellow RM (แพทย์) ต้องมีเลข ว. ใบอนุญาตประกอบวิชาชีพเวชกรรม (ตำแหน่งอื่นไม่ได้มีทุกคน)
+ * เก็บในคอลัมน์ members.scientist_license_no ช่องเดียวกับเลขใบประกอบวิชาชีพของตำแหน่งอื่น
  * รับได้ทั้งข้อความตำแหน่ง ค่ามาตรฐาน และ ResolvedPosition — ทุกช่องทางต้องใช้กฎนี้ร่วมกัน
  */
 export function requiresScientistLicense(value: unknown): boolean {
@@ -118,19 +119,34 @@ export function requiresScientistLicense(value: unknown): boolean {
   return type === MemberType.RM || type === MemberType.FELLOW_RM;
 }
 
-/** เลขทะเบียน นว. ที่ใช้ได้จริง ค่าว่างหรือค่าที่นำเข้าจากข้อมูลเก่า ("-", "null") คืนค่าว่าง */
+/** เลขใบประกอบวิชาชีพ (เลข ว.) ที่ใช้ได้จริง ค่าว่างหรือค่าที่นำเข้าจากข้อมูลเก่า ("-", "null") คืนค่าว่าง */
 export function scientistLicenseOf(value: unknown): string {
   const s = text(value);
   return s === '-' || s.toLowerCase() === 'null' ? '' : s;
 }
 
 /**
- * ตำแหน่งนี้ต้องมีเลขทะเบียน นว. แต่ยังไม่มีสักค่า
+ * ตำแหน่งนี้ต้องมีเลข ว. แต่ยังไม่มีสักค่า
  * ส่งค่าที่ใช้เทียบได้หลายแหล่ง เช่น ค่าที่กรอกในฟอร์ม และค่าที่มีอยู่ในทะเบียนสมาชิก
  */
 export function missingScientistLicense(position: unknown, ...licenses: unknown[]): boolean {
   return requiresScientistLicense(position) && !licenses.some((v) => scientistLicenseOf(v));
 }
+
+/** ชื่อช่องเลข ว. ของแพทย์ (ตำแหน่ง 1 RM / 2 Fellow RM) — ทุกหน้าและข้อความแจ้งเตือนต้องใช้ค่านี้ */
+export const MEDICAL_LICENSE_LABEL = { th: 'เลข ว.', en: 'Medical license number' } as const;
+export const MEDICAL_LICENSE_PLACEHOLDER = { th: 'เช่น ว.12345', en: 'e.g. 12345' } as const;
+/**
+ * ชื่อช่องเดียวกันเมื่อเป็นตำแหน่งอื่น — ใช้เฉพาะหน้าแอดมิน
+ * ช่องทางสมัครและลงทะเบียนแสดงช่องนี้ผ่าน PositionSelect เฉพาะตำแหน่ง RM / Fellow RM เท่านั้น
+ */
+export const PROFESSIONAL_LICENSE_LABEL = { th: 'เลขที่ใบประกอบวิชาชีพ', en: 'Professional license number' } as const;
+
+/** ชื่อช่องในหน้าที่แสดงได้ทุกตำแหน่ง (หน้าแอดมิน) */
+export const LICENSE_FIELD_LABEL_TH = `${MEDICAL_LICENSE_LABEL.th} หรือ${PROFESSIONAL_LICENSE_LABEL.th}`;
+
+/** ข้อความแจ้งเมื่อแพทย์ RM / Fellow RM ยังไม่กรอกเลข ว. */
+export const MEDICAL_LICENSE_REQUIRED_MESSAGE = `ตำแหน่ง RM และ Fellow RM ต้องกรอก${MEDICAL_LICENSE_LABEL.th}`;
 
 /** ข้อความแสดงตำแหน่ง เช่น "1 RM" หรือ "0 อื่นๆ — MFM" */
 export function positionLabel(p: ResolvedPosition | null | undefined): string {

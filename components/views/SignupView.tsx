@@ -49,6 +49,7 @@ import { uploadImageToStorage } from '@/lib/blobUpload';
 import { CreateMemberInput } from '@/types/member';
 import NamePrefixHint from '@/components/NamePrefixHint';
 import { missingFieldsMessage, missingMemberProfileFields, requiresFellowProof, requiresScientistLicense } from '@/lib/validators/memberProfileRequired';
+import { MEDICAL_LICENSE_LABEL, MEDICAL_LICENSE_REQUIRED_MESSAGE } from '@/lib/memberPosition';
 import {
   clearMembershipSignupDraft,
   loadMembershipSignupDraft,
@@ -626,8 +627,8 @@ export function SignupView({
       // 1.7.1 Scientist License No. (Mandatory for Position 1 and 2) — กฎเดียวกับพอร์ทัลสมาชิก
       if (requiresScientistLicense(app.position) && (!app.scientistNo || !app.scientistNo.trim())) {
         return (lang === 'th'
-            ? `กรุณากรอกเลขทะเบียน นว. เนื่องจากเลือกตำแหน่ง ${app.position} ${personLabel}`
-            : `Please enter scientist registration number for position ${app.position} ${personLabel}`).trim();
+            ? `กรุณากรอก${MEDICAL_LICENSE_LABEL.th} เนื่องจากเลือกตำแหน่ง ${app.position} ${personLabel}`
+            : `Please enter the medical license number for position ${app.position} ${personLabel}`).trim();
       }
 
       // 1.7.2 Work Certificate Document (Mandatory)
@@ -1345,42 +1346,10 @@ export function SignupView({
                 otherLabel={t.signup.positionOtherLabel}
                 otherPlaceholder={t.signup.positionOtherPlaceholder}
                 selectClassName="px-3.5 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold shadow-2xs"
+                scientistNo={currentApplicant.scientistNo}
+                onScientistNoChange={(val) => updateCurrentApplicant('scientistNo', val)}
+                scientistNoHint={lang === 'th' ? MEDICAL_LICENSE_REQUIRED_MESSAGE : 'Required for RM and Fellow RM positions.'}
               />
-
-              {/* Scientist License No. (Required if position starts with '1' or '2') */}
-              {(() => {
-                const isDoctorOrFellow = currentApplicant.position.startsWith('1') || currentApplicant.position.startsWith('2');
-                return (
-                  <div className={`border rounded-2xl p-3 sm:p-3.5 space-y-1.5 transition-all ${
-                    isDoctorOrFellow ? 'bg-blue-50/50 border-blue-300 ring-1 ring-blue-300/40' : 'bg-slate-50 border-slate-200'
-                  }`}>
-                    <label className="block text-xs font-bold text-slate-700 flex flex-wrap items-center justify-between gap-1">
-                      <span className="flex items-center gap-1 min-w-0">
-                        <span>{t.signup.scientistNoTitle}</span>
-                        {isDoctorOrFellow && <span className="text-red-500 font-black">*</span>}
-                      </span>
-                      <span className={`text-[11px] font-bold whitespace-nowrap shrink-0 ${isDoctorOrFellow ? 'text-red-600' : 'text-slate-400'}`}>
-                        {isDoctorOrFellow ? (lang === 'th' ? 'จำเป็นสำหรับตำแหน่ง 1 และ 2' : 'Required for 1, 2') : (lang === 'th' ? 'ถ้ามี' : 'Optional')}
-                      </span>
-                    </label>
-                    <input
-                      type="text"
-                      name="scientistNo"
-                      autoComplete="off"
-                      placeholder={
-                        isDoctorOrFellow
-                          ? (lang === 'th' ? 'กรอกเลขทะเบียนนักวิทย์ (นว) *จำเป็นต้องกรอกสำหรับตำแหน่ง 1, 2' : 'Enter scientist registration number *Required')
-                          : (lang === 'th' ? 'กรอกเลขทะเบียนนักวิทย์ (ถ้ามี)...' : 'Enter scientist registration number (optional)...')
-                      }
-                      value={currentApplicant.scientistNo}
-                      onChange={(e) => updateCurrentApplicant('scientistNo', e.target.value)}
-                      className={`w-full bg-white border rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-600 font-medium placeholder:text-slate-400 ${
-                        isDoctorOrFellow && !currentApplicant.scientistNo.trim() ? 'border-amber-300 bg-amber-50/20' : 'border-slate-200'
-                      }`}
-                    />
-                  </div>
-                );
-              })()}
 
               {/* Embedded Work Certificate Upload Box (Mandatory) */}
               {(() => {

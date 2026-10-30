@@ -106,3 +106,11 @@ export async function consumeOtp(email: string, otp: string): Promise<OtpCheckRe
   await prisma.sponsor_otp_codes.deleteMany({ where: { email: emailWhere, otp_code: FAILED_MARKER } });
   return { ok: true };
 }
+
+/**
+ * ปิดการตรวจ OTP ของเมนูลงทะเบียนแบบกลุ่มชั่วคราว (สำหรับทดสอบบนเครื่องเท่านั้น)
+ * ทำงานเมื่อรัน dev และตั้ง SPONSOR_OTP_BYPASS=1 ใน .env — production ไม่มีผลเสมอ
+ */
+export function isSponsorOtpBypassed(): boolean {
+  return process.env.NODE_ENV === 'development' && process.env.SPONSOR_OTP_BYPASS === '1';
+}

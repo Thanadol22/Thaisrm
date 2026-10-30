@@ -34,7 +34,14 @@ import { SmartEmailInput } from '@/components/SmartEmailInput';
 import { deriveRegistrationStatus, registrationStatusBadge, registrationStatusLabel } from '@/lib/registrationStatus';
 import NamePrefixHint from '@/components/NamePrefixHint';
 import { PositionSelect } from '@/components/PositionSelect';
-import { isCompletePosition, registrationPositionOf, requiresScientistLicense } from '@/lib/memberPosition';
+import {
+  isCompletePosition,
+  MEDICAL_LICENSE_LABEL,
+  MEDICAL_LICENSE_PLACEHOLDER,
+  MEDICAL_LICENSE_REQUIRED_MESSAGE,
+  registrationPositionOf,
+  requiresScientistLicense,
+} from '@/lib/memberPosition';
 import { PrivacyConsentCheckbox, PRIVACY_CONSENT_REQUIRED } from '@/components/privacy/PrivacyConsentCheckbox';
 interface SponsorSession {
   sponsorId: string;
@@ -69,11 +76,11 @@ interface MemberRow {
   needsPosition: boolean;
   position: string;
   positionOther: string;
-  /** ตำแหน่งในทะเบียนสมาชิกเป็น RM หรือ Fellow RM จึงต้องมีเลขทะเบียน นว. */
+  /** ตำแหน่งในทะเบียนสมาชิกเป็น RM หรือ Fellow RM จึงต้องมีเลข ว. */
   needsScientistNo: boolean;
-  /** เลขทะเบียน นว. ที่ใช้ส่ง (บันทึกลงทะเบียนสมาชิกเมื่อทะเบียนยังว่าง) */
+  /** เลข ว. ที่ใช้ส่ง (บันทึกลงทะเบียนสมาชิกเมื่อทะเบียนยังว่าง) */
   scientistNo: string;
-  /** เลขทะเบียน นว. ที่ทะเบียนสมาชิกมีอยู่แล้ว — แสดงอย่างเดียว ห้ามแก้ไข */
+  /** เลข ว. ที่ทะเบียนสมาชิกมีอยู่แล้ว — แสดงอย่างเดียว ห้ามแก้ไข */
   memberScientistNo: string;
   isValidated: boolean;
   isValidating: boolean;
@@ -258,6 +265,12 @@ export default function SponsorGroupRegisterPage() {
         return;
       }
 
+      // ปิด OTP ชั่วคราว (dev): ข้ามขั้นกรอกรหัสและเข้าสู่ระบบทันที
+      if (data.otpBypass) {
+        await verifyOtpAndEnter('');
+        return;
+      }
+
       setAuthSuccessMsg(data.message);
       if (data.devOtp) {
         setDevOtpCode(data.devOtp);
@@ -276,7 +289,10 @@ export default function SponsorGroupRegisterPage() {
       setAuthError('กรุณากรอกรหัสชั่วคราว (OTP) 6 หลัก');
       return;
     }
+    await verifyOtpAndEnter(otpInput);
+  };
 
+  async function verifyOtpAndEnter(otp: string, options: { email?: string; silent?: boolean } = {}) {
     setAuthLoading(true);
     setAuthError('');
 
@@ -284,11 +300,12 @@ export default function SponsorGroupRegisterPage() {
       const res = await fetch('/api/sponsors/auth/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: emailInput, otp: otpInput }),
+        body: JSON.stringify({ email: options.email ?? emailInput, otp }),
       });
 
       const data = await res.json();
       if (!res.ok || !data.success) {
+        if (options.silent) return;
         setAuthError(data.message || 'รหัสชั่วคราวไม่ถูกต้องหรือหมดอายุแล้ว');
         return;
       }
@@ -302,11 +319,18 @@ export default function SponsorGroupRegisterPage() {
       setSecondsRemaining(INACTIVITY_TIMEOUT_SECONDS);
       setCurrentStep('portal');
     } catch (err: any) {
-      setAuthError('เกิดข้อผิดพลาดในการตรวจสอบรหัส');
+      if (!options.silent) setAuthError('เกิดข้อผิดพลาดในการตรวจสอบรหัส');
     } finally {
       setAuthLoading(false);
     }
-  };
+  }
+
+  // ปิด OTP ชั่วคราว (dev): เปิดหน้าแล้วเข้าฟอร์มด้วยบริษัททดสอบทันที
+  // ถ้าเซิร์ฟเวอร์ไม่ได้เปิดสวิตช์ จะถูกปฏิเสธเงียบ ๆ และแสดงหน้ากรอกอีเมลตามปกติ
+  useEffect(() => {
+    verifyOtpAndEnter('', { email: '', silent: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ----------------------------------------------------
   // Load History of Registered Members
@@ -550,7 +574,7 @@ export default function SponsorGroupRegisterPage() {
     );
   };
 
-  /** แถวนี้ต้องมีเลขทะเบียน นว. — จากตำแหน่งในทะเบียนสมาชิก หรือตำแหน่งที่เพิ่งเลือกในฟอร์ม (กฎกลาง) */
+  /** แถวนี้ต้องมีเลข ว. — จากตำแหน่งในทะเบียนสมาชิก หรือตำแหน่งที่เพิ่งเลือกในฟอร์ม (กฎกลาง) */
   const rowNeedsScientistNo = (r: MemberRow) =>
     r.isValidated && (r.needsScientistNo || (r.needsPosition && requiresScientistLicense(r.position)));
 
@@ -567,7 +591,7 @@ export default function SponsorGroupRegisterPage() {
 
     const missingScientistNo = memberRows.findIndex((r) => rowNeedsScientistNo(r) && !r.scientistNo.trim());
     if (missingScientistNo >= 0) {
-      alert(`ลำดับที่ ${missingScientistNo + 1}: ตำแหน่ง RM และ Fellow RM ต้องกรอกเลขทะเบียน นว.`);
+      alert(`ลำดับที่ ${missingScientistNo + 1}: ${MEDICAL_LICENSE_REQUIRED_MESSAGE}`);
       return;
     }
 
@@ -1326,18 +1350,18 @@ export default function SponsorGroupRegisterPage() {
                         </div>
                       )}
 
-                      {/* เลขทะเบียน นว.: ทะเบียนมีตำแหน่ง RM หรือ Fellow RM แล้ว (บันทึกครั้งเดียว ครั้งถัดไปแสดงอย่างเดียว) */}
+                      {/* เลข ว.: ทะเบียนมีตำแหน่ง RM หรือ Fellow RM แล้ว (บันทึกครั้งเดียว ครั้งถัดไปแสดงอย่างเดียว) */}
                       {row.isValidated && row.needsScientistNo && !row.needsPosition && (
                         <div className="md:col-span-6">
                           <label className="block text-[11px] font-bold text-slate-300 mb-1">
-                            เลขทะเบียน นว.{!row.memberScientistNo && <span className="text-red-400">&nbsp;*</span>}
+                            {MEDICAL_LICENSE_LABEL.th}{!row.memberScientistNo && <span className="text-red-400">&nbsp;*</span>}
                           </label>
                           <input
                             type="text"
                             value={row.scientistNo}
                             onChange={(e) => handleRowChange(row.id, 'scientistNo', e.target.value)}
                             readOnly={Boolean(row.memberScientistNo)}
-                            placeholder="เช่น นว.1234"
+                            placeholder={MEDICAL_LICENSE_PLACEHOLDER.th}
                             className={`w-full px-3 py-2 rounded-lg border text-xs focus:outline-none ${
                               row.memberScientistNo
                                 ? 'bg-slate-800 border-slate-700 text-slate-300 cursor-not-allowed select-none'
@@ -1347,7 +1371,7 @@ export default function SponsorGroupRegisterPage() {
                           <p className={`mt-1 text-[11px] ${row.memberScientistNo ? 'text-slate-400' : 'text-amber-300'}`}>
                             {row.memberScientistNo
                               ? 'ดึงจากทะเบียนสมาชิก แก้ไขไม่ได้'
-                              : 'ตำแหน่ง RM และ Fellow RM ต้องมีเลขทะเบียน นว. ระบบจะบันทึกลงทะเบียนสมาชิกให้ครั้งเดียว'}
+                              : `${MEDICAL_LICENSE_REQUIRED_MESSAGE} ระบบจะบันทึกลงทะเบียนสมาชิกให้ครั้งเดียว`}
                           </p>
                         </div>
                       )}
