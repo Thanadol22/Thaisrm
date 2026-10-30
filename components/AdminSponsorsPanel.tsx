@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { AdminPageHeader, HeaderButton, HeaderTabs } from '@/components/admin/AdminPageHeader';
+import { invalidateSystemCompanies } from '@/components/admin/useSystemCompanies';
 import { Btn, IconBtn, EmptyState, StatGrid, StatCard, Toolbar, SearchInput, Segmented, SortSelect, FilterSelect } from '@/components/admin/ui';
 import { sortCountDesc, sortCustom, sortNameAsc, sortNewest, timeOf, useListSort } from '@/lib/listSort';
 import {
@@ -43,7 +44,6 @@ import {
   UserCheck,
   FileCheck2,
   KeyRound,
-  Store,
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { CouponModal, CouponItem } from '@/components/CouponModal';
@@ -52,7 +52,6 @@ import { SponsorCouponHistoryModal } from '@/components/SponsorCouponHistoryModa
 import { PaginationControls } from '@/components/PaginationControls';
 import { AdminCompanyMemberModal } from '@/components/AdminCompanyMemberModal';
 import SponsorRegistrationsSheet from '@/components/admin/SponsorRegistrationsSheet';
-import { BoothSlipsPanel } from '@/components/admin/BoothSlipsPanel';
 
 import { deriveRegistrationStatus, registrationStatusBadge, registrationStatusLabel } from '@/lib/registrationStatus';
 interface SponsorQuota {
@@ -94,6 +93,8 @@ interface MeetingOption {
 
 interface AdminSponsorsPanelProps {
   meetings?: MeetingOption[];
+  /** เมนูที่เปิด: coupons = จัดการคูปอง, companies = จัดการบริษัท (บริษัท และประวัติการลงทะเบียน) */
+  section?: 'companies' | 'coupons';
   initialTab?: 'sponsors' | 'coupons' | 'history';
   /** คำสั่งที่เลือกมาจากกล่องเครื่องมือ: create-coupon | create-sponsor | company-member */
   initialAction?: string;
@@ -116,12 +117,13 @@ const SPONSOR_SORTS = [
 
 export default function AdminSponsorsPanel({
   meetings: propsMeetings = [],
-  initialTab = 'coupons',
+  section = 'companies',
+  initialTab = section === 'coupons' ? 'coupons' : 'sponsors',
   initialAction,
   onNotification,
 }: AdminSponsorsPanelProps) {
-  // ─── Sub-Tab State: 'coupons' | 'sponsors' | 'history' | 'booth' ───
-  const [activeSubTab, setActiveSubTab] = useState<'coupons' | 'sponsors' | 'history' | 'booth'>(initialTab);
+  // ─── Sub-Tab State: 'coupons' | 'sponsors' | 'history' ───
+  const [activeSubTab, setActiveSubTab] = useState<'coupons' | 'sponsors' | 'history'>(initialTab);
 
   // ─── Shared States ───
   const [sponsors, setSponsors] = useState<SponsorItem[]>([]);
@@ -292,6 +294,8 @@ export default function AdminSponsorsPanel({
       const data = await res.json();
       if (res.ok && data.success) {
         setSponsors(data.sponsors || []);
+        // เพิ่ม แก้ หรือลบบริษัทแล้ว ให้ตัวเลือกบริษัทของหน้าอื่นโหลดรายชื่อใหม่
+        invalidateSystemCompanies();
       }
     } catch (err) {
       console.error('Failed to load sponsors:', err);
@@ -660,8 +664,12 @@ export default function AdminSponsorsPanel({
         )}
 
       <AdminPageHeader
-        tab="sponsors"
-        description="จัดการบริษัทสปอนเซอร์ รหัสคูปองและโควต้าสิทธิ์ฟรี ที่เชื่อมโยงกับบริษัทและรอบการประชุม"
+        tab={section === 'coupons' ? 'coupons' : 'sponsors'}
+        description={
+          section === 'coupons'
+            ? 'จัดการรหัสคูปองและโควต้าสิทธิ์ฟรี ที่เชื่อมโยงกับบริษัทและรอบการประชุม'
+            : 'จัดการบริษัทสปอนเซอร์ อีเมลตัวแทน โควต้า และประวัติการลงทะเบียนของบริษัท'
+        }
         actions={
           // ปุ่มคำสั่งตามแท็บที่เปิดอยู่
           activeSubTab === 'coupons' ? (
@@ -697,16 +705,17 @@ export default function AdminSponsorsPanel({
           ) : undefined
         }
       >
-        <HeaderTabs
-          value={activeSubTab}
-          onChange={setActiveSubTab}
-          options={[
-            { id: 'coupons', label: 'รายการรหัสคูปอง', icon: Ticket, count: couponStats.total },
-            { id: 'sponsors', label: 'บริษัทสปอนเซอร์', icon: Building2, count: sponsorStats.total },
-            { id: 'history', label: 'ประวัติการลงทะเบียนของบริษัท', icon: History },
-            { id: 'booth', label: 'สลิปค่าบูธ', icon: Store },
-          ]}
-        />
+        {/* เมนูคูปองมีหน้าเดียว ไม่ต้องมีแท็บ */}
+        {section === 'companies' && (
+          <HeaderTabs
+            value={activeSubTab}
+            onChange={setActiveSubTab}
+            options={[
+              { id: 'sponsors', label: 'บริษัทสปอนเซอร์', icon: Building2, count: sponsorStats.total },
+              { id: 'history', label: 'ประวัติการลงทะเบียนของบริษัท', icon: History },
+            ]}
+          />
+        )}
       </AdminPageHeader>
 
       {/* ========================================================================= */}
@@ -1279,7 +1288,6 @@ export default function AdminSponsorsPanel({
       {/* ========================================================================= */}
       {activeSubTab === 'history' && <SponsorRegistrationsSheet sponsors={sponsors} />}
 
-      {activeSubTab === 'booth' && <BoothSlipsPanel onNotification={onNotification} />}
 
       {/* ======================================================= */}
       {/* MODAL: MEMBER HISTORY OF SPONSOR */}

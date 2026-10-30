@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2, CalendarDays, FileSpreadsheet, Filter, RotateCw, Users } from 'lucide-react';
-import { Btn, EmptyState, FilterSelect, IconBtn, SearchInput, SortSelect, Toolbar } from '@/components/admin/ui';
+import { Btn, CompanySelect, EmptyState, FilterSelect, IconBtn, SearchInput, SortSelect, Toolbar } from '@/components/admin/ui';
 import { compareValues, sortAmountDesc, sortNameAsc, sortNewest, sortOldest, timeOf, useListSort, type SortOption } from '@/lib/listSort';
 import { ExportDialog, type ExportColumn, type ExportFilter, type ExportSelections } from '@/components/admin/ExportDialog';
 import type { ExportTone } from '@/lib/export/tableExport';
@@ -224,12 +224,11 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
         }
         filters={
           <>
-            <FilterSelect
+            <CompanySelect
               value={company}
               onChange={setCompany}
-              icon={Building2}
-              label="บริษัท"
-              options={[{ value: 'all', label: 'ทุกบริษัท' }, ...companyOptions.map((c) => ({ value: c, label: c }))]}
+              allLabel="ทุกบริษัท"
+              options={companyOptions.map((c) => ({ value: c, label: c }))}
             />
             <FilterSelect
               value={meeting}

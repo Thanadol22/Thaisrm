@@ -914,11 +914,11 @@ export default function AdminPage() {
       case 'coupons':
         return (
           <AdminSponsorsPanel
+            key={activeTab}
             meetings={meetings}
+            section={activeTab === 'coupons' ? 'coupons' : 'companies'}
             initialTab={
-              toolSubTab === 'coupons' || toolSubTab === 'sponsors' || toolSubTab === 'history'
-                ? toolSubTab
-                : activeTab === 'coupons' ? 'coupons' : 'sponsors'
+              activeTab === 'coupons' ? 'coupons' : toolSubTab === 'history' ? 'history' : 'sponsors'
             }
             initialAction={toolAction}
             onNotification={(msg: string) => {

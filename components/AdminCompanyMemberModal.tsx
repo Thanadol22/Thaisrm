@@ -7,6 +7,7 @@ import { X, Building2 } from 'lucide-react';
 import { LoginView, SpecialFormContext } from '@/components/views/LoginView';
 import { PaymentFlow, RegistrationPaymentData } from '@/components/views/PaymentFlow';
 import { SponsorSessionData } from '@/components/SponsorAuthModal';
+import { CompanySelect } from '@/components/admin/ui';
 
 export interface CompanyOption {
   id: string;
@@ -123,22 +124,17 @@ export function AdminCompanyMemberModal({ isOpen, onClose, companies, onSuccess,
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <select
+            <CompanySelect
               value={companyId}
-              onChange={(e) => {
-                setCompanyId(e.target.value);
+              onChange={(v) => {
+                setCompanyId(v);
                 setPending(null);
               }}
               disabled={Boolean(pending)}
-              className="w-full sm:w-64 bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 cursor-pointer disabled:opacity-60"
-            >
-              <option value="">-- เลือกบริษัท --</option>
-              {activeCompanies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              label="เลือกบริษัท"
+              options={activeCompanies.map((c) => ({ value: c.id, label: c.name }))}
+              className="w-full sm:w-64"
+            />
             <button
               onClick={handleClose}
               className="text-slate-400 hover:text-slate-600 p-2 rounded-xl hover:bg-white transition-colors cursor-pointer shrink-0"

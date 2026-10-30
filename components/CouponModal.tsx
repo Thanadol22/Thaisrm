@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { CompanySelect } from '@/components/admin/ui';
 import {
   X,
   Ticket,
@@ -437,7 +438,7 @@ export function CouponModal({
             <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <Building2 className="w-4 h-4 text-brand-600" />
-                <span>เลือกบริษัทสปอนเซอร์ (Sponsor Company) <span className="text-red-500">*</span></span>
+                <span>เลือกบริษัทสปอนเซอร์&nbsp;<span className="text-red-500">*</span></span>
               </span>
               {selectedSponsorId !== 'custom' && (
                 <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">
@@ -446,22 +447,19 @@ export function CouponModal({
               )}
             </label>
 
-            <select
+            <CompanySelect
               value={selectedSponsorId}
-              onChange={(e) => handleSponsorSelectChange(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 font-bold text-xs focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 transition outline-none bg-slate-50 focus:bg-white cursor-pointer"
-            >
-              <optgroup label="🏢 รายชื่อบริษัทสปอนเซอร์ในระบบ">
-                {sponsors.map((sp) => (
-                  <option key={sp.id} value={sp.id}>
-                    {sp.name} {sp.tier ? `(💎 ${sp.tier})` : ''} - โควต้า {sp.total_allocated_quota || 0} สิทธิ์
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="✏️ กำหนดเอง">
-                <option value="custom">✍️ ระบุชื่อบริษัท/หน่วยงานอื่นด้วยตนเอง</option>
-              </optgroup>
-            </select>
+              onChange={handleSponsorSelectChange}
+              label="เลือกบริษัทสปอนเซอร์"
+              options={[
+                ...sponsors.map((sp) => ({
+                  value: sp.id,
+                  label: `${sp.name}${sp.tier ? ` · ${sp.tier}` : ''} · โควต้า ${sp.total_allocated_quota || 0} สิทธิ์`,
+                })),
+                { value: 'custom', label: 'ระบุชื่อบริษัทหรือหน่วยงานอื่นเอง' },
+              ]}
+              className="w-full"
+            />
 
             {selectedSponsorId === 'custom' && (
               <input

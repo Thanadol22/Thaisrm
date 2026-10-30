@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Ban, Banknote, Building2, CalendarDays, CheckCircle2, Clock, FileSpreadsheet, Layers, ListChecks, RotateCcw, RotateCw, Tag, Wallet } from 'lucide-react';
 import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
-import { Btn, EmptyState, FilterSelect, StatCard, StatGrid, Toolbar } from './ui';
+import { Btn, CompanySelect, EmptyState, FilterSelect, StatCard, StatGrid, Toolbar } from './ui';
 import { RevenueBucketModal } from './RevenueBucketModal';
 import { ExportDialog, type ExportColumn, type ExportFilter, type ExportSelections } from './ExportDialog';
 import type { ExportSummaryTable, ExportTone } from '@/lib/export/tableExport';
@@ -242,7 +242,7 @@ export function RevenueLedgerPanel() {
               label="สถานะ"
               options={[{ value: 'all', label: 'ทุกสถานะ' }, ...LEDGER_STATUSES.map((s) => ({ value: s, label: REVENUE_STATUS[s].th }))]}
             />
-            <FilterSelect value={companyId} onChange={setCompanyId} icon={Building2} label="บริษัท" options={[{ value: 'all', label: 'ทุกบริษัทและรายบุคคล' }, ...companyOptions]} />
+            <CompanySelect value={companyId} onChange={setCompanyId} allLabel="ทุกบริษัทและรายบุคคล" options={companyOptions} />
             <FilterSelect
               value={priceKind}
               onChange={setPriceKind}

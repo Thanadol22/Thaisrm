@@ -115,7 +115,8 @@ export const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { id: 'members', labelTh: 'จัดการสมาชิก', labelEn: 'Member Management', icon: Users, badgeKey: 'members' },
       { id: 'registration-history', labelTh: 'ค้นหาประวัติการลงทะเบียน', labelEn: 'Registration History', icon: History },
-      { id: 'sponsors', labelTh: 'จัดการข้อมูลบริษัทและคูปอง', labelEn: 'Companies & Coupons', icon: Ticket, badgeKey: 'coupons' },
+      { id: 'sponsors', labelTh: 'จัดการบริษัท', labelEn: 'Companies', icon: Building2 },
+      { id: 'coupons', labelTh: 'จัดการคูปอง', labelEn: 'Coupons', icon: Ticket, badgeKey: 'coupons' },
     ],
   },
   {
@@ -129,10 +130,9 @@ export const navGroups: { title: string; items: NavItem[] }[] = [
 
 const navItems: NavItem[] = navGroups.flatMap((g) => g.items);
 
-/** เมนูที่หน้านี้สังกัด (หน้าคูปองอยู่ในเมนูบริษัท) */
+/** เมนูที่หน้านี้สังกัด */
 export function navItemOf(tab: AdminTab): NavItem | undefined {
-  const target = tab === 'coupons' ? 'sponsors' : tab;
-  return navItems.find((n) => n.id === target || n.subTabs?.some((t) => t.id === target));
+  return navItems.find((n) => n.id === tab || n.subTabs?.some((t) => t.id === tab));
 }
 
 /** ตัวสลับหน้าของแอดมิน ให้แท็บหน้าย่อยบนแถบหัวเปลี่ยนหน้าได้ */

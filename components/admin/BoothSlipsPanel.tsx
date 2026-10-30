@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, ExternalLink, RotateCcw, Store, Undo2, X, XCircle } from 'lucide-react';
-import { Btn, EmptyState, Panel, Segmented, SortSelect } from '@/components/admin/ui';
+import { Btn, CompanySelect, EmptyState, Panel, Segmented, SortSelect } from '@/components/admin/ui';
 import { sortNameAsc, sortNewest, sortOldest, timeOf, useListSort } from '@/lib/listSort';
 import type { BoothSlipDto } from '@/lib/services/boothSlipService';
 
@@ -86,6 +86,7 @@ export function BoothSlipsPanel({ onNotification, onChanged }: { onNotification?
   const [slips, setSlips] = useState<BoothSlipDto[] | null>(null);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<'all' | BoothSlipDto['status']>('pending');
+  const [company, setCompany] = useState('all');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<BoothSlipDto | null>(null);
 
@@ -126,17 +127,23 @@ export function BoothSlipsPanel({ onNotification, onChanged }: { onNotification?
     }
   };
 
+  // บริษัทที่เลือก (รหัสบริษัทในระบบ) ตัวเลขทุกแท็บนับเฉพาะบริษัทนั้น
+  const companySlips = useMemo(
+    () => (slips || []).filter((s) => company === 'all' || s.sponsorId === company),
+    [slips, company]
+  );
+
   const counts = useMemo(() => {
     const c = { all: 0, pending: 0, approved: 0, rejected: 0 };
-    (slips || []).forEach((s) => {
+    companySlips.forEach((s) => {
       c.all += 1;
       c[s.status] += 1;
     });
     return c;
-  }, [slips]);
+  }, [companySlips]);
 
   const { sort, sortProps } = useListSort('booth-slips', BOOTH_SORTS);
-  const visible = sort((slips || []).filter((s) => filter === 'all' || s.status === filter));
+  const visible = sort(companySlips.filter((s) => filter === 'all' || s.status === filter));
 
   return (
     <Panel
@@ -161,7 +168,10 @@ export function BoothSlipsPanel({ onNotification, onChanged }: { onNotification?
               { id: 'all', label: 'ทั้งหมด', count: counts.all },
             ]}
           />
-          <SortSelect {...sortProps} />
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <CompanySelect value={company} onChange={setCompany} allLabel="ทุกบริษัท" />
+            <SortSelect {...sortProps} />
+          </div>
         </div>
         {error && <p className="text-sm text-rose-600 font-semibold">{error}</p>}
         {!slips && !error ? (

@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Banknote, Building2, CalendarDays, CheckCircle2, Clock, Layers, Receipt, RotateCw } from 'lucide-react';
 import { AdminPageHeader, HeaderButton } from '@/components/admin/AdminPageHeader';
-import { EmptyState, FilterSelect, Segmented, SortSelect, StatCard, StatGrid, Toolbar, SearchInput } from '@/components/admin/ui';
+import { CompanySelect, EmptyState, FilterSelect, Segmented, SortSelect, StatCard, StatGrid, Toolbar, SearchInput } from '@/components/admin/ui';
 import { sortAmountDesc, sortCountDesc, sortCustom, sortNameAsc, useListSort } from '@/lib/listSort';
 import type { CompanyBill, CompanyRevenue, CompanyRevenueItem } from '@/lib/services/companyRevenueService';
 import { REVENUE_BUCKET, revenueBucketBadge } from '@/lib/revenueStatus';
@@ -202,12 +202,11 @@ export function CompanyRevenuePanel() {
               label="รอบประชุม"
               options={[{ value: 'all', label: 'ทุกรอบประชุม' }, ...meetingOptions]}
             />
-            <FilterSelect
+            <CompanySelect
               value={companyId}
               onChange={setCompanyId}
-              icon={Building2}
-              label="บริษัท"
-              options={[{ value: 'all', label: 'ทุกบริษัท' }, ...data.map((c) => ({ value: c.id, label: c.name }))]}
+              allLabel="ทุกบริษัท"
+              options={data.map((c) => ({ value: c.id, label: c.name }))}
             />
           </>
         }

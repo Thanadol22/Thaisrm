@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { AdminPageHeader, HeaderButton, HeaderTabs } from '@/components/admin/AdminPageHeader';
-import { Btn, EmptyState, FilterSelect, Segmented, SortSelect, StatGrid, StatCard, Toolbar, SearchInput } from '@/components/admin/ui';
+import { Btn, CompanySelect, EmptyState, FilterSelect, Segmented, SortSelect, StatGrid, StatCard, Toolbar, SearchInput } from '@/components/admin/ui';
 import { sortAmountAsc, sortAmountDesc, sortNameAsc, sortNewest, sortOldest, timeOf, useListSort } from '@/lib/listSort';
 import { createPortal } from 'react-dom';
 import {
@@ -55,6 +55,7 @@ import { getAttendeePricingReason, getPricingTone, PRICING_KIND_LABEL_TH, PRICIN
 import type { ReceiptRequest } from '@/lib/receiptRequest';
 import { isMainProgram } from '@/lib/registrationRules';
 import { isCorporateSlip, isGroupConferenceSlip, isGroupMembershipSlip } from '@/lib/slipKind';
+import { companyKey, useSystemCompanies } from '@/components/admin/useSystemCompanies';
 
 export interface SlipActivityItem {
   id?: string;
@@ -574,6 +575,7 @@ export function AdminSlipsView({
   const [statusFilter, setStatusFilter] = useState<SlipStatusFilter>(initialStatusFilter);
   const [categoryFilter, setCategoryFilter] = useState<SlipCategoryFilter>(initialCategoryFilter);
   const [meetingFilter, setMeetingFilter] = useState('all');
+  const [companyFilter, setCompanyFilter] = useState('all');
   const [kindFilter, setKindFilter] = useState<SlipKindFilter>('all');
   const [membershipTypeFilter, setMembershipTypeFilter] = useState<MembershipTypeFilter>('all');
   const [selectedSlip, setSelectedSlip] = useState<SlipRecord | null>(null);
@@ -670,7 +672,7 @@ export function AdminSlipsView({
   // Reset to page 1 on filter or search change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, statusFilter, categoryFilter, meetingFilter, kindFilter, membershipTypeFilter]);
+  }, [searchQuery, statusFilter, categoryFilter, meetingFilter, companyFilter, kindFilter, membershipTypeFilter]);
 
   const fetchSlips = async () => {
     try {
@@ -1204,6 +1206,22 @@ export function AdminSlipsView({
     kindFilter !== 'membership' && meetingFilter !== 'all' && meetingOptions.some((m) => m.value === meetingFilter) ? meetingFilter : 'all';
   const activeMembershipTypeFilter = kindFilter === 'membership' ? membershipTypeFilter : 'all';
 
+  // บริษัทของบิล (เฉพาะบิลกลุ่มบริษัท) เทียบกับบริษัทในระบบด้วยชื่อ เพราะบิลเก็บชื่อบริษัท ไม่ได้เก็บรหัส
+  const slipCompany = (s: SlipRecord) => (isCorporateSlip(s) ? companyKey(s.companyName || s.groupPayload?.companyName) : '');
+  const systemCompanies = useSystemCompanies();
+  // บริษัททั้งหมดในระบบตามลำดับหน้าจัดการบริษัท ต่อด้วยชื่อบริษัทในบิลที่ไม่มีในระบบ (เช่น ระบุชื่อเอง)
+  const companyOptions = React.useMemo(() => {
+    const options = systemCompanies.map((c) => ({ value: companyKey(c.name), label: c.name }));
+    const known = new Set(options.map((o) => o.value));
+    const extra = new Map<string, string>();
+    slips.forEach((s) => {
+      const key = slipCompany(s);
+      if (key && !known.has(key) && !extra.has(key)) extra.set(key, (s.companyName || s.groupPayload?.companyName || '').trim());
+    });
+    const extraOptions = [...extra].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'th'));
+    return [...options, ...extraOptions];
+  }, [systemCompanies, slips]);
+
   // Slips filtered by kind + meeting/membership type (ตัวเลขทุกแท็บและการ์ดสรุปนับตามตัวกรองที่เลือก)
   const meetingSlips = React.useMemo(
     () =>
@@ -1215,9 +1233,11 @@ export function AdminSlipsView({
         if (activeMeetingFilter !== 'all' && (membership || s.meetingId !== activeMeetingFilter)) return false;
         if (activeMembershipTypeFilter === 'new' && !hasMembershipNew(s)) return false;
         if (activeMembershipTypeFilter === 'renewal' && !hasMembershipRenewal(s)) return false;
+        // เลือกบริษัท = แสดงเฉพาะบิลกลุ่มของบริษัทนั้น
+        if (companyFilter !== 'all' && slipCompany(s) !== companyFilter) return false;
         return true;
       }),
-    [slips, kindFilter, activeMeetingFilter, activeMembershipTypeFilter]
+    [slips, kindFilter, activeMeetingFilter, activeMembershipTypeFilter, companyFilter]
   );
 
   // Slips filtered by meeting and Category (used for scoped metrics and status filter counts)
@@ -1393,7 +1413,7 @@ export function AdminSlipsView({
             { id: 'individual', label: lang === 'th' ? 'บุคคลทั่วไปและสมาชิก' : 'Individual & Member', icon: User, count: individualSlips.length },
             { id: 'corporate', label: lang === 'th' ? 'กลุ่มบริษัททั้งหมด' : 'Corporate Group', icon: Building2, count: corporateSlips.length },
             { id: 'corporate_pay_later', label: lang === 'th' ? 'กลุ่มรอชำระเงิน' : 'Corporate Pay Later', icon: CreditCard, count: corporatePayLaterSlips.length },
-            { id: 'booth', label: lang === 'th' ? 'ค่าบูธ' : 'Booth fees', icon: Store, count: boothCounts.total },
+            { id: 'booth', label: lang === 'th' ? 'สลิปค่าบูธ' : 'Booth fee slips', icon: Store, count: boothCounts.total },
           ]}
         />
       </AdminPageHeader>
@@ -1514,6 +1534,16 @@ export function AdminSlipsView({
                   { value: 'all', label: lang === 'th' ? 'ทุกรอบประชุม' : 'All meetings' },
                   ...meetingOptions,
                 ]}
+              />
+            )}
+            {companyOptions.length > 0 && (
+              <CompanySelect
+                value={companyFilter}
+                onChange={setCompanyFilter}
+                allLabel={lang === 'th' ? 'ทุกบริษัท' : 'All companies'}
+                label={lang === 'th' ? 'บริษัท' : 'Company'}
+                placeholder={lang === 'th' ? 'ค้นหาชื่อบริษัท...' : 'Search company...'}
+                options={companyOptions}
               />
             )}
             <span className="sm:ml-auto text-xs font-semibold text-slate-500">

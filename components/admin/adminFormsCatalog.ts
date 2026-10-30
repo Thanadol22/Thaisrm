@@ -114,7 +114,7 @@ export const ADMIN_FORMS: AdminFormItem[] = [
     href: '/sponsor/group-register',
     actions: [
       { kind: 'open', label: 'เปิดฟอร์ม', href: '/sponsor/group-register' },
-      { kind: 'tab', label: 'จัดการบริษัทและคูปอง', tab: 'sponsors' },
+      { kind: 'tab', label: 'จัดการบริษัท', tab: 'sponsors' },
     ],
   },
   {
@@ -185,7 +185,10 @@ export const ADMIN_FORMS: AdminFormItem[] = [
     title: 'เพิ่มบริษัท โควต้า และคูปอง',
     description: 'ตั้งอีเมลตัวแทน ระดับสปอนเซอร์ จำนวนสิทธิ์ฟรี และออกรหัสคูปอง',
     access: 'แอดมินเท่านั้น',
-    actions: [{ kind: 'tab', label: 'จัดการบริษัทและคูปอง', tab: 'sponsors' }],
+    actions: [
+      { kind: 'tab', label: 'จัดการบริษัท', tab: 'sponsors' },
+      { kind: 'tab', label: 'จัดการคูปอง', tab: 'coupons' },
+    ],
   },
   {
     id: 'admin-email',

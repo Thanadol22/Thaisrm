@@ -7,7 +7,8 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, X, ChevronDown, Inbox, Check, ArrowUpDown } from 'lucide-react';
+import { useSystemCompanies } from './useSystemCompanies';
+import { Search, X, ChevronDown, Inbox, Check, ArrowUpDown, Building2 } from 'lucide-react';
 
 type Tone = 'blue' | 'green' | 'amber' | 'rose' | 'violet' | 'slate';
 
@@ -401,6 +402,8 @@ export function SearchSelect({
   icon: Icon,
   label,
   placeholder = 'ค้นหา...',
+  placement = 'auto',
+  disabled = false,
   className = '',
 }: {
   value: string;
@@ -409,6 +412,9 @@ export function SearchSelect({
   icon?: React.ElementType;
   label?: string;
   placeholder?: string;
+  /** auto = เปิดขึ้นด้านบนเมื่อพื้นที่ด้านล่างไม่พอ, down = เปิดลงด้านล่างเสมอ */
+  placement?: 'auto' | 'down';
+  disabled?: boolean;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -423,18 +429,20 @@ export function SearchSelect({
   const q = query.trim().toLowerCase();
   const filtered = q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
 
-  // วางรายการใต้ช่องเลือก ถ้าพื้นที่ด้านล่างไม่พอให้เปิดขึ้นด้านบน
+  // วางรายการใต้ช่องเลือก ถ้าพื้นที่ด้านล่างไม่พอให้เปิดขึ้นด้านบน (ยกเว้น placement = down)
   const place = () => {
     const r = triggerRef.current?.getBoundingClientRect();
     if (!r) return;
     const gap = 6;
     const below = window.innerHeight - r.bottom - gap - 8;
     const above = r.top - gap - 8;
-    const openUp = below < 240 && above > below;
+    const openUp = placement === 'auto' && below < 240 && above > below;
+    // รายการกว้างอย่างน้อย 260px ให้อ่านชื่อยาวได้ แต่ไม่ล้นขอบจอขวา
+    const width = Math.min(Math.max(r.width, 260), window.innerWidth - 16);
     setPos({
-      left: r.left,
-      width: r.width,
-      maxHeight: Math.min(360, openUp ? above : below),
+      left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)),
+      width,
+      maxHeight: openUp ? Math.min(360, above) : Math.min(360, Math.max(below, 200)),
       ...(openUp ? { bottom: window.innerHeight - r.top + gap } : { top: r.bottom + gap }),
     });
   };
@@ -496,6 +504,7 @@ export function SearchSelect({
       <button
         ref={triggerRef}
         type="button"
+        disabled={disabled}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={(e) => {
           if (!open && (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ')) {
@@ -507,7 +516,7 @@ export function SearchSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         title={selected?.label || label}
-        className={`w-full flex items-center bg-white border rounded-xl ${Icon ? 'pl-9' : 'pl-3.5'} pr-9 h-10 text-left text-xs sm:text-sm font-bold text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 cursor-pointer transition ${
+        className={`w-full flex items-center bg-white border rounded-xl ${Icon ? 'pl-9' : 'pl-3.5'} pr-9 h-10 text-left text-xs sm:text-sm font-bold text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition ${
           open ? 'border-brand-600 ring-2 ring-brand-600/20' : 'border-slate-200'
         }`}
       >
@@ -701,5 +710,48 @@ export function FormActionBar({ children, note }: { children: React.ReactNode; n
       <div className="text-xs sm:text-sm text-slate-600 min-w-0 text-pretty">{note}</div>
       <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 justify-end">{children}</div>
     </div>
+  );
+}
+
+/**
+ * ตัวเลือกบริษัทกลางของทุกหน้า: ค้นหาชื่อได้ และแสดงรายการลงด้านล่างเสมอ
+ * ไม่ส่ง options = ใช้บริษัททั้งหมดในระบบ (ค่าเป็นรหัสบริษัท sponsors.id)
+ * allLabel = ใส่ตัวเลือก "ทุกบริษัท" ไว้บนสุด (ค่า allValue)
+ */
+export function CompanySelect({
+  value,
+  onChange,
+  options,
+  allLabel,
+  allValue = 'all',
+  label = 'บริษัท',
+  placeholder = 'ค้นหาชื่อบริษัท...',
+  disabled,
+  className = 'w-full sm:w-auto sm:min-w-56 sm:max-w-xs',
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  options?: { value: string; label: string }[];
+  allLabel?: string;
+  allValue?: string;
+  label?: string;
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const systemCompanies = useSystemCompanies(!options);
+  const list = options ?? systemCompanies.map((c) => ({ value: c.id, label: c.name }));
+  return (
+    <SearchSelect
+      value={value}
+      onChange={onChange}
+      options={allLabel ? [{ value: allValue, label: allLabel }, ...list] : list}
+      icon={Building2}
+      label={label}
+      placeholder={placeholder}
+      placement="down"
+      disabled={disabled}
+      className={className}
+    />
   );
 }
