@@ -9,6 +9,7 @@ import { MeetingItem, SlipItem, AttendeeItem } from './types';
 import { RevenueAnalyticsDeck, registrationSummary } from './RevenueAnalyticsDeck';
 import { RevenueExportDialog } from './RevenueExportDialog';
 import type { MeetingProgramRevenue } from '@/lib/services/programRevenueService';
+import { cancelledFromText, wasPaidBeforeCancel } from './slipMoney';
 import {
   DollarSign,
   TrendingUp,
@@ -26,6 +27,7 @@ import {
   RotateCcw,
   Check,
   ClipboardList,
+  Ban,
 } from 'lucide-react';
 
 /* ─── 2. REVENUE REPORT PANEL ────────────────────────────────────────────── */
@@ -38,8 +40,8 @@ export interface RevenueReportProps {
 }
 
 export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], initialMeetingId }: RevenueReportProps) {
-  // บันทึกแยกสำหรับผู้ดูแลระบบ (ยอดรวมอยู่ในบิลอื่นแล้ว) ไม่นับรายได้ซ้ำ
-  const slips = useMemo(() => allSlips.filter((s) => !s.isAdminLedger), [allSlips]);
+  // บันทึกแยกสำหรับผู้ดูแลระบบ และรายการเพิ่มเติมที่รวมเข้ารายการเดิมแล้ว (ยอดรวมอยู่ในบิลอื่นแล้ว) ไม่นับรายได้ซ้ำ
+  const slips = useMemo(() => allSlips.filter((s) => !s.isAdminLedger && s.status !== 'merged'), [allSlips]);
   const [selectedMeetingId, setSelectedMeetingId] = useState<string>(initialMeetingId || 'all');
 
   useEffect(() => {
@@ -50,7 +52,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
   const [filterType, setFilterType] = useState<'all' | 'hybrid' | 'onsite' | 'online'>('all');
   const [filterStatus, setFilterStatus] = useState<'all' | 'ongoing' | 'upcoming' | 'completed'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [txFilter, setTxFilter] = useState<'all' | 'approved' | 'pending'>('all');
+  const [txFilter, setTxFilter] = useState<'all' | 'approved' | 'pending' | 'cancelled'>('all');
   const [openAdjustmentRow, setOpenAdjustmentRow] = useState<string | null>(null);
 
   // รายได้แยกตามหลักสูตรที่คำนวณจากทุกบิล (รวมบิลกลุ่มบริษัท) ฝั่ง server
@@ -131,6 +133,24 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
     [approvedSlips, scopeMeetingIds]
   );
   const displayPaidCount = scopedApprovedSlips.length;
+
+  // บิลที่แอดมินยกเลิก: ไม่นับในรายได้และยอดค้างรับ แสดงแยกให้เห็นว่าตัดบิลไหนออก
+  const scopedCancelledSlips = useMemo(
+    () =>
+      slips
+        .filter((s) => s.status === 'cancelled' && scopeMeetingIds.has(s.meetingId))
+        .sort((a, b) => new Date(b.cancelInfo?.at || 0).getTime() - new Date(a.cancelInfo?.at || 0).getTime()),
+    [slips, scopeMeetingIds]
+  );
+  const cancelledSummary = useMemo(() => {
+    const paid = scopedCancelledSlips.filter(wasPaidBeforeCancel);
+    return {
+      count: scopedCancelledSlips.length,
+      amount: scopedCancelledSlips.reduce((t, s) => t + (s.amount || 0), 0),
+      paidCount: paid.length,
+      paidAmount: paid.reduce((t, s) => t + (s.amount || 0), 0),
+    };
+  }, [scopedCancelledSlips]);
 
   // ผู้ลงทะเบียนที่ชำระแล้ว นับคนจริงในบิลกลุ่ม (ไม่ใช่จำนวนบิล)
   const registration = useMemo(() => registrationSummary(scopedApprovedSlips), [scopedApprovedSlips]);
@@ -220,9 +240,15 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
       filtered = filtered.filter((s) => s.status === 'approved');
     } else if (txFilter === 'pending') {
       filtered = filtered.filter((s) => s.status === 'pending');
+    } else if (txFilter === 'cancelled') {
+      filtered = filtered.filter((s) => s.status === 'cancelled');
     }
     return filtered.slice(0, 8);
   }, [slips, selectedMeetingId, txFilter]);
+
+  const showCancelledBills = () => {
+    document.getElementById('revenue-cancelled')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const showPendingTransactions = () => {
     setTxFilter('pending');
@@ -336,7 +362,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
       />
 
       {/* ─── 3. ตัวเลขการเงินหลัก ─── */}
-      <StatGrid cols={4}>
+      <StatGrid cols={cancelledSummary.count > 0 ? 5 : 4}>
         <StatCard
           label={selectedMeetingId === 'all' ? 'รายได้ที่อนุมัติแล้ว' : 'รายได้รอบนี้'}
           value={`฿${displayRevenue.toLocaleString()}`}
@@ -368,6 +394,18 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
           icon={TrendingUp}
           tone="violet"
         />
+        {cancelledSummary.count > 0 && (
+          <StatCard
+            label="บิลที่ยกเลิก"
+            value={`฿${cancelledSummary.amount.toLocaleString()}`}
+            hint={`${cancelledSummary.count.toLocaleString()} บิล ไม่นับในรายได้แล้ว${
+              cancelledSummary.paidCount > 0 ? ` · เคยรับเงิน ฿${cancelledSummary.paidAmount.toLocaleString()}` : ''
+            }`}
+            icon={Ban}
+            tone="slate"
+            onClick={showCancelledBills}
+          />
+        )}
       </StatGrid>
 
       {/* ─── 4. กราฟวิเคราะห์รายได้ ─── */}
@@ -583,6 +621,81 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
         </div>
       </div>
 
+      {/* ─── 6. บิลที่ยกเลิก (ไม่นับในรายได้) ─── */}
+      {cancelledSummary.count > 0 && (
+        <div id="revenue-cancelled" className="scroll-mt-24 bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 lg:p-7 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-slate-100 text-slate-600">
+                <Ban className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base sm:text-lg font-extrabold text-slate-900 text-balance">บิลที่ยกเลิก</h3>
+                <p className="text-xs text-slate-500 text-pretty">
+                  ยอดของบิลเหล่านี้ไม่นับในรายได้ ยอดค้างรับ และตารางแยกหลักสูตรด้านบน
+                  {cancelledSummary.paidCount > 0 &&
+                    ` มี ${cancelledSummary.paidCount} บิลที่เคยรับเงินแล้ว รวม ฿${cancelledSummary.paidAmount.toLocaleString()} เรื่องการคืนเงินดำเนินการนอกระบบ`}
+                </p>
+              </div>
+            </div>
+            <div className="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200 shrink-0 self-start sm:self-auto">
+              {cancelledSummary.count} บิล · ฿{cancelledSummary.amount.toLocaleString()}
+            </div>
+          </div>
+
+          <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
+            <table className="w-full min-w-[760px] text-left text-xs sm:text-sm">
+              <thead>
+                <tr className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                  <th className="py-3 px-3.5 rounded-l-xl">รหัสการลงทะเบียน / ผู้ชำระ</th>
+                  <th className="py-3 px-3">รอบการประชุม</th>
+                  <th className="py-3 px-3">สถานะก่อนยกเลิก</th>
+                  <th className="py-3 px-3">ยกเลิกเมื่อ</th>
+                  <th className="py-3 px-3">เหตุผล</th>
+                  <th className="py-3 px-3 text-right rounded-r-xl">ยอดเงิน</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 font-medium">
+                {scopedCancelledSlips.map((s) => {
+                  const m = meetings.find((mtg) => mtg.id === s.meetingId);
+                  const paid = wasPaidBeforeCancel(s);
+                  return (
+                    <tr key={s.id} className="hover:bg-slate-50 transition">
+                      <td className="py-3 px-3.5">
+                        <div className="font-mono text-[11px] text-slate-500">{s.refNo || s.id.slice(0, 8)}</div>
+                        <div className="font-extrabold text-slate-900">{s.nameTh}</div>
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="font-bold text-slate-800 line-clamp-1">{m ? m.titleTh : s.meetingId}</div>
+                      </td>
+                      <td className="py-3 px-3">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${
+                            paid ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-slate-50 text-slate-600 border-slate-200'
+                          }`}
+                        >
+                          {cancelledFromText(s)}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-[11px] text-slate-600 whitespace-nowrap">
+                        {s.cancelInfo?.at
+                          ? new Date(s.cancelInfo.at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })
+                          : '-'}
+                        {s.cancelInfo?.by && <div className="text-slate-400">โดย {s.cancelInfo.by}</div>}
+                      </td>
+                      <td className="py-3 px-3 text-[11px] text-slate-700 max-w-[240px] text-pretty">{s.cancelInfo?.reason || '-'}</td>
+                      <td className="py-3 px-3 text-right font-black text-slate-500 line-through decoration-slate-400">
+                        ฿{(s.amount || 0).toLocaleString()}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* ─── 7. RECENT REVENUE TRANSACTIONS LOG ─── */}
       <div id="revenue-transactions" className="scroll-mt-24 bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 lg:p-7 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
@@ -626,6 +739,14 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
             >
               รอตรวจสอบ
             </button>
+            <button
+              onClick={() => setTxFilter('cancelled')}
+              className={`px-3 py-1 rounded-lg transition cursor-pointer whitespace-nowrap ${
+                txFilter === 'cancelled' ? 'bg-white text-slate-800 shadow-xs font-black' : 'text-slate-600'
+              }`}
+            >
+              ยกเลิก
+            </button>
           </div>
         </div>
 
@@ -646,6 +767,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
                   const m = meetings.find((mtg) => mtg.id === s.meetingId);
                   const isApproved = s.status === 'approved';
                   const isPending = s.status === 'pending';
+                  const isCancelled = s.status === 'cancelled';
 
                   return (
                     <tr key={s.id} className="hover:bg-slate-50 transition">
@@ -666,7 +788,11 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
                           {s.transferDate} {s.transferTime ? `• ${s.transferTime}` : ''}
                         </div>
                       </td>
-                      <td className="py-3.5 px-3 text-right font-black text-slate-900 text-sm sm:text-base">
+                      <td
+                        className={`py-3.5 px-3 text-right font-black text-sm sm:text-base ${
+                          isCancelled || s.status === 'rejected' ? 'text-slate-400 line-through decoration-slate-400' : 'text-slate-900'
+                        }`}
+                      >
                         ฿{s.amount.toLocaleString()}
                       </td>
                       <td className="py-3.5 px-3 text-center">
@@ -679,6 +805,14 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold">
                             <Clock className="w-3.5 h-3.5" />
                             <span>รอตรวจสอบ</span>
+                          </span>
+                        ) : isCancelled ? (
+                          <span
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold"
+                            title={s.cancelInfo?.reason || undefined}
+                          >
+                            <Ban className="w-3.5 h-3.5" />
+                            <span>ยกเลิก</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">

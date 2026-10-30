@@ -940,6 +940,7 @@ export async function GET(request: NextRequest) {
           ticketCode: s.ticket_code || '',
           // ป้ายที่แอดมินฝังไว้ในรายการ (เช่น เปลี่ยนผู้ลงทะเบียน / เปลี่ยนรายการ) ให้ดูย้อนหลังเข้าใจ
           adminTag: parseSlipPayload(s.selected_activities)?.adminTag || null,
+          cancelInfo: cancelInfoOf(s.status, s.selected_activities),
           // คำขอใบเสร็จรับเงินที่ผู้ลงทะเบียนแจ้งมา
           receiptRequest: sanitizeReceiptRequest(parseSlipPayload(s.selected_activities)?.receiptRequest),
           amount: s.amount,
@@ -1281,6 +1282,7 @@ export async function GET(request: NextRequest) {
           ticketType,
           ticketCode: s.ticket_code || '',
           adminTag: parseSlipPayload(s.selected_activities)?.adminTag || null,
+          cancelInfo: cancelInfoOf(s.status, s.selected_activities),
           amount: Number(s.amount) || 0,
           bank: s.bank || defaultBank,
           transferTime: s.transfer_time || '',
@@ -1333,6 +1335,19 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+/** ข้อมูลการยกเลิกรายการ (เวลา ผู้ยกเลิก เหตุผล) สำหรับแสดงในหน้าตรวจสอบ */
+function cancelInfoOf(status: string, raw: unknown) {
+  if (status !== 'cancelled') return null;
+  const p = parseSlipPayload(raw);
+  return {
+    at: p?.cancelledAt || null,
+    by: p?.cancelledBy || null,
+    reason: p?.cancelReason || null,
+    // รายการที่ยกเลิกก่อนมีบันทึกนี้ ยกเลิกได้เฉพาะรายการที่ถูกปฏิเสธ
+    fromStatus: p?.cancelledFromStatus || 'rejected',
+  };
 }
 
 export async function POST(request: NextRequest) {

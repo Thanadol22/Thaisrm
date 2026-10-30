@@ -88,8 +88,11 @@ export interface SlipItem {
   transferDate: string;
   transferTime: string;
   slipUrl: string;
-  status: 'pending' | 'approved' | 'rejected';
+  /** merged = รายการเพิ่มเติมที่รวมยอดเข้ารายการเดิมแล้ว, cancelled = แอดมินยกเลิกทั้งบิล */
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'merged';
   rejectionReason?: string;
+  /** ข้อมูลการยกเลิก (เฉพาะสถานะ cancelled) fromStatus = สถานะก่อนยกเลิก */
+  cancelInfo?: { at: string | null; by: string | null; reason: string | null; fromStatus: string } | null;
   /** เวลาที่ส่งสลิปเข้าระบบ (ISO) ใช้เมื่อวันที่โอนอ่านไม่ได้ */
   createdAt?: string;
   /** บันทึกแยกสำหรับผู้ดูแลระบบ ยอดรวมอยู่ในบิลอื่นแล้ว ไม่นับรายได้ซ้ำ */

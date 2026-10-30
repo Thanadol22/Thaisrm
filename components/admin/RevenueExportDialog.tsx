@@ -5,34 +5,29 @@ import { ExportDialog, type ExportColumn, type ExportFilter, type ExportSelectio
 import type { ExportChart, ExportSummaryTable, ExportTone } from '@/lib/export/tableExport';
 import type { MeetingProgramRevenue } from '@/lib/services/programRevenueService';
 import { MeetingItem, SlipItem } from './types';
+import { cancelledFromText, isUnpaidPayLater } from './slipMoney';
 
 /* ─── ส่งออกรายงานรายได้: รายการบิลชำระเงิน + สรุปรายได้แยกรอบและแยกหลักสูตร ───────
  * แบ่งสถานะการเงินแบบเดียวกับหน้ารายงานรายได้: รับเงินแล้ว / ชำระภายหลัง / รอตรวจสลิป
+ * บิลที่ไม่อนุมัติและบิลที่ยกเลิกไม่นับเป็นรายได้
  */
 
-type MoneyStatus = 'received' | 'payLater' | 'review' | 'rejected';
+type MoneyStatus = 'received' | 'payLater' | 'review' | 'rejected' | 'cancelled';
+const MONEY_KEYS = ['received', 'payLater', 'review', 'rejected', 'cancelled'] as const;
+/** สถานะที่ไม่นับเป็นรายได้ */
+const isVoidMoney = (k: MoneyStatus) => k === 'rejected' || k === 'cancelled';
 
 const MONEY_TEXT: Record<MoneyStatus, string> = {
   received: 'รับเงินแล้ว',
   payLater: 'ชำระภายหลัง',
   review: 'รอตรวจสลิป',
   rejected: 'ไม่อนุมัติ',
+  cancelled: 'ยกเลิก',
 };
-const MONEY_TONE: Record<MoneyStatus, ExportTone> = { received: 'green', payLater: 'violet', review: 'amber', rejected: 'red' };
-
-// เกณฑ์เดียวกับการคำนวณรายได้ฝั่ง server (programRevenueService)
-const NO_SLIP_URLS = new Set(['PAY_LATER', 'pay_later_pending', '/placeholder-slip.png', 'GROUP_REGISTRATION', 'GROUP_MEMBERSHIP']);
-const isUnpaidPayLater = (s: SlipItem) => {
-  const url = s.slipUrl || '';
-  const hasActualSlip = Boolean(url) && !NO_SLIP_URLS.has(url) && !url.startsWith('TEMP_');
-  const payLater =
-    url === 'PAY_LATER' ||
-    url === 'pay_later_pending' ||
-    (typeof s.bank === 'string' && (s.bank.includes('ชำระเงินภายหลัง') || s.bank.toLowerCase().includes('pay later')));
-  return payLater && !hasActualSlip && Number(s.amount) > 0;
-};
+const MONEY_TONE: Record<MoneyStatus, ExportTone> = { received: 'green', payLater: 'violet', review: 'amber', rejected: 'red', cancelled: 'slate' };
 
 const moneyStatus = (s: SlipItem): MoneyStatus => {
+  if (s.status === 'cancelled') return 'cancelled';
   if (s.status === 'rejected') return 'rejected';
   if (isUnpaidPayLater(s)) return 'payLater';
   return s.status === 'approved' ? 'received' : 'review';
@@ -71,7 +66,8 @@ export interface RevenueExportDialogProps {
 
 export function RevenueExportDialog({ onClose, slips, meetings, initialMeetingId, programRevenue }: RevenueExportDialogProps) {
   const meetingIds = new Set(meetings.map((m) => m.id));
-  const rows = slips.filter((s) => meetingIds.has(s.meetingId));
+  // รายการเพิ่มเติมที่รวมเข้ารายการเดิมแล้ว ยอดอยู่ในรายการเดิม ไม่แสดงซ้ำ
+  const rows = slips.filter((s) => meetingIds.has(s.meetingId) && s.status !== 'merged');
   const meetingName = (id: string) => meetings.find((m) => m.id === id)?.titleTh || id;
 
   const filters: ExportFilter<SlipItem>[] = [
@@ -90,7 +86,7 @@ export function RevenueExportDialog({ onClose, slips, meetings, initialMeetingId
       label: 'สถานะการเงิน',
       multi: true,
       allLabel: 'ทุกสถานะ',
-      options: (['received', 'payLater', 'review', 'rejected'] as const).map((k) => ({ value: k, label: MONEY_TEXT[k] })),
+      options: MONEY_KEYS.map((k) => ({ value: k, label: MONEY_TEXT[k] })),
       test: (s, v) => moneyStatus(s) === v,
     },
     {
@@ -133,6 +129,23 @@ export function RevenueExportDialog({ onClose, slips, meetings, initialMeetingId
         return { text: MONEY_TEXT[k], tone: MONEY_TONE[k] };
       },
     },
+    {
+      key: 'cancel',
+      label: 'การยกเลิก',
+      width: 36,
+      wrap: true,
+      defaultOn: false,
+      cell: (s) =>
+        text(
+          s.status === 'cancelled'
+            ? [
+                `ก่อนยกเลิก: ${cancelledFromText(s)}`,
+                s.cancelInfo?.at ? new Date(s.cancelInfo.at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '',
+                s.cancelInfo?.reason || '',
+              ].filter(Boolean).join(' · ')
+            : ''
+        ),
+    },
     { key: 'email', label: 'อีเมล', width: 28, defaultOn: false, cell: (s) => text(s.email) },
     { key: 'phone', label: 'โทรศัพท์', width: 15, defaultOn: false, cell: (s) => text(s.phone) },
   ];
@@ -141,11 +154,13 @@ export function RevenueExportDialog({ onClose, slips, meetings, initialMeetingId
 
   const stats = (list: SlipItem[]) => {
     const rejected = sumBy(list, 'rejected');
+    const cancelled = sumBy(list, 'cancelled');
     return [
       { label: 'รับเงินแล้ว บาท', value: sumBy(list, 'received'), tone: 'green' as const },
       { label: 'ชำระภายหลัง บาท', value: sumBy(list, 'payLater'), tone: 'violet' as const },
       { label: 'รอตรวจสลิป บาท', value: sumBy(list, 'review'), tone: 'amber' as const },
       ...(rejected ? [{ label: 'ไม่อนุมัติ บาท', value: rejected, tone: 'red' as const }] : []),
+      ...(cancelled ? [{ label: 'ยกเลิก ไม่นับรายได้ บาท', value: cancelled, tone: 'slate' as const }] : []),
     ];
   };
 
@@ -154,8 +169,12 @@ export function RevenueExportDialog({ onClose, slips, meetings, initialMeetingId
     const byMeeting = meetings
       .filter((m) => ids.includes(m.id))
       .map((m) => {
-        const ms = list.filter((s) => s.meetingId === m.id);
-        return [m.titleTh, ms.length, sumBy(ms, 'received'), sumBy(ms, 'payLater'), sumBy(ms, 'review'), ms.reduce((t, s) => t + (s.amount || 0), 0)];
+        // นับเฉพาะบิลที่มีผล (ไม่รวมบิลที่ไม่อนุมัติและบิลที่ยกเลิก)
+        const ms = list.filter((s) => s.meetingId === m.id && !isVoidMoney(moneyStatus(s)));
+        const received = sumBy(ms, 'received');
+        const payLater = sumBy(ms, 'payLater');
+        const review = sumBy(ms, 'review');
+        return [m.titleTh, ms.length, received, payLater, review, received + payLater + review];
       });
     const total = (i: number) => byMeeting.reduce((t, r) => t + Number(r[i] || 0), 0);
     const result: ExportSummaryTable[] = [
@@ -198,15 +217,15 @@ export function RevenueExportDialog({ onClose, slips, meetings, initialMeetingId
       {
         title: 'ยอดเงินตามสถานะการเงิน',
         unit: 'บาท',
-        bars: (['received', 'payLater', 'review', 'rejected'] as const)
-          .map((k) => ({ label: MONEY_TEXT[k], value: sumBy(list, k), tone: MONEY_TONE[k] }))
-          .filter((b) => b.value > 0 || b.tone !== 'red'),
+        bars: MONEY_KEYS
+          .filter((k) => sumBy(list, k) > 0 || !isVoidMoney(k))
+          .map((k) => ({ label: MONEY_TEXT[k], value: sumBy(list, k), tone: MONEY_TONE[k] })),
       },
       {
         title: 'ยอดเงินตามประเภทรายการ',
         unit: 'บาท',
         bars: (['person', 'group', 'addOn', 'membership', 'formatChange'] as const)
-          .map((k) => ({ label: BILL_TYPE_TEXT[k], value: list.filter((s) => billType(s) === k && moneyStatus(s) !== 'rejected').reduce((t, s) => t + (s.amount || 0), 0) }))
+          .map((k) => ({ label: BILL_TYPE_TEXT[k], value: list.filter((s) => billType(s) === k && !isVoidMoney(moneyStatus(s))).reduce((t, s) => t + (s.amount || 0), 0) }))
           .filter((b) => b.value > 0),
       },
     ];

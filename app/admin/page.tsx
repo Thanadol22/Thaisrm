@@ -392,6 +392,7 @@ export default function AdminPage() {
           slipUrl: s.slipUrl,
           status: s.status,
           rejectionReason: s.notes,
+          cancelInfo: s.cancelInfo || null,
           createdAt: s.createdAt,
           isAdminLedger: Boolean(s.isAdminLedger),
           selectedActivities: s.selectedActivities || [],
