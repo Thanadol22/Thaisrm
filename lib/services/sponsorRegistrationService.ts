@@ -6,11 +6,10 @@ import { deriveRegistrationStatus, registrationStatusLabel, type RegistrationSta
 import { byCreatedAtDesc, getPaymentSlipSnapshot } from '@/lib/services/paymentSlipSnapshot';
 import { normalizeMemberNo } from '@/lib/memberRules';
 import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind';
+import { classifyBill, REVENUE_STATUS, revenueBucketOf, revenueRegistrationLabel, type RevenueStatus } from '@/lib/revenueStatus';
 
 // ประวัติการลงทะเบียนของบริษัท แตกทุกบิลเป็นรายผู้เข้าร่วม
 // ใช้ร่วมกันระหว่างหน้าประวัติการลงทะเบียนของบริษัทและการส่งอีเมลประวัติ/แจ้งค้างชำระ
-
-const NO_SLIP_URLS = new Set(['PAY_LATER', 'pay_later_pending', '/placeholder-slip.png', 'GROUP_REGISTRATION', 'GROUP_MEMBERSHIP']);
 
 export interface SponsorRegistrationRow {
   key: string;
@@ -56,26 +55,30 @@ export interface SponsorRegistrationRow {
   pricingReason?: string | null;
 }
 
-/** สถานะการชำระเงินของบิล (ใช้เกณฑ์เดียวกับหน้าบริษัทสปอนเซอร์ ชื่อสถานะจาก lib/registrationStatus.ts)
+/** คีย์สถานะบิลของหน้าบริษัท (rejected | free | paid | review | awaiting | pending) จากสถานะการเงินกลาง */
+const SPONSOR_BILL_KEY: Record<RevenueStatus, string> = {
+  received: 'paid',
+  free: 'free',
+  awaiting_payment: 'awaiting',
+  pay_later_pending: 'pending',
+  slip_review: 'review',
+  pending: 'pending',
+  rejected: 'rejected',
+  cancelled: 'rejected',
+  merged: 'pending',
+  ledger: 'pending',
+};
+
+/** สถานะการชำระเงินของบิล ใช้เกณฑ์กลางใน lib/revenueStatus.ts (ชื่อสถานะจาก lib/registrationStatus.ts)
  * outstanding: บิลชำระภายหลังที่ยังไม่แนบสลิป (ตรงกับรายการที่พอร์ทัลบริษัทขอให้แนบสลิป) */
 function billStatus(s: any, kind: RegistrationStatusKind = 'registration'): { key: string; label: string; reg: RegistrationStatusKey; outstanding: boolean } {
-  const st = (key: string, reg: RegistrationStatusKey, outstanding: boolean) => ({ key, label: registrationStatusLabel(reg, 'th', kind), reg, outstanding });
-  const url: string = s.slip_url || '';
-  const hasActualSlip = Boolean(url) && !NO_SLIP_URLS.has(url) && !url.startsWith('TEMP_');
-  const isPayLater =
-    url === 'PAY_LATER' ||
-    url === 'pay_later_pending' ||
-    (typeof s.bank === 'string' && (s.bank.includes('ชำระเงินภายหลัง') || s.bank.toLowerCase().includes('pay later')));
-
-  const approved = s.status === 'approved';
-
-  if (s.status === 'rejected') return st('rejected', 'rejected', false);
-  if (Number(s.amount) === 0) return st('free', approved ? 'registered' : 'pending', false);
-  if (hasActualSlip) return approved ? st('paid', 'registered', false) : st('review', 'pending_payment_review', false);
-  // อนุมัติสิทธิ์แล้วและแนบสลิปแล้ว รอเจ้าหน้าที่ตรวจยอด
-  if (approved && url.startsWith('TEMP_')) return st('review', 'pending_payment_review', false);
-  if (isPayLater) return approved ? st('awaiting', 'registered_awaiting_payment', true) : st('pending', 'pending_pay_later', true);
-  return approved ? st('paid', 'registered', false) : st('pending', 'pending', false);
+  const money = classifyBill(s);
+  return {
+    key: SPONSOR_BILL_KEY[money],
+    label: revenueRegistrationLabel(money, kind),
+    reg: REVENUE_STATUS[money].reg || 'pending',
+    outstanding: revenueBucketOf(money) === 'outstanding',
+  };
 }
 
 function parsePayload(raw: unknown): any {
@@ -99,6 +102,49 @@ export function groupPeople(payload: any): any[] {
 }
 
 const cleanNo = normalizeMemberNo;
+
+/** รายละเอียดผู้ลงทะเบียน 1 คนในบิลกลุ่ม: หลักสูตร ราคา ส่วนลด และเหตุผลของราคา
+ * ใช้ร่วมกันระหว่างประวัติการลงทะเบียนของบริษัทและสมุดรายได้ ราคาที่บริษัทเห็นจึงตรงกับฝั่งแอดมิน */
+export function describeGroupPerson(
+  att: any,
+  opts: { meetingActs: any[]; isMembership: boolean; couponCode: string | null }
+) {
+  const { meetingActs, isMembership, couponCode } = opts;
+  const memberNo: string = att.memberNo || att.member_no || '';
+  const email = String(att.email || att.attendee_email || '').trim().toLowerCase();
+  const programItems: { name: string; price?: number }[] = isMembership
+    ? []
+    : [
+        // การประชุมหลักที่ติดมาจากสิทธิ์เดิมไม่ใช่สิ่งที่บริษัทนี้ลงให้
+        ...resolveAttendeeActivities(att, meetingActs).filter((a: any) => !isCarriedOverActivity(a)).map((a: any) => {
+          const listPrice = Number(a?.price);
+          return { name: String(a?.name || ''), price: Number.isFinite(listPrice) ? listPrice : undefined };
+        }),
+        ...attendeeBackdatedCharges(att).map((c) => ({ name: c.label, price: c.amount })),
+      ].filter((x) => x.name);
+  const discount = Number(att.discountTotal ?? att.discountAmount ?? 0) || 0;
+  const netPrice = Number(att.price ?? att.netPrice ?? 0) || 0;
+  const originalPrice = Number(att.originalTotal ?? att.subtotal) || netPrice + discount;
+  // ราคาแยกหลักสูตรต้องรวมได้เท่ายอดก่อนหักส่วนลด ไม่เช่นนั้นไม่แสดงราคาแยก (ข้อมูลเก่าที่คำนวณต่างกัน)
+  const sumPrograms = programItems.reduce((sum, x) => sum + (x.price ?? NaN), 0);
+  if (sumPrograms !== originalPrice) programItems.forEach((x) => delete x.price);
+  const format = isMembership ? '' : (att.selectedFormat || att.attendanceType || att.format) === 'online' ? 'ออนไลน์' : 'ออนไซต์';
+  const pricing = isMembership ? null : getAttendeePricingReason(att, { discount, couponCode, audience: 'sponsor' });
+  return {
+    memberNo,
+    email,
+    name: String(att.nameTh || att.fullNameTh || att.full_name_th || att.fullName || att.nameEn || att.fullNameEn || att.full_name_en || '-'),
+    phone: String(att.phone || att.mobile || ''),
+    programItems,
+    programs: programItems.map((x) => x.name),
+    format,
+    discount,
+    originalPrice,
+    netPrice,
+    couponCode,
+    pricing,
+  };
+}
 
 export async function getSponsorRegistrationRows(): Promise<SponsorRegistrationRow[]> {
   const [snapshot, meetingRows, groupMembers, attendances] = await Promise.all([
@@ -167,31 +213,11 @@ export async function getSponsorRegistrationRows(): Promise<SponsorRegistrationR
 
     people.forEach((att: any, idx: number) => {
       if (!att || typeof att !== 'object') return;
-      const memberNo = att.memberNo || att.member_no || '';
-      const email = String(att.email || att.attendee_email || '').trim().toLowerCase();
-      const programItems: { name: string; price?: number }[] = isMembership
-        ? []
-        : [
-            // การประชุมหลักที่ติดมาจากสิทธิ์เดิมไม่ใช่สิ่งที่บริษัทนี้ลงให้
-            ...resolveAttendeeActivities(att, meetingActs).filter((a: any) => !isCarriedOverActivity(a)).map((a: any) => {
-              const listPrice = Number(a?.price);
-              return { name: String(a?.name || ''), price: Number.isFinite(listPrice) ? listPrice : undefined };
-            }),
-            ...attendeeBackdatedCharges(att).map((c) => ({ name: c.label, price: c.amount })),
-          ].filter((x) => x.name);
-      const programs = programItems.map((x) => x.name);
-      const discount = Number(att.discountTotal ?? att.discountAmount ?? 0) || 0;
-      const netPrice = Number(att.price ?? att.netPrice ?? 0) || 0;
-      const originalPrice = Number(att.originalTotal ?? att.subtotal) || netPrice + discount;
-      // ราคาแยกหลักสูตรต้องรวมได้เท่ายอดก่อนหักส่วนลด ไม่เช่นนั้นไม่แสดงราคาแยก (ข้อมูลเก่าที่คำนวณต่างกัน)
-      const sumPrograms = programItems.reduce((sum, x) => sum + (x.price ?? NaN), 0);
-      if (sumPrograms !== originalPrice) programItems.forEach((x) => delete x.price);
-      const format = (att.selectedFormat || att.attendanceType || att.format) === 'online' ? 'ออนไลน์' : 'ออนไซต์';
+      const person = describeGroupPerson(att, { meetingActs, isMembership, couponCode: payload.couponCode || payload.couponData?.code || null });
+      const { memberNo, email, programItems, programs, format, discount, originalPrice, netPrice, couponCode, pricing } = person;
       const no = cleanNo(memberNo);
       if (no) coveredPeople.add(`${s.meeting_id}|m:${no}`);
       if (email) coveredPeople.add(`${s.meeting_id}|e:${email}`);
-      const couponCode = payload.couponCode || payload.couponData?.code || null;
-      const pricing = isMembership ? null : getAttendeePricingReason(att, { discount, couponCode, audience: 'sponsor' });
 
       rows.push({
         key: `${s.slip_id}_${idx}`,
@@ -213,12 +239,12 @@ export async function getSponsorRegistrationRows(): Promise<SponsorRegistrationR
         meetingName: s.meetings?.meeting_name || s.meeting_id,
         seq: idx + 1,
         memberNo: memberNo || '',
-        name: att.nameTh || att.fullNameTh || att.full_name_th || att.fullName || att.nameEn || att.fullNameEn || att.full_name_en || '-',
+        name: person.name,
         email,
-        phone: att.phone || att.mobile || '',
+        phone: person.phone,
         programs: programs.join(', '),
         programItems,
-        format: isMembership ? '' : format,
+        format,
         isAddOn: Boolean(att.isAddOn),
         isFellow: !isMembership && Boolean(payload.isFellow || payload.priceTier === 'fellow' || att.priceTier === 'fellow'),
         discount,

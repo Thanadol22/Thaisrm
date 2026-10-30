@@ -9,7 +9,8 @@ import { MeetingItem, SlipItem, AttendeeItem } from './types';
 import { RevenueAnalyticsDeck, registrationSummary } from './RevenueAnalyticsDeck';
 import { RevenueExportDialog } from './RevenueExportDialog';
 import type { MeetingProgramRevenue } from '@/lib/services/programRevenueService';
-import { cancelledFromText, wasPaidBeforeCancel } from './slipMoney';
+import { cancelledFromText, slipRevenueStatus, wasPaidBeforeCancel } from './slipMoney';
+import { REVENUE_BUCKET, revenueBucketOf } from '@/lib/revenueStatus';
 import {
   DollarSign,
   TrendingUp,
@@ -106,7 +107,8 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
     return m.revenue || 0;
   }, []);
 
-  const approvedSlips = useMemo(() => slips.filter((s) => s.status === 'approved'), [slips]);
+  // บิลที่รับเงินแล้วตามเกณฑ์กลาง (ไม่นับบิลชำระภายหลังที่ยังไม่จ่าย) ตรงกับสมุดรายได้
+  const approvedSlips = useMemo(() => slips.filter((s) => revenueBucketOf(slipRevenueStatus(s)) === 'received'), [slips]);
 
   // Grand total of approved revenue across all filtered courses/rounds
   const grandTotalRevenue = useMemo(() => {
@@ -364,7 +366,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
       {/* ─── 3. ตัวเลขการเงินหลัก ─── */}
       <StatGrid cols={cancelledSummary.count > 0 ? 5 : 4}>
         <StatCard
-          label={selectedMeetingId === 'all' ? 'รายได้ที่อนุมัติแล้ว' : 'รายได้รอบนี้'}
+          label={selectedMeetingId === 'all' ? 'รับเงินแล้ว' : 'รับเงินแล้วรอบนี้'}
           value={`฿${displayRevenue.toLocaleString()}`}
           icon={DollarSign}
           tone="blue"
@@ -372,9 +374,9 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
           hint={selectedMeetingId === 'all' ? `จาก ${filteredMeetings.length} รอบการประชุม` : currentMeeting?.id}
         />
         <StatCard
-          label="ยอดค้างรับ"
+          label="ค้างชำระและรอตรวจสอบ"
           value={`฿${(payLaterAmount + pendingAmount).toLocaleString()}`}
-          hint={`ชำระภายหลัง ฿${payLaterAmount.toLocaleString()} · รอตรวจ ฿${pendingAmount.toLocaleString()}`}
+          hint={`${REVENUE_BUCKET.outstanding.th} ฿${payLaterAmount.toLocaleString()} · ${REVENUE_BUCKET.review.th} ฿${pendingAmount.toLocaleString()}`}
           icon={Clock}
           tone="amber"
           onClick={pendingCount > 0 ? showPendingTransactions : undefined}
@@ -383,7 +385,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
           label="ผู้ชำระค่าลงทะเบียนแล้ว"
           value={registration.people.toLocaleString()}
           unit="คน"
-          hint={`จาก ${displayPaidCount.toLocaleString()} บิลที่อนุมัติ`}
+          hint={`จาก ${displayPaidCount.toLocaleString()} บิลที่รับเงินแล้ว`}
           icon={Users}
           tone="green"
         />
@@ -430,7 +432,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
                 ตารางสรุปรายได้แยกตามหลักสูตรจริงในฐานข้อมูล
               </h3>
               <p className="text-xs text-slate-500">
-                แจกยอดทุกบิลรวมบิลกลุ่มบริษัทตามหลักสูตรที่ผู้ลงทะเบียนแต่ละคนเลือก แยกยอดรับเงินแล้ว ชำระภายหลัง และรอตรวจสลิป
+                แจกยอดทุกบิลรวมบิลกลุ่มบริษัทตามหลักสูตรที่ผู้ลงทะเบียนแต่ละคนเลือก แยกยอดรับเงินแล้ว ค้างชำระ และรอตรวจสอบ
               </p>
             </div>
           </div>
@@ -447,8 +449,8 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
                 <th className="py-3 px-3.5 rounded-l-xl">หลักสูตร / โครงการ</th>
                 <th className="py-3 px-3">ประเภท</th>
                 <th className="py-3 px-3 text-center">ผู้ลงทะเบียนที่อนุมัติ</th>
-                <th className="py-3 px-3 text-right">ยอดรอตรวจ</th>
-                <th className="py-3 px-3 text-right">ชำระภายหลัง</th>
+                <th className="py-3 px-3 text-right">รอตรวจสอบ</th>
+                <th className="py-3 px-3 text-right">ค้างชำระ</th>
                 <th className="py-3 px-3 text-right">รับเงินแล้ว (บาท)</th>
                 <th className="py-3 px-3 text-center rounded-r-xl">สัดส่วนรายได้</th>
               </tr>
@@ -565,7 +567,7 @@ export function RevenueReportPanel({ meetings, slips: allSlips, attendees = [], 
                                   <td className="py-2 px-3 font-mono text-slate-700">{a.ticketCode || a.slipId.slice(0, 8)}</td>
                                   <td className="py-2 px-3 text-slate-800 font-semibold">{a.payer}</td>
                                   <td className="py-2 px-3 text-slate-600">
-                                    {a.payLater ? 'ชำระภายหลัง' : a.approved ? 'รับเงินแล้ว' : 'รอตรวจสลิป'}
+                                    {a.payLater ? REVENUE_BUCKET.outstanding.th : a.approved ? REVENUE_BUCKET.received.th : REVENUE_BUCKET.review.th}
                                   </td>
                                   <td className="py-2 px-3 text-right text-slate-700">฿{a.itemsTotal.toLocaleString()}</td>
                                   <td className="py-2 px-3 text-right text-slate-700">฿{a.billAmount.toLocaleString()}</td>

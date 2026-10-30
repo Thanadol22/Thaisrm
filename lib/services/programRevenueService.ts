@@ -4,6 +4,7 @@ import { resolveAttendeeActivities } from '@/lib/services/sponsorCouponService';
 import { groupPeople } from '@/lib/services/sponsorRegistrationService';
 import { addOnPersonKey, isCarriedOverActivity } from '@/lib/services/registrationAddOnService';
 import { isMainProgram } from '@/lib/registrationRules';
+import { classifyBill, isOutstandingBill, revenueBucketOf } from '@/lib/revenueStatus';
 
 // รายได้แยกตามหลักสูตรของแต่ละรอบประชุม
 // แจกยอดเงินของทุกบิล (รวมบิลกลุ่มบริษัท) ลงหลักสูตรตามที่ผู้เข้าร่วมแต่ละคนเลือก โดยยอดรวมทุกแถวเท่ากับยอดสลิปจริงเสมอ
@@ -63,17 +64,9 @@ const EXTRA_ROWS: Record<Exclude<ProgramRevenueKind, 'main' | 'workshop'>, strin
   unassigned: 'ไม่ระบุหลักสูตร',
 };
 
-const NO_SLIP_URLS = new Set(['PAY_LATER', 'pay_later_pending', '/placeholder-slip.png', 'GROUP_REGISTRATION', 'GROUP_MEMBERSHIP']);
-
-/** บิลชำระภายหลังที่ยังไม่แนบสลิป (เกณฑ์เดียวกับหน้าบริษัทและหน้าตรวจสอบการชำระเงิน) */
-export function isUnpaidPayLater(s: { slip_url: string | null; bank: string | null; amount: number }): boolean {
-  const url = s.slip_url || '';
-  const hasActualSlip = Boolean(url) && !NO_SLIP_URLS.has(url) && !url.startsWith('TEMP_');
-  const isPayLater =
-    url === 'PAY_LATER' ||
-    url === 'pay_later_pending' ||
-    (typeof s.bank === 'string' && (s.bank.includes('ชำระเงินภายหลัง') || s.bank.toLowerCase().includes('pay later')));
-  return isPayLater && !hasActualSlip && Number(s.amount) > 0;
+/** บิลชำระภายหลังที่ยังไม่แนบสลิป (เกณฑ์กลางใน lib/revenueStatus.ts) */
+export function isUnpaidPayLater(s: { status?: string; slip_url: string | null; bank: string | null; amount: number }): boolean {
+  return isOutstandingBill({ status: s.status || 'pending', amount: s.amount, slip_url: s.slip_url, bank: s.bank });
 }
 
 const norm = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -269,8 +262,10 @@ export function aggregateMeetingSlips(
     if (payload && !Array.isArray(payload) && payload.adminOnly) continue;
 
     const amount = Number(s.amount) || 0;
-    const approved = s.status === 'approved';
-    const payLater = isUnpaidPayLater(s);
+    // กลุ่มยอดเงินตามเกณฑ์กลาง: อนุมัติแล้วแต่สลิปยังรอตรวจยอด นับเป็นยอดรอตรวจ ไม่ใช่รับเงินแล้ว
+    const money = classifyBill(s);
+    const approved = s.status === 'approved' && money !== 'slip_review';
+    const payLater = revenueBucketOf(money) === 'outstanding';
     if (approved) {
       approvedTotal += amount;
       approvedBills++;

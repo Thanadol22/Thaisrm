@@ -1,27 +1,34 @@
 import type { SlipItem } from './types';
+import { classifyBill, revenueBucketOf, revenueCategoryFromFlags, type RevenueCategory, type RevenueStatus } from '@/lib/revenueStatus';
 
-/* ─── สถานะการเงินของบิล ใช้ร่วมกันระหว่างหน้ารายงานรายได้และไฟล์ส่งออก ───────── */
+/* ─── สถานะการเงินของบิล ใช้ร่วมกันระหว่างหน้ารายงานรายได้และไฟล์ส่งออก ─────────
+ * เกณฑ์กลางอยู่ที่ lib/revenueStatus.ts (ชุดเดียวกับฝั่ง server สมุดรายได้ และพอร์ทัลบริษัท)
+ */
 
-// เกณฑ์เดียวกับการคำนวณรายได้ฝั่ง server (programRevenueService)
-const NO_SLIP_URLS = new Set(['PAY_LATER', 'pay_later_pending', '/placeholder-slip.png', 'GROUP_REGISTRATION', 'GROUP_MEMBERSHIP']);
+const billInput = (s: SlipItem, status: string = s.status) => ({
+  status,
+  amount: s.amount,
+  slipUrl: s.slipUrl,
+  bank: s.bank,
+  adminOnly: s.isAdminLedger,
+});
 
-/** บิลชำระภายหลังที่ยังไม่แนบสลิป */
-export const isUnpaidPayLater = (s: SlipItem) => {
-  const url = s.slipUrl || '';
-  const hasActualSlip = Boolean(url) && !NO_SLIP_URLS.has(url) && !url.startsWith('TEMP_');
-  const payLater =
-    url === 'PAY_LATER' ||
-    url === 'pay_later_pending' ||
-    (typeof s.bank === 'string' && (s.bank.includes('ชำระเงินภายหลัง') || s.bank.toLowerCase().includes('pay later')));
-  return payLater && !hasActualSlip && Number(s.amount) > 0;
-};
+/** สถานะการเงินกลางของบิล */
+export const slipRevenueStatus = (s: SlipItem): RevenueStatus => classifyBill(billInput(s));
+
+/** ประเภทรายได้กลางของบิล */
+export const slipRevenueCategory = (s: SlipItem): RevenueCategory => revenueCategoryFromFlags(s);
 
 /** สถานะก่อนแอดมินยกเลิกบิล (รายการที่ยกเลิกก่อนมีบันทึกนี้ ยกเลิกได้เฉพาะรายการที่ถูกปฏิเสธ) */
 export const cancelledFromStatus = (s: SlipItem) => s.cancelInfo?.fromStatus || 'rejected';
 
+/** บิลชำระภายหลังที่ยังไม่แนบสลิป (บิลที่ยกเลิกแล้วดูจากสถานะก่อนยกเลิก) */
+export const isUnpaidPayLater = (s: SlipItem) =>
+  revenueBucketOf(classifyBill(billInput(s, s.status === 'cancelled' ? cancelledFromStatus(s) : s.status))) === 'outstanding';
+
 /** บิลที่ยกเลิกหลังอนุมัติและได้รับเงินแล้ว (อาจต้องคืนเงินภายนอกระบบ) */
 export const wasPaidBeforeCancel = (s: SlipItem) =>
-  s.status === 'cancelled' && cancelledFromStatus(s) === 'approved' && !isUnpaidPayLater(s) && (s.amount || 0) > 0;
+  s.status === 'cancelled' && classifyBill(billInput(s, cancelledFromStatus(s))) === 'received' && (s.amount || 0) > 0;
 
 /** ข้อความสถานะก่อนยกเลิก */
 export function cancelledFromText(s: SlipItem): string {

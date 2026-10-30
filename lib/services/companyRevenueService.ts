@@ -1,6 +1,7 @@
 import prisma from '@/lib/prisma';
 import { getPaymentSlipSnapshot, pickSlipFields } from '@/lib/services/paymentSlipSnapshot';
-import { aggregateMeetingSlips, buildGroupAddOnIndex, isUnpaidPayLater, ProgramRevenueKind, SlipRow } from '@/lib/services/programRevenueService';
+import { aggregateMeetingSlips, buildGroupAddOnIndex, ProgramRevenueKind } from '@/lib/services/programRevenueService';
+import { classifyBill, revenueBucketOf } from '@/lib/revenueStatus';
 import { getSponsorRegistrationRows, groupPeople } from '@/lib/services/sponsorRegistrationService';
 import { countUniquePeople } from '@/lib/uniquePeople';
 
@@ -55,6 +56,9 @@ export interface CompanyRevenue {
   meetings: CompanyMeetingRevenue[];
 }
 
+/** กลุ่มยอดเงินกลาง → สถานะบิลของหน้ายอดรวมรายบริษัท */
+const BILL_STATE_OF_BUCKET: Partial<Record<string, CompanyBill['state']>> = { received: 'received', outstanding: 'payLater', review: 'review' };
+
 const TIER_WEIGHT: Record<string, number> = { Platinum: 1, Gold: 2, Silver: 3 };
 const lower = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -70,7 +74,7 @@ function parse(raw: unknown): any {
 }
 
 /** บิลแบบบริษัท (เกณฑ์เดียวกับประวัติการลงทะเบียนของบริษัท) คืนชื่อบริษัท หรือ null */
-function companyOfSlip(s: { selected_activities: unknown; guest_workplace: string | null }): string | null {
+export function companyOfSlip(s: { selected_activities: unknown; guest_workplace: string | null }): string | null {
   const payload = parse(s.selected_activities);
   if (!payload || Array.isArray(payload) || payload.adminOnly) return null;
   const people = groupPeople(payload);
@@ -78,6 +82,15 @@ function companyOfSlip(s: { selected_activities: unknown; guest_workplace: strin
   if (!payload.isGroup && payload.type !== 'conference_group_registration' && !isMembership) return null;
   if (people.length === 0) return null;
   return String(payload.companyName || s.guest_workplace || '').trim() || null;
+}
+
+type SponsorRef = { id: string; name: string; tier: string; contact_email: string | null };
+
+/** จับคู่บิลกับบริษัทในตาราง sponsors ด้วยชื่อบริษัทก่อน แล้วอีเมลผู้ส่งบิล (ใช้ร่วมกับสมุดรายได้) */
+export function createSponsorMatcher<T extends SponsorRef>(sponsors: T[]) {
+  const byName = new Map(sponsors.map((sp) => [lower(sp.name), sp]));
+  const byEmail = new Map(sponsors.filter((sp) => sp.contact_email).map((sp) => [lower(sp.contact_email), sp]));
+  return (companyName: string, guestEmail: string | null | undefined): T | undefined => byName.get(lower(companyName)) || byEmail.get(lower(guestEmail));
 }
 
 export async function getCompanyRevenue(): Promise<CompanyRevenue[]> {
@@ -94,8 +107,7 @@ export async function getCompanyRevenue(): Promise<CompanyRevenue[]> {
     getSponsorRegistrationRows(),
   ]);
 
-  const byName = new Map(sponsors.map((sp) => [lower(sp.name), sp]));
-  const byEmail = new Map(sponsors.filter((sp) => sp.contact_email).map((sp) => [lower(sp.contact_email), sp]));
+  const matchSponsor = createSponsorMatcher(sponsors);
   const meetingById = new Map(meetings.map((m) => [m.meeting_id, m]));
 
   type Slip = (typeof slips)[number];
@@ -113,7 +125,7 @@ export async function getCompanyRevenue(): Promise<CompanyRevenue[]> {
   for (const s of slips) {
     const name = companyOfSlip(s);
     if (!name || !meetingById.has(s.meeting_id)) continue;
-    const sp = byName.get(lower(name)) || byEmail.get(lower(s.guest_email));
+    const sp = matchSponsor(name, s.guest_email);
     const c = companyFor(sp, name);
     const list = c.slips.get(s.meeting_id) || [];
     list.push(s);
@@ -181,7 +193,7 @@ export async function getCompanyRevenue(): Promise<CompanyRevenue[]> {
           slipId: s.slip_id,
           ticketCode: s.ticket_code,
           createdAt: s.created_at.toISOString(),
-          state: isUnpaidPayLater(s) ? 'payLater' : s.status === 'approved' ? 'received' : 'review',
+          state: BILL_STATE_OF_BUCKET[revenueBucketOf(classifyBill(s))] || 'review',
           amount: Number(s.amount) || 0,
           people: peopleOf(s),
           lines: aggregateMeetingSlips(m, [s], addOnIndex)

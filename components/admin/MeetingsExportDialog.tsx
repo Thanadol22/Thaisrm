@@ -35,7 +35,7 @@ export const MEETING_SORTS = [
   sortOldest<MeetingItem>(meetingSeq),
   sortNameAsc<MeetingItem>((m) => m.titleTh),
   sortCountDesc<MeetingItem>((m) => m.registered, 'ผู้ลงทะเบียนมากสุด'),
-  sortAmountDesc<MeetingItem>((m) => m.revenue, 'รายได้มากสุด'),
+  sortAmountDesc<MeetingItem>((m) => m.revenue, 'รับเงินแล้วมากสุด'),
 ];
 
 export interface MeetingsExportDialogProps {
@@ -97,7 +97,7 @@ export function MeetingsExportDialog({
     { key: 'maxSeats', label: 'ที่นั่งสูงสุด', width: 12, align: 'right', numFmt: '#,##0', defaultOn: false, cell: (m) => num(m.maxSeats) },
     { key: 'registered', label: 'ผู้ลงทะเบียน', width: 13, align: 'right', numFmt: '#,##0', cell: (m) => num(m.registered) },
     { key: 'attended', label: 'เช็คอิน', width: 11, align: 'right', numFmt: '#,##0', cell: (m) => num(m.attended) },
-    { key: 'revenue', label: 'รายได้ บาท', width: 15, align: 'right', numFmt: '#,##0', cell: (m) => num(m.revenue) },
+    { key: 'revenue', label: 'รับเงินแล้ว บาท', width: 15, align: 'right', numFmt: '#,##0', cell: (m) => num(m.revenue) },
     { key: 'status', label: 'สถานะ', width: 14, align: 'center', cell: (m) => ({ text: STATUS_TEXT[m.status], tone: STATUS_TONE[m.status] }) },
   ];
 
@@ -121,13 +121,13 @@ export function MeetingsExportDialog({
       stats={(rows) => [
         { label: 'ผู้ลงทะเบียนรวม', value: sum(rows, 'registered'), tone: 'blue' },
         { label: 'เช็คอินรวม', value: sum(rows, 'attended'), tone: 'green' },
-        { label: 'รายได้รวม บาท', value: sum(rows, 'revenue'), tone: 'teal' },
+        { label: 'รับเงินแล้วรวม บาท', value: sum(rows, 'revenue'), tone: 'teal' },
         { label: 'เสร็จสิ้นแล้ว', value: rows.filter((m) => m.status === 'completed').length, tone: 'slate' },
       ]}
       tables={(rows) => [
         {
           title: 'สรุปรายรอบการประชุม',
-          headers: ['การประชุม', 'ผู้ลงทะเบียน', 'เช็คอิน', 'รายได้ บาท'],
+          headers: ['การประชุม', 'ผู้ลงทะเบียน', 'เช็คอิน', 'รับเงินแล้ว บาท'],
           rows: rows.map((m) => [m.titleTh, m.registered || 0, m.attended || 0, m.revenue || 0]),
           total: ['รวม', sum(rows, 'registered'), sum(rows, 'attended'), sum(rows, 'revenue')],
         },
@@ -135,7 +135,7 @@ export function MeetingsExportDialog({
       charts={(rows) => [
         { title: 'ผู้ลงทะเบียนแยกตามรอบการประชุม', unit: 'คน', bars: rows.map((m) => ({ label: m.titleTh, value: m.registered || 0 })) },
         { title: 'ผู้เช็คอินแยกตามรอบการประชุม', unit: 'คน', bars: rows.map((m) => ({ label: m.titleTh, value: m.attended || 0, tone: 'green' as const })) },
-        { title: 'รายได้แยกตามรอบการประชุม', unit: 'บาท', bars: rows.map((m) => ({ label: m.titleTh, value: m.revenue || 0, tone: 'teal' as const })) },
+        { title: 'ยอดรับเงินแล้วแยกตามรอบการประชุม', unit: 'บาท', bars: rows.map((m) => ({ label: m.titleTh, value: m.revenue || 0, tone: 'teal' as const })) },
       ]}
       fileSlug={fileSlug}
       sheetName="รายการประชุม"

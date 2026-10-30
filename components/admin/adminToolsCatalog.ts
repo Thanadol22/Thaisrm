@@ -45,6 +45,7 @@ import {
   UserX,
   Video,
   BarChart3,
+  BookOpenCheck,
   Mail,
   MapPin,
   Users,
@@ -367,6 +368,14 @@ export const TOOL_GROUPS: ToolGroup[] = [
     icon: BarChart3,
     tone: 'violet',
     tools: [
+      {
+        id: 'revenue-ledger',
+        title: 'สมุดรายได้',
+        description: 'บิลทุกใบในที่เดียว แยกประเภท สถานะ และเหตุผลของราคา',
+        icon: BookOpenCheck,
+        tab: 'revenue-ledger',
+        keywords: 'รายได้ บิล ยกเลิก ค้างชำระ เทียบยอด บริษัท สมัครสมาชิก',
+      },
       {
         id: 'revenue-report',
         title: 'รายงานรายได้',

@@ -5,10 +5,11 @@ import { ExportDialog, type ExportColumn, type ExportFilter, type ExportSelectio
 import type { ExportChart, ExportSummaryTable, ExportTone } from '@/lib/export/tableExport';
 import type { MeetingProgramRevenue } from '@/lib/services/programRevenueService';
 import { MeetingItem, SlipItem } from './types';
-import { cancelledFromText, isUnpaidPayLater } from './slipMoney';
+import { cancelledFromText, slipRevenueCategory, slipRevenueStatus } from './slipMoney';
+import { REVENUE_BUCKET, REVENUE_CATEGORY, REVENUE_CATEGORY_KEYS, REVENUE_STATUS, revenueBucketOf, type RevenueCategory } from '@/lib/revenueStatus';
 
 /* ─── ส่งออกรายงานรายได้: รายการบิลชำระเงิน + สรุปรายได้แยกรอบและแยกหลักสูตร ───────
- * แบ่งสถานะการเงินแบบเดียวกับหน้ารายงานรายได้: รับเงินแล้ว / ชำระภายหลัง / รอตรวจสลิป
+ * แบ่งสถานะการเงินตามเกณฑ์กลาง: รับเงินแล้ว / ค้างชำระ / รอตรวจสอบ
  * บิลที่ไม่อนุมัติและบิลที่ยกเลิกไม่นับเป็นรายได้
  */
 
@@ -17,37 +18,25 @@ const MONEY_KEYS = ['received', 'payLater', 'review', 'rejected', 'cancelled'] a
 /** สถานะที่ไม่นับเป็นรายได้ */
 const isVoidMoney = (k: MoneyStatus) => k === 'rejected' || k === 'cancelled';
 
+// ชื่อกลุ่มยอดเงินจากเกณฑ์กลาง (lib/revenueStatus.ts) ให้ตรงกับสมุดรายได้และหน้ารายงาน
 const MONEY_TEXT: Record<MoneyStatus, string> = {
-  received: 'รับเงินแล้ว',
-  payLater: 'ชำระภายหลัง',
-  review: 'รอตรวจสลิป',
-  rejected: 'ไม่อนุมัติ',
-  cancelled: 'ยกเลิก',
+  received: REVENUE_BUCKET.received.th,
+  payLater: REVENUE_BUCKET.outstanding.th,
+  review: REVENUE_BUCKET.review.th,
+  rejected: REVENUE_STATUS.rejected.th,
+  cancelled: REVENUE_STATUS.cancelled.th,
 };
 const MONEY_TONE: Record<MoneyStatus, ExportTone> = { received: 'green', payLater: 'violet', review: 'amber', rejected: 'red', cancelled: 'slate' };
 
 const moneyStatus = (s: SlipItem): MoneyStatus => {
-  if (s.status === 'cancelled') return 'cancelled';
-  if (s.status === 'rejected') return 'rejected';
-  if (isUnpaidPayLater(s)) return 'payLater';
-  return s.status === 'approved' ? 'received' : 'review';
+  const status = slipRevenueStatus(s);
+  if (status === 'cancelled' || status === 'rejected') return status;
+  const bucket = revenueBucketOf(status);
+  return bucket === 'received' ? 'received' : bucket === 'outstanding' ? 'payLater' : 'review';
 };
 
-type BillType = 'person' | 'group' | 'membership' | 'addOn' | 'formatChange';
-const BILL_TYPE_TEXT: Record<BillType, string> = {
-  person: 'ลงทะเบียนรายบุคคล',
-  group: 'ลงทะเบียนกลุ่มบริษัท',
-  membership: 'สมัครสมาชิก',
-  addOn: 'ลงทะเบียนเพิ่มเติม',
-  formatChange: 'เปลี่ยนรูปแบบการเข้าร่วม',
-};
-const billType = (s: SlipItem): BillType => {
-  if (s.isGroupConference) return 'group';
-  if (s.isMembershipRegistration || s.isGroupMembership) return 'membership';
-  if (s.isFormatChange) return 'formatChange';
-  if (s.isAddOn) return 'addOn';
-  return 'person';
-};
+const billType = slipRevenueCategory;
+const BILL_TYPE_TEXT = Object.fromEntries(REVENUE_CATEGORY_KEYS.map((k) => [k, REVENUE_CATEGORY[k].th])) as Record<RevenueCategory, string>;
 
 const slipDate = (s: SlipItem) => {
   if (s.transferDate) return [s.transferDate, s.transferTime].filter(Boolean).join(' ');
@@ -94,7 +83,7 @@ export function RevenueExportDialog({ onClose, slips, meetings, initialMeetingId
       label: 'ประเภทรายการ',
       multi: true,
       allLabel: 'ทุกประเภท',
-      options: (['person', 'group', 'addOn', 'membership', 'formatChange'] as const).map((k) => ({ value: k, label: BILL_TYPE_TEXT[k] })),
+      options: REVENUE_CATEGORY_KEYS.map((k) => ({ value: k, label: BILL_TYPE_TEXT[k] })),
       test: (s, v) => billType(s) === v,
     },
   ];
@@ -224,7 +213,7 @@ export function RevenueExportDialog({ onClose, slips, meetings, initialMeetingId
       {
         title: 'ยอดเงินตามประเภทรายการ',
         unit: 'บาท',
-        bars: (['person', 'group', 'addOn', 'membership', 'formatChange'] as const)
+        bars: REVENUE_CATEGORY_KEYS
           .map((k) => ({ label: BILL_TYPE_TEXT[k], value: list.filter((s) => billType(s) === k && !isVoidMoney(moneyStatus(s))).reduce((t, s) => t + (s.amount || 0), 0) }))
           .filter((b) => b.value > 0),
       },

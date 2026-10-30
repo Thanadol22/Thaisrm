@@ -221,7 +221,7 @@ export function MeetingHistoryPanel({
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] sm:text-xs text-slate-500 font-medium">ยอดเงินรวม</div>
+                      <div className="text-[11px] sm:text-xs text-slate-500 font-medium">รับเงินแล้ว</div>
                       <div className="text-sm sm:text-lg font-extrabold text-slate-900">
                         ฿{(m.revenue / 1000).toFixed(0)}k
                       </div>

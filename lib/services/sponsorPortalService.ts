@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma';
 import { statusLabelTh } from '@/lib/statusLabels';
+import { classifyBill, slipPaymentFlags, type RevenueStatus } from '@/lib/revenueStatus';
 import { attendeeBackdatedCharges, resolveAttendeeActivities } from '@/lib/services/sponsorCouponService';
 import { isCarriedOverActivity } from '@/lib/services/registrationAddOnService';
 import { getAttendeePricingReason } from '@/lib/attendeePricingReason';
@@ -57,7 +58,16 @@ type ItemStatus =
   | 'rejected'
   | 'awaiting_payment';
 
-const NO_SLIP_URLS = new Set(['PAY_LATER', 'pay_later_pending', '/placeholder-slip.png', 'GROUP_REGISTRATION', 'GROUP_MEMBERSHIP']);
+/** สถานะการเงินกลาง → สถานะรายการของหน้าบริษัท */
+const ITEM_STATUS_OF: Partial<Record<RevenueStatus, ItemStatus>> = {
+  received: 'approved',
+  free: 'approved',
+  awaiting_payment: 'approved_awaiting_payment',
+  pay_later_pending: 'awaiting_payment',
+  slip_review: 'pending_payment_review',
+  pending: 'pending_review',
+  rejected: 'rejected',
+};
 
 const itemToPortalStatus = (s: ItemStatus): PortalStatusKey => (s === 'approved' ? 'confirmed' : s);
 
@@ -146,24 +156,9 @@ export async function buildSponsorPortalData(email: string) {
   );
 
   const sponsorSlips = sponsorSlipsRaw.map((s: any) => {
-    const url: string = s.slip_url || '';
-    const isPayLater =
-      url === 'PAY_LATER' ||
-      url === 'pay_later_pending' ||
-      (typeof s.bank === 'string' && (s.bank.includes('ชำระเงินภายหลัง') || s.bank.toLowerCase().includes('pay later'))) ||
-      !url ||
-      url === '/placeholder-slip.png';
-    const hasActualSlip = Boolean(url) && !NO_SLIP_URLS.has(url) && !url.startsWith('TEMP_');
-
-    let itemStatus: ItemStatus = 'approved';
-    if (s.status === 'rejected') itemStatus = 'rejected';
-    else if (hasActualSlip && s.status === 'pending') itemStatus = 'pending_payment_review';
-    else if (hasActualSlip && s.status === 'approved') itemStatus = 'approved';
-    // อนุมัติสิทธิ์แล้วและแนบสลิปแล้ว รอเจ้าหน้าที่ตรวจยอด (สลิปยังไม่นับเป็นชำระแล้ว)
-    else if (url.startsWith('TEMP_') && s.status === 'approved') itemStatus = 'pending_payment_review';
-    else if (isPayLater) itemStatus = s.status === 'approved' ? 'approved_awaiting_payment' : 'awaiting_payment';
-    else if (s.amount > 0 && s.status === 'pending') itemStatus = 'pending_review';
-    else if (s.amount === 0) itemStatus = s.status === 'approved' ? 'approved' : 'pending_review';
+    // สถานะการเงินตามเกณฑ์กลาง (lib/revenueStatus.ts) ตรงกับสมุดรายได้และหน้าแอดมิน
+    const { hasActualSlip, isPayLater } = slipPaymentFlags(s);
+    const itemStatus: ItemStatus = ITEM_STATUS_OF[classifyBill(s)] || 'pending_review';
 
     // บริษัทต้องแนบสลิปเฉพาะรายการที่ยังไม่ได้ส่งสลิป หรือถูกส่งกลับให้แก้ไข
     const requiresSlipUpload =
@@ -511,7 +506,8 @@ export async function buildSponsorPortalData(email: string) {
     checkedInCount: groupMembers.filter((m) => m.checkedIn).length,
     slips: sponsorSlips,
     awaitingPaymentSlips,
-    totalAmount: sponsorSlips.reduce((sum, s) => sum + s.amount, 0),
+    // ยอดรวมไม่นับบิลที่ถูกส่งกลับ (เกณฑ์เดียวกับหน้าบิลของบริษัทและสมุดรายได้)
+    totalAmount: sponsorSlips.filter((s) => s.itemStatus !== 'rejected').reduce((sum, s) => sum + s.amount, 0),
     outstandingAmount: awaitingPaymentSlips.reduce((sum, s) => sum + s.amount, 0),
     hasOutstanding: awaitingPaymentSlips.length > 0,
     paymentStatus,

@@ -3,6 +3,8 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronDown, Clock, Minus } from 'lucide-react';
 import { MeetingItem, SlipItem } from './types';
+import { slipRevenueStatus } from './slipMoney';
+import { REVENUE_BUCKET, revenueBucketOf } from '@/lib/revenueStatus';
 import type { MeetingProgramRevenue } from '@/lib/services/programRevenueService';
 
 /* ─── Revenue Analytics Deck: กราฟภาพรวมรายได้แบบแดชบอร์ด ───────────────── */
@@ -280,10 +282,10 @@ export function RevenueAnalyticsDeck({
     [meetings, selectedMeetingId]
   );
 
-  // สลิปที่อนุมัติแล้วในขอบเขตตัวกรองปัจจุบัน
+  // บิลที่รับเงินแล้วในขอบเขตตัวกรองปัจจุบัน (เกณฑ์กลาง lib/revenueStatus.ts ไม่นับบิลชำระภายหลังที่ยังไม่จ่าย)
   const approvedSlips = useMemo(() => {
     const ids = new Set(scopeIds);
-    return slips.filter((s) => s.status === 'approved' && ids.has(s.meetingId));
+    return slips.filter((s) => ids.has(s.meetingId) && revenueBucketOf(slipRevenueStatus(s)) === 'received');
   }, [slips, scopeIds]);
 
   // ยอดรวมจากการคำนวณฝั่ง server (ชุดเดียวกับตารางหลักสูตร)
@@ -310,8 +312,9 @@ export function RevenueAnalyticsDeck({
         .map((m) => ({
           id: m.id,
           title: m.titleTh,
-          approved: programRevenue[m.id]?.approvedTotal ?? m.revenue ?? 0,
-          pending: programRevenue[m.id]?.pendingTotal ?? 0,
+          // รับเงินแล้ว / ค้างชำระและรอตรวจ (เกณฑ์เดียวกับการ์ดสถานะการรับเงิน)
+          approved: programRevenue[m.id] ? programRevenue[m.id].approvedTotal - programRevenue[m.id].payLaterApprovedTotal : m.revenue ?? 0,
+          pending: programRevenue[m.id] ? programRevenue[m.id].pendingTotal + programRevenue[m.id].payLaterApprovedTotal : 0,
         }))
         .filter((r) => r.approved + r.pending > 0),
     [meetings, programRevenue]
@@ -409,7 +412,7 @@ function CumulativeCard({ className, slips }: { className: string; slips: SlipIt
     <Card
       className={className}
       title="ยอดรายได้สะสม"
-      subtitle="รายได้ที่อนุมัติแล้วสะสมตามวันที่โอน ช่วยดูจังหวะการลงทะเบียนก่อนวันงาน"
+      subtitle="ยอดที่รับเงินแล้วสะสมตามวันที่โอน ช่วยดูจังหวะการลงทะเบียนก่อนวันงาน"
       action={
         <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70 text-[11px] font-bold">
           {GRAN_OPTIONS.map((o) => (
@@ -521,7 +524,7 @@ function CumulativeCard({ className, slips }: { className: string; slips: SlipIt
             />
           </svg>
         )}
-        {slips.length === 0 && <Empty>ยังไม่มีรายได้ที่อนุมัติในขอบเขตนี้</Empty>}
+        {slips.length === 0 && <Empty>ยังไม่มียอดที่รับเงินแล้วในขอบเขตนี้</Empty>}
 
         {active !== null && pts[active] && (
           <div
@@ -571,14 +574,14 @@ function CollectionCard({
       bg: C_MAIN,
     },
     {
-      label: 'ชำระภายหลัง',
-      note: 'ยืนยันสิทธิ์แล้ว รอโอนเงิน',
+      label: REVENUE_BUCKET.outstanding.th,
+      note: 'ชำระภายหลัง ยังไม่แนบสลิป',
       value: totals.plApproved + totals.plPending,
       bills: totals.plBills,
       bg: C_LIGHT,
     },
     {
-      label: 'รอตรวจสลิป',
+      label: REVENUE_BUCKET.review.th,
       note: 'ยังไม่นับเป็นรายได้',
       value: totals.pending - totals.plPending,
       bills: totals.pendingBills - totals.plPendingBills,
@@ -845,9 +848,9 @@ function ChannelCard({ className, slips }: { className: string; slips: SlipItem[
   const people = useCountUp(registrants);
 
   return (
-    <Card className={className} delay={240} title="ที่มาของรายได้" subtitle="แยกตามช่องทางการลงทะเบียนจากบิลที่อนุมัติแล้ว">
+    <Card className={className} delay={240} title="ที่มาของรายได้" subtitle="แยกตามช่องทางการลงทะเบียนจากบิลที่รับเงินแล้ว">
       {data.length === 0 ? (
-        <Empty>ยังไม่มีบิลที่อนุมัติในขอบเขตนี้</Empty>
+        <Empty>ยังไม่มีบิลที่รับเงินแล้วในขอบเขตนี้</Empty>
       ) : (
         <>
           <div className="flex items-baseline gap-1.5 mt-3">

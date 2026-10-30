@@ -6,6 +6,7 @@ import { AdminPageHeader, HeaderButton } from '@/components/admin/AdminPageHeade
 import { EmptyState, FilterSelect, Segmented, SortSelect, StatCard, StatGrid, Toolbar, SearchInput } from '@/components/admin/ui';
 import { sortAmountDesc, sortCountDesc, sortCustom, sortNameAsc, useListSort } from '@/lib/listSort';
 import type { CompanyBill, CompanyRevenue, CompanyRevenueItem } from '@/lib/services/companyRevenueService';
+import { REVENUE_BUCKET, revenueBucketBadge } from '@/lib/revenueStatus';
 
 type Money = { received: number; payLater: number; review: number; total: number };
 
@@ -34,7 +35,7 @@ const COMPANY_SORTS = [
   sortCustom<CompanyRow>('tier', 'ระดับสปอนเซอร์', () => 0),
   sortAmountDesc<CompanyRow>((r) => r.total),
   sortCountDesc<CompanyRow>((r) => r.people),
-  sortAmountDesc<CompanyRow>((r) => r.payLater, 'ชำระภายหลังมากสุด', 'paylater-desc'),
+  sortAmountDesc<CompanyRow>((r) => r.payLater, 'ค้างชำระมากสุด', 'paylater-desc'),
   sortNameAsc<CompanyRow>((r) => r.name),
 ];
 
@@ -45,9 +46,9 @@ interface BillRow extends CompanyBill {
 type ViewMode = 'bill' | 'program';
 
 const BILL_STATE: Record<CompanyBill['state'], { label: string; cls: string }> = {
-  received: { label: 'รับเงินแล้ว', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  payLater: { label: 'ชำระภายหลัง', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
-  review: { label: 'รอตรวจ', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+  received: { label: REVENUE_BUCKET.received.th, cls: revenueBucketBadge('received') },
+  payLater: { label: REVENUE_BUCKET.outstanding.th, cls: revenueBucketBadge('outstanding') },
+  review: { label: REVENUE_BUCKET.review.th, cls: revenueBucketBadge('review') },
 };
 
 const shortDate = (iso: string) =>
@@ -164,7 +165,7 @@ export function CompanyRevenuePanel() {
     <div className="space-y-6 animate-fade-in pb-12">
       <AdminPageHeader
         tab="company-revenue"
-        description="ยอดเงินของแต่ละบริษัท แยกตามรอบประชุมและรายการที่ลงทะเบียน พร้อมยอดชำระภายหลัง"
+        description="ยอดเงินของแต่ละบริษัท แยกตามรอบประชุมและรายการที่ลงทะเบียน ใช้เกณฑ์เดียวกับสมุดรายได้และพอร์ทัลบริษัท"
         actions={
           <HeaderButton icon={RotateCw} onClick={load} disabled={loading} title="รีเฟรชข้อมูล">
             รีเฟรช
@@ -174,9 +175,9 @@ export function CompanyRevenuePanel() {
 
       <StatGrid cols={4}>
         <StatCard label="ยอดรวมทั้งหมด" value={baht(totals.total)} hint={`${rows.length} บริษัท · ${totals.bills} บิล · ${totals.people} คน`} icon={Banknote} tone="blue" active />
-        <StatCard label="รับเงินแล้ว" value={baht(totals.received)} hint="อนุมัติและมีสลิปโอนแล้ว" icon={CheckCircle2} tone="green" />
-        <StatCard label="ชำระภายหลัง" value={baht(totals.payLater)} hint="ยังไม่แนบสลิป" icon={Receipt} tone="rose" />
-        <StatCard label="รอตรวจหรือรออนุมัติ" value={baht(totals.review)} hint="แนบสลิปแล้วรอตรวจ" icon={Clock} tone="amber" />
+        <StatCard label={REVENUE_BUCKET.received.th} value={baht(totals.received)} hint={REVENUE_BUCKET.received.hint} icon={CheckCircle2} tone="green" />
+        <StatCard label={REVENUE_BUCKET.outstanding.th} value={baht(totals.payLater)} hint={REVENUE_BUCKET.outstanding.hint} icon={Receipt} tone="rose" />
+        <StatCard label={REVENUE_BUCKET.review.th} value={baht(totals.review)} hint={REVENUE_BUCKET.review.hint} icon={Clock} tone="amber" />
       </StatGrid>
 
       <Toolbar
@@ -224,9 +225,9 @@ export function CompanyRevenuePanel() {
                 <tr>
                   <th className={th}>{view === 'bill' ? 'บริษัท / บิล' : 'บริษัท / รายการที่ลงทะเบียน'}</th>
                   <th className={`${th} text-center`}>ผู้ลงทะเบียน</th>
-                  <th className={`${th} text-right`}>รับเงินแล้ว</th>
-                  <th className={`${th} text-right`}>ชำระภายหลัง</th>
-                  <th className={`${th} text-right`}>รอตรวจ</th>
+                  <th className={`${th} text-right`}>{REVENUE_BUCKET.received.th}</th>
+                  <th className={`${th} text-right`}>{REVENUE_BUCKET.outstanding.th}</th>
+                  <th className={`${th} text-right`}>{REVENUE_BUCKET.review.th}</th>
                   <th className={`${th} text-right`}>ยอดรวม</th>
                 </tr>
               </thead>

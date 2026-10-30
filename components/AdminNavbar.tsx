@@ -17,6 +17,7 @@ import {
   Activity,
   FileClock,
   DollarSign,
+  BookOpenCheck,
   Users,
   Settings,
   Mail,
@@ -28,7 +29,7 @@ import {
   Wrench
 } from 'lucide-react';
 
-export type AdminTab = 'dashboard' | 'tools' | 'forms' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'export-history' | 'receipt-requests' | 'emails' | 'settings';
+export type AdminTab = 'dashboard' | 'tools' | 'forms' | 'revenue-ledger' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'export-history' | 'receipt-requests' | 'emails' | 'settings';
 
 interface AdminNavbarProps {
   activeTab: AdminTab;
@@ -97,11 +98,12 @@ export const navGroups: { title: string; items: NavItem[] }[] = [
       { id: 'verify-slip', labelTh: 'ตรวจสอบการชำระเงิน', labelEn: 'Payment Verification', icon: Receipt, badgeKey: 'slips' },
       { id: 'receipt-requests', labelTh: 'คำขอใบเสร็จ', labelEn: 'Receipt Requests', icon: FileClock },
       {
-        id: 'revenue-report',
+        id: 'revenue-ledger',
         labelTh: 'รายงานรายได้',
         labelEn: 'Revenue Report',
         icon: DollarSign,
         subTabs: [
+          { id: 'revenue-ledger', labelTh: 'สมุดรายได้', icon: BookOpenCheck },
           { id: 'revenue-report', labelTh: 'ตามการประชุม', icon: DollarSign },
           { id: 'company-revenue', labelTh: 'ยอดรวมรายบริษัท', icon: Building2 },
         ],

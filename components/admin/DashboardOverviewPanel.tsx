@@ -437,7 +437,7 @@ export function DashboardOverviewPanel({
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="text-xs text-slate-500">ยอดเงินรวม</div>
+                        <div className="text-xs text-slate-500">รับเงินแล้ว</div>
                         <div className="text-sm sm:text-base font-extrabold text-emerald-700">
                           ฿{m.revenue.toLocaleString()}
                         </div>

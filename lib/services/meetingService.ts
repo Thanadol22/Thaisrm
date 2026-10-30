@@ -1,5 +1,7 @@
 import prisma from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
+import { getPaymentSlipSnapshot } from '@/lib/services/paymentSlipSnapshot';
+import { classifyBill } from '@/lib/revenueStatus';
 
 /* ─── Types ─────────────────────────────────────────────────────────── */
 
@@ -311,35 +313,24 @@ export async function getMeetings(params: GetMeetingsParams = {}) {
         tasks.push(Promise.resolve([]));
       }
 
-      if (p.payment_slips?.groupBy) {
-        tasks.push(
-          p.payment_slips.groupBy({
-            by: ['meeting_id'],
-            where: {
-              meeting_id: { in: meetingIds },
-              status: 'approved',
-            },
-            _sum: { amount: true },
-          })
-        );
-        // บันทึกแยกสำหรับผู้ดูแลระบบ (ยอดรวมอยู่ในบิลอื่นแล้ว) ไม่นับรายได้ซ้ำ: หักออกจากยอดรวม
-        // (ใช้ NOT กับ JSON path ไม่ได้ เพราะรายการที่ไม่มีคีย์นี้จะถูกตัดออกทั้งหมด)
-        tasks.push(
-          p.payment_slips.groupBy({
-            by: ['meeting_id'],
-            where: {
-              meeting_id: { in: meetingIds },
-              status: 'approved',
-              selected_activities: { path: ['adminOnly'], equals: true },
-            },
-            _sum: { amount: true },
-          })
-        );
-      } else {
-        tasks.push(Promise.resolve([]), Promise.resolve([]));
-      }
+      // รายได้ของรอบ = ยอดที่รับเงินแล้วตามเกณฑ์กลาง (lib/revenueStatus.ts) ตรงกับสมุดรายได้
+      // ไม่นับบิลชำระภายหลังที่ยังไม่จ่าย บิลรอตรวจ บิลยกเลิก และบันทึกแยกของผู้ดูแลระบบ
+      const meetingIdSet = new Set(meetingIds);
+      tasks.push(
+        getPaymentSlipSnapshot().then((rows) => {
+          const sums = new Map<string, number>();
+          for (const s of rows) {
+            if (!meetingIdSet.has(s.meeting_id)) continue;
+            const payload = s.selected_activities as any;
+            const status = classifyBill({ ...s, adminOnly: Boolean(payload && typeof payload === 'object' && payload.adminOnly) });
+            if (status !== 'received') continue;
+            sums.set(s.meeting_id, (sums.get(s.meeting_id) || 0) + (Number(s.amount) || 0));
+          }
+          return sums;
+        })
+      );
 
-      const [attendancesStats, revenueStats, adminLedgerStats] = await Promise.all(tasks);
+      const [attendancesStats, receivedByMeeting] = await Promise.all(tasks);
 
       if (Array.isArray(attendancesStats)) {
         attendancesStats.forEach((st: any) => {
@@ -347,17 +338,7 @@ export async function getMeetings(params: GetMeetingsParams = {}) {
         });
       }
 
-      if (Array.isArray(revenueStats)) {
-        revenueStats.forEach((rev: any) => {
-          revenueMap.set(rev.meeting_id, rev._sum?.amount || 0);
-        });
-      }
-      if (Array.isArray(adminLedgerStats)) {
-        adminLedgerStats.forEach((rev: any) => {
-          const total = revenueMap.get(rev.meeting_id) || 0;
-          revenueMap.set(rev.meeting_id, Math.max(0, total - (rev._sum?.amount || 0)));
-        });
-      }
+      if (receivedByMeeting instanceof Map) revenueMap = receivedByMeeting;
     } catch (aggErr) {
       console.error('Error aggregating meeting stats:', aggErr);
     }
