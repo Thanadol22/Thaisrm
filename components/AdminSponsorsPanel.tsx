@@ -1,12 +1,15 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { AdminPageHeader, HeaderButton, HeaderTabs } from '@/components/admin/AdminPageHeader';
 import { invalidateSystemCompanies } from '@/components/admin/useSystemCompanies';
+import { DEFAULT_TIER_QUOTAS, sponsorMeetingView, tierWeight, type SponsorTier, type TierQuotas } from '@/lib/sponsorTier';
+import { SponsorTierSettings, fetchTierSettings } from '@/components/admin/SponsorTierSettings';
 import { Btn, IconBtn, EmptyState, StatGrid, StatCard, Toolbar, SearchInput, Segmented, SortSelect, FilterSelect } from '@/components/admin/ui';
 import { sortCountDesc, sortCustom, sortNameAsc, sortNewest, timeOf, useListSort } from '@/lib/listSort';
 import {
   Building2,
+  ChevronDown,
   Users,
   Ticket,
   Plus,
@@ -58,6 +61,7 @@ interface SponsorQuota {
   id?: string;
   sponsor_id?: string;
   meeting_id: string;
+  tier?: string | null;
   quota_seats: number;
   used_seats?: number;
   meeting?: {
@@ -70,15 +74,21 @@ interface SponsorQuota {
 interface SponsorItem {
   id: string;
   name: string;
-  tier: 'Platinum' | 'Gold' | 'Silver';
+  /** ระดับของการประชุมล่าสุดที่กำหนด (sponsors.tier) ระดับรายการประชุมดูที่ quotas */
+  tier: SponsorTier;
   contact_name?: string | null;
   contact_email: string;
   is_active: boolean;
   total_allocated_quota: number;
   total_used_seats: number;
   total_registered_members: number;
+  /** จำนวนผู้ลงทะเบียนแยกตามรหัสการประชุม */
+  registered_by_meeting?: Record<string, number>;
   quotas?: SponsorQuota[];
 }
+
+/** แถวในตารางบริษัท: ระดับ โควต้า และประวัติของการประชุมที่เลือก */
+type MeetingSponsor = Omit<SponsorItem, 'tier'> & { tier: SponsorTier | null; source: SponsorItem };
 
 interface MeetingOption {
   id?: string;
@@ -109,10 +119,10 @@ const COUPON_SORTS = [
   sortCountDesc<CouponItem>((c) => c.used_count, 'ใช้สิทธิ์มากสุด'),
 ];
 const SPONSOR_SORTS = [
-  sortCustom<SponsorItem>('tier', 'ระดับสปอนเซอร์', () => 0),
-  sortNameAsc<SponsorItem>((sp) => sp.name, 'ชื่อบริษัท ก–ฮ'),
-  sortCountDesc<SponsorItem>((sp) => sp.total_allocated_quota, 'โควต้ามากสุด'),
-  sortCountDesc<SponsorItem>((sp) => sp.total_used_seats, 'ใช้สิทธิ์มากสุด', 'used-desc'),
+  sortCustom<MeetingSponsor>('tier', 'ระดับสปอนเซอร์', (a, b) => tierWeight(a.tier) - tierWeight(b.tier)),
+  sortNameAsc<MeetingSponsor>((sp) => sp.name, 'ชื่อบริษัท ก–ฮ'),
+  sortCountDesc<MeetingSponsor>((sp) => sp.total_allocated_quota, 'โควต้ามากสุด'),
+  sortCountDesc<MeetingSponsor>((sp) => sp.total_used_seats, 'ใช้สิทธิ์มากสุด', 'used-desc'),
 ];
 
 export default function AdminSponsorsPanel({
@@ -136,8 +146,10 @@ export default function AdminSponsorsPanel({
 
   // ─── Coupon Tab States ───
   const [coupons, setCoupons] = useState<CouponItem[]>([]);
-  const [couponsLoading, setCouponsLoading] = useState(false);
-  const [selectedCouponMeeting, setSelectedCouponMeeting] = useState<string>('TSRM34');
+  const [couponsLoading, setCouponsLoading] = useState(true);
+  // ว่าง = ยังไม่รู้รอบล่าสุด รอโหลดรายการประชุมก่อนค่อยดึงคูปอง
+  const [selectedCouponMeeting, setSelectedCouponMeeting] = useState<string>('');
+  const couponRequestRef = useRef(0);
   const [couponSearchQuery, setCouponSearchQuery] = useState<string>('');
   const [couponPage, setCouponPage] = useState(1);
   const [couponPageSize, setCouponPageSize] = useState(10);
@@ -159,10 +171,10 @@ export default function AdminSponsorsPanel({
   const [companyMemberOpen, setCompanyMemberOpen] = useState(initialAction === 'company-member');
   const [newSponsorForm, setNewSponsorForm] = useState({
     name: '',
-    tier: 'Silver' as 'Platinum' | 'Gold' | 'Silver',
+    tier: '' as SponsorTier | '',
     contactEmail: '',
     contactName: '',
-    meetingId: 'TSRM34',
+    meetingId: '',
     initialQuota: '0',
   });
   const [addingSponsor, setAddingSponsor] = useState(false);
@@ -173,11 +185,11 @@ export default function AdminSponsorsPanel({
   const [editSponsorForm, setEditSponsorForm] = useState({
     id: '',
     name: '',
-    tier: 'Silver' as 'Platinum' | 'Gold' | 'Silver',
+    tier: '' as SponsorTier | '',
     contactEmail: '',
     contactName: '',
     isActive: true,
-    meetingId: 'TSRM34',
+    meetingId: '',
     quotaSeats: '0',
   });
   const [savingEdit, setSavingEdit] = useState(false);
@@ -215,11 +227,11 @@ export default function AdminSponsorsPanel({
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // Sort meetings (Latest upcoming meeting first, e.g. TSRM34)
+  // รอบที่ยังไม่จัด (upcoming) ขึ้นก่อน นอกนั้นคงลำดับจาก API (ใหม่สุดก่อน)
   const sortedMeetings = useMemo(() => {
     return [...meetings].sort((a, b) => {
-      const isUpcomingA = a.status === 'upcoming' || (a.meeting_id && a.meeting_id.includes('34'));
-      const isUpcomingB = b.status === 'upcoming' || (b.meeting_id && b.meeting_id.includes('34'));
+      const isUpcomingA = a.status === 'upcoming';
+      const isUpcomingB = b.status === 'upcoming';
       if (isUpcomingA && !isUpcomingB) return -1;
       if (!isUpcomingA && isUpcomingB) return 1;
       return 0;
@@ -277,12 +289,15 @@ export default function AdminSponsorsPanel({
           activities: m.activities,
         }));
         setMeetings(mapped);
-        const latestMId = mapped[0]?.meeting_id || 'TSRM34';
-        setSelectedCouponMeeting(latestMId);
+        const latestMId = mapped[0]?.meeting_id || '';
+        setSelectedCouponMeeting(latestMId || 'all');
         setNewSponsorForm((prev) => ({ ...prev, meetingId: latestMId }));
+      } else {
+        setSelectedCouponMeeting('all');
       }
     } catch (err) {
       console.error('Failed to load meetings:', err);
+      setSelectedCouponMeeting('all');
     }
   }, []);
 
@@ -306,6 +321,9 @@ export default function AdminSponsorsPanel({
 
   // ─── Fetch Coupons List ───
   const fetchCoupons = async () => {
+    if (!selectedCouponMeeting) return;
+    // ผลของคำขอเก่า (เช่น รอบที่เลือกไว้ก่อนเปลี่ยน) ห้ามทับผลของรอบที่เลือกล่าสุด
+    const requestId = ++couponRequestRef.current;
     setCouponsLoading(true);
     try {
       let url = '/api/coupons';
@@ -322,6 +340,7 @@ export default function AdminSponsorsPanel({
 
       const res = await fetch(url);
       const json = await res.json();
+      if (requestId !== couponRequestRef.current) return;
       if (json.success && Array.isArray(json.data)) {
         setCoupons(json.data);
       } else {
@@ -331,23 +350,23 @@ export default function AdminSponsorsPanel({
       console.error('Failed to load coupons:', err);
       showToast('ไม่สามารถดึงข้อมูลคูปองได้', 'error');
     } finally {
-      setCouponsLoading(false);
+      if (requestId === couponRequestRef.current) setCouponsLoading(false);
     }
   };
 
   useEffect(() => {
     fetchSponsors();
     fetchMeetings();
-    fetchCoupons();
   }, [fetchMeetings]);
 
+  // คูปองโหลดเมื่อรู้รอบประชุมแล้ว และทุกครั้งที่เปลี่ยนรอบ
   useEffect(() => {
-    if (activeSubTab === 'coupons') {
-      fetchCoupons();
-    } else if (activeSubTab === 'sponsors') {
-      fetchSponsors();
-    }
-  }, [activeSubTab, selectedCouponMeeting]);
+    fetchCoupons();
+  }, [selectedCouponMeeting]);
+
+  useEffect(() => {
+    if (activeSubTab === 'sponsors') fetchSponsors();
+  }, [activeSubTab]);
 
   // Sponsors Map for fast coupon lookup (sorted newest first)
   const couponsByCompany = useMemo(() => {
@@ -392,10 +411,84 @@ export default function AdminSponsorsPanel({
   const { sort: sortCouponList } = couponSort;
   const { sort: sortSponsorList } = sponsorSort;
 
+  // การประชุมที่ดูในตารางบริษัท (ระดับ โควต้า และประวัติผูกกับการประชุม) ไม่มีตัวเลือกทุกงาน จึงใช้รอบล่าสุดแทน
+  const viewMeetingId =
+    selectedCouponMeeting && selectedCouponMeeting !== 'all' ? selectedCouponMeeting : sortedMeetings[0]?.meeting_id || sortedMeetings[0]?.id || '';
+  const viewMeetingName = (() => {
+    const m = meetings.find((x) => (x.meeting_id || x.id) === viewMeetingId);
+    return m?.meeting_name || m?.titleTh || viewMeetingId;
+  })();
+  const meetingSponsors = useMemo(
+    () =>
+      sponsors.map((sp): MeetingSponsor => {
+        const view = sponsorMeetingView(sp, viewMeetingId);
+        return {
+          ...sp,
+          tier: view.tier,
+          total_allocated_quota: view.quotaSeats,
+          total_used_seats: view.usedSeats,
+          total_registered_members: view.registeredMembers,
+          source: sp,
+        };
+      }),
+    [sponsors, viewMeetingId]
+  );
+
+  // โควต้าเริ่มต้นของแต่ละระดับ แยกตามงานประชุม (เลือกระดับในฟอร์มบริษัทแล้วเติมโควต้าให้)
+  const [tierQuotaMap, setTierQuotaMap] = useState<Record<string, TierQuotas>>({});
+  const tierQuotasOf = (mId: string) => tierQuotaMap[mId] ?? DEFAULT_TIER_QUOTAS;
+  const defaultSeatsFor = (mId: string, tier: SponsorTier | '') => (tier ? String(tierQuotasOf(mId)[tier]) : '0');
+  const formMeetingIds = [addSponsorOpen ? newSponsorForm.meetingId : '', editSponsorOpen ? editSponsorForm.meetingId : ''].join('|');
+  useEffect(() => {
+    formMeetingIds
+      .split('|')
+      .filter((mId) => mId && !tierQuotaMap[mId])
+      .forEach((mId) =>
+        fetchTierSettings(mId).then((settings) => {
+          if (settings) setTierQuotaMap((prev) => ({ ...prev, [mId]: settings.quotas }));
+        })
+      );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formMeetingIds]);
+
+  // เลือกระดับจากตาราง: บันทึกทันที แล้วอัปเดตแถวโควต้าของงานนี้ในรายการ (ไม่ต้องโหลดบริษัททั้งหมดใหม่)
+  const [tierSavingId, setTierSavingId] = useState<string | null>(null);
+  const handleChangeTier = async (sponsor: SponsorItem, tier: SponsorTier | '') => {
+    if (!viewMeetingId) return;
+    setTierSavingId(sponsor.id);
+    try {
+      const res = await fetch('/api/admin/sponsors/tiers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ meetingId: viewMeetingId, sponsorId: sponsor.id, tier }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error);
+      setSponsors((prev) =>
+        prev.map((sp) =>
+          sp.id !== sponsor.id
+            ? sp
+            : {
+                ...sp,
+                quotas: [
+                  ...(sp.quotas || []).filter((q) => q.meeting_id !== viewMeetingId),
+                  { ...(sp.quotas || []).find((q) => q.meeting_id === viewMeetingId), ...data.quota },
+                ],
+              }
+        )
+      );
+      showToast(tier ? `ตั้ง ${sponsor.name} เป็น ${tier} โควต้า ${data.quota.quota_seats} ที่นั่ง` : `ยกเลิกระดับของ ${sponsor.name} แล้ว`);
+    } catch (err) {
+      showToast(err instanceof Error && err.message ? err.message : 'บันทึกระดับไม่สำเร็จ', 'error');
+    } finally {
+      setTierSavingId(null);
+    }
+  };
+
   // Filtered Sponsors
   const filteredSponsors = useMemo(() => {
-    return sortSponsorList(sponsors.filter((sp) => {
-      const matchesTier = selectedTier === 'all' || sp.tier === selectedTier;
+    return sortSponsorList(meetingSponsors.filter((sp) => {
+      const matchesTier = selectedTier === 'all' || (selectedTier === 'none' ? !sp.tier : sp.tier === selectedTier);
       const matchesSearch =
         !sponsorSearch ||
         sp.name.toLowerCase().includes(sponsorSearch.toLowerCase()) ||
@@ -403,18 +496,20 @@ export default function AdminSponsorsPanel({
         (sp.contact_name && sp.contact_name.toLowerCase().includes(sponsorSearch.toLowerCase()));
       return matchesTier && matchesSearch;
     }));
-  }, [sponsors, selectedTier, sponsorSearch, sortSponsorList]);
+  }, [meetingSponsors, selectedTier, sponsorSearch, sortSponsorList]);
 
-  // Sponsor & Quota Stats
+  // Sponsor & Quota Stats (ของการประชุมที่เลือก)
   const sponsorStats = useMemo(() => {
-    const total = sponsors.length;
-    const platinum = sponsors.filter((s) => s.tier === 'Platinum').length;
-    const gold = sponsors.filter((s) => s.tier === 'Gold').length;
-    const silver = sponsors.filter((s) => s.tier === 'Silver').length;
-    const totalQuota = sponsors.reduce((sum, s) => sum + (s.total_allocated_quota || 0), 0);
-    const totalUsed = sponsors.reduce((sum, s) => sum + (s.total_used_seats || 0), 0);
-    return { total, platinum, gold, silver, totalQuota, totalUsed };
-  }, [sponsors]);
+    const list = meetingSponsors;
+    const total = list.length;
+    const platinum = list.filter((s) => s.tier === 'Platinum').length;
+    const gold = list.filter((s) => s.tier === 'Gold').length;
+    const silver = list.filter((s) => s.tier === 'Silver').length;
+    const none = list.filter((s) => !s.tier).length;
+    const totalQuota = list.reduce((sum, s) => sum + (s.total_allocated_quota || 0), 0);
+    const totalUsed = list.reduce((sum, s) => sum + (s.total_used_seats || 0), 0);
+    return { total, platinum, gold, silver, none, totalQuota, totalUsed };
+  }, [meetingSponsors]);
 
   // Coupon Stats (based on latest coupons)
   const couponStats = useMemo(() => {
@@ -427,17 +522,13 @@ export default function AdminSponsorsPanel({
 
   // Sort latest coupons by sponsor tier and company order to match the sponsor page exactly
   const sortedCoupons = useMemo(() => {
-    const sponsorMap = new Map<string, { tier: string; index: number }>();
+    const sponsorMap = new Map<string, { sponsor: SponsorItem; index: number }>();
     sponsors.forEach((sp, idx) => {
-      sponsorMap.set(sp.name.toLowerCase().trim(), { tier: sp.tier, index: idx });
+      sponsorMap.set(sp.name.toLowerCase().trim(), { sponsor: sp, index: idx });
     });
-
-    const getTierWeight = (tier?: string) => {
-      if (tier === 'Platinum') return 1;
-      if (tier === 'Gold') return 2;
-      if (tier === 'Silver') return 3;
-      return 4;
-    };
+    // ระดับของบริษัทในการประชุมของคูปองนั้น
+    const couponTier = (c: CouponItem, sp?: { sponsor: SponsorItem }) =>
+      tierWeight(sp ? sponsorMeetingView(sp.sponsor, c.meeting_id).tier : null);
 
     const byTier = [...latestCoupons].sort((a, b) => {
       const nameA = (a.company_name || '').toLowerCase().trim();
@@ -446,8 +537,8 @@ export default function AdminSponsorsPanel({
       const spA = sponsorMap.get(nameA);
       const spB = sponsorMap.get(nameB);
 
-      const tierA = getTierWeight(spA?.tier);
-      const tierB = getTierWeight(spB?.tier);
+      const tierA = couponTier(a, spA);
+      const tierB = couponTier(b, spB);
 
       if (tierA !== tierB) return tierA - tierB;
 
@@ -520,7 +611,8 @@ export default function AdminSponsorsPanel({
       const res = await fetch(`/api/sponsors/${sponsor.id}/history`);
       const data = await res.json();
       if (res.ok && data.success) {
-        setHistoryList(data.history || []);
+        // แสดงเฉพาะประวัติของการประชุมที่กำลังดู
+        setHistoryList((data.history || []).filter((row: { meetingId?: string }) => !viewMeetingId || row.meetingId === viewMeetingId));
       }
     } catch (err) {
       console.error('Failed to fetch history:', err);
@@ -531,19 +623,18 @@ export default function AdminSponsorsPanel({
 
   const handleOpenEditSponsor = (sponsor: SponsorItem) => {
     setEditingSponsor(sponsor);
-    const firstQuota = sponsor.quotas && sponsor.quotas.length > 0 ? sponsor.quotas[0] : null;
-    const defaultMId = firstQuota?.meeting_id || sortedMeetings[0]?.meeting_id || 'TSRM34';
-    const defaultQuota = firstQuota ? String(firstQuota.quota_seats) : String(sponsor.total_allocated_quota || 0);
+    // เปิดที่การประชุมที่กำลังดูในตาราง
+    const view = sponsorMeetingView(sponsor, viewMeetingId);
 
     setEditSponsorForm({
       id: sponsor.id,
       name: sponsor.name,
-      tier: sponsor.tier,
+      tier: view.tier || '',
       contactEmail: sponsor.contact_email,
       contactName: sponsor.contact_name || '',
       isActive: sponsor.is_active,
-      meetingId: defaultMId,
-      quotaSeats: defaultQuota,
+      meetingId: viewMeetingId,
+      quotaSeats: String(view.quotaSeats),
     });
     setEditSponsorError('');
     setEditSponsorOpen(true);
@@ -631,10 +722,10 @@ export default function AdminSponsorsPanel({
       );
       setNewSponsorForm({
         name: '',
-        tier: 'Silver',
+        tier: '',
         contactEmail: '',
         contactName: '',
-        meetingId: sortedMeetings[0]?.meeting_id || 'TSRM34',
+        meetingId: viewMeetingId,
         initialQuota: '0',
       });
       fetchSponsors();
@@ -692,6 +783,8 @@ export default function AdminSponsorsPanel({
                   icon={Building2}
                   onClick={() => {
                     setAddSponsorError('');
+                    // เพิ่มบริษัทเข้างานประชุมที่กำลังดูในตาราง
+                    setNewSponsorForm((prev) => ({ ...prev, meetingId: viewMeetingId }));
                     setAddSponsorOpen(true);
                   }}
                 >
@@ -801,8 +894,8 @@ export default function AdminSponsorsPanel({
                   ...sortedMeetings.map((m) => {
                     const mId = m.meeting_id || m.id || '';
                     const mName = m.meeting_name || m.titleTh || mId;
-                    const isUpcoming = m.status === 'upcoming' || mId.includes('34');
-                    return { value: mId, label: `${isUpcoming ? 'รอบล่าสุด · ' : ''}${mName} (${mId})` };
+                    const isLatest = mId === (sortedMeetings[0]?.meeting_id || sortedMeetings[0]?.id);
+                    return { value: mId, label: `${isLatest ? 'รอบล่าสุด · ' : ''}${mName} (${mId})` };
                   }),
                 ]}
               />
@@ -859,6 +952,8 @@ export default function AdminSponsorsPanel({
                         const matchingSponsor = sponsors.find(
                           (s) => s.name.toLowerCase().trim() === (coupon.company_name || '').toLowerCase().trim()
                         );
+                        // ระดับของบริษัทในการประชุมของคูปองนี้
+                        const couponTier = matchingSponsor ? sponsorMeetingView(matchingSponsor, coupon.meeting_id).tier : null;
 
                         return (
                           <tr key={coupon.id} className="hover:bg-slate-50/80 transition-colors">
@@ -883,19 +978,19 @@ export default function AdminSponsorsPanel({
                             <td className="py-3.5 px-4">
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <span className="font-bold text-slate-900 text-sm whitespace-nowrap">{coupon.company_name}</span>
-                                {matchingSponsor && (
+                                {couponTier && (
                                   <span
                                     className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-extrabold border whitespace-nowrap ${
-                                      matchingSponsor.tier === 'Platinum'
+                                      couponTier === 'Platinum'
                                         ? 'bg-purple-50 text-purple-700 border-purple-200'
-                                        : matchingSponsor.tier === 'Gold'
+                                        : couponTier === 'Gold'
                                         ? 'bg-amber-50 text-amber-700 border-amber-200'
                                         : 'bg-slate-100 text-slate-700 border-slate-200'
                                     }`}
                                   >
-                                    {matchingSponsor.tier === 'Platinum' && <Crown className="w-2.5 h-2.5 text-purple-600" />}
-                                    {matchingSponsor.tier === 'Gold' && <Award className="w-2.5 h-2.5 text-amber-600" />}
-                                    {matchingSponsor.tier}
+                                    {couponTier === 'Platinum' && <Crown className="w-2.5 h-2.5 text-purple-600" />}
+                                    {couponTier === 'Gold' && <Award className="w-2.5 h-2.5 text-amber-600" />}
+                                    {couponTier}
                                   </span>
                                 )}
                               </div>
@@ -1012,7 +1107,7 @@ export default function AdminSponsorsPanel({
                                     const compCoupons = couponsByCompany.get((coupon.company_name || '').toLowerCase().trim()) || [coupon];
                                     setSelectedSponsorForCoupons({
                                       name: coupon.company_name,
-                                      tier: matchingSponsor?.tier,
+                                      tier: couponTier ?? undefined,
                                       coupons: compCoupons,
                                     });
                                     setSponsorCouponHistoryOpen(true);
@@ -1060,6 +1155,15 @@ export default function AdminSponsorsPanel({
       {/* ========================================================================= */}
       {activeSubTab === 'sponsors' && (
         <div className="space-y-6">
+          {viewMeetingId && (
+            <SponsorTierSettings
+              meetingId={viewMeetingId}
+              meetingName={viewMeetingName}
+              onSaved={(quotas) => setTierQuotaMap((prev) => ({ ...prev, [viewMeetingId]: quotas }))}
+              onCopied={fetchSponsors}
+              notify={showToast}
+            />
+          )}
           <StatGrid>
             <StatCard
               label="บริษัททั้งหมด"
@@ -1074,7 +1178,7 @@ export default function AdminSponsorsPanel({
               label="ระดับ Platinum"
               value={sponsorStats.platinum}
               unit="บริษัท"
-              hint="โควต้า 20 ที่นั่งต่องาน"
+              hint={`โควต้าเริ่มต้น ${tierQuotasOf(viewMeetingId).Platinum} ที่นั่ง`}
               icon={Crown}
               tone="violet"
               active={selectedTier === 'Platinum'}
@@ -1084,7 +1188,7 @@ export default function AdminSponsorsPanel({
               label="ระดับ Gold"
               value={sponsorStats.gold}
               unit="บริษัท"
-              hint="โควต้า 8 ที่นั่งต่องาน"
+              hint={`โควต้าเริ่มต้น ${tierQuotasOf(viewMeetingId).Gold} ที่นั่ง`}
               icon={Award}
               tone="amber"
               active={selectedTier === 'Gold'}
@@ -1120,16 +1224,31 @@ export default function AdminSponsorsPanel({
               />
             }
             filters={
-              <Segmented
-                value={selectedTier}
-                onChange={setSelectedTier}
-                options={[
-                  { id: 'all', label: 'ทั้งหมด', count: sponsorStats.total },
-                  { id: 'Platinum', label: 'Platinum', count: sponsorStats.platinum },
-                  { id: 'Gold', label: 'Gold', count: sponsorStats.gold },
-                  { id: 'Silver', label: 'Silver', count: sponsorStats.silver },
-                ]}
-              />
+              <>
+                {/* ระดับ โควต้า และประวัติในตาราง เป็นของงานประชุมที่เลือก */}
+                <FilterSelect
+                  value={viewMeetingId}
+                  onChange={setSelectedCouponMeeting}
+                  icon={CalendarDays}
+                  label="งานประชุม"
+                  options={sortedMeetings.map((m, i) => {
+                    const mId = m.meeting_id || m.id || '';
+                    const mName = m.meeting_name || m.titleTh || mId;
+                    return { value: mId, label: `${i === 0 ? 'รอบล่าสุด · ' : ''}${mName} (${mId})` };
+                  })}
+                />
+                <Segmented
+                  value={selectedTier}
+                  onChange={setSelectedTier}
+                  options={[
+                    { id: 'all', label: 'ทั้งหมด', count: sponsorStats.total },
+                    { id: 'Platinum', label: 'Platinum', count: sponsorStats.platinum },
+                    { id: 'Gold', label: 'Gold', count: sponsorStats.gold },
+                    { id: 'Silver', label: 'Silver', count: sponsorStats.silver },
+                    { id: 'none', label: 'ยังไม่กำหนด', count: sponsorStats.none },
+                  ]}
+                />
+              </>
             }
           />
 
@@ -1147,7 +1266,7 @@ export default function AdminSponsorsPanel({
                 <table className="w-full text-left text-xs text-slate-700 min-w-[900px]">
                   <thead className="bg-slate-50 text-slate-600 text-xs font-bold border-b border-slate-200">
                     <tr>
-                      <th className="py-3.5 px-4 whitespace-nowrap min-w-[130px]">ระดับ Tier</th>
+                      <th className="py-3.5 px-4 whitespace-nowrap min-w-[130px]">ระดับสปอนเซอร์</th>
                       <th className="py-3.5 px-4 whitespace-nowrap min-w-[180px]">ชื่อบริษัท</th>
                       <th className="py-3.5 px-4 whitespace-nowrap min-w-[200px]">รหัสคูปองฟรีที่ผูกอยู่</th>
                       <th className="py-3.5 px-4 text-center whitespace-nowrap min-w-[100px]">โควต้าสิทธิ์</th>
@@ -1163,21 +1282,31 @@ export default function AdminSponsorsPanel({
                           ? 'bg-purple-50 text-purple-700 border-purple-200'
                           : sp.tier === 'Gold'
                           ? 'bg-amber-50 text-amber-700 border-amber-200'
-                          : 'bg-slate-100 text-slate-700 border-slate-200';
+                          : sp.tier === 'Silver'
+                          ? 'bg-slate-100 text-slate-700 border-slate-200'
+                          : 'bg-white text-slate-400 border-dashed border-slate-300';
 
                       const matchingCoupons = couponsByCompany.get(sp.name.toLowerCase().trim()) || [];
 
                       return (
                         <tr key={sp.id} className="hover:bg-slate-50/80 transition-colors">
                           <td className="py-3.5 px-4 whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border whitespace-nowrap ${tierBadgeStyle}`}
-                            >
-                              {sp.tier === 'Platinum' && <Crown className="w-3 h-3 text-purple-600" />}
-                              {sp.tier === 'Gold' && <Award className="w-3 h-3 text-amber-600" />}
-                              {sp.tier === 'Silver' && <Medal className="w-3 h-3 text-slate-500" />}
-                              {sp.tier}
-                            </span>
+                            {/* เลือกระดับในงานที่ดูอยู่ บันทึกทันที โควต้าเป็นค่าเริ่มต้นของระดับ */}
+                            <div className="relative inline-flex items-center">
+                              <select
+                                value={sp.tier || ''}
+                                disabled={tierSavingId === sp.id}
+                                onChange={(e) => handleChangeTier(sp.source, e.target.value as SponsorTier | '')}
+                                aria-label={`ระดับสปอนเซอร์ของ ${sp.name}`}
+                                className={`appearance-none pl-2.5 pr-7 py-1 rounded-lg text-[11px] font-extrabold border cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:opacity-60 disabled:cursor-wait ${tierBadgeStyle}`}
+                              >
+                                <option value="">ยังไม่กำหนด</option>
+                                <option value="Platinum">Platinum</option>
+                                <option value="Gold">Gold</option>
+                                <option value="Silver">Silver</option>
+                              </select>
+                              <ChevronDown className="w-3 h-3 absolute right-2 pointer-events-none opacity-70" />
+                            </div>
                           </td>
 
                           <td className="py-3.5 px-4">
@@ -1230,7 +1359,7 @@ export default function AdminSponsorsPanel({
 
                           <td className="py-3.5 px-4 text-center whitespace-nowrap">
                             <button
-                              onClick={() => handleOpenHistory(sp)}
+                              onClick={() => handleOpenHistory(sp.source)}
                               className="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200/80 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                               title="ดูรายชื่อสมาชิกที่บริษัทนี้เคยส่งลงทะเบียน"
                             >
@@ -1248,7 +1377,7 @@ export default function AdminSponsorsPanel({
                                 onClick={() => {
                                   setSelectedSponsorForCoupons({
                                     name: sp.name,
-                                    tier: sp.tier,
+                                    tier: sp.tier ?? undefined,
                                     coupons: matchingCoupons,
                                   });
                                   setSponsorCouponHistoryOpen(true);
@@ -1258,15 +1387,15 @@ export default function AdminSponsorsPanel({
                                 icon={KeyRound}
                                 label="ออกรหัสผ่านชั่วคราว กรณีตัวแทนหาอีเมลไม่เจอ"
                                 tone="green"
-                                onClick={() => handleOpenTempCode(sp)}
+                                onClick={() => handleOpenTempCode(sp.source)}
                               />
-                              <IconBtn icon={Pencil} label="แก้ไขข้อมูลบริษัทและโควต้า" tone="amber" onClick={() => handleOpenEditSponsor(sp)} />
+                              <IconBtn icon={Pencil} label="แก้ไขข้อมูลบริษัทและโควต้า" tone="amber" onClick={() => handleOpenEditSponsor(sp.source)} />
                               <IconBtn
                                 icon={Trash2}
                                 label="ลบข้อมูลบริษัทสปอนเซอร์"
                                 tone="rose"
                                 onClick={() => {
-                                  setSponsorToDelete(sp);
+                                  setSponsorToDelete(sp.source);
                                   setDeleteSponsorOpen(true);
                                 }}
                               />
@@ -1307,7 +1436,7 @@ export default function AdminSponsorsPanel({
                       รายชื่อสมาชิกที่ {selectedSponsorForHistory?.name} ส่งลงทะเบียน
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      อีเมลตัวแทน: <span className="font-mono font-medium text-slate-700">{selectedSponsorForHistory?.contact_email}</span>
+                      {viewMeetingName} · อีเมลตัวแทน: <span className="font-mono font-medium text-slate-700">{selectedSponsorForHistory?.contact_email}</span>
                     </p>
                   </div>
                 </div>
@@ -1441,22 +1570,21 @@ export default function AdminSponsorsPanel({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      ระดับ Tier <span className="text-red-500">*</span>
+                      ระดับสปอนเซอร์ในงานที่เลือก
                     </label>
                     <select
                       value={newSponsorForm.tier}
                       onChange={(e) => {
-                        const t = e.target.value as any;
-                        let q = '0';
-                        if (t === 'Platinum') q = '20';
-                        else if (t === 'Gold') q = '8';
-                        setNewSponsorForm({ ...newSponsorForm, tier: t, initialQuota: q });
+                        // เลือกระดับ = เติมโควต้าเริ่มต้นของระดับในงานที่เลือก (แก้ได้)
+                        const t = e.target.value as SponsorTier | '';
+                        setNewSponsorForm({ ...newSponsorForm, tier: t, initialQuota: defaultSeatsFor(newSponsorForm.meetingId, t) });
                       }}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs focus:bg-white focus:outline-none focus:border-blue-500 transition-colors cursor-pointer"
                     >
-                      <option value="Platinum">💎 Platinum (20 ที่นั่ง)</option>
-                      <option value="Gold">🥇 Gold (8 ที่นั่ง)</option>
-                      <option value="Silver">🥈 Silver (บูธ/งาน)</option>
+                      <option value="">ยังไม่กำหนด</option>
+                      <option value="Platinum">💎 Platinum · {tierQuotasOf(newSponsorForm.meetingId).Platinum} ที่นั่ง</option>
+                      <option value="Gold">🥇 Gold · {tierQuotasOf(newSponsorForm.meetingId).Gold} ที่นั่ง</option>
+                      <option value="Silver">🥈 Silver · {tierQuotasOf(newSponsorForm.meetingId).Silver} ที่นั่ง</option>
                     </select>
                   </div>
 
@@ -1478,7 +1606,7 @@ export default function AdminSponsorsPanel({
                 {meetings.length > 0 && (
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      ผูกโควต้ากับงานประชุม
+                      ผูกระดับและโควต้ากับงานประชุม
                     </label>
                     <select
                       value={newSponsorForm.meetingId}
@@ -1597,16 +1725,25 @@ export default function AdminSponsorsPanel({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      ระดับ Tier <span className="text-red-500">*</span>
+                      ระดับสปอนเซอร์ในงานที่เลือก
                     </label>
                     <select
                       value={editSponsorForm.tier}
-                      onChange={(e) => setEditSponsorForm({ ...editSponsorForm, tier: e.target.value as any })}
+                      onChange={(e) => {
+                        // เลือกระดับ = เติมโควต้าเริ่มต้นของระดับในงานที่เลือก (แก้ได้)
+                        const t = e.target.value as SponsorTier | '';
+                        setEditSponsorForm({
+                          ...editSponsorForm,
+                          tier: t,
+                          quotaSeats: t ? defaultSeatsFor(editSponsorForm.meetingId, t) : editSponsorForm.quotaSeats,
+                        });
+                      }}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs focus:bg-white focus:outline-none focus:border-blue-500 transition-colors cursor-pointer"
                     >
-                      <option value="Platinum">💎 Platinum</option>
-                      <option value="Gold">🥇 Gold</option>
-                      <option value="Silver">🥈 Silver</option>
+                      <option value="">ยังไม่กำหนด</option>
+                      <option value="Platinum">💎 Platinum · {tierQuotasOf(editSponsorForm.meetingId).Platinum} ที่นั่ง</option>
+                      <option value="Gold">🥇 Gold · {tierQuotasOf(editSponsorForm.meetingId).Gold} ที่นั่ง</option>
+                      <option value="Silver">🥈 Silver · {tierQuotasOf(editSponsorForm.meetingId).Silver} ที่นั่ง</option>
                     </select>
                   </div>
 
@@ -1628,7 +1765,7 @@ export default function AdminSponsorsPanel({
                 <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-100 space-y-3">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-blue-900">
                     <Ticket className="w-4 h-4 text-blue-600" />
-                    <span>จัดการโควต้าที่นั่ง</span>
+                    <span>ระดับและโควต้าของแต่ละงานประชุม</span>
                   </div>
 
                   {meetings.length > 0 && (
@@ -1641,11 +1778,13 @@ export default function AdminSponsorsPanel({
                           value={editSponsorForm.meetingId}
                           onChange={(e) => {
                             const mId = e.target.value;
-                            const found = (editingSponsor?.quotas || []).find((q) => q.meeting_id === mId);
+                            // เปลี่ยนงาน = ระดับและโควต้าของงานนั้น (ยังไม่กำหนด = เริ่มใหม่)
+                            const view = sponsorMeetingView(editingSponsor || {}, mId);
                             setEditSponsorForm((prev) => ({
                               ...prev,
                               meetingId: mId,
-                              quotaSeats: found ? String(found.quota_seats) : '0',
+                              tier: view.tier || '',
+                              quotaSeats: String(view.quotaSeats),
                             }));
                           }}
                           className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 text-xs focus:outline-none focus:border-blue-500"

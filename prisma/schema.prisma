@@ -376,6 +376,8 @@ model sponsor_quotas {
   id           String    @id @default(uuid()) @db.VarChar(50)
   sponsor_id   String    @db.VarChar(50)
   meeting_id   String    @db.VarChar(50)
+  /// ระดับสปอนเซอร์ของบริษัทในการประชุมนี้ (Platinum/Gold/Silver) ว่าง = ยังไม่กำหนด
+  tier         String?   @db.VarChar(50)
   quota_seats  Int       @default(0)
   used_seats   Int       @default(0)
   members_only Boolean   @default(true)

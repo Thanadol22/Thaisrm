@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { getSponsorRegistrationRows, sponsorMemberHistory } from '@/lib/services/sponsorRegistrationService';
 import { sponsorEmailMemberConflict } from '@/lib/validators/accountEmail';
+import { normalizeTier } from '@/lib/sponsorTier';
 
 // GET /api/sponsors - ดึงรายชื่อบริษัททั้งหมด พร้อมข้อมูลโควต้าและสถิติการลงทะเบียน
 export async function GET(req: NextRequest) {
@@ -144,10 +145,15 @@ export async function GET(req: NextRequest) {
 
     // นับจากบิลลงทะเบียนกลุ่มและรายการโควต้า (sponsor_group_members ไม่มีรายการที่ลงผ่านแบบฟอร์มกลุ่ม)
     const registrationRows = await getSponsorRegistrationRows();
-    data = data.map((d) => ({
-      ...d,
-      total_registered_members: sponsorMemberHistory(registrationRows, d).length,
-    }));
+    data = data.map((d) => {
+      const history = sponsorMemberHistory(registrationRows, d);
+      // จำนวนผู้ลงทะเบียนแยกตามการประชุม ใช้แสดงประวัติของการประชุมที่เลือก
+      const registeredByMeeting: Record<string, number> = {};
+      history.forEach((r) => {
+        registeredByMeeting[r.meetingId] = (registeredByMeeting[r.meetingId] || 0) + 1;
+      });
+      return { ...d, total_registered_members: history.length, registered_by_meeting: registeredByMeeting };
+    });
 
     return NextResponse.json({
       success: true,
@@ -183,10 +189,12 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const name = (body.name || '').trim();
-    const tier = (body.tier || 'Silver').trim();
+    // ระดับของการประชุมที่เลือก (ว่าง = ยังไม่กำหนด) sponsors.tier ต้องมีค่า จึงใช้ Silver เป็นค่าตั้งต้น
+    const meetingTier = normalizeTier(body.tier);
+    const tier = meetingTier || 'Silver';
     const contactEmail = (body.contactEmail || '').trim().toLowerCase();
     const contactName = (body.contactName || '').trim();
-    const initialQuota = parseInt(body.initialQuota || '0', 10);
+    const initialQuota = Math.max(0, parseInt(body.initialQuota || '0', 10) || 0);
     const meetingId = body.meetingId;
 
     if (!name || !contactEmail) {
@@ -242,17 +250,22 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      // หากระบุโควต้าและงานประชุม ให้สร้าง sponsor_quotas และสร้างคูปองฟรี Main Program อัตโนมัติ
-      if (meetingId && initialQuota > 0) {
+      // ระบุงานประชุม: บันทึกระดับและโควต้าของการประชุมนั้น
+      if (meetingId) {
         await prismaAny.sponsor_quotas.create({
           data: {
             sponsor_id: sponsor.id,
             meeting_id: meetingId,
+            tier: meetingTier,
             quota_seats: initialQuota,
             used_seats: 0,
             members_only: true,
           },
         });
+      }
+
+      // มีโควต้า: สร้างคูปองฟรี Main Program อัตโนมัติ
+      if (meetingId && initialQuota > 0) {
 
         // สร้างรหัสคูปองฟรี Main Program ให้อัตโนมัติ
         let couponCode = '';
@@ -297,11 +310,14 @@ export async function POST(req: NextRequest) {
       `;
       sponsor = inserted[0];
 
-      if (meetingId && initialQuota > 0 && sponsor?.id) {
+      if (meetingId && sponsor?.id) {
         await prisma.$executeRaw`
-          INSERT INTO sponsor_quotas (id, sponsor_id, meeting_id, quota_seats, used_seats, members_only, created_at, updated_at)
-          VALUES (gen_random_uuid()::text, ${sponsor.id}, ${meetingId}, ${initialQuota}, 0, true, NOW(), NOW())
+          INSERT INTO sponsor_quotas (id, sponsor_id, meeting_id, tier, quota_seats, used_seats, members_only, created_at, updated_at)
+          VALUES (gen_random_uuid()::text, ${sponsor.id}, ${meetingId}, ${meetingTier}, ${initialQuota}, 0, true, NOW(), NOW())
         `;
+      }
+
+      if (meetingId && initialQuota > 0 && sponsor?.id) {
 
         let couponCode = '';
         for (let i = 0; i < 10; i++) {

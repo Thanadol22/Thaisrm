@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { getSponsorRegistrationRows, sponsorMemberHistory } from '@/lib/services/sponsorRegistrationService';
 import { sponsorEmailMemberConflict } from '@/lib/validators/accountEmail';
+import { normalizeTier } from '@/lib/sponsorTier';
+import { syncSponsorCurrentTier } from '@/lib/services/sponsorTierService';
 
 // GET /api/sponsors/[id] - ดึงข้อมูลบริษัทสปอนเซอร์รายบริษัท
 export async function GET(
@@ -122,7 +124,9 @@ export async function PUT(
     const body = await req.json();
 
     const name = (body.name || '').trim();
-    const tier = (body.tier || 'Silver').trim();
+    // ระบุงานประชุม = tier คือระดับของการประชุมนั้น (ว่าง = ยังไม่กำหนด) แล้ว sponsors.tier ตามการประชุมล่าสุด
+    const meetingTier = normalizeTier(body.tier);
+    const tier = meetingTier || 'Silver';
     const contactEmail = (body.contactEmail || body.contact_email || '').trim().toLowerCase();
     const contactName = (body.contactName ?? body.contact_name ?? '').trim();
     const isActive = body.isActive !== undefined ? Boolean(body.isActive) : (body.is_active !== undefined ? Boolean(body.is_active) : true);
@@ -171,7 +175,7 @@ export async function PUT(
         where: { id },
         data: {
           name,
-          tier,
+          ...(meetingId ? {} : { tier }),
           contact_email: contactEmail,
           contact_name: contactName || null,
           is_active: isActive,
@@ -179,8 +183,9 @@ export async function PUT(
         },
       });
 
-      // จัดการโควต้าของงานประชุมถ้ามีการระบุ
-      if (meetingId && !isNaN(Number(quotaSeats))) {
+      // ระดับและโควต้าของงานประชุมที่ระบุ
+      if (meetingId) {
+        const seats = Number.isNaN(Number(quotaSeats)) ? undefined : Math.max(0, Number(quotaSeats));
         await prismaAny.sponsor_quotas.upsert({
           where: {
             sponsor_id_meeting_id: {
@@ -189,17 +194,20 @@ export async function PUT(
             },
           },
           update: {
-            quota_seats: Number(quotaSeats),
+            tier: meetingTier,
+            ...(seats !== undefined ? { quota_seats: seats } : {}),
             updated_at: new Date(),
           },
           create: {
             sponsor_id: id,
             meeting_id: meetingId,
-            quota_seats: Number(quotaSeats),
+            tier: meetingTier,
+            quota_seats: seats ?? 0,
             used_seats: 0,
             members_only: true,
           },
         });
+        await syncSponsorCurrentTier(id);
       }
     } else {
       // Raw SQL Fallback
@@ -236,10 +244,10 @@ export async function PUT(
 
       if (meetingId && !isNaN(Number(quotaSeats))) {
         await prisma.$executeRaw`
-          INSERT INTO sponsor_quotas (id, sponsor_id, meeting_id, quota_seats, used_seats, members_only, created_at, updated_at)
-          VALUES (gen_random_uuid()::text, ${id}, ${meetingId}, ${Number(quotaSeats)}, 0, true, NOW(), NOW())
+          INSERT INTO sponsor_quotas (id, sponsor_id, meeting_id, tier, quota_seats, used_seats, members_only, created_at, updated_at)
+          VALUES (gen_random_uuid()::text, ${id}, ${meetingId}, ${meetingTier}, ${Number(quotaSeats)}, 0, true, NOW(), NOW())
           ON CONFLICT (sponsor_id, meeting_id)
-          DO UPDATE SET quota_seats = ${Number(quotaSeats)}, updated_at = NOW()
+          DO UPDATE SET tier = ${meetingTier}, quota_seats = ${Number(quotaSeats)}, updated_at = NOW()
         `;
       }
     }
