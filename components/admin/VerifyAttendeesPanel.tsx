@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { AttendeeItem, MeetingItem, SlipItem, isCheckedInToday } from './types';
 import type { ExportProgram } from './AttendeeExportModal';
 import { ProgramCheckInButtons, type ProgramCheckInItem } from './ProgramCheckInButtons';
+import { CheckInEditModal } from './CheckInEditModal';
 import {
   attendeeCheckedInProgram,
   attendeeHasProgram,
@@ -78,6 +79,8 @@ export interface VerifyAttendeesPanelProps {
   /** สลิปที่รอตรวจสอบ — ผู้ลงทะเบียนที่ยังไม่อนุมัติบางรายการยังไม่อยู่ในรายชื่อ จึงแจ้งให้ไปตรวจ */
   pendingSlips?: SlipItem[];
   onOpenSlipReview?: () => void;
+  /** แก้ไขการเช็คอินจากหน้าต่างดินสอแล้ว ให้หน้าหลักโหลดรายชื่อของรอบนั้นใหม่ */
+  onCheckInsChanged?: (meetingId?: string) => void;
 }
 
 export function VerifyAttendeesPanel({
@@ -91,6 +94,7 @@ export function VerifyAttendeesPanel({
   onRequestAttendees,
   pendingSlips = [],
   onOpenSlipReview,
+  onCheckInsChanged,
 }: VerifyAttendeesPanelProps) {
   // Find current ongoing meeting (or first upcoming, or fallback to first meeting)
   const currentOngoingMeeting = useMemo(() => defaultMeetingOf(meetings), [meetings]);
@@ -129,6 +133,8 @@ export function VerifyAttendeesPanel({
 
   // Status Edit Modal State
   const [editingStatusAttendee, setEditingStatusAttendee] = useState<AttendeeItem | null>(null);
+  // ปุ่มดินสอ = แก้ไขการเช็คอิน (เช็คอินย้อนหลัง / ยกเลิกของวันใดก็ได้)
+  const [editingCheckInAttendee, setEditingCheckInAttendee] = useState<AttendeeItem | null>(null);
   const [editStatusValue, setEditStatusValue] = useState<'paid' | 'pending' | 'rejected'>('paid');
   const [editRejectionReason, setEditRejectionReason] = useState<string>('');
   const [isSavingStatus, setIsSavingStatus] = useState<boolean>(false);
@@ -660,6 +666,9 @@ export function VerifyAttendeesPanel({
   // คนที่ลงหลายรายการแบบออนไซต์: แยกปุ่มเช็คอินรายรายการ รายการที่เช็คอินแล้วของวันนี้เป็นสีเทา
   // (ปุ่มเช็คอิน/ยกเลิกใช้กับบัตรของวันนี้เสมอ จึงไม่ดูตามวันที่เลือกดูอยู่)
   const programDoneToday = (a: AttendeeItem, prog: { id: string }) => dayCheckinsOf(a, todayDateKey, prog).length > 0;
+  // เช็คอินรายการนี้วันก่อนแล้ว และวันนี้ไม่มีบัตรของรายการนี้ให้เช็คอินอีก (Main หลายวันยังเช็คอินวันถัดไปได้)
+  const programDoneEarlier = (a: AttendeeItem, prog: { id: string; name: string }) =>
+    (programCheckinsOf(a, prog).length > 0 || isUnlinkedCheckin(a)) && !hasPassOnDay(a, todayDateKey, prog);
   // ปุ่มเช็คอินรายรายการของทุกคน (ระบบกลางเดียวกันทุกแถว) — ไม่มีข้อมูลรายการ = ปุ่มเดียวเช็คอินทุกรายการของวันนี้
   const checkInItemsOf = (a: AttendeeItem): ProgramCheckInItem[] => {
     const progs = meetingPrograms.filter((p) => attendeeHasProgram(a, p));
@@ -668,7 +677,14 @@ export function VerifyAttendeesPanel({
         {
           label: 'ทุกรายการ',
           fullName: 'ทุกรายการ',
-          state: isOnlineNoPassToday(a) ? 'online' : isCheckedInToday(a) ? 'done' : 'todo',
+          state: isOnlineNoPassToday(a)
+            ? 'online'
+            : isCheckedInToday(a)
+              ? 'done'
+              : a.checkInStatus === 'checked_in' && !hasPassOnDay(a, todayDateKey)
+                ? 'done_earlier'
+                : 'todo',
+          checkedInText: earlierCheckinLabel(a),
         },
       ];
     }
@@ -676,7 +692,15 @@ export function VerifyAttendeesPanel({
       programId: p.id,
       label: p.name,
       fullName: p.name,
-      state: getProgramAttendanceType(a, p) === 'online' ? 'online' : programDoneToday(a, p) ? 'done' : 'todo',
+      state:
+        getProgramAttendanceType(a, p) === 'online'
+          ? 'online'
+          : programDoneToday(a, p)
+            ? 'done'
+            : programDoneEarlier(a, p)
+              ? 'done_earlier'
+              : 'todo',
+      checkedInText: checkinText(programCheckinsOf(a, p)) || a.checkInTime,
     }));
   };
   const isOnlineNoPassToday = (a: AttendeeItem) =>
@@ -1351,24 +1375,7 @@ export function VerifyAttendeesPanel({
                           dayText={dayLabel(todayDateKey)}
                         />
                         <IconBtn icon={Eye} label="ดูรายละเอียด" tone="blue" onClick={() => setSelectedAttendee(a)} />
-                        {onUpdatePaymentStatus && (
-                          <IconBtn
-                            icon={Pencil}
-                            label="แก้ไขสถานะการลงทะเบียน"
-                            tone="amber"
-                            onClick={() => {
-                              setEditingStatusAttendee(a);
-                              setEditStatusValue(
-                                a.paymentStatus === 'paid'
-                                  ? 'paid'
-                                  : a.paymentStatus === 'rejected'
-                                    ? 'rejected'
-                                    : 'pending'
-                              );
-                              setEditRejectionReason(a.rejectionReason || '');
-                            }}
-                          />
-                        )}
+                        <IconBtn icon={Pencil} label="แก้ไขการเช็คอิน" tone="amber" onClick={() => setEditingCheckInAttendee(a)} />
                       </div>
                     </td>
                   </tr>
@@ -1391,6 +1398,13 @@ export function VerifyAttendeesPanel({
       />
 
       {/* ─── Edit Payment Status Modal ────────────────────────────────────── */}
+      <CheckInEditModal
+        key={editingCheckInAttendee?.id || 'none'}
+        attendee={editingCheckInAttendee}
+        onClose={() => setEditingCheckInAttendee(null)}
+        onChanged={(meetingId) => onCheckInsChanged?.(meetingId)}
+      />
+
       {editingStatusAttendee &&
         typeof document !== 'undefined' &&
         createPortal(
@@ -1694,7 +1708,19 @@ export function VerifyAttendeesPanel({
               </div>
 
               <div className="space-y-1.5">
-                <span className="text-xs font-bold text-slate-500">เช็คอินของวันนี้</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-500">เช็คอินของวันนี้</span>
+                  <button
+                    onClick={() => {
+                      const target = selectedAttendee;
+                      setSelectedAttendee(null);
+                      setEditingCheckInAttendee(target);
+                    }}
+                    className="text-xs text-brand-600 hover:underline font-bold cursor-pointer"
+                  >
+                    แก้ไขการเช็คอิน
+                  </button>
+                </div>
                 <ProgramCheckInButtons
                   size="md"
                   items={checkInItemsOf(selectedAttendee)}

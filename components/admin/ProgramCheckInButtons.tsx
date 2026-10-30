@@ -5,6 +5,7 @@ import { Check, CheckCircle2 } from 'lucide-react';
 
 /* ─── ปุ่มเช็คอินรายรายการ (ใช้ร่วมกันทุกแถวในหน้าตรวจสอบและหน้ารายละเอียด) ───
  * แต่ละรายการมีปุ่มของตัวเอง: ยังไม่เช็คอิน = สีน้ำเงิน, เช็คอินแล้ว = สีเทา (กดซ้ำเพื่อยกเลิกของวันนี้),
+ * เช็คอินวันก่อนและไม่มีบัตรของวันนี้ = สีเทากดไม่ได้ (ยกเลิกได้เฉพาะของวันนี้),
  * ลงออนไลน์ = ป้ายสีม่วง ไม่ต้องเช็คอินที่หน้างาน
  */
 
@@ -14,7 +15,10 @@ export interface ProgramCheckInItem {
   label: string;
   /** ชื่อเต็มของรายการ (แสดงเมื่อชี้) */
   fullName: string;
-  state: 'todo' | 'done' | 'online';
+  /** done_earlier = เช็คอินวันก่อนแล้ว และไม่มีบัตรของรายการนี้ในวันนี้ */
+  state: 'todo' | 'done' | 'done_earlier' | 'online';
+  /** วันที่ที่เช็คอินไว้ (แสดงเมื่อชี้ปุ่ม done_earlier) */
+  checkedInText?: string;
 }
 
 export function ProgramCheckInButtons({
@@ -42,6 +46,19 @@ export function ProgramCheckInButtons({
             >
               <span className="truncate">{item.label}</span>
               <span className="shrink-0">ออนไลน์</span>
+            </span>
+          );
+        }
+        if (item.state === 'done_earlier') {
+          return (
+            <span
+              key={item.programId || 'all'}
+              className={`inline-flex items-center gap-1.5 font-bold border whitespace-nowrap bg-slate-100 text-slate-500 border-slate-200 ${box}`}
+              title={`${item.fullName} เช็คอินแล้ว${item.checkedInText ? ` เมื่อ ${item.checkedInText}` : ''}`}
+            >
+              <CheckCircle2 className={`${size === 'md' ? 'w-4 h-4' : 'w-3.5 h-3.5'} shrink-0`} />
+              <span className="truncate text-left flex-1">{item.label}</span>
+              <span className="shrink-0">เช็คอินแล้ว</span>
             </span>
           );
         }

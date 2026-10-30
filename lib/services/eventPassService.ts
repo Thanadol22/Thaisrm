@@ -573,26 +573,6 @@ async function refreshPassEntitlement(pass: PassRow): Promise<PassRow> {
 /** บัตรที่เช็คอินได้ (ไม่ใช่ void) */
 export const isActivePass = (row: { checkin_status: string }) => row.checkin_status !== PASS_STATUS.void;
 
-/**
- * มีสิทธิ์รับเอกสารการประชุมเมื่อเช็คอิน: สมาชิกสถานะปกติ ที่ลงการประชุมหลักแบบออนไซต์ในวันของบัตรนี้
- * ตรวจสถานะสมาชิกก่อน (เร็ว) แล้วจึงคำนวณสิทธิ์ล่าสุด — สิทธิ์บัตรมีเฉพาะหลักสูตรที่เข้าร่วมแบบออนไซต์
- * ผู้ที่ลงทะเบียนเป็นบุคคลทั่วไป (Non-Member) ไม่มีสิทธิ์ แม้แถวผู้เข้าร่วมจะผูกเลขสมาชิกไว้
- */
-export async function isDocumentEligiblePass(pass: PassRow): Promise<boolean> {
-  if (!pass.program_id || !pass.attendance_id) return false;
-  const att = await prisma.meeting_attendances.findUnique({
-    where: { attendance_id: pass.attendance_id },
-    select: { attendance_status: true, members: { select: { membership_status: true } } },
-  });
-  if (!att || memberStatusOf(att) !== 'member') return false;
-
-  const { attendees } = await computeEventAttendees(pass.meeting_id, { onlyAttendanceId: pass.attendance_id });
-  const date = dateKeyOf(pass.checkin_date);
-  return !!attendees[0]?.entitlements.some(
-    (e) => e.programId === pass.program_id && e.date === date && e.programType === 'main'
-  );
-}
-
 const timeLabel = (d: Date) =>
   d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' }) + ' น.';
 
@@ -676,14 +656,14 @@ export async function undoCheckInPass(pass: PassRow): Promise<boolean> {
 }
 
 export type AdminCheckInOutcome =
-  | { status: 'checked_in'; via: 'pass' | 'override'; checkinTime: Date; documentEligible: boolean; programNames: string[] }
+  | { status: 'checked_in'; via: 'pass' | 'override'; checkinTime: Date; programNames: string[] }
   | { status: 'already'; checkinTime: Date | null; programNames: string[] }
   | { status: 'blocked'; reason: string };
 
 /**
- * แอดมินเช็คอินจากหน้ารายชื่อ: ใช้บัตรของวันนี้และเงื่อนไขเดียวกับเจ้าหน้าที่ (รวมสิทธิ์รับเอกสาร)
+ * แอดมินเช็คอินจากหน้ารายชื่อ: ใช้บัตรของวันนี้และเงื่อนไขเดียวกับเจ้าหน้าที่
  * ระบุ programId = เช็คอินเฉพาะบัตรของรายการนั้น (คนที่ลงหลายรายการ) ไม่ระบุ = บัตรทุกใบของวันนี้
- * ไม่มีบัตรที่ใช้ได้ → แจ้งเหตุผล แอดมินเลือกเช็คอินแบบเด็ดขาด (force) ได้ ซึ่งไม่ได้สิทธิ์รับเอกสาร
+ * ไม่มีบัตรที่ใช้ได้ → แจ้งเหตุผล แอดมินเลือกเช็คอินแบบเด็ดขาด (force) ได้
  */
 export async function adminCheckInAttendance(
   attendanceId: bigint,
@@ -718,15 +698,10 @@ export async function adminCheckInAttendance(
   }
 
   if (checkedIn.length > 0) {
-    let documentEligible = false;
-    for (const pass of checkedIn) {
-      if (await isDocumentEligiblePass(pass)) documentEligible = true;
-    }
     return {
       status: 'checked_in',
       via: 'pass',
       checkinTime: checkedIn[0].checkin_time || new Date(),
-      documentEligible,
       programNames: checkedIn.map((p) => p.program_name || ''),
     };
   }
@@ -759,7 +734,7 @@ export async function adminCheckInAttendance(
     where: { attendance_id: attendanceId, checkin_time: null },
     data: { checkin_time: now },
   });
-  return { status: 'checked_in', via: 'override', checkinTime: now, documentEligible: false, programNames: [] };
+  return { status: 'checked_in', via: 'override', checkinTime: now, programNames: [] };
 }
 
 export type AdminUndoOutcome =
@@ -826,6 +801,98 @@ export async function adminUndoCheckInAttendance(
     data: { checkin_time: null },
   });
   return { status: 'undone', stillCheckedIn: false };
+}
+
+// ─── แก้ไขการเช็คอินรายวันโดยแอดมิน (เช็คอินย้อนหลัง / ยกเลิกของวันใดก็ได้) ───
+// ปุ่มเช็คอินหน้างานและเครื่องสแกนยังใช้ได้เฉพาะบัตรของวันนี้ ส่วนนี้ใช้เฉพาะหน้าต่างแก้ไขการเช็คอินของแอดมิน
+
+export interface AdminPassDay {
+  passId: string;
+  programId: string;
+  programName: string;
+  dateKey: string;
+  dateLabel: string;
+  status: 'pending' | 'attended';
+  /** เวลาเช็คอิน HH:mm (เวลาไทย) */
+  checkinTime: string | null;
+}
+
+/** บัตรที่ใช้ได้ทุกใบของรายการลงทะเบียน เรียงตามวันที่และชื่อหลักสูตร */
+export async function listAttendancePassDays(attendanceId: bigint): Promise<AdminPassDay[]> {
+  const passes = await prisma.meeting_daily_checkins.findMany({
+    where: { attendance_id: attendanceId, checkin_status: { not: PASS_STATUS.void } },
+    orderBy: [{ checkin_date: 'asc' }, { program_name: 'asc' }],
+  });
+  return passes.map((p) => {
+    const dateKey = dateKeyOf(p.checkin_date);
+    return {
+      passId: p.id.toString(),
+      programId: p.program_id || 'main',
+      programName: p.program_name || '',
+      dateKey,
+      dateLabel: thaiDateLabel(dateKey, 'short'),
+      status: p.checkin_status === PASS_STATUS.attended ? 'attended' : 'pending',
+      checkinTime: p.checkin_time ? formatCheckinTime(p.checkin_time) : null,
+    };
+  });
+}
+
+export type AdminPassEditOutcome = { status: 'ok'; message: string } | { status: 'refused'; message: string };
+
+/**
+ * แอดมินเช็คอินบัตรใบหนึ่งย้อนหลัง (time = HH:mm เวลาไทยของวันที่ในบัตร) หรือยกเลิกการเช็คอินของบัตรใบนั้น
+ * ใช้เงื่อนไขสิทธิ์เดียวกับการสแกน
+ */
+export async function adminEditPassCheckin(
+  attendanceId: bigint,
+  passId: bigint,
+  action: 'checkin' | 'undo',
+  time?: string
+): Promise<AdminPassEditOutcome> {
+  const pass = await prisma.meeting_daily_checkins.findFirst({ where: { id: passId, attendance_id: attendanceId } });
+  if (!pass) return { status: 'refused', message: 'ไม่พบบัตรเข้างานของรายการนี้' };
+  const dateKey = dateKeyOf(pass.checkin_date);
+  const dayText = thaiDateLabel(dateKey, 'short');
+
+  if (action === 'undo') {
+    if (pass.checkin_status !== PASS_STATUS.attended) return { status: 'refused', message: 'บัตรใบนี้ยังไม่ได้เช็คอิน' };
+    await undoCheckInPass(pass);
+    // ยังมีบัตรอื่นที่เช็คอินอยู่: เวลาเข้างานเป็นของบัตรใบแรกที่เหลือ
+    const first = await prisma.meeting_daily_checkins.findFirst({
+      where: { attendance_id: attendanceId, checkin_status: PASS_STATUS.attended, checkin_time: { not: null } },
+      orderBy: { checkin_time: 'asc' },
+    });
+    if (first) {
+      await prisma.meeting_attendances.updateMany({ where: { attendance_id: attendanceId }, data: { checkin_time: first.checkin_time } });
+    }
+    return { status: 'ok', message: `ยกเลิกการเช็คอิน ${pass.program_name || ''} วันที่ ${dayText} แล้ว` };
+  }
+
+  if (pass.checkin_status === PASS_STATUS.attended) return { status: 'refused', message: 'บัตรใบนี้เช็คอินแล้ว' };
+  if (dateKey > todayKey()) return { status: 'refused', message: `ยังไม่ถึงวันที่ ${dayText} จึงเช็คอินล่วงหน้าไม่ได้` };
+  if (!time || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { status: 'refused', message: 'กรุณาระบุเวลาเช็คอินให้ถูกต้อง' };
+  const at = new Date(`${dateKey}T${time}:00+07:00`);
+  if (at.getTime() > Date.now()) return { status: 'refused', message: 'เวลาเช็คอินต้องไม่เกินเวลาปัจจุบัน' };
+
+  const fresh = await refreshPassEntitlement(pass);
+  if (fresh.checkin_status === PASS_STATUS.void) {
+    return { status: 'refused', message: 'ไม่มีสิทธิ์เข้างานของบัตรใบนี้แล้ว เช่น ยกเลิกการลงทะเบียน หรือเปลี่ยนเป็นออนไลน์' };
+  }
+  const updated = await prisma.meeting_daily_checkins.updateMany({
+    where: { id: pass.id, checkin_status: PASS_STATUS.pending, checkin_time: null },
+    data: { checkin_status: PASS_STATUS.attended, checkin_time: at },
+  });
+  if (updated.count === 0) return { status: 'refused', message: 'บัตรใบนี้เพิ่งถูกเช็คอิน กรุณาโหลดข้อมูลใหม่' };
+
+  // เวลาเข้างานของรายการ = การเช็คอินครั้งแรกสุด (การเช็คอินย้อนหลังอาจเก่ากว่าเวลาเดิม)
+  const att = await prisma.meeting_attendances.findUnique({ where: { attendance_id: attendanceId }, select: { checkin_time: true } });
+  const firstTime = att?.checkin_time && att.checkin_time < at ? att.checkin_time : at;
+  await prisma.meeting_attendances.updateMany({
+    where: { attendance_id: attendanceId, attendance_status: { in: STATUSES_MARKED_ATTENDED } },
+    data: { attendance_status: 'Attended' },
+  });
+  await prisma.meeting_attendances.updateMany({ where: { attendance_id: attendanceId }, data: { checkin_time: firstTime } });
+  return { status: 'ok', message: `เช็คอิน ${pass.program_name || ''} วันที่ ${dayText} เวลา ${time} น. แล้ว` };
 }
 
 /** สรุปบัตรของวันนี้รายหลักสูตร (สำหรับหน้าจอเจ้าหน้าที่) */

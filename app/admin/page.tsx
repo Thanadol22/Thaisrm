@@ -580,7 +580,7 @@ export default function AdminPage() {
   const pendingSlipsCount = slips.filter((s) => s.status === 'pending').length;
   const ongoingCheckedInCount = ongoingAttendees.filter((a) => a.checkInStatus === 'checked_in').length;
 
-  // ผลการเช็คอินจากแอดมิน (สิทธิ์รับเอกสาร / เช็คอินแบบเด็ดขาด)
+  // ผลการเช็คอินจากแอดมิน (สำเร็จ / เช็คอินไปแล้ว / เช็คอินแบบเด็ดขาด)
   const [checkInPopup, setCheckInPopup] = useState<AdminCheckInPopup | null>(null);
   const [checkInBusy, setCheckInBusy] = useState(false);
   const closeCheckInPopup = useCallback(() => setCheckInPopup(null), []);
@@ -635,7 +635,6 @@ export default function AdminPage() {
           result: {
             kind: 'checked_in',
             via: d.via,
-            documentEligible: Boolean(d.documentEligible),
             programNames: d.programNames || [],
             checkInTime: d.checkInTime,
           },
@@ -898,6 +897,10 @@ export default function AdminPage() {
             initialAction={toolAction}
             pendingSlips={slips.filter((s) => s.status === 'pending')}
             onOpenSlipReview={() => handleTabChange('verify-slip')}
+            onCheckInsChanged={(meetingId) => {
+              fetchAttendees(meetingId);
+              fetchMeetings();
+            }}
           />
         );
       case 'export-history':

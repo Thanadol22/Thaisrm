@@ -920,7 +920,6 @@ export async function PATCH(request: NextRequest) {
         checkInTime: formatCheckinTime(existing.checkin_time || outcome.checkinTime) || undefined,
         checkedInToday: true,
         todayCheckInTime: formatCheckinTime(outcome.checkinTime) || undefined,
-        documentEligible: outcome.status === 'checked_in' ? outcome.documentEligible : false,
         programNames: outcome.programNames,
         programCheckins: await programCheckinsNow(),
         memberStatus: memberStatusOf(existing),
