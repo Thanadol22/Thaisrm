@@ -265,12 +265,6 @@ export default function SponsorGroupRegisterPage() {
         return;
       }
 
-      // ปิด OTP ชั่วคราว (dev): ข้ามขั้นกรอกรหัสและเข้าสู่ระบบทันที
-      if (data.otpBypass) {
-        await verifyOtpAndEnter('');
-        return;
-      }
-
       setAuthSuccessMsg(data.message);
       if (data.devOtp) {
         setDevOtpCode(data.devOtp);
@@ -289,10 +283,7 @@ export default function SponsorGroupRegisterPage() {
       setAuthError('กรุณากรอกรหัสชั่วคราว (OTP) 6 หลัก');
       return;
     }
-    await verifyOtpAndEnter(otpInput);
-  };
 
-  async function verifyOtpAndEnter(otp: string, options: { email?: string; silent?: boolean } = {}) {
     setAuthLoading(true);
     setAuthError('');
 
@@ -300,12 +291,11 @@ export default function SponsorGroupRegisterPage() {
       const res = await fetch('/api/sponsors/auth/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: options.email ?? emailInput, otp }),
+        body: JSON.stringify({ email: emailInput, otp: otpInput }),
       });
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        if (options.silent) return;
         setAuthError(data.message || 'รหัสชั่วคราวไม่ถูกต้องหรือหมดอายุแล้ว');
         return;
       }
@@ -319,18 +309,11 @@ export default function SponsorGroupRegisterPage() {
       setSecondsRemaining(INACTIVITY_TIMEOUT_SECONDS);
       setCurrentStep('portal');
     } catch (err: any) {
-      if (!options.silent) setAuthError('เกิดข้อผิดพลาดในการตรวจสอบรหัส');
+      setAuthError('เกิดข้อผิดพลาดในการตรวจสอบรหัส');
     } finally {
       setAuthLoading(false);
     }
-  }
-
-  // ปิด OTP ชั่วคราว (dev): เปิดหน้าแล้วเข้าฟอร์มด้วยบริษัททดสอบทันที
-  // ถ้าเซิร์ฟเวอร์ไม่ได้เปิดสวิตช์ จะถูกปฏิเสธเงียบ ๆ และแสดงหน้ากรอกอีเมลตามปกติ
-  useEffect(() => {
-    verifyOtpAndEnter('', { email: '', silent: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  };
 
   // ----------------------------------------------------
   // Load History of Registered Members

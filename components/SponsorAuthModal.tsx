@@ -71,32 +71,6 @@ export function SponsorAuthModal({
     }
   }, [isOpen]);
 
-  // ปิด OTP ชั่วคราว (dev): เปิดหน้าต่างแล้วเข้าสู่ระบบด้วยบริษัททดสอบทันที
-  // ถ้าเซิร์ฟเวอร์ไม่ได้เปิดสวิตช์ จะถูกปฏิเสธเงียบ ๆ และแสดงช่องกรอกอีเมลตามปกติ
-  useEffect(() => {
-    if (!isOpen) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch('/api/sponsors/auth/verify-otp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: '', otp: '' }),
-        });
-        const data = await res.json();
-        if (cancelled || !res.ok || !data.success) return;
-        onSuccess({ ...data.sessionData, meetings: data.meetings || [] });
-        onClose();
-      } catch {
-        // ไม่ได้เปิดสวิตช์หรือเชื่อมต่อไม่ได้ ใช้ขั้นตอนปกติ
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
-
   if (!isOpen || !mounted) return null;
 
   // ── 1. ขอรับรหัสชั่วคราว (Request OTP) ──
