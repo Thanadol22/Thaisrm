@@ -208,7 +208,7 @@ export function BoothSlipsPanel({ onNotification, onChanged }: { onNotification?
                   )}
                   {s.rejectionReason && <div className="text-xs text-rose-700">เหตุผล: {s.rejectionReason}</div>}
                 </div>
-                <div className="flex flex-wrap sm:flex-col gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0 sm:self-center">
                   <a
                     href={s.slipUrl}
                     target="_blank"

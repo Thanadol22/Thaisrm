@@ -107,6 +107,7 @@ export default function AdminPage() {
   const [slips, setSlips] = useState<SlipItem[]>(INITIAL_SLIPS);
   const [attendees, setAttendees] = useState<AttendeeItem[]>(INITIAL_ATTENDEES);
   const [membersCount, setMembersCount] = useState<number>(0);
+  const [receiptRequestsCount, setReceiptRequestsCount] = useState<number>(0);
   /** เครื่องมือที่เลือกจากกล่องเครื่องมือ ใช้เปิดคำสั่งและแสดงคำแนะนำในหน้าปลายทาง */
   const [activeTool, setActiveTool] = useState<AdminTool | null>(null);
   const [showToolHint, setShowToolHint] = useState(false);
@@ -469,12 +470,23 @@ export default function AdminPage() {
     }
   }, []);
 
+  // ─── 5. จำนวนคำขอใบเสร็จที่ยังไม่พิมพ์ (ตัวเลขบนเมนู) ───
+  const fetchReceiptRequestsCount = useCallback(async () => {
+    try {
+      const json = await (await fetch('/api/admin/receipt-requests?count=1', { cache: 'no-store' })).json();
+      if (json.success) setReceiptRequestsCount(json.unprinted || 0);
+    } catch (err) {
+      console.error('Failed to fetch receipt requests count:', err);
+    }
+  }, []);
+
   // รายชื่อผู้เข้าร่วมไม่โหลดที่นี่: แผงที่เปิดและตัวนับบนเมนูขอเฉพาะรอบที่ใช้ (requestAttendees)
   useEffect(() => {
     fetchMeetings();
     fetchSlips();
     fetchMembersCount();
-  }, [fetchMeetings, fetchSlips, fetchMembersCount]);
+    fetchReceiptRequestsCount();
+  }, [fetchMeetings, fetchSlips, fetchMembersCount, fetchReceiptRequestsCount]);
 
   // Sync data when switching tabs (e.g. between slip verification and attendee checkin)
   const prevTabRef = useRef<AdminTab>(activeTab);
@@ -543,7 +555,7 @@ export default function AdminPage() {
 
   // ตรวจข้อมูลใหม่เป็นระยะทุกแท็บ (เฉพาะตอนเปิดหน้าอยู่): มีคนลงทะเบียน/ส่งสลิประหว่างงาน
   // เลขแจ้งเตือนตรวจสอบการชำระและรายชื่อในหน้าตรวจสอบอัปเดตเอง ดึงรายการเต็มเฉพาะเมื่อมีการเปลี่ยนแปลง
-  const liveVersionsRef = useRef<{ slips?: string; attendees?: string }>({});
+  const liveVersionsRef = useRef<{ slips?: string; attendees?: string; receipts?: string }>({});
   useEffect(() => {
     if (!isAuthenticated) return;
     let active = true;
@@ -556,8 +568,11 @@ export default function AdminPage() {
         const prev = liveVersionsRef.current;
         const slipsChanged = prev.slips !== undefined && prev.slips !== json.slipsVersion;
         const attendeesChanged = prev.attendees !== undefined && prev.attendees !== json.attendeesVersion;
-        liveVersionsRef.current = { slips: json.slipsVersion, attendees: json.attendeesVersion };
+        const receiptsChanged = prev.receipts !== undefined && prev.receipts !== json.receiptsVersion;
+        liveVersionsRef.current = { slips: json.slipsVersion, attendees: json.attendeesVersion, receipts: json.receiptsVersion };
         if (slipsChanged) fetchSlips();
+        // คำขอใบเสร็จแจ้งมาพร้อมบิลลงทะเบียน หรือจากบัญชีบริษัท
+        if (slipsChanged || receiptsChanged) fetchReceiptRequestsCount();
         // อนุมัติสลิปแล้วผู้ลงทะเบียนจึงเข้ารายชื่อ จึงดึงรายชื่อใหม่ด้วยเมื่อสลิปเปลี่ยน
         if (slipsChanged || attendeesChanged) {
           refreshLoadedAttendees(true);
@@ -578,7 +593,7 @@ export default function AdminPage() {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [isAuthenticated, pollMeetingId, hasOngoingMeeting, fetchSlips, fetchMeetings, refreshLoadedAttendees]);
+  }, [isAuthenticated, pollMeetingId, hasOngoingMeeting, fetchSlips, fetchMeetings, refreshLoadedAttendees, fetchReceiptRequestsCount]);
 
   const pendingSlipsCount = slips.filter((s) => s.status === 'pending').length;
   const ongoingCheckedInCount = ongoingAttendees.filter((a) => a.checkInStatus === 'checked_in').length;
@@ -868,7 +883,7 @@ export default function AdminPage() {
       case 'revenue-ledger':
         return <RevenueLedgerPanel />;
       case 'receipt-requests':
-        return <ReceiptRequestsPanel onNotification={showGlobalToast} />;
+        return <ReceiptRequestsPanel onNotification={showGlobalToast} onUnprintedCountChange={setReceiptRequestsCount} />;
       case 'add-meeting':
         return <AddMeetingPanel meetings={meetings} onMeetingCreated={handleMeetingCreated} onNavigateTab={handleNavigateTab} />;
       case 'meeting-history':
@@ -990,6 +1005,7 @@ export default function AdminPage() {
         totalAttendeesCount={ongoingAttendees.length}
         checkedInCount={ongoingCheckedInCount}
         membersCount={membersCount}
+        receiptRequestsCount={receiptRequestsCount}
         onLogout={handleLogout}
       />
 

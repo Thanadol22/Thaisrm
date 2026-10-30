@@ -40,7 +40,12 @@ interface AdminNavbarProps {
   checkedInCount?: number;
   membersCount?: number;
   couponsCount?: number;
+  /** คำขอใบเสร็จที่ยังไม่พิมพ์ */
+  receiptRequestsCount?: number;
 }
+
+/** ตัวเลขแจ้งเตือนบนเมนู: slips / receipts = งานที่รอดำเนินการ (สีฟ้า) */
+type BadgeKey = 'slips' | 'receipts' | 'attendees' | 'members' | 'coupons';
 
 /** หน้าย่อยในเมนูที่รวมหลายหน้า สลับด้วยแท็บบนแถบหัวของหน้า */
 export type NavSubTab = { id: AdminTab; labelTh: string; icon: React.ElementType };
@@ -51,7 +56,7 @@ type NavItem = {
   labelTh: string;
   labelEn: string;
   icon: React.ElementType;
-  badgeKey?: 'slips' | 'attendees' | 'members' | 'coupons';
+  badgeKey?: BadgeKey;
   /** หน้าที่อยู่ในเมนูเดียวกัน (หน้าแรกคือ id) */
   subTabs?: NavSubTab[];
 };
@@ -90,13 +95,14 @@ export const navGroups: { title: string; items: NavItem[] }[] = [
           { id: 'export-history', labelTh: 'ส่งออกรายชื่อ', icon: FileSpreadsheet },
         ],
       },
+      { id: 'registration-history', labelTh: 'ค้นหาประวัติการลงทะเบียน', labelEn: 'Registration History', icon: History },
     ],
   },
   {
     title: 'การเงิน',
     items: [
       { id: 'verify-slip', labelTh: 'ตรวจสอบการชำระเงิน', labelEn: 'Payment Verification', icon: Receipt, badgeKey: 'slips' },
-      { id: 'receipt-requests', labelTh: 'คำขอใบเสร็จ', labelEn: 'Receipt Requests', icon: FileClock },
+      { id: 'receipt-requests', labelTh: 'คำขอใบเสร็จ', labelEn: 'Receipt Requests', icon: FileClock, badgeKey: 'receipts' },
       {
         id: 'revenue-ledger',
         labelTh: 'รายงานรายได้',
@@ -114,7 +120,6 @@ export const navGroups: { title: string; items: NavItem[] }[] = [
     title: 'สมาชิกและบริษัท',
     items: [
       { id: 'members', labelTh: 'จัดการสมาชิก', labelEn: 'Member Management', icon: Users, badgeKey: 'members' },
-      { id: 'registration-history', labelTh: 'ค้นหาประวัติการลงทะเบียน', labelEn: 'Registration History', icon: History },
       { id: 'sponsors', labelTh: 'จัดการบริษัท', labelEn: 'Companies', icon: Building2 },
       { id: 'coupons', labelTh: 'จัดการคูปอง', labelEn: 'Coupons', icon: Ticket, badgeKey: 'coupons' },
     ],
@@ -147,12 +152,14 @@ export function AdminNavbar({
   checkedInCount = 0,
   membersCount,
   couponsCount,
+  receiptRequestsCount = 0,
 }: AdminNavbarProps) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const activeNavId = navItemOf(activeTab)?.id;
 
-  const getBadge = (key?: 'slips' | 'attendees' | 'members' | 'coupons') => {
+  const getBadge = (key?: BadgeKey) => {
     if (key === 'slips') return pendingSlipsCount > 0 ? pendingSlipsCount : undefined;
+    if (key === 'receipts') return receiptRequestsCount > 0 ? receiptRequestsCount : undefined;
     if (key === 'attendees') return totalAttendeesCount > 0 ? `${checkedInCount}/${totalAttendeesCount}` : undefined;
     if (key === 'members' && typeof membersCount === 'number') return membersCount;
     if (key === 'coupons' && typeof couponsCount === 'number') return couponsCount;
@@ -222,6 +229,7 @@ export function AdminNavbar({
               }
               switch (item.badgeKey) {
                 case 'slips':
+                case 'receipts':
                   return 'bg-sky-600 text-white ring-1 ring-sky-300';
                 case 'attendees':
                   return 'bg-white text-brand-600';
@@ -355,6 +363,7 @@ export function AdminNavbar({
                     }
                     switch (item.badgeKey) {
                       case 'slips':
+                      case 'receipts':
                         return 'bg-sky-600 text-white ring-1 ring-sky-300';
                       case 'attendees':
                         return 'bg-white text-brand-600';

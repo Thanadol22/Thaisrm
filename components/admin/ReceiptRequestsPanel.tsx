@@ -38,7 +38,14 @@ const formatDateTime = (value: string | Date | null) =>
 const errorMessage = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
 /** รายชื่อผู้ขอใบเสร็จทุกช่องทาง แอดมินพิมพ์ใบเสร็จนอกระบบ แล้วติ๊กว่าพิมพ์แล้วกันพิมพ์ซ้ำ */
-export function ReceiptRequestsPanel({ onNotification }: { onNotification?: (msg: string) => void }) {
+export function ReceiptRequestsPanel({
+  onNotification,
+  onUnprintedCountChange,
+}: {
+  onNotification?: (msg: string) => void;
+  /** จำนวนที่ยังไม่พิมพ์ล่าสุด ให้ตัวเลขบนเมนูตรงกับหน้านี้ทันทีหลังโหลดหรือติ๊ก */
+  onUnprintedCountChange?: (count: number) => void;
+}) {
   const [requests, setRequests] = useState<AdminReceiptRequest[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -88,6 +95,10 @@ export function ReceiptRequestsPanel({ onNotification }: { onNotification?: (msg
   };
 
   const all = useMemo(() => requests || [], [requests]);
+
+  useEffect(() => {
+    if (requests) onUnprintedCountChange?.(requests.filter((r) => !r.printed).length);
+  }, [requests, onUnprintedCountChange]);
 
   const meetingOptions = useMemo(() => {
     const map = new Map<string, string>();

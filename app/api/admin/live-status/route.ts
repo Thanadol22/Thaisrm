@@ -18,9 +18,11 @@ export async function GET(request: NextRequest) {
   }
   try {
     const meetingId = new URL(request.url).searchParams.get('meetingId') || '';
-    const [pendingSlips, slipsAgg, attendanceAgg, checkinAgg] = await Promise.all([
+    const [pendingSlips, slipsAgg, receiptAgg, printedMarks, attendanceAgg, checkinAgg] = await Promise.all([
       prisma.payment_slips.count({ where: { status: 'pending' } }),
       prisma.payment_slips.aggregate({ _max: { updated_at: true }, _count: { _all: true } }),
+      prisma.sponsor_receipt_requests.aggregate({ _max: { updated_at: true }, _count: { _all: true } }),
+      prisma.system_settings.findUnique({ where: { key: 'receipt_requests_printed' }, select: { updated_at: true } }),
       meetingId
         ? prisma.meeting_attendances.aggregate({
             where: { meeting_id: meetingId },
@@ -37,6 +39,8 @@ export async function GET(request: NextRequest) {
       pendingSlips,
       // สลิปใหม่ / เปลี่ยนสถานะ (อนุมัติ ปฏิเสธ) → ดึงรายการสลิปใหม่
       slipsVersion: `${slipsAgg._count._all}|${pendingSlips}|${stamp(slipsAgg._max.updated_at)}`,
+      // คำขอใบเสร็จจากบริษัท / เครื่องหมายพิมพ์แล้ว (คำขอที่แจ้งตอนลงทะเบียนเปลี่ยนตาม slipsVersion) → นับคำขอที่ยังไม่พิมพ์ใหม่
+      receiptsVersion: `${receiptAgg._count._all}|${stamp(receiptAgg._max.updated_at)}|${stamp(printedMarks?.updated_at)}`,
       // ผู้ลงทะเบียนเพิ่ม (รวมที่เพิ่งอนุมัติ) / เช็คอินจากเจ้าหน้าที่ → ดึงรายชื่อของรอบนี้ใหม่
       attendeesVersion: attendanceAgg
         ? `${attendanceAgg._count._all}|${attendanceAgg._max.attendance_id ?? '-'}|${stamp(checkinAgg?._max.updated_at)}`
