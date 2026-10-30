@@ -28,18 +28,34 @@ const hasLatin = (s: string) => /[A-Za-z]/.test(s);
 /** ไอดีเป็นตัวเลขยาว (BigInt) เทียบความยาวก่อนจึงเรียงตามค่าได้ถูกต้อง */
 const compareIds = (a: string, b: string) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
 
+/* ─── ชื่อของผู้เข้าร่วม: จุดเดียวที่ทั้งตารางในเว็บและไฟล์ส่งออกเรียกใช้ ชื่อจึงตรงกันทุกที่ ─── */
+const cleanName = (s?: string | null) => (s || '').replace(/\s+/g, ' ').trim();
+type NamedPerson = Pick<ListOrderPerson, 'nameEn' | 'nameTh'>;
+/** ชื่อ-นามสกุลภาษาไทย (ไม่มีชื่อไทยใช้ชื่ออังกฤษ) */
+export const attendeeNameTh = (p: NamedPerson) => cleanName(p.nameTh) || cleanName(p.nameEn);
+/** ชื่อภาษาอังกฤษ */
+export const attendeeNameEn = (p: NamedPerson) => cleanName(p.nameEn);
+/** ชื่อบรรทัดรองในตาราง: ชื่ออังกฤษเมื่อต่างจากชื่อหลัก */
+export const attendeeSubName = (p: NamedPerson) => {
+  const en = attendeeNameEn(p);
+  return en && en !== attendeeNameTh(p) ? en : '';
+};
+
 export function compareListNames(a: ListOrderPerson, b: ListOrderPerson): number {
-  const ae = (a.nameEn || '').trim();
-  const be = (b.nameEn || '').trim();
+  const ae = attendeeNameEn(a);
+  const be = attendeeNameEn(b);
   const al = hasLatin(ae);
   const bl = hasLatin(be);
   if (al !== bl) return al ? -1 : 1;
   return (
     (al ? enCollator.compare(ae, be) : 0) ||
-    thCollator.compare((a.nameTh || '').trim(), (b.nameTh || '').trim()) ||
+    thCollator.compare(cleanName(a.nameTh), cleanName(b.nameTh)) ||
     compareIds(a.id, b.id)
   );
 }
+
+/** เรียงตามชื่อภาษาอังกฤษ A-Z (ไม่แก้ array เดิม) */
+export const sortByListNames = <T extends ListOrderPerson>(rows: readonly T[]): T[] => [...rows].sort(compareListNames);
 
 export const ALL_LIST_KEY = 'all';
 export const batchListKey = (b: ListOrderBatch) => b.listKey || ALL_LIST_KEY;

@@ -17,7 +17,6 @@ import { renderSlipRejectionEmail } from '../../lib/emailTemplates/rejectionTemp
 import { renderAttendeeTicketEmail } from '../../lib/emailTemplates/attendeeQrTemplate';
 import { renderEventPassEmail } from '../../lib/emailTemplates/eventPassTemplate';
 import { renderAttendeeOnlineEmail } from '../../lib/emailTemplates/attendeeOnlineTemplate';
-import { renderOnlineReminderEmail, renderOnlineLinkEmail } from '../../lib/emailTemplates/onlineMeetingTemplates';
 import { renderCustomBroadcastEmail } from '../../lib/emailTemplates/customTemplate';
 import { renderSponsorOtpEmail } from '../../lib/emailTemplates/sponsorOtpTemplate';
 import { renderMemberOtpEmail } from '../../lib/emailTemplates/memberOtpTemplate';
@@ -111,10 +110,6 @@ async function main() {
 
     { id: 'online-confirmed', group: 'ออนไลน์', label: 'ยืนยันสิทธิ์ออนไลน์', subject: `ยืนยันสิทธิ์เข้าร่วมประชุมออนไลน์ ${meeting.meeting_name} - คุณ ${P.name}`,
       html: renderAttendeeOnlineEmail({ recipientName: P.name, meetingName: meeting.meeting_name, ticketCode: ticket, memberNo: P.memberNo, layout }) },
-    { id: 'online-reminder', group: 'ออนไลน์', label: 'แจ้งเตือนก่อนวันงาน', subject: `แจ้งเตือนการประชุมออนไลน์พรุ่งนี้ ${meeting.meeting_name}`,
-      html: renderOnlineReminderEmail({ recipientName: P.name, meetingName: meeting.meeting_name, dateLabel: secondDay, timeLabel: meeting.meeting_time || undefined, programNames: [mainName], layout }) },
-    { id: 'online-link', group: 'ออนไลน์', label: 'ลิงก์เข้าห้องประชุม', subject: `ลิงก์เข้าห้องประชุมออนไลน์ ${meeting.meeting_name} - คุณ ${P.name}`,
-      html: renderOnlineLinkEmail({ recipientName: P.name, meetingName: meeting.meeting_name, dateLabel: secondDay, timeLabel: meeting.meeting_time || undefined, programNames: [mainName], meetingLink: 'https://zoom.us/w/81234567890?tk=ตัวอย่าง', layout }) },
 
     { id: 'sponsor-otp', group: 'บริษัท', label: 'รหัสยืนยันตัวตนและคูปองบริษัท', subject: 'รหัสผ่านชั่วคราวสำหรับเข้าสู่ระบบลงทะเบียนบริษัท: 905172',
       html: renderSponsorOtpEmail({ companyName: company, contactEmail: 'contact@example.com', otpCode: '905172', couponCode: 'MDC-7Q2K9', remainingQuota: 7, totalQuota: 10, meetingName: meeting.meeting_name, systemType: 'registration', layout }) },

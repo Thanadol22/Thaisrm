@@ -15,12 +15,6 @@ import {
   SponsorHistoryEmailOptions,
 } from './emailTemplates/sponsorRegistrationHistoryTemplate';
 import {
-  renderOnlineReminderEmail,
-  renderOnlineLinkEmail,
-  OnlineMeetingEmailOptions,
-  OnlineLinkEmailOptions,
-} from './emailTemplates/onlineMeetingTemplates';
-import {
   renderMembershipApprovedEmail,
   renderMeetingApprovedEmail,
   renderCompanyGroupMembershipApprovedEmail,
@@ -844,20 +838,6 @@ export async function sendAttendeeOnlineEmail(params: SendAttendeeOnlineParams):
 }
 
 /**
- * อีเมลเตือนผู้เข้าร่วมออนไลน์ก่อนวันงาน 1 วัน (ยังไม่มีลิงก์)
- */
-export async function sendOnlineReminderEmail(
-  params: OnlineMeetingEmailOptions & { to: string; customConfig?: SmtpConfig }
-): Promise<EmailSendResult> {
-  return dispatchEmail({
-    to: params.to,
-    subject: `แจ้งเตือนการประชุมออนไลน์พรุ่งนี้ ${params.meetingName}`,
-    html: renderOnlineReminderEmail({ ...params, layout: params.layout || (await getEmailLayoutContext({ name: params.meetingName })) }),
-    customConfig: params.customConfig,
-  });
-}
-
-/**
  * อีเมลเชิญชวนและเตือนความจำก่อนเริ่มการประชุม 1 วัน (ผู้ลงทะเบียนสำเร็จทุกคน)
  */
 export async function sendMeetingReminderEmail(
@@ -867,20 +847,6 @@ export async function sendMeetingReminderEmail(
     to: params.to,
     subject: `ขอเชิญเข้าร่วมการประชุมวันพรุ่งนี้ ${params.meetingName}`,
     html: renderMeetingReminderEmail({ ...params, layout: params.layout || (await getEmailLayoutContext({ name: params.meetingName })) }),
-    customConfig: params.customConfig,
-  });
-}
-
-/**
- * อีเมลส่งลิงก์เข้าห้องประชุมเฉพาะบุคคลในวันงาน
- */
-export async function sendOnlineLinkEmail(
-  params: OnlineLinkEmailOptions & { to: string; customConfig?: SmtpConfig }
-): Promise<EmailSendResult> {
-  return dispatchEmail({
-    to: params.to,
-    subject: `ลิงก์เข้าห้องประชุมออนไลน์ ${params.meetingName} - คุณ ${params.recipientName}`,
-    html: renderOnlineLinkEmail({ ...params, layout: params.layout || (await getEmailLayoutContext({ name: params.meetingName })) }),
     customConfig: params.customConfig,
   });
 }

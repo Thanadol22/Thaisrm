@@ -11,14 +11,12 @@ import {
   RefreshCw,
   Server,
   Zap,
-  Video,
   History,
   Building2,
 } from 'lucide-react';
 import { EmailPreviewModal } from '@/components/EmailPreviewModal';
 import { renderCustomBroadcastEmail } from '@/lib/emailTemplates/customTemplate';
 
-import { OnlineAttendeesPanel } from '@/components/admin/OnlineAttendeesPanel';
 import { EventPassPanel } from '@/components/admin/EventPassPanel';
 import { EmailLogPanel } from '@/components/admin/EmailLogPanel';
 import { SponsorHistoryEmailPanel } from '@/components/admin/SponsorHistoryEmailPanel';
@@ -35,10 +33,14 @@ interface AdminEmailCenterPanelProps {
   initialSubTab?: EmailSubTab;
 }
 
-export type EmailSubTab = 'tickets' | 'online' | 'sponsors' | 'composer' | 'logs' | 'smtp';
+export type EmailSubTab = 'tickets' | 'sponsors' | 'composer' | 'logs' | 'smtp';
+const EMAIL_SUB_TABS: EmailSubTab[] = ['tickets', 'sponsors', 'composer', 'logs', 'smtp'];
 
 export function AdminEmailCenterPanel({ onShowToast, initialSubTab }: AdminEmailCenterPanelProps) {
-  const [activeSubTab, setActiveSubTab] = useState<EmailSubTab>(initialSubTab || 'tickets');
+  // ลิงก์เก่าที่ชี้แท็บที่ถูกนำออกแล้ว (เช่น ลิงก์ประชุมออนไลน์) เปิดแท็บแรกแทน
+  const [activeSubTab, setActiveSubTab] = useState<EmailSubTab>(
+    initialSubTab && EMAIL_SUB_TABS.includes(initialSubTab) ? initialSubTab : 'tickets'
+  );
   const [meetings, setMeetings] = useState<MeetingOption[]>([]);
   const [loadingMeetings, setLoadingMeetings] = useState(false);
 
@@ -238,14 +240,13 @@ export function AdminEmailCenterPanel({ onShowToast, initialSubTab }: AdminEmail
     <div className="space-y-6 animate-fade-in pb-12 select-none">
       <AdminPageHeader
         tab="emails"
-        description="ศูนย์ควบคุมการส่งบัตรเข้างานและ QR Code ลิงก์ประชุมออนไลน์ ประวัติการลงทะเบียนของบริษัท และร่างอีเมลอิสระ"
+        description="ศูนย์ควบคุมการส่งบัตรเข้างานและ QR Code ประวัติการลงทะเบียนของบริษัท และร่างอีเมลอิสระ"
       >
         <HeaderTabs
           value={activeSubTab}
           onChange={setActiveSubTab}
           options={[
             { id: 'tickets', label: 'ส่ง QR Code ผู้เข้าร่วม', icon: QrCode },
-            { id: 'online', label: 'ลิงก์ประชุมออนไลน์', icon: Video },
             { id: 'sponsors', label: 'ประวัติบริษัท', icon: Building2 },
             { id: 'composer', label: 'ร่างอีเมลแบบกำหนดเอง', icon: Send },
             { id: 'logs', label: 'ประวัติการส่ง', icon: History },
@@ -257,16 +258,6 @@ export function AdminEmailCenterPanel({ onShowToast, initialSubTab }: AdminEmail
       {/* ─── TAB 1: บัตรเข้างาน QR รายหลักสูตร ─── */}
       {activeSubTab === 'tickets' && (
         <EventPassPanel
-          meetings={meetings}
-          meetingId={selectedMeetingId}
-          onMeetingChange={setSelectedMeetingId}
-          notify={notify}
-        />
-      )}
-
-      {/* ─── TAB: ONLINE MEETING LINKS ─── */}
-      {activeSubTab === 'online' && (
-        <OnlineAttendeesPanel
           meetings={meetings}
           meetingId={selectedMeetingId}
           onMeetingChange={setSelectedMeetingId}

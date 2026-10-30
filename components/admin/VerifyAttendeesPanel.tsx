@@ -4,6 +4,7 @@ import { configuredProgramFormat, programFormatOf } from '@/lib/services/attenda
 import { canChooseOnline, effectiveProgramFormat, fellowTierOf, isMainProgram, programPrice, resolveAttendanceType, tierPrice } from '@/lib/registrationRules';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
+import { OnlineAttendeesPanel } from './OnlineAttendeesPanel';
 import { Btn, IconBtn, EmptyState, ContextBar, StatGrid, StatCard, Toolbar, SearchInput, Segmented, FilterSelect, SortSelect } from './ui';
 import { compareValues, sortCustom, sortNameAsc, useListSort, type SortOption } from '@/lib/listSort';
 import { createPortal } from 'react-dom';
@@ -22,7 +23,7 @@ import {
   paymentGroupOf,
   type PrintBatchMap,
 } from './exportHistory';
-import { compareListNames } from '@/lib/attendeeListOrder';
+import { attendeeNameTh, attendeeSubName, compareListNames } from '@/lib/attendeeListOrder';
 import { PaginationControls } from '@/components/PaginationControls';
 import { SmartEmailInput } from '@/components/SmartEmailInput';
 import { PositionSelect, POSITION_CATEGORY_OPTIONS } from '@/components/PositionSelect';
@@ -52,6 +53,7 @@ import {
   ImageIcon,
   Trash2,
   Monitor,
+  Laptop,
 } from 'lucide-react';
 import NamePrefixHint from '@/components/NamePrefixHint';
 
@@ -124,6 +126,8 @@ export function VerifyAttendeesPanel({
   // วันที่ที่ดูการเช็คอิน (YYYY-MM-DD) — 'auto' = วันนี้ถ้าเป็นวันงาน, 'all' = รวมทุกวัน
   const [filterDay, setFilterDay] = useState<string>('auto');
   const [selectedAttendee, setSelectedAttendee] = useState<AttendeeItem | null>(null);
+  // มุมมองรายชื่อ: ผู้เข้าร่วมทั้งหมด หรือ รายชื่อผู้ลงทะเบียนออนไลน์
+  const [view, setView] = useState<'all' | 'online'>('all');
 
   // โหลดรายชื่อของรอบที่เลือก หน้าต่างส่งออกเลือกรอบอื่นได้ จึงขอทุกรอบเมื่อเปิด
   // (ยังไม่มีรายการประชุม = ยังไม่รู้รอบเริ่มต้น อย่าเพิ่งขอทุกรอบ)
@@ -587,7 +591,8 @@ export function VerifyAttendeesPanel({
   const attendeeSorts = useMemo<SortOption<AttendeeItem>[]>(
     () => [
       sortCustom<AttendeeItem>('list', 'ตามบัญชีรายชื่อ', compareListOrder),
-      sortNameAsc<AttendeeItem>((a) => a.nameTh),
+      sortCustom<AttendeeItem>('name-en', 'ชื่อ A–Z', compareListNames),
+      sortNameAsc<AttendeeItem>((a) => attendeeNameTh(a)),
       sortCustom<AttendeeItem>('code', 'เลขสมาชิก', (x, y) => compareValues(x.memberNo || x.code, y.memberNo || y.code)),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -860,6 +865,11 @@ export function VerifyAttendeesPanel({
             ลงทะเบียนผู้เข้าร่วม
           </HeaderButton>
         }
+        viewTabs={{
+          options: [{ id: 'online', label: 'ผู้ลงทะเบียนออนไลน์', icon: Laptop }],
+          value: view === 'online' ? 'online' : null,
+          onChange: (id) => setView(id === 'online' ? 'online' : 'all'),
+        }}
       />
 
       {roundPendingSlips.length > 0 && (
@@ -942,6 +952,16 @@ export function VerifyAttendeesPanel({
         </div>
       </ContextBar>
 
+      {view === 'online' ? (
+        <OnlineAttendeesPanel
+          key={activeMeetingId}
+          meetingId={activeMeetingId}
+          meetingName={currentMeeting?.titleTh || ''}
+          attendees={roundAttendees}
+          programs={meetingPrograms}
+        />
+      ) : (
+      <>
       <StatGrid>
         <StatCard
           label="ผู้ลงทะเบียน"
@@ -1208,9 +1228,9 @@ export function VerifyAttendeesPanel({
                       })()}
                     </td>
                     <td className="px-5 py-4 min-w-[220px]">
-                      <div className="leading-snug font-bold text-slate-900 group-hover:text-brand-600 transition whitespace-nowrap">{a.nameTh}</div>
-                      {a.nameEn && a.nameEn.trim() !== a.nameTh?.trim() && (
-                        <div className="text-xs font-semibold text-slate-500 whitespace-nowrap">{a.nameEn}</div>
+                      <div className="leading-snug font-bold text-slate-900 group-hover:text-brand-600 transition whitespace-nowrap">{attendeeNameTh(a)}</div>
+                      {attendeeSubName(a) && (
+                        <div className="text-xs font-semibold text-slate-500 whitespace-nowrap">{attendeeSubName(a)}</div>
                       )}
                       <div className="text-xs font-mono font-bold text-slate-600 whitespace-nowrap mt-0.5">
                         {a.code}
@@ -1399,6 +1419,8 @@ export function VerifyAttendeesPanel({
         pageSizeOptions={[5, 10, 20, 50]}
         itemLabel="รายชื่อ"
       />
+      </>
+      )}
 
       {/* ─── Edit Payment Status Modal ────────────────────────────────────── */}
       <CheckInEditModal

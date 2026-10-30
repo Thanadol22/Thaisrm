@@ -5,7 +5,7 @@ import { History, Trash2 } from 'lucide-react';
 import { ExportDialog, type ExportColumn, type ExportFilter, type ExportSelections } from './ExportDialog';
 import type { ExportChart, ExportSummaryTable, ExportTone } from '@/lib/export/tableExport';
 import { programFormatOf } from '@/lib/services/attendanceFormatService';
-import { assignListNumbers, compareListNames, sortByListNumbers } from '@/lib/attendeeListOrder';
+import { assignListNumbers, attendeeNameEn, attendeeNameTh, compareListNames, sortByListNumbers } from '@/lib/attendeeListOrder';
 import { AttendeeItem, MeetingItem } from './types';
 import {
   ALL_LIST_LABEL,
@@ -354,8 +354,8 @@ export function AttendeeExportModal({
   const baseColumns: ExportColumn<AttendeeItem>[] = [
     { key: 'no', label: 'ลำดับ', width: 7, align: 'center', locked: true, cell: (_, _i, _sel, no) => ({ text: String(no), num: no }) },
     { key: 'code', label: 'รหัสสมาชิก', width: 13, cell: (a) => text(a.code) },
-    { key: 'nameTh', label: 'ชื่อ-นามสกุล', width: 30, locked: true, cell: (a) => text(a.nameTh) },
-    { key: 'nameEn', label: 'ชื่อภาษาอังกฤษ', width: 28, cell: (a) => text(a.nameEn) },
+    { key: 'nameTh', label: 'ชื่อ-นามสกุล', width: 30, locked: true, cell: (a) => text(attendeeNameTh(a)) },
+    { key: 'nameEn', label: 'ชื่อภาษาอังกฤษ', width: 28, cell: (a) => text(attendeeNameEn(a)) },
     { key: 'id4', label: 'เลขท้าย 4 หลัก', width: 12, align: 'center', defaultOn: false, cell: (a) => text(a.id4Digits) },
     { key: 'workplace', label: 'สถานที่ทำงาน', width: 32, wrap: true, cell: (a) => text(a.workplace) },
     { key: 'position', label: 'ตำแหน่ง', width: 20, defaultOn: false, cell: (a) => text(a.position) },
@@ -556,7 +556,7 @@ export function AttendeeExportModal({
             : prog && !listedIn(a, prog)
               ? 'ไม่ได้ลงทะเบียนโปรแกรมนี้แล้ว'
               : `${paymentLabel(paymentGroup(a))} · ไม่ตรงกับตัวกรองที่เลือก`;
-          return [a?.nameTh || p?.name || '-', a?.code || p?.code || '-', status];
+          return [(a && attendeeNameTh(a)) || p?.name || '-', a?.code || p?.code || '-', status];
         }),
       },
     ];
@@ -718,7 +718,7 @@ export function AttendeeExportModal({
         listKey: plan.list.key,
         listLabel: plan.list.label,
         kind,
-        people: rows.map((a, i) => ({ id: a.id, name: a.nameTh, code: a.code, no: nos[i] })),
+        people: rows.map((a, i) => ({ id: a.id, name: attendeeNameTh(a), code: a.code, no: nos[i] })),
       }),
     });
     const json = await res.json().catch(() => ({}));
@@ -977,7 +977,7 @@ export function AttendeeExportModal({
         {
           id: 'name',
           label: 'ตามชื่อ ก-ฮ',
-          compare: (x, y) => thaiCollator.compare(x.nameTh.trim(), y.nameTh.trim()) || thaiCollator.compare(x.nameEn, y.nameEn),
+          compare: (x, y) => thaiCollator.compare(attendeeNameTh(x), attendeeNameTh(y)) || thaiCollator.compare(attendeeNameEn(x), attendeeNameEn(y)),
         },
         { id: 'registered', label: 'ตามลำดับการลงทะเบียน' },
         { id: 'code', label: 'ตามรหัสสมาชิก', compare: (x, y) => (x.code || '').localeCompare(y.code || '', 'th', { numeric: true }) },

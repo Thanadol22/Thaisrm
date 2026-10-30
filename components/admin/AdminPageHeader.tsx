@@ -3,7 +3,7 @@
 import React, { useContext } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { AdminTabNavContext, navGroups, type AdminTab } from '@/components/AdminNavbar';
-import { BrandButton, BrandHeader, BrandTabs } from '@/components/ui/brand';
+import { BrandButton, BrandHeader, BrandTabs, type BrandTabOption } from '@/components/ui/brand';
 import { cn } from '@/lib/utils';
 
 /** หาชื่อกลุ่มเมนู ชื่อเมนู และไอคอนจากเมนูด้านข้าง เพื่อให้ส่วนหัวตรงกับเมนูเสมอ */
@@ -29,16 +29,35 @@ export interface AdminPageHeaderProps {
   actions?: React.ReactNode;
   /** แถบด้านล่างของส่วนหัว เช่น ตัวเลขสรุป (HeaderStat) หรือแท็บกรอง (HeaderTabs) */
   children?: React.ReactNode;
+  /**
+   * มุมมองย่อยภายในหน้านี้ แสดงต่อท้ายแท็บของหน้านี้ในแถวเดียวกับแท็บเมนู
+   * value = มุมมองที่เปิดอยู่ (null = มุมมองหลักของหน้า) · กดแท็บของหน้านี้เองเรียก onChange(null)
+   */
+  viewTabs?: { options: BrandTabOption<string>[]; value: string | null; onChange: (id: string | null) => void };
 }
 
 /** ส่วนหัวมาตรฐานของทุกหน้าในระบบผู้ดูแล (BrandHeader + เส้นทางหน้าจากเมนู) */
-export function AdminPageHeader({ tab, title, description, icon, actions, children }: AdminPageHeaderProps) {
+export function AdminPageHeader({ tab, title, description, icon, actions, children, viewTabs }: AdminPageHeaderProps) {
   const meta = findNavMeta(tab);
   const navigate = useContext(AdminTabNavContext);
-  // เมนูที่รวมหลายหน้า: แท็บสลับหน้าอยู่บนสุดของแถบล่าง
+  // เมนูที่รวมหลายหน้า: แท็บสลับหน้าอยู่บนสุดของแถบล่าง (มุมมองย่อยของหน้านี้ต่อท้ายแท็บของหน้านี้)
+  const navOptions: BrandTabOption<string>[] = (meta?.subTabs || []).map((t) => ({ id: t.id, label: t.labelTh, icon: t.icon }));
+  const viewIds = new Set((viewTabs?.options || []).map((o) => o.id));
+  const at = navOptions.findIndex((o) => o.id === tab);
+  const tabOptions = viewTabs
+    ? [...navOptions.slice(0, at + 1), ...viewTabs.options, ...navOptions.slice(at + 1)]
+    : navOptions;
   const subTabs =
-    meta?.subTabs && navigate ? (
-      <BrandTabs options={meta.subTabs.map((t) => ({ id: t.id, label: t.labelTh, icon: t.icon }))} value={tab} onChange={navigate} />
+    tabOptions.length > 0 && (navigate || viewTabs) ? (
+      <BrandTabs
+        options={tabOptions}
+        value={viewTabs?.value ?? tab}
+        onChange={(id) => {
+          if (viewIds.has(id)) return viewTabs?.onChange(id);
+          if (id === tab) return viewTabs?.onChange(null);
+          navigate?.(id as AdminTab);
+        }}
+      />
     ) : null;
 
   return (

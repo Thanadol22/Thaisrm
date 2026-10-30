@@ -43,7 +43,6 @@ import {
   UserPen,
   UserPlus,
   UserX,
-  Video,
   BarChart3,
   BookOpenCheck,
   Mail,
@@ -428,7 +427,7 @@ export const TOOL_GROUPS: ToolGroup[] = [
   {
     id: 'email',
     title: 'อีเมลและการแจ้งเตือน',
-    description: 'ส่งบัตรเข้างาน ลิงก์ออนไลน์ และอีเมลถึงสมาชิก',
+    description: 'ส่งบัตรเข้างาน และอีเมลถึงสมาชิก',
     icon: Mail,
     tone: 'sky',
     tools: [
@@ -440,15 +439,6 @@ export const TOOL_GROUPS: ToolGroup[] = [
         tab: 'emails',
         subTab: 'tickets',
         keywords: 'บัตร qr อีเมล',
-      },
-      {
-        id: 'send-online-links',
-        title: 'ส่งลิงก์ประชุมออนไลน์',
-        description: 'ส่งลิงก์เข้าห้องประชุมให้ผู้เข้าร่วมออนไลน์',
-        icon: Video,
-        tab: 'emails',
-        subTab: 'online',
-        keywords: 'zoom ออนไลน์ ลิงก์',
       },
       {
         id: 'send-company-history',
