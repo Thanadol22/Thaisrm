@@ -26,6 +26,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { TsrmLogo } from '@/components/TsrmLogo';
+import { MemberAvatar } from '@/components/MemberAvatar';
 import { useLanguage } from '@/context/LanguageContext';
 
 interface StaffPass {
@@ -47,6 +48,7 @@ type MemberStatus = 'member' | 'inactive_member' | 'non_member';
 interface StaffPerson {
   attendanceId: string;
   name: string;
+  photoUrl?: string | null;
   memberNo: string | null;
   memberStatus?: MemberStatus;
   email: string;
@@ -80,6 +82,11 @@ interface ActiveMeetingInfo {
   type?: string;
   status?: string;
 }
+
+/** หลังได้ผลการสแกน พักก่อนรับ QR ถัดไป */
+const SCAN_COOLDOWN_MS = 700;
+/** QR ใบเดิมต้องหายจากกล้องนานเท่านี้ก่อนจะอ่านซ้ำได้ (กันการ์ด "สำเร็จ" ถูกแทนด้วย "สแกนซ้ำ") */
+const SAME_QR_IGNORE_MS = 5000;
 
 export function StaffScannerView() {
   const router = useRouter();
@@ -313,11 +320,17 @@ export function StaffScannerView() {
     cameraPermErrorRef.current = t.staff.cameraPermissionError;
   }, [t.staff.cameraPermissionError]);
 
+  // ล็อกระหว่างประมวลผล: ตั้งค่า ref ทันที ไม่รอหน้าจอวาดใหม่ กันกล้องส่งภาพเดิมเข้ามาซ้อน 2 ครั้ง
+  const isProcessingRef = useRef(false);
+  // QR ล่าสุดที่กล้องอ่าน: บัตรที่ยังถือค้างหน้ากล้องไม่ต้องส่งไปเช็คอินซ้ำ
+  const lastCameraScanRef = useRef<{ code: string; seenAt: number } | null>(null);
+
   // Real Database Scan Processing Function
   const handleProcessScan = useCallback(async (decodedText: string) => {
     const trimmed = (decodedText || '').trim();
     if (!trimmed) return;
 
+    isProcessingRef.current = true;
     setIsProcessing(true);
 
     try {
@@ -359,10 +372,11 @@ export function StaffScannerView() {
         query: trimmed,
       });
     } finally {
-      // Pause for 1.8 seconds before allowing next camera frame scan
+      // พักสั้น ๆ ก่อนรับ QR ถัดไป (QR ใบเดิมกันด้วย lastCameraScanRef แล้ว)
       setTimeout(() => {
+        isProcessingRef.current = false;
         setIsProcessing(false);
-      }, 1800);
+      }, SCAN_COOLDOWN_MS);
     }
   }, [staffToken, t.staff.unidentified, clearStaffSession]);
 
@@ -421,12 +435,6 @@ export function StaffScannerView() {
     }
   };
 
-  // Refs to avoid restarting camera when scan processing state changes
-  const isProcessingRef = useRef(isProcessing);
-  useEffect(() => {
-    isProcessingRef.current = isProcessing;
-  }, [isProcessing]);
-
   const handleProcessScanRef = useRef(handleProcessScan);
   useEffect(() => {
     handleProcessScanRef.current = handleProcessScan;
@@ -456,9 +464,17 @@ export function StaffScannerView() {
           { facingMode: 'environment' },
           config,
           (decodedText: string) => {
-            if (!isProcessingRef.current) {
-              handleProcessScanRef.current(decodedText);
+            const code = (decodedText || '').trim();
+            const now = Date.now();
+            const last = lastCameraScanRef.current;
+            // QR ใบเดิมที่ยังอยู่หน้ากล้อง: ข้ามและต่อเวลา จนกว่าจะหายจากกล้องเกิน SAME_QR_IGNORE_MS
+            if (last && last.code === code && now - last.seenAt < SAME_QR_IGNORE_MS) {
+              last.seenAt = now;
+              return;
             }
+            if (isProcessingRef.current) return;
+            lastCameraScanRef.current = { code, seenAt: now };
+            handleProcessScanRef.current(code);
           },
           undefined
         );
@@ -945,10 +961,10 @@ function ScanResultCard({
         ? 'bg-rose-50 border-rose-300 ring-rose-200'
         : 'bg-amber-50 border-amber-300 ring-amber-200';
   const badge = {
-    success: { text: th ? '✓ เช็คอินสำเร็จ' : 'Checked in', cls: 'bg-emerald-600 border-emerald-700' },
-    duplicate: { text: th ? '⚠️ สแกนซ้ำ' : 'Duplicate', cls: 'bg-amber-500 border-amber-600' },
+    success: { text: th ? 'เช็คอินสำเร็จ' : 'Checked in', cls: 'bg-emerald-600 border-emerald-700' },
+    duplicate: { text: th ? 'สแกนซ้ำ' : 'Duplicate', cls: 'bg-amber-500 border-amber-600' },
     select: { text: th ? 'เลือกบัตร' : 'Select pass', cls: 'bg-amber-500 border-amber-600' },
-    invalid: { text: th ? '✗ ใช้ไม่ได้' : 'Invalid', cls: 'bg-rose-600 border-rose-700' },
+    invalid: { text: th ? 'ใช้ไม่ได้' : 'Invalid', cls: 'bg-rose-600 border-rose-700' },
   }[result.status];
 
   const pass = result.pass;
@@ -961,46 +977,67 @@ function ScanResultCard({
         ? [result.person]
         : [];
 
+  const statusBadge = (
+    <span className={`inline-flex items-center gap-1 text-xs sm:text-sm font-black px-3 py-1 rounded-full border text-white shrink-0 whitespace-nowrap ${badge.cls}`}>
+      {result.status === 'success' && <UserCheck className="w-4 h-4 shrink-0" />}
+      {(result.status === 'duplicate' || result.status === 'select') && <AlertTriangle className="w-4 h-4 shrink-0" />}
+      {result.status === 'invalid' && <XCircle className="w-4 h-4 shrink-0" />}
+      {badge.text}
+    </span>
+  );
+
   return (
     <div className={`rounded-2xl p-3.5 sm:p-4 border ring-2 animate-scale-up shadow-sm space-y-3 ${tone}`}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-start gap-2 sm:gap-2.5 min-w-0">
-          {result.status === 'success' && <UserCheck className="w-6 h-6 text-emerald-600 shrink-0" />}
-          {(result.status === 'duplicate' || result.status === 'select') && <AlertTriangle className="w-6 h-6 text-amber-600 shrink-0" />}
-          {result.status === 'invalid' && <XCircle className="w-6 h-6 text-rose-600 shrink-0" />}
-          <div className="min-w-0">
-            {owner && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <h4 className="font-extrabold text-base sm:text-lg leading-tight text-slate-900">{owner.name}</h4>
-                <MemberStatusBadge status={owner.memberStatus} memberNo={owner.memberNo} lang={lang} />
-              </div>
-            )}
-            {pass && (
-              <p className="text-sm sm:text-base font-black text-brand-600 leading-snug">
-                {pass.programName}
-                <span className="text-slate-600 font-bold"> · {pass.dateLabel}</span>
-              </p>
-            )}
-            {pass &&
-              (pass.listPlace ? (
-                <p className="mt-1 flex flex-wrap items-baseline gap-x-2 leading-snug">
-                  <span className="text-lg sm:text-xl font-black text-slate-900 bg-white border border-slate-300 px-2.5 py-0.5 rounded-lg">
-                    {th ? 'ลำดับที่' : 'No.'} {pass.listPlace.no}
-                  </span>
-                  <span className="text-[11px] sm:text-xs font-semibold text-slate-500">{pass.listPlace.listLabel}</span>
-                </p>
-              ) : (
-                <p className="mt-1 text-[11px] sm:text-xs font-semibold text-slate-500">
-                  {th ? 'ยังไม่อยู่ในรายชื่อที่ส่งออก' : 'Not in an exported list yet'}
-                </p>
-              ))}
-            <p className="text-xs sm:text-sm text-slate-700 font-semibold mt-0.5">{result.message}</p>
+      {/* เรียงตามความสำคัญหน้างาน: ลำดับรายชื่อ / รูป ประเภทสมาชิก สถานะ ชื่อ / รายการ */}
+      {pass &&
+        (pass.listPlace ? (
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span className="text-2xl sm:text-3xl font-black text-slate-900 bg-white border-2 border-slate-300 px-3 py-0.5 rounded-xl leading-tight">
+              {th ? 'ลำดับที่' : 'No.'} {pass.listPlace.no}
+            </span>
+            <span className="text-[11px] sm:text-xs font-semibold text-slate-500">{pass.listPlace.listLabel}</span>
+          </div>
+        ) : pass.status !== 'void' ? (
+          // ไม่มีชื่อในใบรายชื่อ: เน้นให้เห็นชัดหน้างานที่คนเยอะ
+          <p className="flex w-fit items-center gap-1.5 text-lg sm:text-xl font-black text-amber-900 bg-amber-100 border-2 border-amber-400 px-3 py-1 rounded-xl leading-tight">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+            <span>{th ? 'ยังไม่อยู่ในรายชื่อที่ส่งออก' : 'Not in an exported list yet'}</span>
+          </p>
+        ) : null)}
+
+      {/* รูป | ประเภทสมาชิก + สถานะเช็คอิน / ชื่อ */}
+      {owner ? (
+        <div className="flex items-center gap-3">
+          <MemberAvatar
+            photoUrl={owner.photoUrl}
+            name={owner.name}
+            size="xl"
+            roundedClassName="rounded-full"
+            className="ring-2 ring-white shadow-sm"
+          />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <MemberStatusBadge status={owner.memberStatus} memberNo={owner.memberNo} lang={lang} size="lg" />
+              {statusBadge}
+            </div>
+            <h4 className="font-black text-xl sm:text-2xl leading-tight text-slate-900 text-balance">{owner.name}</h4>
           </div>
         </div>
-        <span className={`text-[10px] sm:text-xs font-black px-2.5 py-1 rounded-full border text-white shrink-0 whitespace-nowrap ${badge.cls}`}>
-          {badge.text}
-        </span>
-      </div>
+      ) : (
+        statusBadge
+      )}
+
+      {/* สำเร็จ: ป้ายบอกพอแล้ว กรณีอื่นต้องอ่านรายละเอียด */}
+      {result.status !== 'success' && (
+        <p className="text-xs sm:text-sm text-slate-700 font-semibold leading-snug">{result.message}</p>
+      )}
+
+      {pass && (
+        <p className="text-lg sm:text-xl font-black text-brand-600 leading-tight">
+          {pass.programName}
+          <span className="text-slate-600 font-bold text-base sm:text-lg"> · {pass.dateLabel}</span>
+        </p>
+      )}
 
       {pass && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-slate-600 font-semibold">
@@ -1024,7 +1061,7 @@ function ScanResultCard({
           {people.map((person) => (
             <div key={person.attendanceId} className="bg-white rounded-xl border border-slate-200 p-2.5 space-y-1.5">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="font-extrabold text-sm text-slate-900 truncate">{person.name}</span>
+                <span className="font-black text-base text-slate-900 truncate">{person.name}</span>
                 <span className="shrink-0">
                   <MemberStatusBadge status={person.memberStatus} memberNo={person.memberNo} lang={lang} />
                 </span>
@@ -1046,11 +1083,17 @@ function ScanResultCard({
                     <div className={`font-bold truncate ${p.isToday ? 'text-slate-900' : ''}`}>{p.programName}</div>
                     <div className="font-medium">
                       {p.dateLabel} · <span className="font-mono tracking-wider">{p.code}</span>
-                      {p.listPlace && (
+                      {p.listPlace ? (
                         <span className={`font-bold ${p.isToday ? 'text-slate-900' : ''}`}>
                           {' '}
                           · {th ? 'ลำดับที่' : 'No.'} {p.listPlace.no}
                         </span>
+                      ) : (
+                        p.isToday && (
+                          <span className="ml-1 inline-block font-black text-amber-900 bg-amber-100 border border-amber-400 px-1.5 rounded">
+                            {th ? 'ไม่อยู่ในรายชื่อ' : 'Not listed'}
+                          </span>
+                        )
                       )}
                     </div>
                   </div>

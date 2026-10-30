@@ -27,7 +27,7 @@ async function personOfPass(pass: PassRow, printBatches: PrintBatch[]) {
   const [att, passes] = await Promise.all([
     prisma.meeting_attendances.findUnique({
       where: { attendance_id: pass.attendance_id },
-      include: { members: { select: { fullNameTh: true, email: true, membership_status: true } } },
+      include: { members: { select: { fullNameTh: true, email: true, membership_status: true, photo_url: true } } },
     }),
     prisma.meeting_daily_checkins.findMany({
       where: { attendance_id: pass.attendance_id, checkin_status: { not: PASS_STATUS.void } },
@@ -37,6 +37,7 @@ async function personOfPass(pass: PassRow, printBatches: PrintBatch[]) {
   return {
     attendanceId: pass.attendance_id.toString(),
     name: att?.members?.fullNameTh || att?.attendee_name || 'ผู้เข้าร่วมประชุม',
+    photoUrl: att?.members?.photo_url || null,
     memberNo: att?.member_no || null,
     memberStatus: att ? memberStatusOf(att) : 'non_member',
     email: maskEmail(att?.members?.email || att?.attendee_email || ''),
