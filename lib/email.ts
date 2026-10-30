@@ -50,6 +50,7 @@ import {
   type PaymentResultEmailOptions,
   type SponsorSlipReceivedEmailOptions,
 } from './emailTemplates/requestNoticeTemplate';
+import { billUpdateEmailSubject, renderBillUpdateEmail, type BillUpdateEmailOptions } from './emailTemplates/billUpdateTemplate';
 import {
   renderCustomBroadcastEmail,
   CustomBroadcastEmailOptions,
@@ -943,6 +944,15 @@ export async function sendPaymentRejectedEmail(
   const { to, ...options } = params;
   const html = renderPaymentRejectedEmail({ ...options, layout: await getEmailLayoutContext({ name: options.meetingName }) });
   return dispatchEmail({ to, subject: `สลิปไม่ผ่านการตรวจสอบ กรุณาแนบสลิปใหม่ ${options.recipientName} - ${options.meetingName}`, html });
+}
+
+/** แจ้งผลการตรวจบิลพร้อมบิลรวมปัจจุบันของเจ้าของรายการ (ประกอบข้อมูลที่ lib/services/billNotificationService.ts) */
+export async function sendBillUpdateEmail(
+  params: Omit<BillUpdateEmailOptions, 'layout'> & { to: string }
+): Promise<EmailSendResult> {
+  const { to, ...options } = params;
+  const html = renderBillUpdateEmail({ ...options, layout: await getEmailLayoutContext({ name: options.meetingName }) });
+  return dispatchEmail({ to, subject: billUpdateEmailSubject(options), html });
 }
 
 /** แจ้งบริษัทเมื่อผู้เข้าร่วมในรายการกลุ่มเปลี่ยนรูปแบบการเข้าร่วมสำเร็จ */

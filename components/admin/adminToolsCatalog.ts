@@ -30,6 +30,7 @@ import {
   RefreshCw,
   ScanSearch,
   ScrollText,
+  LayoutTemplate,
   Send,
   Server,
   Settings,
@@ -457,6 +458,15 @@ export const TOOL_GROUPS: ToolGroup[] = [
         tab: 'emails',
         subTab: 'composer',
         keywords: 'ประกาศ แจ้งข่าว',
+      },
+      {
+        id: 'email-previews',
+        title: 'ตัวอย่างอีเมลทุกฉบับ',
+        description: 'ดูหน้าตาอีเมลที่ระบบส่งในแต่ละขั้นตอน',
+        icon: LayoutTemplate,
+        tab: 'emails',
+        subTab: 'previews',
+        keywords: 'เทมเพลต แม่แบบ พรีวิว',
       },
       {
         id: 'email-logs',

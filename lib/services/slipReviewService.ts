@@ -39,6 +39,7 @@ import {
 import { assertSeatsForReactivatedSlip, SeatUnavailableError } from '@/lib/services/activitySeatService';
 import { isActiveMemberNo, ONLINE_MEMBERS_ONLY_MESSAGE } from '@/lib/services/onlineEligibilityService';
 import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind';
+import { sendBillResultEmail, type BillResultEmailParams } from '@/lib/services/billNotificationService';
 
 export type SlipReviewContext = {
   /** ชื่อผู้ตรวจที่บันทึกเมื่อไม่ได้ส่ง reviewer มา */
@@ -51,6 +52,16 @@ export type SlipReviewContext = {
  * Safely resolves the corporate sponsor's official contact email and coordinator name.
  * Strictly excludes any individual registrant / attendee personal email addresses.
  */
+/** ส่งอีเมลแจ้งผลบิล + บิลรวมปัจจุบัน; คืน null เมื่อใช้กับบิลนี้ไม่ได้หรือประกอบข้อมูลไม่สำเร็จ ให้ผู้เรียกส่งอีเมลแบบเดิม */
+async function trySendBillResultEmail(params: BillResultEmailParams) {
+  try {
+    return await sendBillResultEmail(params);
+  } catch (err) {
+    console.error(`[Bill Email] Failed to build bill result email for slip ${params.slipId}:`, err);
+    return null;
+  }
+}
+
 async function resolveCorporateEmail(slip: any, groupPayload: any): Promise<{ email: string; name: string }> {
   // 1. Gather all attendee / applicant emails to exclude them strictly
   const attendeesList = groupPayload?.attendees || groupPayload?.applicants || [];
@@ -1102,7 +1113,11 @@ export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<Nex
           if (isCorporate && hasCorporateAttendees) {
             // 1. For Corporate Group Conference: Send summary approval confirmation to the corporate coordinator
             const resolved = await resolveCorporateEmail(slip, groupPayload);
-            if (resolved.email) {
+            // แจ้งผลบิลพร้อมบิลรวมปัจจุบันของบริษัท (บิลที่ไม่ใช่ลงทะเบียนประชุมใช้อีเมลยืนยันแบบเดิม)
+            const billMail = await trySendBillResultEmail({ slipId: slip.slip_id, result: 'approved', to: resolved.email });
+            if (billMail) {
+              console.log(`📧 [SLIP APPROVAL] Bill result email to company for slip ${slip.slip_id}: ${billMail.success ? 'sent' : 'failed'}`);
+            } else if (resolved.email) {
               console.log(`📧 [SLIP APPROVAL] Sending corporate group approval email to coordinator: ${resolved.email}`);
               await sendRegistrationApprovedEmail({
                 to: resolved.email,
@@ -1232,7 +1247,13 @@ export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<Nex
               'ผู้ลงทะเบียน'
             ).trim();
 
-            if (recipientEmail) {
+            // แจ้งผลบิลพร้อมบิลรวมปัจจุบันของผู้ลงทะเบียน (บิลที่ไม่ใช่ลงทะเบียนประชุมใช้อีเมลยืนยันแบบเดิม)
+            const billMail = recipientEmail
+              ? await trySendBillResultEmail({ slipId: slip.slip_id, result: 'approved', to: recipientEmail, recipientName })
+              : null;
+            if (billMail) {
+              console.log(`📧 [SLIP APPROVAL] Bill result email to ${recipientEmail}: ${billMail.success ? 'sent' : 'failed'}`);
+            } else if (recipientEmail) {
               console.log(`📧 [SLIP APPROVAL] Sending individual registration approval email to: ${recipientEmail} (Ticket: ${slip.ticket_code || 'N/A'})`);
               await sendRegistrationApprovedEmail({
                 to: recipientEmail,
@@ -1501,6 +1522,20 @@ export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<Nex
       if (recipientEmail) {
         after(async () => {
         try {
+          // บิลลงทะเบียนประชุม: แจ้งเหตุผลพร้อมบิลรวมปัจจุบัน และปุ่มแก้ไขรายการเดิม
+          const billMail = await trySendBillResultEmail({
+            slipId: slip.slip_id,
+            result: 'rejected',
+            to: recipientEmail,
+            recipientName,
+            reason: rejectionReason,
+            actionUrl: resubmitUrl,
+            actionLabel: effectiveRejectType === 'info' ? 'แก้ไขข้อมูลการลงทะเบียน' : 'แนบสลิปการโอนเงินใหม่',
+          });
+          if (billMail) {
+            console.log(`[Reject Slip] Bill result email to ${recipientEmail}: ${billMail.success ? 'sent' : 'failed'}`);
+            return;
+          }
           const mailResult = await sendSlipRejectionEmail({
             to: recipientEmail,
             recipientName,
@@ -1596,6 +1631,14 @@ async function reviewPendingPayment(
       reason: action === 'reject' ? reason : undefined,
     };
     after(async () => {
+      const billMail = await trySendBillResultEmail({
+        slipId: slip.slip_id,
+        result: action === 'approve' ? 'payment_approved' : 'payment_rejected',
+        to: recipientEmail,
+        recipientName,
+        reason: action === 'reject' ? reason : undefined,
+      });
+      if (billMail) return;
       const send = action === 'approve' ? sendPaymentApprovedEmail : sendPaymentRejectedEmail;
       await send(mailParams).catch((mailErr) =>
         console.error(`[Payment Review] Failed to send payment ${action} email to ${mailParams.to}:`, mailErr)
@@ -1643,6 +1686,15 @@ async function approveAddOnSlip(slip: any, reviewer: string) {
         console.warn(`⚠️ [ADD-ON APPROVAL] No recipient email for slip ${original.slip_id}`);
         return;
       }
+
+      // แจ้งผลด้วยบิลเดิมที่รวมยอดแล้ว พร้อมบิลรวมปัจจุบัน
+      const billMail = await trySendBillResultEmail({
+        slipId: original.slip_id,
+        result: 'add_on_approved',
+        to: recipientEmail,
+        recipientName: member?.fullNameTh || original.guest_name || payload.nameTh,
+      });
+      if (billMail) return;
 
       const meeting = await prisma.meetings.findUnique({ where: { meeting_id: original.meeting_id } });
       let meetingDateStr: string | undefined;

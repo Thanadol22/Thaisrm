@@ -13,6 +13,7 @@ import {
   Zap,
   History,
   Building2,
+  LayoutTemplate,
 } from 'lucide-react';
 import { EmailPreviewModal } from '@/components/EmailPreviewModal';
 import { renderCustomBroadcastEmail } from '@/lib/emailTemplates/customTemplate';
@@ -20,6 +21,7 @@ import { renderCustomBroadcastEmail } from '@/lib/emailTemplates/customTemplate'
 import { EventPassPanel } from '@/components/admin/EventPassPanel';
 import { EmailLogPanel } from '@/components/admin/EmailLogPanel';
 import { SponsorHistoryEmailPanel } from '@/components/admin/SponsorHistoryEmailPanel';
+import { EmailPreviewsPanel } from '@/components/admin/EmailPreviewsPanel';
 interface MeetingOption {
   meeting_id: string;
   meeting_name: string;
@@ -33,8 +35,8 @@ interface AdminEmailCenterPanelProps {
   initialSubTab?: EmailSubTab;
 }
 
-export type EmailSubTab = 'tickets' | 'sponsors' | 'composer' | 'logs' | 'smtp';
-const EMAIL_SUB_TABS: EmailSubTab[] = ['tickets', 'sponsors', 'composer', 'logs', 'smtp'];
+export type EmailSubTab = 'tickets' | 'sponsors' | 'composer' | 'previews' | 'logs' | 'smtp';
+const EMAIL_SUB_TABS: EmailSubTab[] = ['tickets', 'sponsors', 'composer', 'previews', 'logs', 'smtp'];
 
 export function AdminEmailCenterPanel({ onShowToast, initialSubTab }: AdminEmailCenterPanelProps) {
   // ลิงก์เก่าที่ชี้แท็บที่ถูกนำออกแล้ว (เช่น ลิงก์ประชุมออนไลน์) เปิดแท็บแรกแทน
@@ -249,6 +251,7 @@ export function AdminEmailCenterPanel({ onShowToast, initialSubTab }: AdminEmail
             { id: 'tickets', label: 'ส่ง QR Code ผู้เข้าร่วม', icon: QrCode },
             { id: 'sponsors', label: 'ประวัติบริษัท', icon: Building2 },
             { id: 'composer', label: 'ร่างอีเมลแบบกำหนดเอง', icon: Send },
+            { id: 'previews', label: 'ตัวอย่างอีเมล', icon: LayoutTemplate },
             { id: 'logs', label: 'ประวัติการส่ง', icon: History },
             { id: 'smtp', label: 'สถานะ SMTP', icon: Server },
           ]}
@@ -266,6 +269,8 @@ export function AdminEmailCenterPanel({ onShowToast, initialSubTab }: AdminEmail
       )}
 
       {activeSubTab === 'sponsors' && <SponsorHistoryEmailPanel notify={notify} />}
+
+      {activeSubTab === 'previews' && <EmailPreviewsPanel notify={notify} />}
 
       {activeSubTab === 'logs' && <EmailLogPanel notify={notify} />}
 
