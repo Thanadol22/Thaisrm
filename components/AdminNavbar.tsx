@@ -220,7 +220,7 @@ export function AdminNavbar({
               }
               switch (item.badgeKey) {
                 case 'slips':
-                  return 'bg-amber-400 text-slate-950 ring-1 ring-amber-300';
+                  return 'bg-sky-600 text-white ring-1 ring-sky-300';
                 case 'attendees':
                   return 'bg-white text-brand-600';
                 case 'members':
@@ -272,7 +272,7 @@ export function AdminNavbar({
         <div className="px-4 py-3.5 border-t border-white/20 bg-brand-800/30 space-y-2.5 shrink-0">
           <div className="px-3 py-2 rounded-xl glass-on-color flex items-center justify-between text-xs">
             <span className="text-white font-medium">สลิปรอตรวจสอบ:</span>
-            <span className={`font-bold px-2 py-0.5 rounded-md ${pendingSlipsCount > 0 ? 'bg-amber-400 text-slate-950 font-black' : 'bg-emerald-400 text-slate-950 font-black'}`}>
+            <span className={`font-bold px-2 py-0.5 rounded-md ${pendingSlipsCount > 0 ? 'bg-sky-600 text-white font-black' : 'bg-emerald-400 text-slate-950 font-black'}`}>
               {pendingSlipsCount} รายการ
             </span>
           </div>
@@ -353,7 +353,7 @@ export function AdminNavbar({
                     }
                     switch (item.badgeKey) {
                       case 'slips':
-                        return 'bg-amber-400 text-slate-950 ring-1 ring-amber-300';
+                        return 'bg-sky-600 text-white ring-1 ring-sky-300';
                       case 'attendees':
                         return 'bg-white text-brand-600';
                       case 'members':
