@@ -40,20 +40,21 @@ type Me =
 type MemberTab = 'profile' | 'history' | 'password';
 type SponsorTab = 'history' | 'attendees' | 'bills' | 'payment' | 'booth' | 'receipts' | 'password';
 
+// "|" คือจุดที่ยอมให้ขึ้นบรรทัดใหม่บนจอแคบ ไม่ให้ตัดกลางคำ เช่น "ลง|ทะเบียน"
 const MEMBER_MENU: { id: MemberTab; label: string; icon: React.ElementType }[] = [
   { id: 'profile', label: 'ข้อมูลส่วนตัว', icon: User },
-  { id: 'history', label: 'ประวัติการเข้าประชุม', icon: CalendarDays },
-  { id: 'password', label: 'เปลี่ยนรหัสผ่าน', icon: KeyRound },
+  { id: 'history', label: 'ประวัติการ|เข้าประชุม', icon: CalendarDays },
+  { id: 'password', label: 'เปลี่ยน|รหัสผ่าน', icon: KeyRound },
 ];
 
 const SPONSOR_MENU: { id: SponsorTab; label: string; icon: React.ElementType }[] = [
-  { id: 'history', label: 'ประวัติการลงทะเบียน', icon: ClipboardList },
-  { id: 'attendees', label: 'รายชื่อผู้ที่ลงทะเบียน', icon: Users },
+  { id: 'history', label: 'ประวัติการ|ลงทะเบียน', icon: ClipboardList },
+  { id: 'attendees', label: 'รายชื่อผู้ที่|ลงทะเบียน', icon: Users },
   { id: 'bills', label: 'บิล', icon: Receipt },
-  { id: 'payment', label: 'แนบสลิปชำระเงิน', icon: CreditCard },
-  { id: 'booth', label: 'แนบสลิปค่าบูธ', icon: Store },
+  { id: 'payment', label: 'แนบสลิป|ชำระเงิน', icon: CreditCard },
+  { id: 'booth', label: 'แนบสลิป|ค่าบูธ', icon: Store },
   { id: 'receipts', label: 'ขอใบเสร็จ', icon: FileText },
-  { id: 'password', label: 'เปลี่ยนรหัสผ่าน', icon: KeyRound },
+  { id: 'password', label: 'เปลี่ยน|รหัสผ่าน', icon: KeyRound },
 ];
 
 const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'] as const;
@@ -269,7 +270,7 @@ export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }
               <TsrmLogo className="w-10 h-10 sm:w-11 sm:h-11 shrink-0" />
               <span className="min-w-0">
                 <span className="block text-lg font-black leading-tight">{t.brandName}</span>
-                <span className="block text-xs sm:text-sm text-blue-100 leading-tight truncate">{t.associationName}</span>
+                <span className="block text-xs sm:text-sm text-blue-100 leading-tight text-balance">{t.associationName}</span>
               </span>
             </Link>
             {phase === 'ready' ? (
@@ -309,19 +310,19 @@ export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }
                 <div className="text-base sm:text-lg font-extrabold text-slate-900 break-words">{displayName}</div>
                 <div className="text-xs text-slate-500 break-all">{me.email}</div>
               </div>
-              <nav className="flex lg:flex-col gap-2 overflow-x-auto pb-1 -mx-4 px-4 lg:mx-0 lg:px-0" aria-label="เมนูบัญชี">
+              <nav className="grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-col gap-2" aria-label="เมนูบัญชี">
                 {menu.map(({ id, label, icon: Icon }) => (
                   <button
                     key={id}
                     type="button"
                     onClick={() => setTab(id)}
                     aria-current={tab === id ? 'page' : undefined}
-                    className={`inline-flex items-center gap-2 px-3.5 min-h-[44px] rounded-xl text-sm font-bold whitespace-nowrap transition cursor-pointer shrink-0 ${
+                    className={`inline-flex items-center gap-2 px-3.5 py-2 min-h-[44px] rounded-xl text-sm font-bold text-left leading-snug transition cursor-pointer ${
                       tab === id ? 'bg-brand-600 text-white shadow' : 'bg-white text-slate-700 border border-slate-200 hover:border-brand-600/40'
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
-                    {label}
+                    <span>{label.split('|').map((part) => <span key={part} className="inline-block">{part}</span>)}</span>
                   </button>
                 ))}
               </nav>

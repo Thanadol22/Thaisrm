@@ -373,7 +373,7 @@ export function PaymentFlow({
         discount: 0,
         netPrice: price,
         price,
-        rateBadgeTh: `${kindEn} (${rateLabel})`,
+        rateBadgeTh: rateLabel,
         rateBadgeEn: `${kindEn} (${rateLabelEn})`,
       };
     });

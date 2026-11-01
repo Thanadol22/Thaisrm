@@ -11,36 +11,68 @@ const isSettled = (b: SponsorBill) => b.billStatus === 'paid' || b.billStatus ==
 
 function AttendeeTable({ bill, showRound }: { bill: SponsorBill; showRound?: number }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm min-w-[560px]">
-        <thead>
-          <tr className="text-left text-xs text-slate-500 border-b border-slate-200">
-            <th className="py-2 pr-2 w-10">ลำดับ</th>
-            <th className="py-2 pr-2">ชื่อ-นามสกุล</th>
-            <th className="py-2 pr-2">หลักสูตร</th>
-            <th className="py-2 pr-2 text-right">ราคา</th>
-            <th className="py-2 pr-2 text-right">ส่วนลด</th>
-            <th className="py-2 text-right">สุทธิ</th>
-          </tr>
-        </thead>
-        <tbody>
-          {bill.attendees.map((a) => (
-            <tr key={a.key} className="border-b border-slate-100 align-top">
-              <td className="py-2 pr-2 text-slate-500">{showRound ? `${showRound}.${a.seq}` : a.seq}</td>
-              <td className="py-2 pr-2">
-                <div className="font-semibold text-slate-900">{a.name}</div>
+    <>
+      {/* มือถือ: เรียงเป็นรายการ เพื่อให้เห็นราคาครบโดยไม่ต้องเลื่อนตารางด้านข้าง */}
+      <ul className="sm:hidden divide-y divide-slate-100 border-y border-slate-200 text-sm">
+        {bill.attendees.map((a) => (
+          <li key={a.key} className="py-3 space-y-1.5">
+            <div className="flex items-start gap-2">
+              <span className="text-slate-500 tabular-nums shrink-0">{showRound ? `${showRound}.${a.seq}` : a.seq}.</span>
+              <div className="min-w-0">
+                <div className="font-semibold text-slate-900 break-words">{a.name}</div>
                 {a.memberNo && <div className="text-xs text-slate-500">เลขสมาชิก {a.memberNo}</div>}
                 {a.pricingReason && <div className="text-xs text-amber-700">{a.pricingReason}</div>}
-              </td>
-              <td className="py-2 pr-2 text-slate-700">{a.programs || 'การประชุมหลัก'}</td>
-              <td className="py-2 pr-2 text-right tabular-nums">{a.originalPrice.toLocaleString('th-TH')}</td>
-              <td className="py-2 pr-2 text-right tabular-nums text-rose-700">{a.discount ? `-${a.discount.toLocaleString('th-TH')}` : '-'}</td>
-              <td className="py-2 text-right tabular-nums font-semibold">{a.netPrice.toLocaleString('th-TH')}</td>
+                <div className="text-slate-700 break-words">{a.programs || 'การประชุมหลัก'}</div>
+              </div>
+            </div>
+            <dl className="grid grid-cols-3 gap-2 pl-6 text-xs">
+              <div>
+                <dt className="text-slate-500">ราคา</dt>
+                <dd className="text-sm tabular-nums">{a.originalPrice.toLocaleString('th-TH')}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">ส่วนลด</dt>
+                <dd className="text-sm tabular-nums text-rose-700">{a.discount ? `-${a.discount.toLocaleString('th-TH')}` : '-'}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">สุทธิ</dt>
+                <dd className="text-sm tabular-nums font-semibold">{a.netPrice.toLocaleString('th-TH')}</dd>
+              </div>
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden sm:block overflow-x-auto">
+        <table className="w-full text-sm min-w-[560px]">
+          <thead>
+            <tr className="text-left text-xs text-slate-500 border-b border-slate-200">
+              <th className="py-2 pr-2 w-10">ลำดับ</th>
+              <th className="py-2 pr-2">ชื่อ-นามสกุล</th>
+              <th className="py-2 pr-2">หลักสูตร</th>
+              <th className="py-2 pr-2 text-right">ราคา</th>
+              <th className="py-2 pr-2 text-right">ส่วนลด</th>
+              <th className="py-2 text-right">สุทธิ</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {bill.attendees.map((a) => (
+              <tr key={a.key} className="border-b border-slate-100 align-top">
+                <td className="py-2 pr-2 text-slate-500">{showRound ? `${showRound}.${a.seq}` : a.seq}</td>
+                <td className="py-2 pr-2">
+                  <div className="font-semibold text-slate-900">{a.name}</div>
+                  {a.memberNo && <div className="text-xs text-slate-500">เลขสมาชิก {a.memberNo}</div>}
+                  {a.pricingReason && <div className="text-xs text-amber-700">{a.pricingReason}</div>}
+                </td>
+                <td className="py-2 pr-2 text-slate-700">{a.programs || 'การประชุมหลัก'}</td>
+                <td className="py-2 pr-2 text-right tabular-nums">{a.originalPrice.toLocaleString('th-TH')}</td>
+                <td className="py-2 pr-2 text-right tabular-nums text-rose-700">{a.discount ? `-${a.discount.toLocaleString('th-TH')}` : '-'}</td>
+                <td className="py-2 text-right tabular-nums font-semibold">{a.netPrice.toLocaleString('th-TH')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 

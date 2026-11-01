@@ -125,7 +125,7 @@ export function SponsorAttendees({ bills }: { bills: SponsorBill[] }) {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="ค้นหาชื่อ เลขสมาชิก อีเมล หรือเบอร์โทร"
+              placeholder="ค้นหาชื่อ เลขสมาชิก อีเมล เบอร์โทร"
               className={`${inputClass} pl-9`}
             />
           </div>

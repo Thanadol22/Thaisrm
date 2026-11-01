@@ -199,6 +199,7 @@ export function SponsorAuthModal({
                   onChange={(val: string) => setEmail(val)}
                   placeholder="youremail@example.com"
                   required
+                  showLabel={false}
                 />
                 <p className="text-[11px] text-slate-500 mt-1">
                   * ต้องเป็นอีเมลที่ลงทะเบียนไว้ในฐานข้อมูลบริษัทสปอนเซอร์ของสมาคม

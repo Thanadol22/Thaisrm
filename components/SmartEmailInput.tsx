@@ -168,7 +168,7 @@ export function SmartEmailInput({
 
   const defaultLabel = lang === 'th' ? 'อีเมล' : 'Email Address';
   const defaultPlaceholder =
-    placeholder || (personalOnly && lang === 'th' ? 'อีเมลส่วนตัว เช่น yourname@gmail.com' : 'yourname@gmail.com');
+    placeholder || (personalOnly && lang === 'th' ? 'เช่น yourname@gmail.com' : 'yourname@gmail.com');
 
   // ตรวจจับชื่อผู้ใช้และโดเมนปัจจุบัน
   const { prefix, domainQuery, hasAt } = useMemo(() => {

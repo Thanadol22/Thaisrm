@@ -313,9 +313,9 @@ export function PaymentView({
           </div>
 
           <div className="mt-5 sm:mt-6 space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight text-balance">
               {isRegistration
-                ? (lang === 'th' ? 'สรุปยอดและชำระเงินค่าลงทะเบียน' : 'Registration Payment & Summary')
+                ? (lang === 'th' ? <><span className="inline-block">สรุปยอดและชำระเงิน</span>{' '}<span className="inline-block">ค่าลงทะเบียน</span></> : 'Registration Payment & Summary')
                 : t.payment.title}
             </h1>
             <p className="text-xs sm:text-sm text-blue-100/90 leading-relaxed font-normal max-w-2xl">
@@ -358,11 +358,11 @@ export function PaymentView({
               <Sparkles className="w-4 h-4 stroke-[2.5]" />
             </div>
             <div className="space-y-0.5 min-w-0">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-[9px] font-black uppercase tracking-wider bg-brand-600 text-white px-2 py-0.5 rounded">
                   {lang === 'th' ? 'แบบกลุ่มสำหรับบริษัท' : 'Corporate / Group'}
                 </span>
-                <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-tight truncate">
+                <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-tight break-words min-w-0">
                   {companyName || (lang === 'th' ? 'แบบกลุ่มสำหรับบริษัท' : 'Corporate Group')}
                 </h4>
               </div>
@@ -378,7 +378,7 @@ export function PaymentView({
         {/* Pass Details White Card & Invoice Breakdown */}
         <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-sm space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-extrabold text-brand-600 text-base sm:text-lg tracking-tight truncate">
+            <h3 className="font-extrabold text-brand-600 text-base sm:text-lg tracking-tight leading-snug break-words min-w-0">
               {displayProgramName}
             </h3>
             <span className="bg-brand-50 text-brand-600 text-[9px] sm:text-[10px] font-black tracking-widest px-2.5 sm:px-3 py-1 rounded-full border border-[#d6e4ff] shrink-0 whitespace-nowrap uppercase">
@@ -428,7 +428,7 @@ export function PaymentView({
                             <span className="w-5 h-5 rounded-full bg-brand-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">
                               {idx + 1}
                             </span>
-                            <h4 className="font-bold text-xs sm:text-sm text-slate-900 truncate">
+                            <h4 className="font-bold text-xs sm:text-sm text-slate-900 break-words min-w-0">
                               {att.name}
                             </h4>
                             {att.memberNo && (
@@ -493,11 +493,11 @@ export function PaymentView({
                       {att.activities && att.activities.length > 0 ? (
                         <div className="pl-7 space-y-1.5 border-t border-slate-100 pt-2">
                           {att.activities.map((act, actIdx) => (
-                            <div key={actIdx} className="flex items-center justify-between text-[11px] text-slate-600">
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                <span className={`w-1.5 h-1.5 rounded-full ${act.type === 'main' ? 'bg-brand-600' : 'bg-indigo-500'}`} />
-                                <span className="truncate">{act.name}</span>
-                                <span className="text-[9px] text-slate-400 font-medium">({act.type === 'main' ? 'Main' : 'Workshop'})</span>
+                            <div key={actIdx} className="flex items-start justify-between gap-2 text-[11px] text-slate-600">
+                              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
+                                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${act.type === 'main' ? 'bg-brand-600' : 'bg-indigo-500'}`} />
+                                <span className="break-words">{act.name}</span>
+                                <span className="text-[9px] text-slate-400 font-medium">{act.type === 'main' ? (lang === 'th' ? 'หลักสูตรหลัก' : 'Main') : (lang === 'th' ? 'เวิร์กช็อป' : 'Workshop')}</span>
                               </div>
                               <div className="text-right shrink-0">
                                 {act.isDiscounted || act.netPrice === 0 ? (
@@ -642,7 +642,7 @@ export function PaymentView({
                                   {act.format === 'online' ? '💻' : act.format === 'both' ? '🌐' : '🏢'} {formatLabel(act.format, lang)}
                                 </span>
                               )}
-                              <h4 className="font-bold text-xs sm:text-sm text-slate-900 truncate">
+                              <h4 className="font-bold text-xs sm:text-sm text-slate-900 break-words min-w-0">
                                 {act.name}
                               </h4>
                             </div>
@@ -749,7 +749,7 @@ export function PaymentView({
                       </span>
                     )}
                   </div>
-                  <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-tight mt-1 truncate">
+                  <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-tight mt-1 break-words">
                     {lang === 'th' ? 'ได้รับการสนับสนุนค่าลงทะเบียนโดย:' : 'Sponsored by:'}{' '}
                     <span className="text-brand-600 font-black">{sponsorCompanyName || 'Sponsor Partner'}</span>
                   </h4>
@@ -771,7 +771,7 @@ export function PaymentView({
                 )}
                 {isRegistration && !isGroup && (
                   <span className="text-[11px] text-slate-500 font-medium">
-                    {lang === 'th' ? `คำนวณตามรูปแบบ: ${attendanceType === 'online' ? 'Online' : 'Onsite'}` : `Calculated for: ${attendanceType === 'online' ? 'Online' : 'Onsite'}`}
+                    {lang === 'th' ? `คำนวณตามรูปแบบ: ${formatLabel(attendanceType, lang)}` : `Calculated for: ${formatLabel(attendanceType, lang)}`}
                   </span>
                 )}
               </div>
@@ -947,7 +947,7 @@ export function PaymentView({
         {!isCouponSponsored && (
           <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 flex items-center justify-between gap-3 shadow-2xs">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="text-brand-600 font-black text-sm sm:text-lg tracking-wider truncate">
+              <span className="text-brand-600 font-black text-sm sm:text-lg tracking-wider break-all">
                 {bankAccount}
               </span>
               {/* Kasikorn K+ Badge */}
@@ -1019,7 +1019,7 @@ export function PaymentView({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 text-slate-800">
                   <FileText className="w-4 h-4 text-brand-600 shrink-0" />
-                  <p className="text-xs font-bold text-slate-800 truncate" title={uploadedSlipData.fileName}>
+                  <p className="text-xs font-bold text-slate-800 break-all min-w-0" title={uploadedSlipData.fileName}>
                     {uploadedSlipData.fileName}
                   </p>
                 </div>

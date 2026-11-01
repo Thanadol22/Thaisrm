@@ -433,8 +433,9 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
               />
             </Field>
             <Field label="อีเมลสำหรับเข้าสู่ระบบ" required>
-              <div className="flex gap-2">
-                <input value={data.email} readOnly className={`${inputClass} bg-slate-50 text-slate-600`} />
+              <div className="flex items-start gap-2">
+                {/* แสดงเป็นข้อความเพื่อให้อีเมลยาวขึ้นบรรทัดใหม่ได้ ไม่ถูกตัดในช่อง */}
+                <div className={`${inputClass} h-auto bg-slate-50 text-slate-600 flex items-center break-all`}>{data.email}</div>
                 <button type="button" onClick={() => setEmailOpen(true)} className={`${secondaryButtonClass} shrink-0`}>
                   <Pencil className="w-4 h-4 text-brand-600" />
                   เปลี่ยน

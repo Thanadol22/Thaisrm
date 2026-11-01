@@ -92,7 +92,7 @@ export function LoginNavbar() {
               />
               <span className="min-w-0">
                 <span className="block text-lg sm:text-xl font-black text-white leading-tight">{t.brandName}</span>
-                <span className="block text-[13px] sm:text-[15px] font-semibold text-blue-100 leading-tight min-[380px]:whitespace-nowrap">
+                <span className="block text-[13px] sm:text-[15px] font-semibold text-blue-100 leading-tight text-balance min-[380px]:whitespace-nowrap">
                   {t.associationName}
                 </span>
               </span>

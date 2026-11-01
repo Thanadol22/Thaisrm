@@ -104,7 +104,7 @@ function AttachForm({ item, onSubmit }: { item: PaymentItem; onSubmit: (item: Pa
             <Upload className="w-8 h-8 text-slate-400 shrink-0" />
           )}
           <span className="min-w-0">
-            <span className="block text-sm font-bold text-slate-700 truncate">{file ? file.name : 'เลือกไฟล์สลิป'}</span>
+            <span className="block text-sm font-bold text-slate-700 break-all">{file ? file.name : 'เลือกไฟล์สลิป'}</span>
             <span className="block text-xs text-slate-500">JPG, PNG หรือ PDF ไม่เกิน 10MB</span>
           </span>
           <input

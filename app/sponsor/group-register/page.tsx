@@ -717,19 +717,21 @@ export default function SponsorGroupRegisterPage() {
         <div className="absolute -bottom-40 left-1/3 w-96 h-96 bg-cyan-600/20 rounded-full blur-3xl pointer-events-none" />
 
         {/* Top Navigation */}
-        <header className="border-b border-slate-800/80 backdrop-blur-md sticky top-0 z-30 bg-slate-950/60 px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-brand-500 flex items-center justify-center shadow-lg shadow-blue-500/20 text-white font-black text-xl">
+        <header className="border-b border-slate-800/80 backdrop-blur-md sticky top-0 z-30 bg-slate-950/60 px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 shrink-0 rounded-xl bg-brand-500 flex items-center justify-center shadow-lg shadow-blue-500/20 text-white font-black text-xl">
               T
             </div>
-            <div>
-              <h1 className="font-bold text-lg text-white leading-none">TSRM Corporate Portal</h1>
-              <p className="text-xs text-slate-400 mt-0.5">ระบบลงทะเบียนกลุ่มสำหรับบริษัทสปอนเซอร์</p>
+            <div className="min-w-0">
+              <h1 className="font-bold text-lg text-white leading-tight">TSRM Corporate Portal</h1>
+              <p className="text-xs text-slate-400 mt-0.5 leading-snug">
+                <span className="inline-block">ระบบลงทะเบียนกลุ่ม</span> <span className="inline-block">สำหรับบริษัทสปอนเซอร์</span>
+              </p>
             </div>
           </div>
           <Link
             href="/"
-            className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-slate-300 transition-colors"
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-slate-300 transition-colors whitespace-nowrap shrink-0"
           >
             ← กลับหน้าหลัก
           </Link>
@@ -795,6 +797,7 @@ export default function SponsorGroupRegisterPage() {
                     onChange={(val: string) => setEmailInput(val)}
                     placeholder="youremail@example.com"
                     required
+                    showLabel={false}
                   />
                   <p className="text-[11px] text-slate-500 mt-1">
                     * ต้องเป็นอีเมลที่ลงทะเบียนไว้ในฐานข้อมูลบริษัทสปอนเซอร์ของสมาคม
@@ -930,13 +933,13 @@ export default function SponsorGroupRegisterPage() {
       )}
 
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-brand-500 flex items-center justify-center font-black text-white text-lg shadow-md shadow-blue-500/20">
+      <header className="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 shrink-0 rounded-xl bg-brand-500 flex items-center justify-center font-black text-white text-lg shadow-md shadow-blue-500/20">
             {session?.tier === 'Platinum' ? '💎' : session?.tier === 'Gold' ? '🥇' : '🥈'}
           </div>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h1 className="text-base sm:text-lg font-bold text-white leading-tight">
                 {session?.sponsorName}
               </h1>
@@ -952,10 +955,10 @@ export default function SponsorGroupRegisterPage() {
                 {session?.tier} Sponsor
               </span>
             </div>
-            <p className="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
-              <span>{session?.contactEmail}</span>
-              <span>•</span>
-              <span className="text-emerald-400 flex items-center gap-1 font-mono">
+            <p className="text-xs text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+              <span className="break-all">{session?.contactEmail}</span>
+              <span className="hidden sm:inline">•</span>
+              <span className="text-emerald-400 flex items-center gap-1 font-mono whitespace-nowrap">
                 <Clock className="w-3 h-3" />
                 เหลือเวลาเซสชัน: {formatMinutesSeconds(secondsRemaining)}
               </span>
@@ -964,11 +967,11 @@ export default function SponsorGroupRegisterPage() {
         </div>
 
         {/* Right Navigation & Logout */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          <div className="flex bg-slate-800 p-1 rounded-xl border border-slate-700">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
+          <div className="flex flex-1 sm:flex-none bg-slate-800 p-1 rounded-xl border border-slate-700">
             <button
               onClick={() => setActivePortalTab('register')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`flex-1 sm:flex-none justify-center px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activePortalTab === 'register'
                   ? 'bg-blue-600 text-white shadow-md'
                   : 'text-slate-300 hover:text-white'
@@ -979,7 +982,7 @@ export default function SponsorGroupRegisterPage() {
             </button>
             <button
               onClick={() => setActivePortalTab('history')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`flex-1 sm:flex-none justify-center px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activePortalTab === 'history'
                   ? 'bg-blue-600 text-white shadow-md'
                   : 'text-slate-300 hover:text-white'
@@ -995,7 +998,7 @@ export default function SponsorGroupRegisterPage() {
             className="px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">ออกจากระบบ</span>
+            <span className="whitespace-nowrap">ออกจากระบบ</span>
           </button>
         </div>
       </header>
@@ -1121,11 +1124,8 @@ export default function SponsorGroupRegisterPage() {
                     <Tag className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-sm text-white flex items-center gap-2">
+                    <h3 className="font-bold text-sm text-white text-balance">
                       ช่องใส่รหัสคูปองส่วนลด / คูปองพิเศษ
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                        Top Coupon System
-                      </span>
                     </h3>
                     <p className="text-xs text-slate-400 mt-0.5">
                       หากมีรหัสคูปองพิเศษของบริษัท กรอกเพื่อคำนวณส่วนลดตามเงื่อนไขของคูปองอัตโนมัติ
@@ -1485,7 +1485,45 @@ export default function SponsorGroupRegisterPage() {
                 ยังไม่พบประวัติการลงทะเบียนสมาชิกของบริษัทนี้
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              {/* มือถือ: เรียงเป็นรายการ เพื่อให้เห็นทุกข้อมูลโดยไม่ต้องเลื่อนตารางด้านข้าง */}
+              <ul className="md:hidden divide-y divide-slate-800/60 border-y border-slate-800 text-xs text-slate-300">
+                {historyList.map((item) => {
+                  const status = item.registrationStatus || deriveRegistrationStatus({ attendanceStatus: item.attendanceStatus });
+                  return (
+                    <li key={item.id} className="py-3 space-y-1.5">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-white text-sm break-words">{item.attendeeName}</div>
+                          <div className="text-[11px] text-slate-400 break-all">{item.attendeeEmail}</div>
+                        </div>
+                        <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold border ${registrationStatusBadge(status, true)}`}>
+                          {registrationStatusLabel(status)}
+                        </span>
+                      </div>
+                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                        <dt className="text-slate-500">เลขสมาชิก</dt>
+                        <dd className="font-mono font-bold text-blue-400">{item.memberNo}</dd>
+                        <dt className="text-slate-500">งานประชุม</dt>
+                        <dd className="text-white break-words">{item.meetingName || item.meetingId}</dd>
+                        <dt className="text-slate-500">รหัสบัตร</dt>
+                        <dd className="font-mono font-bold text-amber-300 break-all">{item.ticketCode || '-'}</dd>
+                        <dt className="text-slate-500">วันที่ลงทะเบียน</dt>
+                        <dd className="text-slate-400">
+                          {new Date(item.registeredAt).toLocaleDateString('th-TH', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </dd>
+                      </dl>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs text-slate-300">
                   <thead className="bg-slate-950 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-800">
                     <tr>
@@ -1532,6 +1570,7 @@ export default function SponsorGroupRegisterPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
         )}

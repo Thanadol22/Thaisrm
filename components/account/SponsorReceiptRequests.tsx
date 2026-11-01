@@ -151,7 +151,7 @@ export function SponsorReceiptRequests() {
                       />
                       <span className="flex-1 min-w-0 space-y-0.5">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="font-bold text-slate-900">{i.label}</span>
+                          <span className="font-bold text-slate-900 text-balance">{i.label}</span>
                           <span className="text-xs text-slate-500">{i.statusLabel}</span>
                           {i.blockedReason && (
                             <span className="px-2 py-0.5 rounded-md border border-slate-300 bg-white text-xs font-bold text-slate-600">{i.blockedReason}</span>

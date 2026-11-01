@@ -2065,9 +2065,9 @@ export function LoginView({
                           </span>
                         )}
                         {activeMeeting.location && (
-                          <span className="flex items-center gap-1 font-medium truncate max-w-full sm:max-w-sm" title={activeMeeting.location}>
-                            <MapPin className="w-3.5 h-3.5 text-brand-600 shrink-0" />
-                            <span className="truncate">{activeMeeting.location}</span>
+                          <span className="flex items-start gap-1 font-medium min-w-0 sm:max-w-sm" title={activeMeeting.location}>
+                            <MapPin className="w-3.5 h-3.5 mt-[0.2em] text-brand-600 shrink-0" />
+                            <span className="min-w-0 leading-snug break-keep">{activeMeeting.location}</span>
                           </span>
                         )}
                       </div>
@@ -2111,7 +2111,7 @@ export function LoginView({
                         }`}
                       >
                         <Building2 className={`w-4 h-4 shrink-0 ${regMode === 'group' ? 'text-white' : 'text-blue-600'}`} />
-                        <span className="truncate">
+                        <span className="min-w-0 text-center leading-snug text-balance">
                           {sponsorSession
                             ? `${sponsorSession.sponsorName} (${sponsorSession.tier})`
                             : lang === 'th'
@@ -2144,10 +2144,10 @@ export function LoginView({
                           🏢
                         </div>
                         <div className="min-w-0">
-                          <div className="text-sm font-bold text-slate-800 truncate">
+                          <div className="text-sm font-bold text-slate-800 leading-snug break-words">
                             {isAdminMode ? 'แอดมินทำรายการในนาม:' : 'เข้าสู่ระบบในนาม:'} <span className="text-blue-700">{sponsorSession.sponsorName}</span> ({sponsorSession.tier} Sponsor)
                           </div>
-                          <div className="text-[13px] text-slate-500 truncate">
+                          <div className="text-[13px] text-slate-500 leading-snug break-words">
                             ผู้ประสานงาน: {sponsorSession.contactEmail}
                             {isAdminMode && adminCouponQuota
                               ? ` • สิทธิ์คูปองคงเหลือ ${adminCouponQuota.remaining.toLocaleString()}/${adminCouponQuota.total.toLocaleString()} ที่นั่ง`
@@ -2283,7 +2283,7 @@ export function LoginView({
                         {attendees.map((att, idx) => {
                           const isActive = idx === activeAttendeeIdx;
                           const isComplete = Boolean(att.nameTh.trim() && att.nameEn.trim() && att.email.trim() && att.workplace.trim() && att.position.trim());
-                          const displayName = att.nameTh.trim() ? (att.nameTh.length > 12 ? att.nameTh.slice(0, 12) + '...' : att.nameTh) : `${lang === 'th' ? 'คนที่' : 'Person'} ${idx + 1}`;
+                          const displayName = att.nameTh.trim() ? att.nameTh.trim() : `${lang === 'th' ? 'คนที่' : 'Person'} ${idx + 1}`;
 
                           return (
                             <button
@@ -2299,7 +2299,7 @@ export function LoginView({
                               <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[13px] font-black ${isActive ? 'bg-white text-brand-600' : 'bg-slate-300 text-slate-700'}`}>
                                 {idx + 1}
                               </span>
-                              <span className="truncate">{displayName}</span>
+                              <span className="whitespace-nowrap">{displayName}</span>
                               {isComplete && (
                                 <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-blossom-300' : 'text-emerald-600'}`} />
                               )}
@@ -2334,12 +2334,12 @@ export function LoginView({
 
                     <form onSubmit={handleSubmitRegistration} key={`attendee-form-${currentAttendee.id}`} className="space-y-3 sm:space-y-4 animate-fade-in">
                       {regMode === 'group' && (
-                        <div className="flex items-center justify-between bg-blue-50/70 border border-blue-100 rounded-2xl px-3.5 py-2.5 text-sm text-blue-900 font-bold shadow-2xs">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 bg-blue-50/70 border border-blue-100 rounded-2xl px-3.5 py-2.5 text-sm text-blue-900 font-bold shadow-2xs">
                           <span className="flex items-center gap-2">
                             <span className="w-2 h-2 rounded-full bg-brand-600 animate-pulse" />
                             {lang === 'th' ? `ข้อมูลคนที่ ${activeAttendeeIdx + 1} จากทั้งหมด ${attendees.length} ท่าน` : `Attendee #${activeAttendeeIdx + 1} of ${attendees.length}`}
                           </span>
-                          <span className="text-[13px] text-blue-700 font-medium truncate max-w-[140px] xs:max-w-xs">({currentAttendee.nameTh || (lang === 'th' ? 'ยังไม่ได้ระบุชื่อ' : 'No name')})</span>
+                          <span className="text-[13px] text-blue-700 font-medium min-w-0 break-words">({currentAttendee.nameTh || (lang === 'th' ? 'ยังไม่ได้ระบุชื่อ' : 'No name')})</span>
                         </div>
                       )}
 
@@ -2364,7 +2364,7 @@ export function LoginView({
                               type="text"
                               value={currentAttendee.memberNo}
                               onChange={(e) => updateCurrentAttendee('memberNo', e.target.value)}
-                              placeholder={lang === 'th' ? 'กรอกเลขสมาชิก (เว้นว่างหากไม่ใช่สมาชิก)' : 'Enter Member No. (Leave blank if not a member)'}
+                              placeholder={lang === 'th' ? 'เว้นว่างหากไม่ใช่สมาชิก' : 'Leave blank if not a member'}
                               className={`w-full pl-9 sm:pl-10 ${currentAttendee.memberNo ? 'pr-9' : 'pr-3.5'} py-2.5 bg-white text-slate-900 rounded-xl border text-sm font-mono font-bold tracking-wider placeholder:font-sans placeholder:tracking-normal placeholder:font-normal placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:outline-none transition min-h-[44px] ${
                                 currentAttendee.memberCheckStatus === 'valid'
                                   ? 'border-emerald-500 focus:ring-emerald-500 ring-1 ring-emerald-400/50'
@@ -2691,7 +2691,7 @@ export function LoginView({
                                     {act.date && (
                                       <span className="text-[13px] text-slate-500 flex items-center gap-1">
                                         <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
-                                        <span className="truncate">{act.date}</span>
+                                        <span>{act.date}</span>
                                       </span>
                                     )}
 
@@ -2750,7 +2750,7 @@ export function LoginView({
                                             onClick={() => {
                                               if (selectable) setAttendanceTypeForCurrent(value);
                                             }}
-                                            className={`py-2 px-3 sm:px-4 rounded-xl border text-sm font-bold transition-all flex items-center justify-center gap-2 min-h-[42px] ${
+                                            className={`py-2 px-3 sm:px-4 rounded-xl border text-sm font-bold transition-all flex flex-wrap items-center justify-center gap-x-2 gap-y-1 min-h-[42px] ${
                                               !allowed
                                                 ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-60'
                                                 : active
@@ -2759,7 +2759,7 @@ export function LoginView({
                                             }`}
                                           >
                                             <Icon className="w-4 h-4 shrink-0" />
-                                            <span className="truncate">{lang === 'th' ? th : en}</span>
+                                            <span className="text-center leading-snug">{lang === 'th' ? th : en}</span>
                                             {value === 'online' && onlineBlocked && (
                                               <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-500 shrink-0">
                                                 {lang === 'th' ? 'เฉพาะสมาชิก' : 'Members only'}
@@ -2940,7 +2940,7 @@ export function LoginView({
                                             : 'bg-white border-slate-200 hover:border-slate-300 text-slate-600 font-medium'
                                         }`}
                                       >
-                                        <span className="truncate">{lang === 'th' ? opt.th : opt.en}</span>
+                                        <span className="text-center leading-snug text-balance">{lang === 'th' ? opt.th : opt.en}</span>
                                       </button>
                                     );
                                   })}
@@ -3043,7 +3043,7 @@ export function LoginView({
                           </>
                         ) : (
                           <>
-                            <span className="tracking-wide truncate">
+                            <span className="tracking-wide text-center leading-snug text-balance">
                               {regMode === 'group'
                                 ? (lang === 'th' ? `ดำเนินการชำระเงินสำหรับ ${attendees.length} ท่าน` : `Proceed to Payment (${attendees.length} Attendees)`)
                                 : (lang === 'th' ? 'ดำเนินการต่อไปยังขั้นตอนชำระเงิน' : 'Proceed to Payment')}
