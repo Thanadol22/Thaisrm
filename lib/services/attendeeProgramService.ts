@@ -1,5 +1,6 @@
 import { isAddOnPayload, isSeparateFromPriorPayload, parseSlipPayload } from '@/lib/services/registrationAddOnService';
 import { isMainProgram } from '@/lib/registrationRules';
+import { attendeeFormatOf } from '@/lib/services/attendanceFormatService';
 
 /**
  * ข้อมูลการลงทะเบียนรายบุคคลจาก payment_slips.selected_activities
@@ -63,8 +64,8 @@ export function groupPersonPrograms(person: any): AttendeeProgram[] {
 
 /** รูปแบบการเข้าร่วมของผู้เข้าร่วม 1 คนในรายการกลุ่ม */
 export function groupPersonFormat(person: any): 'onsite' | 'online' {
-  const isOnline = (v: any) => String(v || '').toLowerCase() === 'online';
-  return isOnline(person?.attendanceType) || isOnline(person?.format) ? 'online' : 'onsite';
+  // กฎกลางเดียวกับตอนบันทึก/แก้รูปแบบ (attendanceFormatService)
+  return attendeeFormatOf(person);
 }
 
 /**

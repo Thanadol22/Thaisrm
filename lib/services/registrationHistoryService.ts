@@ -14,6 +14,7 @@ import {
 } from '@/lib/services/attendeeProgramService';
 import { type AttendanceFormat, programFormatOf } from '@/lib/services/attendanceFormatService';
 import { buildRegistrationIndex } from '@/lib/services/eventPassService';
+import { chosenFormatOf } from '@/lib/services/formatChangeService';
 import { isAddOnPayload, isSeparateFromPriorPayload } from '@/lib/services/registrationAddOnService';
 import {
   type RegistrationStatusKey,
@@ -388,12 +389,15 @@ export async function getRegistrationHistory(ref: PersonRef): Promise<HistoryMee
         const slip: (typeof slips)[number] | null = matchSlip(att) || null;
         const attMatch: AttendeeMatch = { ...match, email: ref.email || att.attendee_email, phone: ref.phone || att.attendee_phone };
         const programs: AttendeeProgram[] = slip ? extractAttendeePrograms(slip.selected_activities, attMatch) : [];
-        for (const reg of buildRegistrationIndex(meetingSlips).find(att)) {
+        const approvedRegs = buildRegistrationIndex(meetingSlips).find(att);
+        for (const reg of approvedRegs) {
           for (const prog of reg.programs) {
             if (!programs.some((p) => (prog.id && p.id === prog.id) || (!!prog.name && p.name === prog.name))) programs.push(prog);
           }
         }
-        const attFormat = slip ? extractAttendanceType(slip.selected_activities, attMatch) : null;
+        // รูปแบบของการประชุมหลักจากทุกรายการที่อนุมัติแล้ว (กฎเดียวกับหน้ารายชื่อและบัตรเข้างาน)
+        const slipFormat = slip ? extractAttendanceType(slip.selected_activities, attMatch) : null;
+        const attFormat = approvedRegs.length > 0 ? chosenFormatOf(approvedRegs, m.activities, slipFormat ?? 'onsite') : slipFormat;
         const sponsorRow = sponsorRows.find((r) => r.meeting_id === m.meeting_id);
         const isAdminAdded = slip?.ticket_code === adminRegistrationTicketCode(att.attendance_id);
         const channel: HistoryAttendance['channel'] =

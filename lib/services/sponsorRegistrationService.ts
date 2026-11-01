@@ -7,6 +7,7 @@ import { byCreatedAtDesc, getPaymentSlipSnapshot } from '@/lib/services/paymentS
 import { normalizeMemberNo } from '@/lib/memberRules';
 import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind';
 import { classifyBill, REVENUE_STATUS, revenueBucketOf, revenueRegistrationLabel, type RevenueStatus } from '@/lib/revenueStatus';
+import { attendeeFormatOf } from '@/lib/services/attendanceFormatService';
 
 // ประวัติการลงทะเบียนของบริษัท แตกทุกบิลเป็นรายผู้เข้าร่วม
 // ใช้ร่วมกันระหว่างหน้าประวัติการลงทะเบียนของบริษัทและการส่งอีเมลประวัติ/แจ้งค้างชำระ
@@ -130,7 +131,7 @@ export function describeGroupPerson(
   // ราคาแยกหลักสูตรต้องรวมได้เท่ายอดก่อนหักส่วนลด ไม่เช่นนั้นไม่แสดงราคาแยก (ข้อมูลเก่าที่คำนวณต่างกัน)
   const sumPrograms = programItems.reduce((sum, x) => sum + (x.price ?? NaN), 0);
   if (sumPrograms !== originalPrice) programItems.forEach((x) => delete x.price);
-  const format = isMembership ? '' : (att.selectedFormat || att.attendanceType || att.format) === 'online' ? 'ออนไลน์' : 'ออนไซต์';
+  const format = isMembership ? '' : attendeeFormatOf(att) === 'online' ? 'ออนไลน์' : 'ออนไซต์';
   const pricing = isMembership ? null : getAttendeePricingReason(att, { discount, couponCode, audience: 'sponsor' });
   return {
     memberNo,

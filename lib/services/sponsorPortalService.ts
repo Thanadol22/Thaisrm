@@ -9,6 +9,7 @@ import { configuredProgramFormat, isMainProgram } from '@/lib/registrationRules'
 import { normalizeMemberNo } from '@/lib/memberRules';
 import { isGroupMembershipTicket } from '@/lib/slipKind';
 import { slipTransferView } from '@/lib/slipTransfer';
+import { attendeeFormatOf } from '@/lib/services/attendanceFormatService';
 
 /**
  * ข้อมูลหน้าบริษัท (ตรวจสอบสถานะและสลิปการชำระเงินบริษัท)
@@ -310,7 +311,7 @@ export async function buildSponsorPortalData(email: string) {
       }
 
       // หลักสูตรและรูปแบบการเข้าร่วม: หลักสูตรที่งานกำหนดรูปแบบตายตัวคงตามนั้น ที่เหลือตามรูปแบบที่ผู้เข้าร่วมเลือก
-      const attFormat: 'onsite' | 'online' = (att.selectedFormat || att.attendanceType || att.format) === 'online' ? 'online' : 'onsite';
+      const attFormat: 'onsite' | 'online' = attendeeFormatOf(att);
       // การประชุมหลักที่ติดมาจากสิทธิ์เดิมไม่ใช่สิ่งที่บริษัทนี้ลงให้: ไม่แสดงในรายการของบริษัท
       const ownActs = resolveAttendeeActivities(att, meetingActs);
       let acts = ownActs.filter((a: any) => !isCarriedOverActivity(a));

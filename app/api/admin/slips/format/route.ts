@@ -8,6 +8,7 @@ import {
   type AttendanceFormat,
 } from '@/lib/services/attendanceFormatService';
 import { isActiveMemberNo, ONLINE_MEMBERS_ONLY_MESSAGE } from '@/lib/services/onlineEligibilityService';
+import { applyFormatToPerson } from '@/lib/services/formatChangeService';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -130,9 +131,18 @@ export async function POST(req: NextRequest) {
       data: { selected_activities: updatedActivities },
     });
 
+    // สมาชิกที่มีหลายรายการในงานนี้ (รายบุคคล + กลุ่ม, ลงแยกภายหลัง): ปรับทุกรายการให้ตรงกัน
+    // ไม่เช่นนั้นหน้ารายชื่อหรือบัตรเข้างานอาจอ่านรายการอื่นที่ยังเป็นรูปแบบเดิม
+    const personMemberNo = isGroupFormatPayload(parsed)
+      ? parsed.attendees[attendeeIndex]?.memberNo || parsed.attendees[attendeeIndex]?.member_no
+      : slip.member_no || (!Array.isArray(parsed) ? parsed.memberNo : null);
+    const synced =
+      slip.meeting_id && personMemberNo ? await applyFormatToPerson(slip.meeting_id, { memberNo: personMemberNo }, format) : [];
+
     console.info(
       `[AdminChangeFormat] admin="${session.username}" slip="${slipId}"` +
-        `${hasAttendeeIndex ? ` attendee=${attendeeIndex}` : ''} ${previousFormat || 'unknown'} -> ${format}`
+        `${hasAttendeeIndex ? ` attendee=${attendeeIndex}` : ''} ${previousFormat || 'unknown'} -> ${format}` +
+        `${synced.length > 0 ? ` synced=${synced.map((r) => r.slip.slip_id).join(',')}` : ''}`
     );
 
     return NextResponse.json({

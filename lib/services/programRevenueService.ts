@@ -5,6 +5,7 @@ import { groupPeople } from '@/lib/services/sponsorRegistrationService';
 import { addOnPersonKey, isCarriedOverActivity } from '@/lib/services/registrationAddOnService';
 import { isMainProgram } from '@/lib/registrationRules';
 import { classifyBill, isOutstandingBill, revenueBucketOf } from '@/lib/revenueStatus';
+import { attendeeFormatOf } from '@/lib/services/attendanceFormatService';
 
 // รายได้แยกตามหลักสูตรของแต่ละรอบประชุม
 // แจกยอดเงินของทุกบิล (รวมบิลกลุ่มบริษัท) ลงหลักสูตรตามที่ผู้เข้าร่วมแต่ละคนเลือก โดยยอดรวมทุกแถวเท่ากับยอดสลิปจริงเสมอ
@@ -295,7 +296,7 @@ export function aggregateMeetingSlips(
       obj.attendees.forEach((att: any, i: number) => {
         const person = `${s.slip_id}:${i}`;
         const isMember = Boolean(att?.isMember || att?.memberNo);
-        const online = (att?.selectedFormat || att?.attendanceType || att?.format) === 'online';
+        const online = attendeeFormatOf(att) === 'online';
         // รายการลงบิลย้อนหลัง (backdatedCharge) เป็นรายได้ที่รวมอยู่ในยอดของคนแล้ว
         // ยอดของคนลงหลักสูตรของคนนั้นเต็มจำนวน ไม่แยกเป็นประเภทรายได้ต่างหาก
         const personNet = priceOrNull(att?.price ?? att?.netPrice);

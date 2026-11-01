@@ -30,14 +30,9 @@ import {
   mergeGroupAddOnAttendees,
   parseSlipPayload,
   collectOtherActiveRegistrants,
-  getMemberRegistrationSummary,
 } from '@/lib/services/registrationAddOnService';
 import { cancelSlip, SlipCancelError, SLIP_CANCELLED_STATUS } from '@/lib/services/slipCancellationService';
-import {
-  applyAttendanceFormat,
-  findGroupAttendeeIndex,
-  isGroupFormatPayload,
-} from '@/lib/services/attendanceFormatService';
+import { applyFormatToPerson, findPersonRegistrations, type PersonRegistration } from '@/lib/services/formatChangeService';
 import { assertSeatsForReactivatedSlip, SeatUnavailableError } from '@/lib/services/activitySeatService';
 import { isActiveMemberNo, ONLINE_MEMBERS_ONLY_MESSAGE } from '@/lib/services/onlineEligibilityService';
 import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind';
@@ -481,6 +476,26 @@ export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<Nex
       );
     }
 
+    // คำขอเปลี่ยนรูปแบบ: ปรับรูปแบบในทุกรายการลงทะเบียนของผู้ขอก่อนอนุมัติ
+    // (ถ้าปรับไม่ได้ ไม่อนุมัติ — กันกรณีรับค่าธรรมเนียมแล้วแต่รายชื่อยังเป็นรูปแบบเดิม)
+    let formatChanged: PersonRegistration[] = [];
+    if (action === 'approve' && isFormatChange && formatChangePayload) {
+      const targetFormat: 'onsite' | 'online' = formatChangePayload.targetFormat === 'online' ? 'online' : 'onsite';
+      const person = { memberNo: slip.member_no, email: slip.members?.email || null };
+      const regs = slip.meeting_id ? await findPersonRegistrations(slip.meeting_id, person) : [];
+      if (regs.length === 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'ไม่สามารถอนุมัติได้: ไม่พบรายการลงทะเบียนเดิมของผู้ขอในงานนี้ กรุณาตรวจสอบรายชื่อผู้ลงทะเบียนก่อน',
+            code: 'ORIGINAL_NOT_FOUND',
+          },
+          { status: 400 }
+        );
+      }
+      formatChanged = await applyFormatToPerson(slip.meeting_id, person, targetFormat, regs);
+    }
+
     if (action === 'approve') {
       let assignedMemberNo = slip.member_no;
 
@@ -700,102 +715,31 @@ export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<Nex
         `;
       }
 
-      // 3. If this is a format change slip, update the original registration slip
+      // 3. คำขอเปลี่ยนรูปแบบ (ปรับรายการแล้วก่อนอนุมัติ): แจ้งบริษัทของรายการกลุ่มที่มีผู้ขออยู่ให้ทราบรูปแบบใหม่
+      // (ผู้ขอได้รับอีเมลยืนยันตามปกติ)
       if (isFormatChange && formatChangePayload) {
-        try {
-          const targetFormat: 'onsite' | 'online' = formatChangePayload.targetFormat === 'online' ? 'online' : 'onsite';
-          const origSlipId = formatChangePayload.originalSlipId;
-          const requesterMemberNo = slip.member_no || assignedMemberNo || null;
-
-          let origSlip = null;
-          if (origSlipId) {
-            origSlip = await (prisma as any).payment_slips.findUnique({
-              where: { slip_id: origSlipId },
-            });
-          }
-
-          // สมาชิกที่ลงทะเบียนผ่านรายการกลุ่ม: รายการเดิมคือรายการกลุ่มที่มีชื่อสมาชิกท่านนี้
-          if (!origSlip && slip.meeting_id && requesterMemberNo) {
-            const summary = await getMemberRegistrationSummary(slip.meeting_id, requesterMemberNo);
-            if (summary.originalSlipId) {
-              origSlip = await (prisma as any).payment_slips.findUnique({
-                where: { slip_id: summary.originalSlipId },
-              });
-            }
-          }
-
-          if (!origSlip && (slip.ticket_code || assignedMemberNo)) {
-            const candidates = await (prisma as any).payment_slips.findMany({
-              where: {
-                meeting_id: slip.meeting_id,
-                OR: [
-                  ...(slip.ticket_code ? [{ ticket_code: slip.ticket_code }] : []),
-                  ...(assignedMemberNo ? [{ member_no: assignedMemberNo }] : []),
-                ],
-                slip_id: { not: slipId },
-              },
-            });
-            // สลิปสมัครสมาชิก/แจ้งเปลี่ยนรูปแบบผูกกับงานประชุมด้วย แต่ไม่ใช่รายการลงทะเบียนเดิม
-            origSlip = candidates.find((c: any) => {
-              const p = parseSlipPayload(c.selected_activities);
-              return !(
-                p?.isFormatChange ||
-                p?.type === 'membership_registration' ||
-                p?.type === 'membership_group_registration'
-              );
-            }) || null;
-          }
-
-          if (origSlip) {
-            const origActs = parseSlipPayload(origSlip.selected_activities);
-            const meetingActs = Array.isArray(slip.meetings?.activities)
-              ? (slip.meetings.activities as any[])
-              : [];
-            let attendeeIndex: number | null = null;
-            if (isGroupFormatPayload(origActs)) {
-              attendeeIndex = findGroupAttendeeIndex(origActs, {
-                memberNo: requesterMemberNo,
-                email: slip.members?.email || slip.guest_email,
-              });
-              if (attendeeIndex < 0) {
-                throw new Error(`ไม่พบผู้ขอเปลี่ยนรูปแบบในรายการกลุ่ม ${origSlip.ticket_code || origSlip.slip_id}`);
-              }
-            }
-
-            const targetMemberNo = attendeeIndex !== null ? origActs.attendees[attendeeIndex]?.memberNo : origSlip.member_no;
-            if (targetFormat === 'online' && !(await isActiveMemberNo(targetMemberNo))) {
-              throw new Error(`รายการ ${origSlip.ticket_code || origSlip.slip_id}: ${ONLINE_MEMBERS_ONLY_MESSAGE}`);
-            }
-
-            await (prisma as any).payment_slips.update({
-              where: { slip_id: origSlip.slip_id },
-              data: {
-                selected_activities: applyAttendanceFormat(origActs, targetFormat, meetingActs, attendeeIndex),
-              },
-            });
-
-            // ผู้เข้าร่วมในรายการกลุ่ม: แจ้งบริษัทผู้ลงทะเบียนให้ทราบรูปแบบใหม่ (ผู้ขอได้รับอีเมลยืนยันตามปกติ)
-            if (attendeeIndex !== null) {
-              const groupAttendee = origActs.attendees[attendeeIndex] || {};
-              const companyEmail = String(origActs.groupContact?.coordinatorEmail || origSlip.guest_email || '').trim();
-              if (companyEmail.includes('@')) {
-                after(() =>
-                  sendGroupFormatChangedEmail({
-                    to: companyEmail,
-                    companyName: origActs.companyName || origActs.sponsorCompanyName || origSlip.guest_name || 'บริษัท',
-                    attendeeName: groupAttendee.nameTh || groupAttendee.fullName || groupAttendee.nameEn || slip.members?.fullNameTh || 'ผู้เข้าร่วม',
-                    memberNo: targetMemberNo,
-                    meetingName: slip.meetings?.meeting_name || '',
-                    ticketCode: origSlip.ticket_code,
-                    originalFormat: formatChangePayload.originalFormat,
-                    targetFormat,
-                  }).catch((mailErr) => console.error('[FormatChange] Failed to notify company:', mailErr))
-                );
-              }
-            }
-          }
-        } catch (fmtErr) {
-          console.error('Error updating original registration format:', fmtErr);
+        const targetFormat: 'onsite' | 'online' = formatChangePayload.targetFormat === 'online' ? 'online' : 'onsite';
+        for (const reg of formatChanged) {
+          if (!reg.attendeeIndexes) continue;
+          const indexes = reg.attendeeIndexes;
+          const groupAttendee =
+            reg.payload.attendees.find((att: any, idx: number) => indexes.includes(idx) && !att?.isAddOn) ||
+            reg.payload.attendees[indexes[0]] ||
+            {};
+          const companyEmail = String(reg.payload.groupContact?.coordinatorEmail || reg.slip.guest_email || '').trim();
+          if (!companyEmail.includes('@')) continue;
+          after(() =>
+            sendGroupFormatChangedEmail({
+              to: companyEmail,
+              companyName: reg.payload.companyName || reg.payload.sponsorCompanyName || reg.slip.guest_name || 'บริษัท',
+              attendeeName: groupAttendee.nameTh || groupAttendee.fullName || groupAttendee.nameEn || slip.members?.fullNameTh || 'ผู้เข้าร่วม',
+              memberNo: groupAttendee.memberNo || slip.member_no,
+              meetingName: slip.meetings?.meeting_name || '',
+              ticketCode: reg.slip.ticket_code,
+              originalFormat: formatChangePayload.originalFormat,
+              targetFormat,
+            }).catch((mailErr) => console.error('[FormatChange] Failed to notify company:', mailErr))
+          );
         }
       }
 

@@ -27,6 +27,7 @@ import {
 } from '@/lib/services/eventPassService';
 import { formatBangkokDate } from '@/lib/services/dailyCheckinService';
 import { byCreatedAtDesc, getPaymentSlipSnapshot, pickSlipFields } from '@/lib/services/paymentSlipSnapshot';
+import { chosenFormatOf } from '@/lib/services/formatChangeService';
 import {
   assertActivitiesStillAvailable,
   carriedMainActivity,
@@ -180,6 +181,15 @@ export async function GET(request: NextRequest) {
       list.push(s);
       slipsByMeeting.set(s.meeting_id, list);
     }
+    // ค่ารูปแบบของแต่ละหลักสูตร (ใช้หาว่ารูปแบบที่เลือกอยู่ในรายการไหน) ดึงครั้งเดียวต่อรอบ ไม่แนบไปกับทุกแถวผู้เข้าร่วม
+    const meetingActivities = new Map(
+      (
+        await prisma.meetings.findMany({
+          where: { meeting_id: { in: [...new Set(attendances.map((a: any) => a.meeting_id as string))] } },
+          select: { meeting_id: true, activities: true },
+        })
+      ).map((m) => [m.meeting_id, m.activities] as const)
+    );
     const registrationIndexes = new Map(
       [...slipsByMeeting.entries()].map(([id, list]) => [id, buildRegistrationIndex(list)] as const)
     );
@@ -340,7 +350,8 @@ export async function GET(request: NextRequest) {
       const programs: AttendeeProgram[] = matchingSlip ? extractAttendeePrograms(matchingSlip.selected_activities, attendeeMatch) : [];
       // รหัสของทุกรายการที่อนุมัติแล้วของคนนี้ (รายการลงเพิ่ม / ลงแยก / หลายบริษัท) ให้ค้นด้วยรหัสใดก็เจอ เหมือนหน้าประวัติการลงทะเบียน
       const ticketCodes = new Set<string>(matchingSlip?.ticket_code ? [matchingSlip.ticket_code] : []);
-      for (const reg of registrationIndexes.get(att.meeting_id)?.find(att) || []) {
+      const approvedRegs = registrationIndexes.get(att.meeting_id)?.find(att) || [];
+      for (const reg of approvedRegs) {
         if (reg.ticketCode) ticketCodes.add(reg.ticketCode);
         for (const prog of reg.programs) {
           if (!programs.some((p) => (prog.id && p.id === prog.id) || (!!prog.name && p.name === prog.name))) programs.push(prog);
@@ -349,9 +360,13 @@ export async function GET(request: NextRequest) {
       // บุคคลทั่วไปไม่มีทะเบียนสมาชิก ชื่อภาษาอังกฤษจึงอยู่ในข้อมูลที่กรอกตอนลงทะเบียน (สลิป)
       // สลิปที่จับคู่ได้อาจเป็นรายการลงเพิ่มที่ไม่มีชื่อ จึงหาต่อจากสลิปอื่นในรอบเดียวกันที่มีคนนี้อยู่
       if (!nameEn) nameEn = findAttendeeNameEn(matchingSlip, slipsByMeeting.get(att.meeting_id) || [], attendeeMatch);
-      const attendanceType = matchingSlip
-        ? extractAttendanceType(matchingSlip.selected_activities, attendeeMatch)
-        : 'onsite';
+      // รูปแบบที่เลือกเป็นของการประชุมหลัก: ใช้รายการที่มีการประชุมหลักจากทุกรายการที่อนุมัติแล้ว (กฎเดียวกับบัตรเข้างาน)
+      // ถ้าใช้แค่รายการที่จับคู่ได้ ผู้ที่มีหลายรายการ (เช่น ลงเวิร์กช็อปแยก) จะแสดงการประชุมหลักผิดรูปแบบ
+      const attendanceType = chosenFormatOf(
+        approvedRegs,
+        meetingActivities.get(att.meeting_id),
+        matchingSlip ? extractAttendanceType(matchingSlip.selected_activities, attendeeMatch) : 'onsite'
+      );
 
       const sameProgram = (a: AttendeeProgram, b: AttendeeProgram) => (!!a.id && a.id === b.id) || (!!a.name && a.name === b.name);
       const movedPrograms: Array<{ id: string; name: string; note: string }> = [];

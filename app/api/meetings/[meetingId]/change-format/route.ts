@@ -6,9 +6,8 @@ import { getSystemSettings } from '@/lib/services/settingsService';
 import {
   getMemberRegistrationSummary,
   isAddOnPayload,
-  parseSlipPayload,
 } from '@/lib/services/registrationAddOnService';
-import { attendeeFormatOf, findGroupAttendeeIndex } from '@/lib/services/attendanceFormatService';
+import { findPersonRegistrations, personFormatOf } from '@/lib/services/formatChangeService';
 import { isActiveMemberNo, ONLINE_MEMBERS_ONLY_MESSAGE } from '@/lib/services/onlineEligibilityService';
 import { changeFormatFee } from '@/lib/registrationRules';
 import { memberNoWhere } from '@/lib/memberRules';
@@ -285,20 +284,21 @@ export async function GET(
       ticketCode = memberNo ? `TSRM-${effectiveMeetingId}-${memberNo}` : `M-${memberNo}`;
     }
 
-    // สมาชิกที่ลงทะเบียนผ่านรายการกลุ่ม: ใช้รูปแบบของสมาชิกท่านนี้ในรายการกลุ่ม (ไม่ใช่ค่าระดับบนสุดของรายการ)
+    // รายการเดิมและรูปแบบปัจจุบันใช้กฎกลาง: รายการแรกของสมาชิกท่านนี้ (รวมรายการกลุ่ม)
+    // และรูปแบบจากทุกรายการของท่าน แบบเดียวกับหน้ารายชื่อ (ไม่ใช้รายการล่าสุด ซึ่งอาจเป็นรายการที่ลงแยกภายหลัง)
     if (memberNo) {
       const summary = await getMemberRegistrationSummary(effectiveMeetingId, memberNo);
-      if (summary.originalKind === 'group' && summary.originalSlipId) {
-        const groupSlip = await prisma.payment_slips.findUnique({ where: { slip_id: summary.originalSlipId } });
-        const groupPayload = parseSlipPayload(groupSlip?.selected_activities);
-        const idx = findGroupAttendeeIndex(groupPayload, { memberNo });
-        if (groupSlip && idx >= 0) {
-          slipId = groupSlip.slip_id;
-          ticketCode = groupSlip.ticket_code || ticketCode;
-          registrationStatus = groupSlip.status;
-          currentFormat = attendeeFormatOf(groupPayload.attendees[idx]);
+      if (summary.originalSlipId) {
+        const originalSlip = await prisma.payment_slips.findUnique({ where: { slip_id: summary.originalSlipId } });
+        if (originalSlip) {
+          slipId = originalSlip.slip_id;
+          ticketCode = originalSlip.ticket_code || ticketCode;
+          registrationStatus = originalSlip.status;
         }
       }
+      const person = { memberNo, email: primarySlip?.members?.email || attendanceRecord?.members?.email || null };
+      const regs = await findPersonRegistrations(effectiveMeetingId, person);
+      if (regs.length > 0) currentFormat = personFormatOf(regs, person, meeting.activities);
     }
 
     // Get bank info from system settings
@@ -379,6 +379,10 @@ export async function POST(
       );
     }
 
+    if (targetFormat !== 'onsite' && targetFormat !== 'online') {
+      return NextResponse.json({ success: false, error: 'รูปแบบที่ขอเปลี่ยนไม่ถูกต้อง' }, { status: 400 });
+    }
+
     if (originalFormat === targetFormat) {
       return NextResponse.json(
         { success: false, error: 'รูปแบบใหม่ที่เลือกตรงกับรูปแบบปัจจุบัน' },
@@ -434,6 +438,17 @@ export async function POST(
       );
     }
 
+    // รูปแบบปัจจุบันตรวจจากรายการลงทะเบียนในฐานข้อมูล (ไม่เชื่อค่าที่ส่งมาจากหน้าเว็บ ซึ่งอาจค้างจากก่อนเปลี่ยน)
+    const requester = { memberNo: registeredMember.member_no };
+    const requesterRegs = await findPersonRegistrations(meetingId, requester);
+    const currentFormat = requesterRegs.length > 0 ? personFormatOf(requesterRegs, requester, meeting.activities) : originalFormat;
+    if (currentFormat === targetFormat) {
+      return NextResponse.json(
+        { success: false, error: 'รูปแบบใหม่ที่เลือกตรงกับรูปแบบปัจจุบัน' },
+        { status: 400 }
+      );
+    }
+
     // 2. Check for duplicate pending requests (ดูทุกรายการที่รอตรวจ ไม่ใช่เฉพาะรายการแรก)
     const pendingSlips = await prisma.payment_slips.findMany({
       where: {
@@ -472,7 +487,7 @@ export async function POST(
 
     const changePayload = {
       isFormatChange: true,
-      originalFormat,
+      originalFormat: currentFormat,
       targetFormat,
       originalSlipId: originalSlipId || null,
       originalTicketCode: ticketCode || null,
@@ -497,7 +512,7 @@ export async function POST(
         bank: bank || (await getSystemSettings()).bank_name,
         transfer_date: transferDate || new Date().toISOString().slice(0, 10),
         transfer_time: transferTime || null,
-        ref_no: refNo || `CHG:${originalFormat}->${targetFormat}`,
+        ref_no: refNo || `CHG:${currentFormat}->${targetFormat}`,
         slip_url: slipUrl,
         status: 'pending',
         selected_activities: changePayload as any,
@@ -516,7 +531,7 @@ export async function POST(
           recipientName: notifyTarget.name,
           meetingName: meeting.meeting_name,
           ticketCode: notifyTarget.ticketCode,
-          originalFormat,
+          originalFormat: currentFormat,
           targetFormat,
           fee: feeAmount,
         }).catch((mailErr) => console.error('[change-format] Failed to send request received email:', mailErr))
