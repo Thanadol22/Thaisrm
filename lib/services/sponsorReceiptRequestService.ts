@@ -4,7 +4,14 @@ import { isGroupConferenceSlip, isGroupMembershipSlip } from '@/lib/slipKind';
 import { getPaymentSlipSnapshot } from '@/lib/services/paymentSlipSnapshot';
 import { ADD_ON_MERGED_STATUS, parseSlipPayload } from '@/lib/services/registrationAddOnService';
 import { getSponsorRegistrationRows, groupRowsByBill, rowsForSponsor } from '@/lib/services/sponsorRegistrationService';
-import { BOOTH_SLIP_STATUS_LABEL, type BoothSlipStatus } from '@/lib/services/boothSlipService';
+import {
+  BOOTH_SLIP_STATUS_LABEL,
+  RECEIPT_REQUEST_STATUS_LABEL,
+  type BoothSlipStatus,
+  type ReceiptRequestStatus,
+} from '@/lib/statusLabels';
+
+export { RECEIPT_REQUEST_STATUS_LABEL, type ReceiptRequestStatus };
 
 /**
  * คำขอใบเสร็จ
@@ -12,15 +19,6 @@ import { BOOTH_SLIP_STATUS_LABEL, type BoothSlipStatus } from '@/lib/services/bo
  * - ผู้ลงทะเบียน: ติ๊กขอใบเสร็จตอนลงทะเบียน (payment_slips.selected_activities.receiptRequest ดู lib/receiptRequest.ts)
  * เมนูแอดมิน "คำขอใบเสร็จ" รวมทั้งสองช่องทางด้วย listAllReceiptRequests
  */
-
-export type ReceiptRequestStatus = 'pending' | 'issued' | 'rejected' | 'cancelled';
-
-export const RECEIPT_REQUEST_STATUS_LABEL: Record<ReceiptRequestStatus, string> = {
-  pending: 'รอดำเนินการ',
-  issued: 'ออกใบเสร็จแล้ว',
-  rejected: 'ปฏิเสธ',
-  cancelled: 'ยกเลิกคำขอ',
-};
 
 /** คำขอที่ยังมีผลอยู่ รายการในคำขอเหล่านี้ขอซ้ำไม่ได้ */
 const ACTIVE_STATUSES: ReceiptRequestStatus[] = ['pending', 'issued'];

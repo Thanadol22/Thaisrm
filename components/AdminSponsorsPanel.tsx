@@ -57,6 +57,7 @@ import { AdminCompanyMemberModal } from '@/components/AdminCompanyMemberModal';
 import SponsorRegistrationsSheet from '@/components/admin/SponsorRegistrationsSheet';
 
 import { deriveRegistrationStatus, registrationStatusBadge, registrationStatusLabel } from '@/lib/registrationStatus';
+import { COUPON_STATUS_LABEL, couponStatusOf } from '@/lib/statusLabels';
 interface SponsorQuota {
   id?: string;
   sponsor_id?: string;
@@ -1092,7 +1093,7 @@ export default function AdminSponsorsPanel({
                                     : 'bg-slate-100 text-slate-500 border-slate-200'
                                 }`}
                               >
-                                {isFull ? 'สิทธิ์เต็ม' : isExpired ? 'หมดอายุ' : coupon.is_active ? 'ใช้งาน' : 'ระงับ'}
+                                {COUPON_STATUS_LABEL[couponStatusOf({ isFull, isExpired: Boolean(isExpired), isActive: coupon.is_active })]}
                               </button>
                             </td>
 

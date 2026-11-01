@@ -21,6 +21,7 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { MEMBERSHIP_STATUS } from '@/lib/statusLabels';
 
 export interface FieldData {
   text: string | null;
@@ -283,13 +284,14 @@ export function ParticipantSearchModal({ isOpen, onClose }: ParticipantSearchMod
       isLower === 'inactive' ||
       isLower === 'expired' ||
       isLower === 'หมดอายุ' ||
+      isLower === 'ไม่ปกติ' ||
       isLower === 'suspended';
 
     if (isActive) {
       return (
         <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200/90 px-2 py-0.5 rounded-lg text-[11px] font-bold shadow-2xs">
           <span className="w-1.5 h-1.5 rounded-full bg-[#22c55e] animate-pulse shrink-0" />
-          <span>{lang === 'th' ? 'ปกติ' : 'Active'}</span>
+          <span>{MEMBERSHIP_STATUS.active[lang === 'th' ? 'th' : 'en']}</span>
         </span>
       );
     }
@@ -307,7 +309,7 @@ export function ParticipantSearchModal({ isOpen, onClose }: ParticipantSearchMod
       return (
         <span className="inline-flex items-center gap-1 bg-rose-50 text-rose-700 border border-rose-200/90 px-2 py-0.5 rounded-lg text-[11px] font-bold shadow-2xs">
           <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
-          <span>{lang === 'th' ? 'หมดอายุ' : 'Expired'}</span>
+          <span>{MEMBERSHIP_STATUS.inactive[lang === 'th' ? 'th' : 'en']}</span>
         </span>
       );
     }

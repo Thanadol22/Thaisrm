@@ -185,7 +185,7 @@ export function PaymentView({
 
   const displayBadge = isRegistration
     ? (isExpiredMember
-        ? (lang === 'th' ? 'สมาชิกหมดอายุ (อัตราบุคคลทั่วไป)' : 'EXPIRED MEMBER (NON-MEMBER RATE)')
+        ? (lang === 'th' ? 'สมาชิกสถานะไม่ปกติ คิดราคาบุคคลทั่วไป' : 'INACTIVE MEMBER (NON-MEMBER RATE)')
         : (isMember ? (lang === 'th' ? 'สมาชิกสมาคม' : 'MEMBER RATE') : (lang === 'th' ? 'บุคคลทั่วไป' : 'NON-MEMBER RATE')))
     : t.payment.passBadge;
 
@@ -224,7 +224,7 @@ export function PaymentView({
             };
       case 'expired':
         return {
-          title: th ? 'สมาชิกหมดอายุ' : 'Expired members',
+          title: th ? 'สมาชิกสถานะไม่ปกติ' : 'Inactive members',
           note: th ? 'ราคาบุคคลทั่วไป ไม่ได้รับสิทธิ์คูปอง' : 'Non-member rate, no coupon',
         };
       case 'nonMember':
@@ -340,12 +340,12 @@ export function PaymentView({
             </div>
             <div className="space-y-0.5 min-w-0">
               <h4 className="text-xs sm:text-sm font-extrabold text-amber-900 leading-tight">
-                {lang === 'th' ? 'สถานะสมาชิกของคุณหมดอายุแล้ว' : 'Your TSRM Membership Has Expired'}
+                {lang === 'th' ? 'สถานะสมาชิกของคุณไม่ปกติ' : 'Your TSRM Membership Is Inactive'}
               </h4>
               <p className="text-[11px] sm:text-xs text-amber-700 leading-relaxed font-normal">
                 {lang === 'th'
                   ? 'ระบบได้คำนวณอัตราค่าธรรมเนียมการลงทะเบียนเป็นราคาสำหรับบุคคลทั่วไป ท่านสามารถต่ออายุสมาชิก TSRM ภายหลังเพื่อรับสิทธิ์ประโยชน์สมาชิกอย่างต่อเนื่อง'
-                  : 'Your registration fees are calculated at Non-member rates because your membership has expired. You may renew your membership at any time.'}
+                  : 'Your registration fees are calculated at Non-member rates because your membership is inactive. You may renew your membership at any time.'}
               </p>
             </div>
           </div>
@@ -452,7 +452,7 @@ export function PaymentView({
                                 {att.isMember
                                   ? (lang === 'th' ? 'สมาชิก' : 'Member')
                                   : att.isExpiredMember
-                                    ? (lang === 'th' ? 'สมาชิกหมดอายุ' : 'Expired Member')
+                                    ? (lang === 'th' ? 'สมาชิกสถานะไม่ปกติ' : 'Inactive Member')
                                     : (lang === 'th' ? 'บุคคลทั่วไป' : 'Non-Member')}
                               </span>
                             )}

@@ -18,6 +18,7 @@ import {
   type RegistrationStatusTone,
 } from '@/lib/registrationStatus';
 import { isGroupConferenceSlip, isGroupMembershipSlip } from '@/lib/slipKind';
+import { PRICING_KIND_LABEL_TH } from '@/lib/attendeePricingReason';
 
 /** slip_url ที่เป็นตัวแทน ไม่ใช่สลิปโอนจริง */
 export const NO_SLIP_URLS = new Set(['PAY_LATER', 'pay_later_pending', '/placeholder-slip.png', 'GROUP_REGISTRATION', 'GROUP_MEMBERSHIP']);
@@ -69,7 +70,7 @@ export const REVENUE_STATUS: Record<RevenueStatus, { th: string; bucket: Revenue
   slip_review: { th: 'แนบสลิปแล้ว รอตรวจยอด', bucket: 'review', reg: 'pending_payment_review', tone: 'sky' },
   pending: { th: 'รอตรวจสอบ', bucket: 'review', reg: 'pending', tone: 'amber' },
   rejected: { th: 'ไม่อนุมัติ', bucket: 'void', reg: 'rejected', tone: 'rose' },
-  cancelled: { th: 'ยกเลิก', bucket: 'void', reg: 'cancelled', tone: 'slate' },
+  cancelled: { th: 'ยกเลิกแล้ว', bucket: 'void', reg: 'cancelled', tone: 'slate' },
   merged: { th: 'รวมเข้ารายการเดิมแล้ว', bucket: 'hidden', reg: null, tone: 'slate' },
   ledger: { th: 'บันทึกแยกของผู้ดูแลระบบ', bucket: 'hidden', reg: null, tone: 'slate' },
 };
@@ -167,7 +168,7 @@ export function revenueCategoryOf(s: { ticket_code?: string | null; payload: any
 export type RevenuePriceKind =
   | 'member'         // ราคาสมาชิก
   | 'non_member'     // ไม่ใช่สมาชิก
-  | 'expired'        // สมาชิกหมดอายุ
+  | 'expired'        // สมาชิกสถานะไม่ปกติ
   | 'coupon'         // ใช้คูปองบริษัท
   | 'fellow'         // ราคา fellow
   | 'special'        // ราคาฟอร์มเฉพาะ
@@ -177,10 +178,11 @@ export type RevenuePriceKind =
   | 'free';          // ไม่มีค่าใช้จ่าย
 
 export const REVENUE_PRICE_KIND: Record<RevenuePriceKind, string> = {
-  member: 'ราคาสมาชิก',
-  non_member: 'ไม่ใช่สมาชิก คิดราคาบุคคลทั่วไป',
-  expired: 'สมาชิกหมดอายุ คิดราคาบุคคลทั่วไป',
-  coupon: 'ใช้คูปองบริษัท',
+  // เหตุผลราคาของการลงทะเบียนประชุม ใช้ป้ายชุดเดียวกับ lib/attendeePricingReason.ts
+  member: PRICING_KIND_LABEL_TH.member,
+  non_member: PRICING_KIND_LABEL_TH.non_member,
+  expired: PRICING_KIND_LABEL_TH.expired,
+  coupon: PRICING_KIND_LABEL_TH.coupon,
   fellow: 'ราคา fellow',
   special: 'ราคาฟอร์มเฉพาะ',
   membership: 'ค่าสมัครสมาชิก',

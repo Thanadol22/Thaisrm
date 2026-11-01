@@ -51,7 +51,7 @@ import {
   CalendarCheck2,
 } from 'lucide-react';
 
-import { statusLabelTh } from '@/lib/statusLabels';
+import { MEMBERSHIP_STATUS, MEMBERSHIP_STATUS_OPTIONS, membershipStatusLabel, statusLabelTh } from '@/lib/statusLabels';
 /** initialAction: คำสั่งที่เลือกมาจากกล่องเครื่องมือ (create | export) */
 /** ตัวเลือกการจัดเรียงสมาชิก (เรียงที่เซิร์ฟเวอร์ จึงไม่ใช้ compare) */
 const noCompare = () => 0;
@@ -326,14 +326,14 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-800 border border-emerald-300 shadow-2xs whitespace-nowrap">
           <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-200"></span>
-          <span>ปกติ</span>
+          <span>{MEMBERSHIP_STATUS.active.th}</span>
         </span>
       );
     } else if (s.toLowerCase() === 'inactive') {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-800 border border-rose-300 shadow-2xs whitespace-nowrap">
           <span className="w-2 h-2 rounded-full bg-rose-500"></span>
-          <span>หมดอายุ</span>
+          <span>{MEMBERSHIP_STATUS.inactive.th}</span>
         </span>
       );
     } else {
@@ -475,7 +475,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
           label="สถานะปกติ"
           value={globalStats.active_count.toLocaleString()}
           unit="คน"
-          hint={globalStats.inactive_count > 0 ? `หมดอายุ ${globalStats.inactive_count} คน` : undefined}
+          hint={globalStats.inactive_count > 0 ? `${MEMBERSHIP_STATUS.inactive.th} ${globalStats.inactive_count} คน` : undefined}
           icon={ShieldCheck}
           tone="green"
           active={filterMembershipStatus === 'Active'}
@@ -533,8 +533,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
               }}
               options={[
                 { value: 'all', label: 'ทุกสถานะ' },
-                { value: 'Active', label: 'ปกติ' },
-                { value: 'Inactive', label: 'หมดอายุ' },
+                ...MEMBERSHIP_STATUS_OPTIONS,
               ]}
             />
             <FilterSelect
@@ -854,7 +853,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
                     ประมวลผลสถานะสมาชิกตาม 4 การประชุมล่าสุด
                   </h3>
                   <p className="text-xs text-blue-100/80 mt-0.5">
-                    ตามข้อบังคับ: สมาชิกสามัญที่ขาดประชุม 4 ครั้งล่าสุดติดต่อกันจะถูกปรับเป็นสถานะหมดอายุ
+                    ตามข้อบังคับ: สมาชิกสามัญที่ขาดประชุม 4 ครั้งล่าสุดติดต่อกันจะถูกปรับเป็นสถานะ{MEMBERSHIP_STATUS.inactive.th}
                   </p>
                 </div>
               </div>
@@ -906,7 +905,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
                       </div>
                     </div>
                     <div className="p-3 bg-rose-50/70 border border-rose-200/80 rounded-xl text-center">
-                      <div className="text-[10px] font-bold text-rose-700">จะเปลี่ยนเป็น หมดอายุ</div>
+                      <div className="text-[10px] font-bold text-rose-700">จะเปลี่ยนเป็น {MEMBERSHIP_STATUS.inactive.th}</div>
                       <div className="text-lg font-black text-rose-700">
                         {syncPreview.summary?.updated_to_inactive?.toLocaleString() || 0}
                       </div>
@@ -945,7 +944,7 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
                               <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${
                                 d.new_status === 'Active' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                               }`}>
-                                {d.new_status === 'Active' ? 'ปกติ' : 'หมดอายุ'}
+                                {membershipStatusLabel(d.new_status)}
                               </span>
                             </div>
                           </div>

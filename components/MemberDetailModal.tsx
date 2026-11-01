@@ -32,7 +32,7 @@ import {
   Eye,
 } from 'lucide-react';
 
-import { statusLabelTh } from '@/lib/statusLabels';
+import { membershipStatusLabel, statusLabelTh } from '@/lib/statusLabels';
 import { LICENSE_FIELD_LABEL_TH } from '@/lib/memberPosition';
 
 interface MemberDetailModalProps {
@@ -549,7 +549,7 @@ export function MemberDetailModal({
                       ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                       : 'bg-slate-100 text-slate-600'
                   }`}>
-                    {isApplicantMode ? 'รอตรวจสอบและอนุมัติ' : (member.membership_status === 'Active' ? 'ปกติ' : (member.membership_status || 'ไม่ใช้งาน'))}
+                    {isApplicantMode ? 'รอตรวจสอบและอนุมัติ' : membershipStatusLabel(member.membership_status, 'th', 'ไม่ระบุ')}
                   </span>
                 </div>
 
@@ -604,7 +604,7 @@ export function MemberDetailModal({
                       ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
                       : 'bg-rose-50 text-rose-700 border-rose-300'
                   }`}>
-                    {attendanceInfo.calculated_status === 'Active' ? '✓ สถานะปกติ' : '✕ หมดอายุ (ขาดประชุม 4 ครั้ง)'}
+                    {attendanceInfo.calculated_status === 'Active' ? `✓ สถานะ${membershipStatusLabel('Active')}` : `✕ สถานะ${membershipStatusLabel('Inactive')} ขาดประชุม 4 ครั้ง`}
                   </span>
                 )}
               </div>

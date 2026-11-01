@@ -25,6 +25,7 @@ import {
 import { CouponModal, CouponItem } from '@/components/CouponModal';
 import { CouponUsagesModal } from '@/components/CouponUsagesModal';
 import { PaginationControls } from '@/components/PaginationControls';
+import { COUPON_STATUS_LABEL, couponStatusOf } from '@/lib/statusLabels';
 
 interface AdminCouponsPanelProps {
   meetings: Array<{
@@ -504,13 +505,7 @@ export function AdminCouponsPanel({
                                   : 'text-emerald-700'
                               }`}
                             >
-                              {!coupon.is_active
-                                ? 'ระงับการใช้งาน'
-                                : isExpired
-                                ? 'หมดอายุแล้ว'
-                                : isQuotaFull
-                                ? 'เต็มโควตา'
-                                : 'เปิดใช้งาน'}
+                              {COUPON_STATUS_LABEL[couponStatusOf({ isFull: isQuotaFull, isExpired, isActive: coupon.is_active })]}
                             </span>
                           </div>
                           <div className="text-[11px] text-slate-400 flex items-center gap-1">

@@ -257,16 +257,16 @@ export function PaymentFlow({
             ? `➕ ลงทะเบียนเพิ่มเติม${att.addOnOriginalTicketCode ? ` สำหรับรายการ ${att.addOnOriginalTicketCode}` : ''} คิดเฉพาะกิจกรรมที่เพิ่ม`
             : `➕ Add-on${att.addOnOriginalTicketCode ? ` for ${att.addOnOriginalTicketCode}` : ''}: added activities only`;
         } else if (!isMem) {
-          // ผู้ที่ไม่ใช่สมาชิก/สมาชิกหมดอายุ: คิดอัตราบุคคลทั่วไป ไม่ได้รับสิทธิ์คูปอง และไม่ตัดโควต้าของบริษัท
+          // ผู้ที่ไม่ใช่สมาชิก/สมาชิกสถานะไม่ปกติ: คิดราคาบุคคลทั่วไป ไม่ได้รับสิทธิ์คูปอง และไม่ตัดโควต้าของบริษัท
           const couponTh = couponData ? ' ไม่ได้รับสิทธิ์คูปองบริษัท' : '';
           const couponEn = couponData ? ', not eligible for the company coupon' : '';
           if (att.isExpiredMember) {
             discountNotice = lang === 'th'
-              ? `⚠️ สมาชิกหมดอายุ คิดอัตราบุคคลทั่วไป${couponTh}`
-              : `⚠️ Expired membership: non-member rate${couponEn}`;
+              ? `⚠️ สมาชิกสถานะไม่ปกติ คิดราคาบุคคลทั่วไป${couponTh}`
+              : `⚠️ Inactive membership: non-member rate${couponEn}`;
           } else if (couponData) {
             discountNotice = lang === 'th'
-              ? `⚠️ ไม่ใช่สมาชิก คิดอัตราบุคคลทั่วไป${couponTh}`
+              ? `⚠️ ไม่ใช่สมาชิก คิดราคาบุคคลทั่วไป${couponTh}`
               : `⚠️ Non-member rate${couponEn}`;
           }
         } else if (coupon.result === 'free') {

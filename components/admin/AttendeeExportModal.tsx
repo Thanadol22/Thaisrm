@@ -32,6 +32,7 @@ import {
   type PrintBatchInfo,
   type PrintBatchMap,
 } from './exportHistory';
+import { CHECKIN_STATUS_LABEL } from '@/lib/statusLabels';
 
 export type { ExportProgram };
 
@@ -83,7 +84,7 @@ export interface AttendeeExportModalProps {
 const FORMAT_TEXT: Record<RowFormat, string> = { onsite: 'ออนไซต์', online: 'ออนไลน์', mixed: 'ออนไลน์และออนไซต์' };
 const FORMAT_TONE: Record<RowFormat, ExportTone> = { onsite: 'blue', online: 'violet', mixed: 'teal' };
 const PAYMENT_TONE: Record<PaymentGroup, ExportTone> = { paid: 'green', pending: 'amber', rejected: 'red' };
-const CHECKIN_TEXT = { checked_in: 'เช็คอินแล้ว', not_checked_in: 'ยังไม่เข้าร่วม' } as const;
+const CHECKIN_TEXT = { checked_in: CHECKIN_STATUS_LABEL.checked_in, not_checked_in: CHECKIN_STATUS_LABEL.not_checked_in } as const;
 
 /** เช็คอินแล้วหรือไม่ — เลือกโปรแกรมแล้วนับจากบัตรที่เจ้าหน้าที่สแกนของโปรแกรมนั้นเท่านั้น */
 const checkedInFor = (a: AttendeeItem, prog?: ExportProgram) =>
@@ -331,8 +332,8 @@ export function AttendeeExportModal({
       id: 'checkIn',
       label: 'การเช็คอิน',
       options: [
-        { value: 'checked_in', label: 'เช็คอินแล้ว' },
-        { value: 'not_checked_in', label: 'ยังไม่เข้าร่วม' },
+        { value: 'checked_in', label: CHECKIN_TEXT.checked_in },
+        { value: 'not_checked_in', label: CHECKIN_TEXT.not_checked_in },
       ],
       // เลือกโปรแกรมแล้ว: เช็คอินแล้ว = สแกนบัตรของโปรแกรมนั้นแล้ว
       test: (a, v, sel) => checkedInFor(a, programOf(sel)) === (v === 'checked_in'),
@@ -521,7 +522,7 @@ export function AttendeeExportModal({
       ...(mixed ? [{ label: 'ออนไลน์และออนไซต์', value: mixed, tone: 'teal' as const }] : []),
       { label: MEMBER_TEXT.member, value: count((a) => memberGroupOf(a) === 'member'), tone: 'blue' as const },
       { label: MEMBER_TEXT.non_member, value: count((a) => memberGroupOf(a) === 'non_member'), tone: 'slate' as const },
-      { label: 'เช็คอินแล้ว', value: count((a) => checkedInFor(a, prog)), tone: 'green' as const },
+      { label: CHECKIN_TEXT.checked_in, value: count((a) => checkedInFor(a, prog)), tone: 'green' as const },
       ...(moved ? [{ label: 'ย้ายไปลงรายการอื่น', value: moved, tone: 'amber' as const }] : []),
       ...(roundsIn(rows, sel)?.groups.map((g) => ({ label: roundGroupText(g.no), value: g.count, tone: roundGroupTone(g.no) })) || []),
       ...compareStats(rows, sel),
@@ -608,7 +609,7 @@ export function AttendeeExportModal({
           MEMBER_TEXT.non_member,
           paymentLabel('paid'),
           paymentLabel('pending'),
-          'เช็คอินแล้ว',
+          CHECKIN_TEXT.checked_in,
         ],
         rows: groups.map((g) => [
           g.name,
@@ -624,7 +625,7 @@ export function AttendeeExportModal({
       },
       {
         title: 'ผู้ที่เช็คอินแล้ว แยกตามประเภทผู้เข้าร่วม',
-        headers: [kind === 'program' ? 'โปรแกรม' : 'รอบการประชุม', 'เช็คอินแล้ว', MEMBER_TEXT.member, MEMBER_TEXT.non_member, 'ออนไซต์', 'ออนไลน์'],
+        headers: [kind === 'program' ? 'โปรแกรม' : 'รอบการประชุม', CHECKIN_TEXT.checked_in, MEMBER_TEXT.member, MEMBER_TEXT.non_member, 'ออนไซต์', 'ออนไลน์'],
         rows: groups.map((g) => {
           const done = g.rows.filter(g.checkedIn);
           return [
@@ -663,8 +664,8 @@ export function AttendeeExportModal({
         title: 'การเช็คอิน',
         unit: 'คน',
         bars: [
-          { label: 'เช็คอินแล้ว', value: count((a) => checkedInFor(a, prog)), tone: 'green' as const },
-          { label: 'ยังไม่เข้าร่วม', value: count((a) => !checkedInFor(a, prog)), tone: 'slate' as const },
+          { label: CHECKIN_TEXT.checked_in, value: count((a) => checkedInFor(a, prog)), tone: 'green' as const },
+          { label: CHECKIN_TEXT.not_checked_in, value: count((a) => !checkedInFor(a, prog)), tone: 'slate' as const },
         ],
       },
       {

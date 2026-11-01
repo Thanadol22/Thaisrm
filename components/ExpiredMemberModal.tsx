@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, ArrowRight, RefreshCw, X } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { membershipStatusLabel } from '@/lib/statusLabels';
 
 interface ExpiredMemberModalProps {
   isOpen: boolean;
@@ -14,7 +15,6 @@ interface ExpiredMemberModalProps {
   renewalBlocked?: boolean;
   memberName?: string;
   memberNo?: string;
-  expireDate?: string | null;
   statusText?: string;
 }
 
@@ -26,8 +26,7 @@ export function ExpiredMemberModal({
   renewalBlocked = false,
   memberName,
   memberNo,
-  expireDate,
-  statusText = 'หมดอายุ',
+  statusText,
 }: ExpiredMemberModalProps) {
   const { lang } = useLanguage();
   const [mounted, setMounted] = useState(false);
@@ -37,14 +36,6 @@ export function ExpiredMemberModal({
   }, []);
 
   if (!isOpen || !mounted) return null;
-
-  const formattedDate = expireDate
-    ? new Date(expireDate).toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      })
-    : null;
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in">
@@ -75,7 +66,7 @@ export function ExpiredMemberModal({
               {lang === 'th' ? 'แจ้งเตือนสถานะสมาชิก' : 'Membership Status Alert'}
             </span>
             <h3 className="text-base sm:text-lg font-black text-slate-900 leading-snug">
-              {lang === 'th' ? 'สถานะสมาชิก TSRM ของคุณหมดอายุแล้ว' : 'Your TSRM Membership Has Expired'}
+              {lang === 'th' ? 'สถานะสมาชิก TSRM ของคุณไม่ปกติ' : 'Your TSRM Membership Is Inactive'}
             </h3>
           </div>
         </div>
@@ -97,7 +88,7 @@ export function ExpiredMemberModal({
           <div className="flex justify-between items-center">
             <span className="font-bold text-slate-500">{lang === 'th' ? 'สถานะปัจจุบัน:' : 'Current Status:'}</span>
             <span className="font-extrabold text-amber-700">
-              {statusText} {formattedDate ? `(หมดอายุเมื่อ ${formattedDate})` : ''}
+              {statusText || membershipStatusLabel('Inactive', lang === 'th' ? 'th' : 'en')}
             </span>
           </div>
         </div>
@@ -106,13 +97,13 @@ export function ExpiredMemberModal({
         <div className="space-y-2 text-xs sm:text-sm text-slate-600 leading-relaxed bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
           <p className="font-bold text-slate-800">
             {lang === 'th' 
-              ? 'ระบบจะทำการคำนวณค่าลงทะเบียนในอัตราบุคคลทั่วไป'
+              ? 'ระบบจะคิดค่าลงทะเบียนในราคาบุคคลทั่วไป'
               : 'Registration fees will be calculated at Non-member Rates.'}
           </p>
           <p className="text-slate-500 text-xs">
             {renewalBlocked
               ? (lang === 'th'
-                ? 'ท่านสามารถดำเนินการต่อไปยังขั้นตอนชำระเงินในอัตราบุคคลทั่วไป'
+                ? 'ท่านสามารถดำเนินการต่อไปยังขั้นตอนชำระเงินในราคาบุคคลทั่วไป'
                 : 'You can proceed to payment at the standard rate.')
               : (lang === 'th'
                 ? 'ท่านสามารถดำเนินการต่อไปยังขั้นตอนชำระเงิน หรือเลือกต่ออายุสมาชิก TSRM เพื่อรับสิทธิ์ราคาสมาชิก'
@@ -128,7 +119,7 @@ export function ExpiredMemberModal({
             onClick={onProceedNonMember}
             className="flex-1 bg-brand-500 hover:brightness-110 text-white font-extrabold py-3 px-4 rounded-xl text-xs sm:text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer active:scale-98 group"
           >
-            <span>{lang === 'th' ? 'ดำเนินการต่อ (อัตราบุคคลทั่วไป)' : 'Proceed as Non-Member'}</span>
+            <span>{lang === 'th' ? 'ดำเนินการต่อในราคาบุคคลทั่วไป' : 'Proceed as Non-Member'}</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </button>
 

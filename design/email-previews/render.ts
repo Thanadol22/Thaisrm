@@ -72,7 +72,7 @@ async function main() {
     {
       billNo: 'SP-2610-009', billDate: new Date(), billType: 'ลงทะเบียนแบบกลุ่ม', billStatusLabel: 'รอชำระเงิน', billAmount: Number(main?.nonMemberPrice ?? priceOf(main)),
       isOutstanding: true, meetingName: meeting.meeting_name,
-      attendees: [{ seq: 1, name: 'ภญ.วรรณา พรหมมา', memberNo: '0433', programs: mainName, programItems: [{ name: mainName, price: Number(main?.nonMemberPrice ?? priceOf(main)) }], format: 'ออนไลน์', netPrice: Number(main?.nonMemberPrice ?? priceOf(main)), pricingNote: 'สมาชิกหมดอายุ คิดราคาบุคคลทั่วไป' }],
+      attendees: [{ seq: 1, name: 'ภญ.วรรณา พรหมมา', memberNo: '0433', programs: mainName, programItems: [{ name: mainName, price: Number(main?.nonMemberPrice ?? priceOf(main)) }], format: 'ออนไลน์', netPrice: Number(main?.nonMemberPrice ?? priceOf(main)), pricingNote: 'สมาชิกสถานะไม่ปกติ คิดราคาบุคคลทั่วไป' }],
     },
   ];
 

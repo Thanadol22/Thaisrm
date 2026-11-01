@@ -306,7 +306,7 @@ export function SponsorBills({ bills, sponsor }: { bills: SponsorBill[]; sponsor
               </div>
             </div>
             {visibleBills.length > activeBills.length && (
-              <p className="text-xs text-slate-500">ไม่รวมบิลที่ถูกส่งกลับให้แก้ไข {visibleBills.length - activeBills.length} รายการ</p>
+              <p className="text-xs text-slate-500">ไม่รวมบิลที่ไม่อนุมัติ {visibleBills.length - activeBills.length} รายการ</p>
             )}
             {activeBills.length === 0 ? (
               <EmptyNote>{activeStatus === 'all' ? 'ไม่มีบิลในการประชุมนี้' : 'ไม่มีบิลในสถานะนี้'}</EmptyNote>

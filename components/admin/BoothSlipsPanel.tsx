@@ -6,6 +6,7 @@ import { CheckCircle2, ExternalLink, RotateCcw, Store, Undo2, X, XCircle } from 
 import { Btn, CompanySelect, EmptyState, Panel, Segmented, SortSelect } from '@/components/admin/ui';
 import { sortNameAsc, sortNewest, sortOldest, timeOf, useListSort } from '@/lib/listSort';
 import type { BoothSlipDto } from '@/lib/services/boothSlipService';
+import { BOOTH_SLIP_STATUS_LABEL } from '@/lib/statusLabels';
 
 const BOOTH_SORTS = [
   sortNewest<BoothSlipDto>((s) => timeOf(s.createdAt)),
@@ -162,9 +163,9 @@ export function BoothSlipsPanel({ onNotification, onChanged }: { onNotification?
             value={filter}
             onChange={setFilter}
             options={[
-              { id: 'pending', label: 'รอตรวจสอบ', count: counts.pending },
-              { id: 'approved', label: 'อนุมัติแล้ว', count: counts.approved },
-              { id: 'rejected', label: 'ส่งกลับแล้ว', count: counts.rejected },
+              { id: 'pending', label: BOOTH_SLIP_STATUS_LABEL.pending, count: counts.pending },
+              { id: 'approved', label: BOOTH_SLIP_STATUS_LABEL.approved, count: counts.approved },
+              { id: 'rejected', label: BOOTH_SLIP_STATUS_LABEL.rejected, count: counts.rejected },
               { id: 'all', label: 'ทั้งหมด', count: counts.all },
             ]}
           />

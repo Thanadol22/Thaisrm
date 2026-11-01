@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { CheckCircle2, Clock, Pencil, RotateCcw, X } from 'lucide-react';
 import { Btn, EmptyState, inputCls } from './ui';
 import type { AttendeeItem } from './types';
+import { CHECKIN_STATUS_LABEL } from '@/lib/statusLabels';
 
 /* ─── หน้าต่างแก้ไขการเช็คอิน (ปุ่มดินสอในหน้าผู้เข้าร่วม) ───
  * แสดงบัตรทุกวันของรายการลงทะเบียน: เช็คอินย้อนหลังพร้อมระบุเวลา หรือยกเลิกการเช็คอินของวันใดก็ได้
@@ -168,7 +169,7 @@ export function CheckInEditModal({
                           <CheckCircle2 className="w-3.5 h-3.5" /> เช็คอินแล้ว {p.checkinTime}
                         </span>
                       ) : (
-                        <span className="font-bold text-slate-500">{future ? 'ยังไม่ถึงวัน' : 'ยังไม่เช็คอิน'}</span>
+                        <span className="font-bold text-slate-500">{future ? CHECKIN_STATUS_LABEL.not_yet : CHECKIN_STATUS_LABEL.not_checked_in}</span>
                       )}
                     </div>
                   </div>

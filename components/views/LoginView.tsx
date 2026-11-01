@@ -1,6 +1,7 @@
 'use client';
 
 import { registrationStatusLabel } from '@/lib/registrationStatus';
+import { membershipStatusLabel } from '@/lib/statusLabels';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -151,11 +152,11 @@ const registrationNameMismatch = (
   return names[0];
 };
 
-// สมาชิกหมดอายุ: ลงทะเบียนได้ในอัตราบุคคลทั่วไป แนะนำให้ต่ออายุเฉพาะเมื่อแอดมินยังไม่ได้ปิดรับการต่ออายุ
+// สมาชิกสถานะไม่ปกติ: ลงทะเบียนได้ในราคาบุคคลทั่วไป แนะนำให้ต่ออายุเฉพาะเมื่อแอดมินยังไม่ได้ปิดรับการต่ออายุ
 const expiredMemberMessage = (lang: string, renewalBlocked: boolean) =>
   lang === 'th'
-    ? `⚠️ สถานะสมาชิกภาพหมดอายุ ลงทะเบียนต่อได้ในอัตราบุคคลทั่วไป${renewalBlocked ? '' : ' หรือต่ออายุสมาชิกเพื่อรับราคาสมาชิก'}`
-    : `⚠️ Membership expired. You can continue at the non-member rate${renewalBlocked ? '.' : ', or renew your membership to get member pricing.'}`;
+    ? `⚠️ สถานะสมาชิกไม่ปกติ ลงทะเบียนต่อได้ในราคาบุคคลทั่วไป${renewalBlocked ? '' : ' หรือต่ออายุสมาชิกเพื่อรับราคาสมาชิก'}`
+    : `⚠️ Membership inactive. You can continue at the non-member rate${renewalBlocked ? '.' : ', or renew your membership to get member pricing.'}`;
 
 const isValidEmailFormat = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
@@ -1241,7 +1242,6 @@ export function LoginView({
   const [expiredMemberInfo, setExpiredMemberInfo] = useState<{
     memberName?: string;
     memberNo?: string;
-    expireDate?: string | null;
     statusText?: string;
   } | null>(null);
   const [pendingRegPayload, setPendingRegPayload] = useState<any | null>(null);
@@ -1799,7 +1799,7 @@ export function LoginView({
           setExpiredMemberInfo({
             memberName: single.nameTh,
             memberNo: single.memberNo,
-            statusText: lang === 'th' ? 'หมดอายุ' : 'Expired',
+            statusText: membershipStatusLabel('Inactive', lang === 'th' ? 'th' : 'en'),
           });
           setPendingRegPayload(singlePayload);
           setExpiredModalOpen(true);
@@ -1821,14 +1821,14 @@ export function LoginView({
         if (expiredMembers.length > 0) {
           notices.push(
             lang === 'th'
-              ? `สมาชิกสถานะหมดอายุ ${expiredMembers.length} ท่าน: ${namesOf(expiredMembers)}\nระบบจะคิดค่าลงทะเบียนในอัตราบุคคลทั่วไป${renewalBlocked ? '' : ' หากต้องการราคาสมาชิก แนะนำให้ต่ออายุสมาชิกก่อนลงทะเบียน'}`
-              : `${expiredMembers.length} attendee(s) with expired membership: ${namesOf(expiredMembers)}\nThey will be charged the non-member rate.${renewalBlocked ? '' : ' Renew the membership first to get member pricing.'}`
+              ? `สมาชิกสถานะไม่ปกติ ${expiredMembers.length} ท่าน: ${namesOf(expiredMembers)}\nระบบจะคิดค่าลงทะเบียนในราคาบุคคลทั่วไป${renewalBlocked ? '' : ' หากต้องการราคาสมาชิก แนะนำให้ต่ออายุสมาชิกก่อนลงทะเบียน'}`
+              : `${expiredMembers.length} attendee(s) with inactive membership: ${namesOf(expiredMembers)}\nThey will be charged the non-member rate.${renewalBlocked ? '' : ' Renew the membership first to get member pricing.'}`
           );
         }
         if (nonMembers.length > 0) {
           notices.push(
             lang === 'th'
-              ? `ผู้ลงทะเบียนที่ไม่ใช่สมาชิกสถานะปกติ ${nonMembers.length} ท่าน: ${namesOf(nonMembers)}\nจะไม่ได้รับสิทธิ์คูปองบริษัท และชำระในอัตราบุคคลทั่วไป`
+              ? `ผู้ลงทะเบียนที่ไม่ใช่สมาชิกสถานะปกติ ${nonMembers.length} ท่าน: ${namesOf(nonMembers)}\nจะไม่ได้รับสิทธิ์คูปองบริษัท และชำระในราคาบุคคลทั่วไป`
               : `${nonMembers.length} attendee(s) without active membership: ${namesOf(nonMembers)}\nThey are not eligible for the company coupon and will pay the non-member rate.`
           );
         }
@@ -2227,7 +2227,7 @@ export function LoginView({
 
                       <p className="text-[13px] sm:text-sm text-slate-600 leading-relaxed">
                         {lang === 'th'
-                          ? 'คูปองบริษัทใช้ได้เฉพาะผู้ลงทะเบียนที่เป็นสมาชิกสถานะปกติ ผู้ที่ไม่ใช่สมาชิกลงทะเบียนได้ แต่ชำระในอัตราบุคคลทั่วไป'
+                          ? 'คูปองบริษัทใช้ได้เฉพาะผู้ลงทะเบียนที่เป็นสมาชิกสถานะปกติ ผู้ที่ไม่ใช่สมาชิกลงทะเบียนได้ แต่ชำระในราคาบุคคลทั่วไป'
                           : 'Company coupons apply to active members only. Non-members can register but pay the non-member rate.'}
                       </p>
 
@@ -3147,7 +3147,6 @@ export function LoginView({
         renewalBlocked={renewalBlocked}
         memberName={expiredMemberInfo?.memberName}
         memberNo={expiredMemberInfo?.memberNo}
-        expireDate={expiredMemberInfo?.expireDate}
         statusText={expiredMemberInfo?.statusText}      />
 
       {/* Change Attendance Format Modal */}

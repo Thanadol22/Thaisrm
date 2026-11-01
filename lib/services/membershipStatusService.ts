@@ -99,7 +99,7 @@ interface RuleOutcome {
 /**
  * คำนวณสถานะสมาชิกสามัญตามกฎขาดประชุม 4 ครั้งล่าสุด
  * รอบที่นำมาประเมินเริ่มนับจากวันที่ล่าสุดระหว่างวันสมัคร กับวันที่แอดมินปรับสถานะด้วยตนเอง
- * สมาชิกที่หมดอายุแล้วคงสถานะหมดอายุ แม้เข้าประชุมในอัตราบุคคลทั่วไป จนกว่าจะต่ออายุ
+ * สมาชิกที่สถานะไม่ปกติแล้วคงสถานะไม่ปกติ แม้เข้าประชุมในอัตราบุคคลทั่วไป จนกว่าจะต่ออายุ
  * (การต่ออายุ/แอดมินปรับสถานะจะเปลี่ยน membership_status เป็น Active ทันที)
  */
 function applyAttendanceRule(
@@ -123,7 +123,7 @@ function applyAttendanceRule(
   const base = { applicableMeetings, attendedCount, missedCount };
 
   if (normalizeStatus(currentStatus) === 'Inactive') {
-    return { ...base, status: 'Inactive', reason: 'สถานะหมดอายุ ต้องต่ออายุสมาชิกจึงจะกลับเป็นสถานะปกติ' };
+    return { ...base, status: 'Inactive', reason: 'สถานะไม่ปกติ ต้องต่ออายุสมาชิกจึงจะกลับเป็นสถานะปกติ' };
   }
 
   if (attendedCount > 0) {
@@ -132,7 +132,7 @@ function applyAttendanceRule(
 
   // ไม่มีวันเริ่มนับ (ไม่มีวันสมัครและไม่เคยปรับสถานะ) -> ประเมินตาม 4 ครั้งล่าสุดตรงๆ
   if (!Number.isFinite(startTime)) {
-    return { ...base, status: 'Inactive', reason: `ขาดการประชุมติดต่อกัน ${missedCount} ครั้งล่าสุด (สถานะหมดอายุ)` };
+    return { ...base, status: 'Inactive', reason: `ขาดการประชุมติดต่อกัน ${missedCount} ครั้งล่าสุด (สถานะไม่ปกติ)` };
   }
 
   if (applicableMeetings.length < 4) {
@@ -154,7 +154,7 @@ function applyAttendanceRule(
     };
   }
 
-  return { ...base, status: 'Inactive', reason: `ขาดการประชุมติดต่อกัน ${missedCount} ครั้งล่าสุด (สถานะหมดอายุ)` };
+  return { ...base, status: 'Inactive', reason: `ขาดการประชุมติดต่อกัน ${missedCount} ครั้งล่าสุด (สถานะไม่ปกติ)` };
 }
 
 /**

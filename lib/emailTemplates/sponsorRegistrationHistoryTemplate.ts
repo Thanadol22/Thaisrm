@@ -16,7 +16,7 @@ export interface SponsorHistoryEmailAttendee {
   /** ยอดก่อนหักส่วนลด */
   originalPrice?: number;
   netPrice: number;
-  /** เหตุผลของราคา เช่น สมาชิกหมดอายุ คิดราคาบุคคลทั่วไป */
+  /** เหตุผลของราคา เช่น สมาชิกสถานะไม่ปกติ คิดราคาบุคคลทั่วไป */
   pricingNote?: string | null;
 }
 

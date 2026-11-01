@@ -39,6 +39,7 @@ import {
 import { uploadImageToStorage } from '@/lib/blobUpload';
 import NamePrefixHint from '@/components/NamePrefixHint';
 import { LICENSE_FIELD_LABEL_TH } from '@/lib/memberPosition';
+import { MEMBERSHIP_STATUS } from '@/lib/statusLabels';
 
 interface MemberFormModalProps {
   isOpen: boolean;
@@ -689,7 +690,7 @@ export function MemberFormModal({
                       </div>
                       <div>
                         <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                          <span>ปกติ</span>
+                          <span>{MEMBERSHIP_STATUS.active.th}</span>
                           <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-mono">
                             ACTIVE
                           </span>
@@ -720,13 +721,13 @@ export function MemberFormModal({
                       </div>
                       <div>
                         <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                          <span>หมดอายุ</span>
+                          <span>{MEMBERSHIP_STATUS.inactive.th}</span>
                           <span className="text-[10px] px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 font-mono">
-                            EXPIRED
+                            INACTIVE
                           </span>
                         </div>
                         <div className="text-[11px] text-slate-500 mt-0.5">
-                          สมาชิกหมดอายุการต่ออายุ หรือสถานะรอชำระ
+                          ขาดประชุมต่อเนื่อง 4 ครั้ง หรือแอดมินปรับสถานะ
                         </div>
                       </div>
                     </button>

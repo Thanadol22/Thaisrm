@@ -52,7 +52,7 @@ export interface SponsorRegistrationRow {
   netPrice: number;
   attendanceStatus: string | null;
   ticketCode?: string | null;
-  /** เหตุผลของราคา เช่น สมาชิกหมดอายุ คิดราคาบุคคลทั่วไป (ไม่มีสำหรับการสมัครสมาชิก) */
+  /** เหตุผลของราคา เช่น สมาชิกสถานะไม่ปกติ คิดราคาบุคคลทั่วไป (ไม่มีสำหรับการสมัครสมาชิก) */
   pricingKind?: AttendeePricingKind | null;
   pricingReason?: string | null;
 }

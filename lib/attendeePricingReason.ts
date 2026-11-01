@@ -1,5 +1,5 @@
 /**
- * อธิบายว่าทำไมผู้ลงทะเบียนในรายการกลุ่มได้ราคานี้ (สมาชิกหมดอายุ / ไม่ใช่สมาชิก / ใช้คูปอง ฯลฯ)
+ * อธิบายว่าทำไมผู้ลงทะเบียนในรายการกลุ่มได้ราคานี้ (สมาชิกสถานะไม่ปกติ / ไม่ใช่สมาชิก / ใช้คูปอง ฯลฯ)
  * ใช้ข้อมูลที่บันทึกไว้ตอนลงทะเบียนใน selected_activities.attendees[] เพื่อให้ผู้ตรวจเห็นเหตุผลตรงกับระบบ
  */
 export type AttendeePricingKind = 'coupon' | 'member' | 'expired' | 'non_member';
@@ -41,7 +41,7 @@ export function getAttendeePricingReason(
   if (isExpiredAttendee(att)) {
     return {
       kind: 'expired',
-      badge: th ? `สมาชิกหมดอายุ${memberNo ? ` #${memberNo}` : ''}` : `Expired member${memberNo ? ` #${memberNo}` : ''}`,
+      badge: th ? `สมาชิกสถานะไม่ปกติ${memberNo ? ` #${memberNo}` : ''}` : `Inactive member${memberNo ? ` #${memberNo}` : ''}`,
       reason: th
         ? `ณ วันที่ลงทะเบียน สถานะสมาชิกไม่ใช่ปกติ จึงคิดราคาบุคคลทั่วไป${noCouponTh}${forAdmin ? ' หากต่ออายุแล้วให้แก้สถานะสมาชิกก่อน แล้วแก้ราคาในรายการนี้' : ' หากต่ออายุสมาชิกแล้ว กรุณาติดต่อสมาคมเพื่อปรับราคา'}`
         : `Membership was not active at registration, so the non-member rate applies${noCouponEn}. ${forAdmin ? "If renewed, update the member status first, then edit this attendee's price." : 'If the membership has been renewed, please contact the association to adjust the price.'}`,
@@ -54,8 +54,8 @@ export function getAttendeePricingReason(
       kind: 'non_member',
       badge: th ? 'บุคคลทั่วไป' : 'Non-member',
       reason: th
-        ? `ไม่ได้ระบุเลขสมาชิก จึงคิดราคาบุคคลทั่วไป${noCouponTh}`
-        : `No member number given, so the non-member rate applies${noCouponEn}`,
+        ? `ไม่ใช่สมาชิก จึงคิดราคาบุคคลทั่วไป${noCouponTh}`
+        : `Not a member, so the non-member rate applies${noCouponEn}`,
       tone: 'amber',
     };
   }
@@ -92,11 +92,11 @@ export function getPricingTone(kind: AttendeePricingKind): AttendeePricingReason
   return PRICING_KIND_TONE[kind];
 }
 
-/** ป้ายสั้นของเหตุผลราคา สำหรับตาราง สรุป และไฟล์ Excel */
+/** ป้ายสั้นของเหตุผลราคา สำหรับตาราง สรุป และไฟล์ Excel (หน้ารายได้ใช้ชุดเดียวกันผ่าน lib/revenueStatus.ts) */
 export const PRICING_KIND_LABEL_TH: Record<AttendeePricingKind, string> = {
   coupon: 'ใช้คูปองบริษัท',
   member: 'ราคาสมาชิก',
-  expired: 'สมาชิกหมดอายุ คิดราคาบุคคลทั่วไป',
+  expired: 'สมาชิกสถานะไม่ปกติ คิดราคาบุคคลทั่วไป',
   non_member: 'ไม่ใช่สมาชิก คิดราคาบุคคลทั่วไป',
 };
 

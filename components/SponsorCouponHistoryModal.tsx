@@ -29,6 +29,7 @@ import {
   Download,
 } from 'lucide-react';
 import { CouponItem } from '@/components/CouponModal';
+import { COUPON_STATUS_LABEL, couponStatusOf } from '@/lib/statusLabels';
 
 interface UsageRecord {
   id: string;
@@ -383,9 +384,7 @@ export function SponsorCouponHistoryModal({
                                   : 'bg-slate-100 text-slate-500 border-slate-200'
                               }`}
                             >
-                              {coupon.is_active
-                                ? (isFull ? 'สิทธิ์เต็ม' : isExpired ? 'หมดอายุ' : 'ใช้งานได้')
-                                : (isFull ? 'สิทธิ์เต็ม' : isLatest ? 'ระงับการใช้' : 'หมุนเวียนรหัสแล้ว')}
+                              {COUPON_STATUS_LABEL[couponStatusOf({ isFull, isExpired: Boolean(isExpired), isActive: coupon.is_active, isLatest })]}
                             </span>
                           </div>
 

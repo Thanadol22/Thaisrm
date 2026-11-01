@@ -1,17 +1,12 @@
 import prisma from '@/lib/prisma';
+import { BOOTH_SLIP_STATUS_LABEL, type BoothSlipStatus } from '@/lib/statusLabels';
+
+export { BOOTH_SLIP_STATUS_LABEL, type BoothSlipStatus };
 
 /**
  * สลิปค่าบูธของบริษัท (ตาราง sponsor_booth_slips)
  * ผูกกับการประชุมที่เปิดอยู่ล่าสุดโดยอัตโนมัติ แอดมินตรวจแล้วอนุมัติหรือตีกลับพร้อมเหตุผล
  */
-
-export type BoothSlipStatus = 'pending' | 'approved' | 'rejected';
-
-export const BOOTH_SLIP_STATUS_LABEL: Record<BoothSlipStatus, string> = {
-  pending: 'รอตรวจสอบ',
-  approved: 'อนุมัติแล้ว',
-  rejected: 'ส่งกลับให้แก้ไข',
-};
 
 /** รับเฉพาะไฟล์ที่อัปโหลดผ่านระบบ: Vercel Blob (เว็บจริง) หรือโฟลเดอร์ในเครื่อง (dev) */
 export function isUploadedSlipUrl(raw: unknown): boolean {

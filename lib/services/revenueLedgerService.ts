@@ -81,7 +81,7 @@ export interface RevenueLedgerEntry {
 const num = (v: unknown) => Number(v) || 0;
 const text = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim();
 
-/** เหตุผลราคาของผู้ลงทะเบียนประชุม (สมาชิก/บุคคลทั่วไป/หมดอายุ/คูปอง + fellow/ฟอร์มเฉพาะ) */
+/** เหตุผลราคาของผู้ลงทะเบียนประชุม (สมาชิก/บุคคลทั่วไป/สถานะไม่ปกติ/คูปอง + fellow/ฟอร์มเฉพาะ) */
 function registrationPriceReason(att: any, payload: any, discount: number, couponCode: string | null) {
   const base = getAttendeePricingReason(att, { discount, couponCode, audience: 'admin' });
   const fellow = Boolean(payload?.isFellow || payload?.priceTier === 'fellow' || att?.isFellow || att?.priceTier === 'fellow');
