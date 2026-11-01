@@ -58,7 +58,7 @@ function ProgramList({ programs }: { programs: HistoryProgram[] }) {
   return (
     <ul className="space-y-1">
       {programs.map((p) => (
-        <li key={p.id || p.name} className="flex flex-wrap items-baseline gap-x-2 text-sm text-slate-800">
+        <li key={p.id || p.name} className="flex flex-wrap items-baseline gap-x-2 text-sm text-slate-900">
           <span className="font-semibold">{p.name || p.id}</span>
           {p.format && <span className="text-xs text-slate-500">{formatLabel(p.format, 'th')}</span>}
         </li>
@@ -70,8 +70,8 @@ function ProgramList({ programs }: { programs: HistoryProgram[] }) {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-[9rem_1fr] gap-0.5 sm:gap-3">
-      <dt className="text-xs sm:text-sm font-semibold text-slate-500">{label}</dt>
-      <dd className="text-sm text-slate-800 min-w-0 break-words">{children}</dd>
+      <dt className="text-xs sm:text-sm font-semibold text-brand-600">{label}</dt>
+      <dd className="text-sm font-medium text-slate-900 min-w-0 break-words">{children}</dd>
     </div>
   );
 }

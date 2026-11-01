@@ -53,7 +53,7 @@ export function ChangePasswordForm() {
           {confirmPassword && confirmPassword !== password && <span className="block text-xs font-semibold text-rose-600">รหัสผ่านไม่ตรงกัน</span>}
         </label>
         <p className="text-xs text-slate-500">เมื่อเปลี่ยนรหัสผ่านแล้ว อุปกรณ์อื่นที่เข้าสู่ระบบไว้จะต้องเข้าสู่ระบบใหม่</p>
-        <button type="submit" disabled={saving} className={primaryButtonClass}>
+        <button type="submit" disabled={saving} className={`${primaryButtonClass} w-full`}>
           {saving ? <RotateCw className="w-5 h-5 animate-spin" /> : <KeyRound className="w-5 h-5" />}
           บันทึกรหัสผ่านใหม่
         </button>
