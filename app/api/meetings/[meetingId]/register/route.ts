@@ -48,7 +48,7 @@ import {
 import { computeMinimumRegistrationTotal } from '@/lib/services/registrationPricingService';
 import { resolveSponsorAccess } from '@/lib/security/sponsorAccess';
 import { generateUniqueTicketCode, newSlipId } from '@/lib/services/ticketCodeService';
-import { sanitizeReceiptRequest } from '@/lib/receiptRequest';
+import { receiptRequestError, sanitizeReceiptRequest } from '@/lib/receiptRequest';
 import { memberNoWhere } from '@/lib/memberRules';
 import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
 
@@ -154,6 +154,20 @@ export async function POST(
     if (!isGroup && !addOnToSlipId) {
       const positionError = await checkPositionFields(selectedActivities, isMember ? memberNo : null);
       if (positionError) return positionError;
+    }
+
+    // คำขอใบเสร็จต้องมีข้อมูลครบตามแบบที่ขอ (กฎกลางเดียวกับหน้าเว็บ)
+    {
+      const rawReceipt = isGroup
+        ? body.receiptRequest
+        : selectedActivities && typeof selectedActivities === 'object' && !Array.isArray(selectedActivities)
+          ? selectedActivities.receiptRequest
+          : null;
+      const receipt = sanitizeReceiptRequest(rawReceipt);
+      const receiptError = receipt ? receiptRequestError(receipt, 'th', { isGroup: Boolean(isGroup) }) : null;
+      if (receiptError) {
+        return NextResponse.json({ success: false, error: receiptError, code: 'RECEIPT_DETAILS_REQUIRED' }, { status: 400 });
+      }
     }
 
     // Handle Corporate / Group Registration

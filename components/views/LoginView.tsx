@@ -48,7 +48,7 @@ import { isActiveMembershipStatus, sameMemberNo } from '@/lib/memberRules';
 import { usePublicSettings } from '@/lib/usePublicSettings';
 import { TsrmLogo } from '@/components/TsrmLogo';
 import { contactEmailOf, contactWebsiteOf } from '@/lib/systemSettingsDefaults';
-import { EMPTY_RECEIPT_REQUEST, normalizeTaxId, receiptRequestError, sanitizeReceiptRequest, type ReceiptRequest } from '@/lib/receiptRequest';
+import { EMPTY_RECEIPT_REQUEST, normalizeTaxId, receiptNeedsTaxDetails, receiptRequestError, sanitizeReceiptRequest, type ReceiptRequest } from '@/lib/receiptRequest';
 import { brandInputClass } from '@/components/ui/brand';
 import { GoogleIcon } from '@/components/GoogleIcon';
 import { ExpiredMemberModal } from '@/components/ExpiredMemberModal';
@@ -1444,7 +1444,7 @@ export function LoginView({
       }
     }
 
-    const receiptError = receiptRequestError(receiptRequest, lang);
+    const receiptError = receiptRequestError(receiptRequest, lang, { isGroup: regMode === 'group' });
     if (receiptError) {
       alert(receiptError);
       return;
@@ -2908,7 +2908,14 @@ export function LoginView({
                               <input
                                 type="checkbox"
                                 checked={receiptRequest.wanted}
-                                onChange={(e) => updateReceiptRequest({ wanted: e.target.checked })}
+                                onChange={(e) =>
+                                  updateReceiptRequest({
+                                    wanted: e.target.checked,
+                                    ...(e.target.checked && regMode === 'group' && receiptRequest.issueTo === 'self' && !receiptRequest.name.trim() && sponsorSession?.sponsorName
+                                      ? { name: sponsorSession.sponsorName }
+                                      : {}),
+                                  })
+                                }
                                 className="w-5 h-5 accent-sky-600 shrink-0"
                               />
                               <Receipt className="w-4 h-4 text-sky-600 shrink-0" />
@@ -2933,7 +2940,15 @@ export function LoginView({
                                         key={opt.value}
                                         type="button"
                                         aria-pressed={active}
-                                        onClick={() => updateReceiptRequest({ issueTo: opt.value })}
+                                        onClick={() =>
+                                          updateReceiptRequest({
+                                            issueTo: opt.value,
+                                            // ในนามบริษัท: เติมชื่อบริษัทที่ลงทะเบียนให้ก่อน แก้ไขได้
+                                            ...(regMode === 'group' && opt.value === 'self' && !receiptRequest.name.trim() && sponsorSession?.sponsorName
+                                              ? { name: sponsorSession.sponsorName }
+                                              : {}),
+                                          })
+                                        }
                                         className={`py-2 px-3 sm:px-4 rounded-xl border text-sm font-bold transition-all flex items-center justify-center gap-2 min-h-[42px] cursor-pointer active:scale-95 ${
                                           active
                                             ? 'bg-white border-sky-500 text-sky-700 shadow-2xs ring-1 ring-sky-500/30 font-black'
@@ -2946,17 +2961,38 @@ export function LoginView({
                                   })}
                                 </div>
 
-                                {receiptRequest.issueTo === 'self' ? (
-                                  <p className="text-[13px] font-semibold text-slate-600 leading-relaxed text-pretty">
-                                    {regMode === 'group'
-                                      ? (lang === 'th' ? 'ออกใบเสร็จในนามบริษัทที่ลงทะเบียน' : 'The receipt will be issued to the registering company')
-                                      : (lang === 'th' ? 'ออกใบเสร็จในชื่อผู้ลงทะเบียน' : 'The receipt will be issued to the registrant')}
-                                  </p>
+                                {!receiptNeedsTaxDetails(receiptRequest, regMode === 'group') ? (
+                                  <div className="space-y-2.5">
+                                    {/* ในนามตนเอง: ชื่อและสถานที่ทำงานใช้ข้อมูลผู้ลงทะเบียนด้านบน */}
+                                    <dl className="grid grid-cols-1 sm:grid-cols-[9rem_1fr] gap-x-3 gap-y-1 px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-[13px]">
+                                      <dt className="font-bold text-slate-500">{lang === 'th' ? 'ชื่อ-นามสกุลภาษาไทย' : 'Name in Thai'}</dt>
+                                      <dd className="font-semibold text-slate-900 break-words">{attendees[0]?.nameTh?.trim() || '-'}</dd>
+                                      <dt className="font-bold text-slate-500">{lang === 'th' ? 'ชื่อ-นามสกุลภาษาอังกฤษ' : 'Name in English'}</dt>
+                                      <dd className="font-semibold text-slate-900 break-words">{attendees[0]?.nameEn?.trim() || '-'}</dd>
+                                      <dt className="font-bold text-slate-500">{lang === 'th' ? 'สถานที่ทำงาน' : 'Workplace'}</dt>
+                                      <dd className="font-semibold text-slate-900 break-words">{attendees[0]?.workplace?.trim() || '-'}</dd>
+                                    </dl>
+                                    <div className="space-y-1">
+                                      <label className="text-xs font-bold text-slate-600 block">
+                                        {lang === 'th' ? 'เบอร์โทรศัพท์' : 'Phone number'}&nbsp;<span className="text-rose-500">*</span>
+                                      </label>
+                                      <input
+                                        type="tel"
+                                        inputMode="tel"
+                                        value={receiptRequest.phone}
+                                        onChange={(e) => updateReceiptRequest({ phone: e.target.value })}
+                                        maxLength={30}
+                                        className={brandInputClass}
+                                      />
+                                    </div>
+                                  </div>
                                 ) : (
                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
                                     <div className="sm:col-span-2 space-y-1">
                                       <label className="text-xs font-bold text-slate-600 block">
-                                        {lang === 'th' ? 'ชื่อบุคคลหรือบริษัท' : 'Name or company'}&nbsp;<span className="text-rose-500">*</span>
+                                        {regMode === 'group' && receiptRequest.issueTo === 'self'
+                                          ? (lang === 'th' ? 'ชื่อบริษัท' : 'Company name')
+                                          : (lang === 'th' ? 'ชื่อบุคคลหรือบริษัท' : 'Name or company')}&nbsp;<span className="text-rose-500">*</span>
                                       </label>
                                       <input
                                         type="text"

@@ -61,6 +61,18 @@ export const RECEIPT_REQUEST_STATUS_LABEL: Record<ReceiptRequestStatus, string> 
   cancelled: 'ยกเลิกแล้ว',
 };
 
+/* ─── ใบเสร็จของบิลลงทะเบียน (พอร์ทัลบริษัท: บิล / แนบสลิป / ขอใบเสร็จ ใช้ชุดเดียวกัน) ─── */
+
+export type BillReceiptStatus = 'not_requested' | 'requested_at_registration' | 'pending' | 'issued' | 'not_applicable';
+
+export const BILL_RECEIPT_STATUS_LABEL: Record<BillReceiptStatus, string> = {
+  not_requested: 'ยังไม่ได้ขอใบเสร็จ',
+  requested_at_registration: 'ขอใบเสร็จพร้อมการลงทะเบียนแล้ว',
+  pending: 'ขอใบเสร็จแล้ว รอดำเนินการ',
+  issued: 'ออกใบเสร็จแล้ว',
+  not_applicable: 'ไม่มีค่าใช้จ่าย',
+};
+
 /* ─── การเช็คอิน ─── */
 
 export type CheckInStatusKey = 'checked_in' | 'not_checked_in' | 'missed' | 'not_yet';

@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Receipt } from 'lucide-react';
+import { CreditCard, FileText, Receipt } from 'lucide-react';
+import { BrandButton } from '@/components/ui/brand';
+import { BillReceiptBadge, BillStatusBadge } from '@/components/account/BillBadges';
 import { useLanguage } from '@/context/LanguageContext';
 import {
   Card,
@@ -17,7 +19,7 @@ import {
   formatThaiDate,
   usePagedList,
 } from '@/components/account/accountUi';
-import { BILL_STATUS_TONE, meetingsOf, type SponsorBill, type SponsorBillAttendee, type SponsorInfo } from '@/components/account/sponsorTypes';
+import { meetingsOf, type SponsorBill, type SponsorBillAttendee, type SponsorInfo, type SponsorTab } from '@/components/account/sponsorTypes';
 
 /** ยอดที่ชำระครบแล้ว (อนุมัติแล้วหรือไม่มีค่าใช้จ่าย) */
 const isSettled = (b: SponsorBill) => b.billStatus === 'paid' || b.billStatus === 'free';
@@ -116,10 +118,34 @@ function BillHeader({ sponsor, meetingName, title, sub }: { sponsor: SponsorInfo
 }
 
 function StatusChip({ bill }: { bill: SponsorBill }) {
+  return <BillStatusBadge status={bill.billStatus} label={bill.billStatusLabel} />;
+}
+
+/** ขั้นต่อไปของบิล: สถานะใบเสร็จ และปุ่มไปแท็บแนบสลิป/ขอใบเสร็จ ของบิลใบเดียวกัน */
+function BillNextSteps({ bill, onNavigate }: { bill: SponsorBill; onNavigate: (tab: SponsorTab) => void }) {
+  const showReceipt = bill.receipt !== 'not_applicable';
+  if (!showReceipt && !bill.canAttachSlip) return null;
   return (
-    <span className={`px-2 py-0.5 rounded-md border text-xs font-bold ${BILL_STATUS_TONE[bill.billStatus] || BILL_STATUS_TONE.pending}`}>
-      {bill.billStatusLabel}
-    </span>
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+      {showReceipt && (
+        <span className="inline-flex items-center gap-2 text-sm">
+          <span className="font-semibold text-brand-600">ใบเสร็จ</span>
+          <BillReceiptBadge status={bill.receipt} label={bill.receiptLabel} />
+        </span>
+      )}
+      <span className="ml-auto flex flex-wrap gap-2">
+        {bill.canAttachSlip && (
+          <BrandButton variant="cta" size="sm" icon={CreditCard} onClick={() => onNavigate('payment')}>
+            แนบสลิปชำระเงิน
+          </BrandButton>
+        )}
+        {bill.canRequestReceipt && (
+          <BrandButton variant="secondary" size="sm" icon={FileText} onClick={() => onNavigate('receipts')}>
+            ขอใบเสร็จ
+          </BrandButton>
+        )}
+      </span>
+    </div>
   );
 }
 
@@ -129,7 +155,7 @@ function StatusChip({ bill }: { bill: SponsorBill }) {
  * - รวมทุกรอบ: รวมทุกบิลของการประชุมที่เลือกเป็นบิลเดียว (ไม่นับบิลที่ถูกส่งกลับ)
  * ดูยอดได้อย่างเดียว ไม่มีการพิมพ์ (เอกสารที่ออกให้บริษัทคือใบเสร็จจากสมาคม)
  */
-export function SponsorBills({ bills, sponsor }: { bills: SponsorBill[]; sponsor: SponsorInfo }) {
+export function SponsorBills({ bills, sponsor, onNavigate }: { bills: SponsorBill[]; sponsor: SponsorInfo; onNavigate: (tab: SponsorTab) => void }) {
   const meetings = useMemo(() => meetingsOf(bills), [bills]);
   const [meetingId, setMeetingId] = useState(meetings[0]?.id || '');
   const [mode, setMode] = useState<'separate' | 'combined'>('separate');
@@ -141,8 +167,8 @@ export function SponsorBills({ bills, sponsor }: { bills: SponsorBill[]; sponsor
     () => bills.filter((b) => b.meetingId === meetingId).sort((a, b) => new Date(a.billDate).getTime() - new Date(b.billDate).getTime()),
     [bills, meetingId]
   );
-  // เลขรอบนับจากบิลทั้งหมดของการประชุม จึงคงเดิมแม้กรองสถานะ
-  const roundOf = (bill: SponsorBill) => meetingBills.indexOf(bill) + 1;
+  // เลขรอบมาจากระบบกลาง (ตรงกับแท็บแนบสลิปและขอใบเสร็จ) คงเดิมแม้กรองสถานะ
+  const roundOf = (bill: SponsorBill) => bill.round || meetingBills.indexOf(bill) + 1;
 
   // ตัวเลือกสถานะเฉพาะที่มีในการประชุมนี้ พร้อมจำนวนบิล
   const statusOptions = useMemo(() => {
@@ -273,6 +299,7 @@ export function SponsorBills({ bills, sponsor }: { bills: SponsorBill[]; sponsor
                     ยอดรวม {baht(bill.billAmount)} <span className="text-sm font-semibold text-slate-500">({bill.attendees.length} คน)</span>
                   </span>
                 </div>
+                <BillNextSteps bill={bill} onNavigate={onNavigate} />
                 <AttendeeTable bill={bill} order={attendeeOrder} />
               </div>
             </Card>
@@ -320,6 +347,7 @@ export function SponsorBills({ bills, sponsor }: { bills: SponsorBill[]; sponsor
                         {formatThaiDate(bill.billDate)} เลขที่ {bill.billNo}
                       </span>
                       <StatusChip bill={bill} />
+                      <BillReceiptBadge status={bill.receipt} label={bill.receiptLabel} />
                       <span className="ml-auto font-bold text-slate-800">
                         รวมรอบที่ {roundOf(bill)} {baht(bill.billAmount)}
                       </span>

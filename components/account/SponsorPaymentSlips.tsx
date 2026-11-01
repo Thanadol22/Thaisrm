@@ -5,6 +5,10 @@ import { CreditCard, FileText, Receipt, RotateCw, Upload } from 'lucide-react';
 import { uploadImageToStorage } from '@/lib/blobUpload';
 import { PaymentChannelBox, type PaymentChannel } from '@/components/account/PaymentChannelBox';
 import { registrationStatusBadge, registrationStatusLabel, type RegistrationStatusKey } from '@/lib/registrationStatus';
+import type { BillReceiptStatus } from '@/lib/statusLabels';
+import { BrandButton } from '@/components/ui/brand';
+import { BillReceiptBadge, BillStatusBadge } from '@/components/account/BillBadges';
+import type { SponsorTab } from '@/components/account/sponsorTypes';
 import {
   Alert,
   Card,
@@ -41,6 +45,14 @@ const PORTAL_TO_REGISTRATION_STATUS: Record<string, RegistrationStatusKey> = {
 };
 
 interface PaymentItem {
+  /** ชื่อรอบ สถานะบิล และใบเสร็จ จากระบบกลาง (ตรงกับแท็บบิลและขอใบเสร็จ) */
+  billTitle: string;
+  billType: string;
+  billStatus: string;
+  billStatusLabel: string;
+  receipt: BillReceiptStatus;
+  receiptLabel: string;
+  canRequestReceipt: boolean;
   slipId: string;
   ticketCode: string;
   meetingName: string;
@@ -57,7 +69,7 @@ interface PaymentItem {
 
 const isPdf = (name: string) => name.toLowerCase().endsWith('.pdf');
 
-const statusLabelOf = (item: PaymentItem) => registrationStatusLabel(PORTAL_TO_REGISTRATION_STATUS[item.statusKey] || 'pending');
+const statusLabelOf = (item: PaymentItem) => item.billStatusLabel || registrationStatusLabel(PORTAL_TO_REGISTRATION_STATUS[item.statusKey] || 'pending');
 const time = (item: PaymentItem) => new Date(item.createdAt).getTime();
 const SORTS = {
   newest: { label: 'ล่าสุดก่อน', compare: (a: PaymentItem, b: PaymentItem) => time(b) - time(a) },
@@ -73,7 +85,7 @@ type SortKey = keyof typeof SORTS;
 const DEFAULT_FILTERS = { query: '', status: 'all', sort: 'newest' as SortKey };
 
 /** รายการที่ไม่ต้องแนบสลิปแล้ว (ชำระแล้ว รอตรวจ ฟรี ฯลฯ): ค้นหา กรองสถานะ เรียง และแบ่งหน้า */
-function OtherPayments({ items }: { items: PaymentItem[] }) {
+function OtherPayments({ items, onNavigate }: { items: PaymentItem[]; onNavigate: (tab: SponsorTab) => void }) {
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const set = <K extends keyof typeof DEFAULT_FILTERS>(key: K, value: (typeof DEFAULT_FILTERS)[K]) => setFilters((f) => ({ ...f, [key]: value }));
   const statusOptions = useMemo(() => countOptions(items, (i) => i.statusKey, statusLabelOf), [items]);
@@ -133,7 +145,14 @@ function OtherPayments({ items }: { items: PaymentItem[] }) {
             {pager.pageItems.map((item) => (
               <li key={item.slipId} className="py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-2">
                 <BillSummary item={item} />
-                <div className="text-sm font-bold text-slate-900 shrink-0">{baht(item.amount)}</div>
+                <div className="flex sm:flex-col items-center sm:items-end gap-2 shrink-0">
+                  <div className="text-sm font-bold text-slate-900">{baht(item.amount)}</div>
+                  {item.canRequestReceipt && (
+                    <BrandButton variant="secondary" size="sm" icon={FileText} onClick={() => onNavigate('receipts')}>
+                      ขอใบเสร็จ
+                    </BrandButton>
+                  )}
+                </div>
               </li>
             ))}
           </ol>
@@ -153,10 +172,12 @@ function BillSummary({ item }: { item: PaymentItem }) {
   return (
     <div className="space-y-1 min-w-0">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm sm:text-base font-bold text-slate-900">{item.title}</span>
-        <StatusBadge statusKey={item.statusKey} />
+        <span className="text-sm sm:text-base font-bold text-slate-900">{item.billTitle || item.title}</span>
+        {item.billStatusLabel ? <BillStatusBadge status={item.billStatus} label={item.billStatusLabel} /> : <StatusBadge statusKey={item.statusKey} />}
+        <BillReceiptBadge status={item.receipt} label={item.receiptLabel} />
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs sm:text-sm text-slate-600">
+        {item.billTitle && <span>{item.billType || item.title}</span>}
         <span>{item.meetingName}</span>
         <span>เลขที่ {item.ticketCode}</span>
         <span>{formatThaiDate(item.createdAt)}</span>
@@ -251,7 +272,7 @@ function AttachForm({ item, onSubmit }: { item: PaymentItem; onSubmit: (item: Pa
 }
 
 /** แนบสลิปสำหรับบิลชำระภายหลัง และบิลที่ถูกส่งกลับให้แก้ไข (หลักการเดียวกับพอร์ทัลบริษัทเดิม) */
-export function SponsorPaymentSlips({ onPaid }: { onPaid: () => void }) {
+export function SponsorPaymentSlips({ onPaid, onNavigate }: { onPaid: () => void; onNavigate: (tab: SponsorTab) => void }) {
   const request = useAccountRequest();
   const { notify } = useAccount();
   const [items, setItems] = useState<PaymentItem[] | null>(null);
@@ -309,7 +330,7 @@ export function SponsorPaymentSlips({ onPaid }: { onPaid: () => void }) {
         )}
       </Card>
 
-      {others.length > 0 && <OtherPayments items={others} />}
+      {others.length > 0 && <OtherPayments items={others} onNavigate={onNavigate} />}
     </div>
   );
 }

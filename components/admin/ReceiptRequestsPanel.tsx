@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2, CalendarDays, CheckCircle2, Clock, FileClock, Layers, RotateCw } from 'lucide-react';
 import { AdminPageHeader, HeaderButton } from '@/components/admin/AdminPageHeader';
 import { EmptyState, FilterSelect, SearchInput, Segmented, SortSelect, StatCard, StatGrid, Toolbar } from '@/components/admin/ui';
+import { BrandBadge } from '@/components/ui/brand';
 import { sortAmountDesc, sortNameAsc, sortNewest, sortOldest, timeOf, useListSort } from '@/lib/listSort';
 import type { AdminReceiptRequest, ReceiptRequestChannel } from '@/lib/services/sponsorReceiptRequestService';
 
@@ -13,10 +14,10 @@ const CHANNEL_LABEL: Record<ReceiptRequestChannel, string> = {
   group: 'ลงทะเบียนแบบกลุ่ม',
 };
 
-const CHANNEL_TONE: Record<ReceiptRequestChannel, string> = {
-  company: 'bg-brand-50 text-brand-700 border-brand-200',
-  individual: 'bg-slate-50 text-slate-600 border-slate-200',
-  group: 'bg-violet-50 text-violet-700 border-violet-200',
+/** ออกในนามตนเอง = ชมพู, ในนามอื่น = ฟ้า (ช่องทางเป็นป้ายเทา ไม่แย่งสี) */
+const ISSUE_TO_BADGE: Record<AdminReceiptRequest['issueTo'], { label: string; tone: 'brand' | 'sky' }> = {
+  self: { label: 'ขอในนามตนเอง', tone: 'brand' },
+  other: { label: 'ขอในนามอื่น', tone: 'sky' },
 };
 
 type PrintFilter = 'unprinted' | 'printed' | 'all';
@@ -38,6 +39,16 @@ const formatDateTime = (value: string | Date | null) =>
 const errorMessage = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
 /** รายชื่อผู้ขอใบเสร็จทุกช่องทาง แอดมินพิมพ์ใบเสร็จนอกระบบ แล้วติ๊กว่าพิมพ์แล้วกันพิมพ์ซ้ำ */
+/** ข้อมูลผู้รับใบเสร็จหนึ่งบรรทัด ช่องที่ยังไม่มีข้อมูลแสดงเป็นสีเหลือง (รายการก่อนบังคับกรอกครบ) */
+function PayerLine({ label, value }: { label: string; value: string | null }) {
+  return (
+    <p className="break-words">
+      <strong>{label}:</strong>{' '}
+      {value ? value : <span className="font-semibold text-amber-700">ไม่ได้ระบุ</span>}
+    </p>
+  );
+}
+
 export function ReceiptRequestsPanel({
   onNotification,
   onUnprintedCountChange,
@@ -210,10 +221,21 @@ export function ReceiptRequestsPanel({
             >
               <span className="text-sm font-bold text-slate-400 lg:w-6 lg:text-right">{idx + 1}.</span>
               <div className="flex-1 min-w-0 space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-slate-900">{r.requesterName}</span>
-                  <span className={`px-2 py-0.5 rounded-md border text-[11px] font-bold ${CHANNEL_TONE[r.channel]}`}>{CHANNEL_LABEL[r.channel]}</span>
-                  {r.paymentNote && <span className="text-[11px] font-semibold text-amber-700">{r.paymentNote}</span>}
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-slate-900">{r.payerKind === 'self' ? r.payerName : r.requesterName}</span>
+                    {ISSUE_TO_BADGE[r.issueTo] && (
+                      <BrandBadge tone={ISSUE_TO_BADGE[r.issueTo].tone}>{ISSUE_TO_BADGE[r.issueTo].label}</BrandBadge>
+                    )}
+                    <BrandBadge tone="neutral">{CHANNEL_LABEL[r.channel]}</BrandBadge>
+                    {r.paymentNote && <BrandBadge tone="warning">{r.paymentNote}</BrandBadge>}
+                  </div>
+                  {/* ในนามตนเอง: ชื่ออังกฤษอยู่ใต้ชื่อไทยของผู้ขอ */}
+                  {r.payerKind === 'self' && (
+                    <div className="text-sm font-semibold text-slate-700 break-words">
+                      {r.payerNameEn || <span className="text-xs text-amber-700">ไม่ได้ระบุชื่อภาษาอังกฤษ</span>}
+                    </div>
+                  )}
                 </div>
                 <div className="text-xs text-slate-500">
                   ขอเมื่อ {formatDateTime(r.createdAt)}
@@ -228,26 +250,27 @@ export function ReceiptRequestsPanel({
                     </li>
                   ))}
                 </ul>
+                {r.warnings?.length > 0 && (
+                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-1" role="alert">
+                    <p className="font-bold">ตรวจบิลก่อนออกใบเสร็จ: ข้อมูลไม่ตรงกับบิลปัจจุบัน</p>
+                    <ul className="list-disc pl-4 space-y-0.5">
+                      {r.warnings.map((w) => (
+                        <li key={w} className="break-words">{w}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 space-y-0.5">
-                  <p>
-                    <strong>ออกในนาม:</strong> {r.payerName}
-                    {r.branchName ? ` สาขา ${r.branchName}` : ''}
-                  </p>
-                  {r.payerAddress && (
-                    <p className="break-words">
-                      <strong>ที่อยู่:</strong> {r.payerAddress}
-                    </p>
+                  {r.payerKind === 'self' ? (
+                    <PayerLine label="สถานที่ทำงาน" value={r.payerWorkplace} />
+                  ) : (
+                    <>
+                      <PayerLine label="ออกในนาม" value={r.payerName ? `${r.payerName}${r.branchName ? ` สาขา ${r.branchName}` : ''}` : null} />
+                      <PayerLine label="ที่อยู่" value={r.payerAddress} />
+                      <PayerLine label="เลขประจำตัวผู้เสียภาษี" value={r.payerTaxId} />
+                    </>
                   )}
-                  {r.payerTaxId && (
-                    <p>
-                      <strong>เลขประจำตัวผู้เสียภาษี:</strong> {r.payerTaxId}
-                    </p>
-                  )}
-                  {r.payerPhone && (
-                    <p>
-                      <strong>เบอร์โทรศัพท์:</strong> {r.payerPhone}
-                    </p>
-                  )}
+                  <PayerLine label="เบอร์โทรศัพท์" value={r.payerPhone} />
                   {r.note && (
                     <p className="break-words">
                       <strong>หมายเหตุ:</strong> {r.note}

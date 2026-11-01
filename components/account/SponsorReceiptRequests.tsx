@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FileText, RotateCw, Send, XCircle } from 'lucide-react';
+import { CreditCard, FileText, RotateCw, Send, XCircle } from 'lucide-react';
 import { BrandButton } from '@/components/ui/brand';
+import { BillStatusBadge } from '@/components/account/BillBadges';
+import type { SponsorTab } from '@/components/account/sponsorTypes';
 import { normalizeTaxId, payerError, type ReceiptPayerInput } from '@/lib/receiptRequest';
 import type { RequestableItem, SponsorReceiptRequestDto } from '@/lib/services/sponsorReceiptRequestService';
 import {
@@ -82,7 +84,7 @@ function Field({ label, required, children }: { label: string; required?: boolea
 }
 
 /** ขอใบเสร็จ: เลือกบิลลงทะเบียน/สลิปค่าบูธ กรอกผู้รับใบเสร็จ แล้วส่งคำขอไปเมนูคำขอใบเสร็จของแอดมิน */
-export function SponsorReceiptRequests() {
+export function SponsorReceiptRequests({ onChanged, onNavigate }: { onChanged: () => void; onNavigate: (tab: SponsorTab) => void }) {
   const request = useAccountRequest();
   const { notify } = useAccount();
   const [items, setItems] = useState<RequestableItem[] | null>(null);
@@ -171,6 +173,7 @@ export function SponsorReceiptRequests() {
       notify(data.message || 'ส่งคำขอใบเสร็จเรียบร้อยแล้ว');
       setPayer((p) => ({ ...p, note: '' }));
       await load();
+      onChanged();
     } catch (err) {
       setError(errorMessage(err, 'ส่งคำขอไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'));
     } finally {
@@ -185,6 +188,7 @@ export function SponsorReceiptRequests() {
       const data = await request(`/api/account/sponsor/receipt-requests/${encodeURIComponent(r.id)}`, { method: 'DELETE' });
       notify(data.message || 'ยกเลิกคำขอแล้ว');
       await load();
+      onChanged();
     } catch (err) {
       notify(errorMessage(err, 'ยกเลิกคำขอไม่สำเร็จ'), 'error');
     } finally {
@@ -274,7 +278,7 @@ export function SponsorReceiptRequests() {
                         <span className="flex-1 min-w-0 space-y-0.5">
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="font-bold text-slate-900 text-balance">{i.label}</span>
-                            <span className="text-xs text-slate-500">{i.statusLabel}</span>
+                            <BillStatusBadge status={i.statusKey} label={i.statusLabel} />
                             {i.blockedReason && (
                               <span className="px-2 py-0.5 rounded-md border border-slate-300 bg-white text-xs font-bold text-slate-600">{i.blockedReason}</span>
                             )}
@@ -285,7 +289,22 @@ export function SponsorReceiptRequests() {
                             {formatThaiDate(i.date)}
                           </span>
                         </span>
-                        <span className="text-sm font-bold text-slate-900 tabular-nums shrink-0">{i.amount === null ? '-' : baht(i.amount)}</span>
+                        <span className="flex flex-col items-end gap-2 shrink-0">
+                          <span className="text-sm font-bold text-slate-900 tabular-nums">{i.amount === null ? '-' : baht(i.amount)}</span>
+                          {i.canAttachSlip && (
+                            <BrandButton
+                              variant="cta"
+                              size="sm"
+                              icon={CreditCard}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                onNavigate('payment');
+                              }}
+                            >
+                              แนบสลิปก่อน
+                            </BrandButton>
+                          )}
+                        </span>
                       </label>
                     </li>
                   ))}
@@ -312,7 +331,7 @@ export function SponsorReceiptRequests() {
                 <Field label="เลขประจำตัวผู้เสียภาษี" required>
                   <input value={payer.payerTaxId} onChange={set('payerTaxId')} inputMode="numeric" placeholder="ตัวเลข 13 หลัก" className={inputClass} />
                 </Field>
-                <Field label="เบอร์โทรศัพท์">
+                <Field label="เบอร์โทรศัพท์" required>
                   <input value={payer.payerPhone} onChange={set('payerPhone')} maxLength={50} inputMode="tel" className={inputClass} />
                 </Field>
                 <div className="sm:col-span-2">

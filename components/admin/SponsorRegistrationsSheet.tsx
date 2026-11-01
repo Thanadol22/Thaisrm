@@ -98,6 +98,15 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
     fetchRows();
   }, [fetchRows]);
 
+  // ตรวจว่าบิลของบริษัทตรงกันทุกระบบ (พอร์ทัลบริษัท / ตรวจสลิป / สมุดรายได้ / คำขอใบเสร็จ)
+  const [billIssues, setBillIssues] = useState<{ kind: string; sponsorName: string; billNo: string; message: string }[]>([]);
+  useEffect(() => {
+    fetch('/api/admin/sponsors/bill-check')
+      .then((res) => res.json())
+      .then((json) => setBillIssues(json.success && Array.isArray(json.issues) ? json.issues : []))
+      .catch((err) => console.error('Failed to check sponsor bills:', err));
+  }, []);
+
   const companyOptions = useMemo(() => {
     const order = new Map<string, { tier: number; index: number }>();
     sponsors.forEach((sp, index) => order.set(sp.name.toLowerCase().trim(), { tier: TIER_WEIGHT[sp.tier] ?? 4, index }));
@@ -184,6 +193,18 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
 
   return (
     <div className="space-y-4">
+      {billIssues.length > 0 && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-1" role="alert">
+          <p className="font-bold">พบบิลบริษัทที่ข้อมูลไม่ตรงกัน {billIssues.length} รายการ กรุณาตรวจก่อนอนุมัติหรือออกใบเสร็จ</p>
+          <ul className="list-disc pl-5 space-y-0.5 text-xs">
+            {billIssues.map((i, n) => (
+              <li key={`${i.kind}-${i.billNo}-${n}`} className="break-words">
+                {i.sponsorName} · {i.billNo}: {i.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {isExportOpen && (
         <SponsorRegistrationsExport
           onClose={() => setIsExportOpen(false)}

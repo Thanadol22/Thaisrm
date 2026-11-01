@@ -1,12 +1,15 @@
 import prisma from '@/lib/prisma';
-import { payerError, sanitizeReceiptRequest, type ReceiptPayerInput } from '@/lib/receiptRequest';
+import { payerError, receiptNeedsTaxDetails, sanitizeReceiptRequest, type ReceiptIssueTo, type ReceiptPayerInput } from '@/lib/receiptRequest';
 import { isGroupConferenceSlip, isGroupMembershipSlip } from '@/lib/slipKind';
 import { getPaymentSlipSnapshot } from '@/lib/services/paymentSlipSnapshot';
 import { ADD_ON_MERGED_STATUS, parseSlipPayload } from '@/lib/services/registrationAddOnService';
 import { getSponsorRegistrationRows, groupRowsByBill, rowsForSponsor } from '@/lib/services/sponsorRegistrationService';
+import { buildSponsorPortalData } from '@/lib/services/sponsorPortalService';
 import {
+  BILL_RECEIPT_STATUS_LABEL,
   BOOTH_SLIP_STATUS_LABEL,
   RECEIPT_REQUEST_STATUS_LABEL,
+  type BillReceiptStatus,
   type BoothSlipStatus,
   type ReceiptRequestStatus,
 } from '@/lib/statusLabels';
@@ -41,7 +44,14 @@ export interface ReceiptRequestItem {
 export interface RequestableItem extends ReceiptRequestItem {
   key: string;
   date: Date;
+  /** สถานะบิล (ตรงกับแท็บบิล) ค่าบูธใช้สถานะสลิป */
+  statusKey: string;
   statusLabel: string;
+  /** สถานะใบเสร็จของบิล (ค่าบูธ = null) */
+  receipt: BillReceiptStatus | null;
+  receiptLabel: string | null;
+  /** บิลยังต้องแนบสลิปก่อนจึงจะขอใบเสร็จได้ */
+  canAttachSlip: boolean;
   available: boolean;
   blockedReason: string | null;
 }
@@ -61,9 +71,109 @@ function itemsOf(raw: unknown): ReceiptRequestItem[] {
   return Array.isArray(raw) ? (raw as ReceiptRequestItem[]).filter((i) => i && typeof i.ref === 'string' && (i.kind === 'bill' || i.kind === 'booth')) : [];
 }
 
-export async function getRequestableItems(sponsor: { id: string; name: string; contact_email: string }): Promise<RequestableItem[]> {
-  const [rows, boothSlips, activeRequests] = await Promise.all([
+/**
+ * ความเชื่อมโยงของบิลหนึ่งใบในพอร์ทัลบริษัท — แท็บบิล แนบสลิป และขอใบเสร็จ ต้องอ่านจากค่านี้ชุดเดียว
+ * round/title = เลขรอบในการประชุม (เรียงตามวันที่ส่ง), payment = สถานะการชำระเงินกลาง, receipt = สถานะใบเสร็จ
+ */
+export interface SponsorBillLink {
+  billNo: string;
+  slipId: string | null;
+  meetingId: string;
+  meetingName: string;
+  round: number;
+  title: string;
+  billType: string;
+  attendeeCount: number;
+  amount: number;
+  date: Date;
+  /** สถานะบิล (rejected | free | paid | review | awaiting | pending | quota) และชื่อสถานะกลาง */
+  statusKey: string;
+  statusLabel: string;
+  /** ยังต้องแนบสลิป (ชำระภายหลังที่ยังไม่แนบ / ถูกส่งกลับ) — เกณฑ์เดียวกับแท็บแนบสลิป */
+  canAttachSlip: boolean;
+  receipt: BillReceiptStatus;
+  receiptLabel: string;
+  canRequestReceipt: boolean;
+  /** เหตุผลที่ยังขอใบเสร็จไม่ได้ (null = ขอได้) */
+  receiptBlockedReason: string | null;
+}
+
+export async function getSponsorBillLinks(sponsor: { id: string; name: string; contact_email: string }): Promise<SponsorBillLink[]> {
+  const [rows, requests, slips, printedSlips, portal] = await Promise.all([
     getSponsorRegistrationRows(),
+    prisma.sponsor_receipt_requests.findMany({ where: { sponsor_id: sponsor.id, status: { in: ACTIVE_STATUSES } }, select: { items: true, status: true } }),
+    getPaymentSlipSnapshot(),
+    getPrintedSlips(),
+    buildSponsorPortalData(sponsor.contact_email),
+  ]);
+  const accountRequestOf = new Map<string, ReceiptRequestStatus>();
+  for (const r of requests) {
+    for (const i of itemsOf(r.items)) {
+      // ออกใบเสร็จแล้วสำคัญกว่ารอดำเนินการ
+      if (accountRequestOf.get(itemKey(i)) !== 'issued') accountRequestOf.set(itemKey(i), r.status as ReceiptRequestStatus);
+    }
+  }
+  const slipById = new Map(slips.map((s) => [s.slip_id, s]));
+  const attachable = new Set((portal?.slips || []).filter((s) => s.requiresSlipUpload).map((s) => String(s.slip_id)));
+
+  const bills = groupRowsByBill(rowsForSponsor(rows, sponsor));
+  // เลขรอบนับตามวันที่ส่งในแต่ละการประชุม (ตรงกับแท็บบิล)
+  const roundOf = new Map<string, number>();
+  const byMeeting = new Map<string, typeof bills>();
+  for (const b of bills) byMeeting.set(b.meetingId, [...(byMeeting.get(b.meetingId) || []), b]);
+  for (const list of byMeeting.values()) {
+    [...list].sort((a, b) => new Date(a.billDate).getTime() - new Date(b.billDate).getTime()).forEach((b, i) => roundOf.set(b.billNo, i + 1));
+  }
+
+  return bills.map((b) => {
+    const slipId = b.attendees[0]?.slipId || null;
+    const key = itemKey({ kind: 'bill', ref: b.billNo });
+    const slip = slipId ? slipById.get(slipId) : undefined;
+    const payload = slip ? parseSlipPayload(slip.selected_activities) : null;
+    const atRegistration = sanitizeReceiptRequest(payload?.receiptRequest ?? payload?.groupPayload?.receiptRequest);
+
+    let receipt: BillReceiptStatus;
+    let blocked: string | null = null;
+    const viaAccount = accountRequestOf.get(key);
+    if (b.billStatus === 'quota' || !slipId || b.billStatus === 'free' || b.billAmount <= 0) {
+      receipt = 'not_applicable';
+      blocked = 'บิลไม่มีค่าใช้จ่าย';
+    } else if (viaAccount) {
+      receipt = viaAccount === 'issued' ? 'issued' : 'pending';
+      blocked = 'ส่งคำขอแล้ว';
+    } else if (atRegistration) {
+      receipt = printedSlips[slipId] ? 'issued' : 'requested_at_registration';
+      blocked = 'ขอใบเสร็จพร้อมการลงทะเบียนแล้ว';
+    } else {
+      receipt = 'not_requested';
+      if (!BILL_REQUESTABLE.has(b.billStatus)) blocked = b.billStatus === 'rejected' ? 'บิลถูกส่งกลับ' : 'ยังไม่ได้ชำระเงิน';
+    }
+    const round = roundOf.get(b.billNo) || 1;
+    return {
+      billNo: b.billNo,
+      slipId,
+      meetingId: b.meetingId,
+      meetingName: b.meetingName,
+      round,
+      title: `บิลรอบที่ ${round}`,
+      billType: b.billType,
+      attendeeCount: b.attendees.length,
+      amount: b.billAmount,
+      date: b.billDate,
+      statusKey: b.billStatus,
+      statusLabel: b.billStatusLabel,
+      canAttachSlip: Boolean(slipId && attachable.has(slipId)),
+      receipt,
+      receiptLabel: BILL_RECEIPT_STATUS_LABEL[receipt],
+      canRequestReceipt: !blocked,
+      receiptBlockedReason: blocked,
+    };
+  });
+}
+
+export async function getRequestableItems(sponsor: { id: string; name: string; contact_email: string }): Promise<RequestableItem[]> {
+  const [links, boothSlips, activeRequests] = await Promise.all([
+    getSponsorBillLinks(sponsor),
     prisma.sponsor_booth_slips.findMany({
       where: { sponsor_id: sponsor.id },
       orderBy: { created_at: 'desc' },
@@ -73,30 +183,27 @@ export async function getRequestableItems(sponsor: { id: string; name: string; c
   ]);
   const requested = activeItemKeys(activeRequests);
 
-  const bills: RequestableItem[] = groupRowsByBill(rowsForSponsor(rows, sponsor))
-    // บิลโควต้าไม่มีการชำระเงินผ่านระบบ
-    .filter((b) => b.billStatus !== 'quota' && b.attendees[0]?.slipId)
-    .map((b) => {
-      const key = itemKey({ kind: 'bill', ref: b.billNo });
-      let blockedReason: string | null = null;
-      if (requested.has(key)) blockedReason = 'ส่งคำขอแล้ว';
-      else if (b.billStatus === 'free' || b.billAmount <= 0) blockedReason = 'บิลไม่มีค่าใช้จ่าย';
-      else if (!BILL_REQUESTABLE.has(b.billStatus)) blockedReason = b.billStatus === 'rejected' ? 'บิลถูกส่งกลับ' : 'ยังไม่ได้ชำระเงิน';
-      return {
-        key,
-        kind: 'bill',
-        ref: b.billNo,
-        slipId: b.attendees[0].slipId,
-        meetingId: b.meetingId,
-        meetingName: b.meetingName,
-        label: `${b.billType} ${b.attendees.length} คน`,
-        amount: b.billAmount,
-        date: b.billDate,
-        statusLabel: b.billStatusLabel,
-        available: !blockedReason,
-        blockedReason,
-      };
-    });
+  // บิลโควต้าไม่มีการชำระเงินผ่านระบบ จึงไม่แสดงในรายการขอใบเสร็จ
+  const bills: RequestableItem[] = links
+    .filter((b) => b.statusKey !== 'quota' && b.slipId)
+    .map((b) => ({
+      key: itemKey({ kind: 'bill', ref: b.billNo }),
+      kind: 'bill',
+      ref: b.billNo,
+      slipId: b.slipId,
+      meetingId: b.meetingId,
+      meetingName: b.meetingName,
+      label: `${b.title} · ${b.billType} ${b.attendeeCount} คน`,
+      amount: b.amount,
+      date: b.date,
+      statusKey: b.statusKey,
+      statusLabel: b.statusLabel,
+      receipt: b.receipt,
+      receiptLabel: b.receiptLabel,
+      canAttachSlip: b.canAttachSlip,
+      available: b.canRequestReceipt,
+      blockedReason: b.receiptBlockedReason,
+    }));
 
   const booths: RequestableItem[] = boothSlips.map((s) => {
     const key = itemKey({ kind: 'booth', ref: s.id });
@@ -112,7 +219,11 @@ export async function getRequestableItems(sponsor: { id: string; name: string; c
       label: 'ค่าบูธ',
       amount: null,
       date: s.created_at,
+      statusKey: status === 'approved' ? 'paid' : status === 'rejected' ? 'rejected' : 'review',
       statusLabel: BOOTH_SLIP_STATUS_LABEL[status],
+      receipt: null,
+      receiptLabel: null,
+      canAttachSlip: false,
       available: !blockedReason,
       blockedReason,
     };
@@ -220,7 +331,13 @@ export interface AdminReceiptRequest {
   meetingNames: string[];
   items: { label: string; ref: string; amount: number | null }[];
   totalAmount: number;
+  /** self = ในนามผู้ลงทะเบียน (ชื่อไทย/อังกฤษ สถานที่ทำงาน เบอร์), tax = ในนามบริษัทหรือในนามอื่น (ชื่อ ที่อยู่ เลขผู้เสียภาษี เบอร์) */
+  payerKind: 'self' | 'tax';
+  /** ออกใบเสร็จในนามผู้ขอเอง (บุคคล/บริษัทที่ลงทะเบียน) หรือในนามอื่น */
+  issueTo: ReceiptIssueTo;
   payerName: string;
+  payerNameEn: string | null;
+  payerWorkplace: string | null;
   branchName: string | null;
   payerAddress: string | null;
   payerTaxId: string | null;
@@ -228,6 +345,8 @@ export interface AdminReceiptRequest {
   note: string | null;
   /** บิลยังไม่ได้อนุมัติการชำระเงิน (เตือนก่อนพิมพ์) */
   paymentNote: string | null;
+  /** ข้อมูลไม่ตรงกับบิลปัจจุบัน เช่น ยอดเปลี่ยนหลังขอใบเสร็จ บิลถูกส่งกลับ (ตรวจด้วย sponsorBillConsistencyService) */
+  warnings: string[];
   printed: boolean;
   printedBy: string | null;
   printedAt: Date | string | null;
@@ -244,6 +363,9 @@ async function getPrintedSlips(): Promise<Record<string, PrintedMark>> {
   }
 }
 
+const sameName = (a: string | null | undefined, b: string | null | undefined) =>
+  Boolean(a && b) && String(a).replace(/\s+/g, '').toLowerCase() === String(b).replace(/\s+/g, '').toLowerCase();
+
 export function toAdminCompanyRequest(dto: SponsorReceiptRequestDto): AdminReceiptRequest {
   const meetings = new Map(dto.items.map((i) => [i.meetingId, i.meetingName]));
   const printed = dto.status === 'issued';
@@ -256,13 +378,19 @@ export function toAdminCompanyRequest(dto: SponsorReceiptRequestDto): AdminRecei
     meetingNames: [...meetings.values()],
     items: dto.items.map((i) => ({ label: `${i.label} · ${i.meetingName}`, ref: i.kind === 'bill' ? i.ref : 'สลิปค่าบูธ', amount: i.amount })),
     totalAmount: dto.totalAmount,
+    payerKind: 'tax',
+    // บัญชีบริษัทกรอกผู้รับใบเสร็จเอง: ชื่อตรงกับบริษัท = ในนามตนเอง
+    issueTo: sameName(dto.payerName, dto.sponsorName) ? 'self' : 'other',
     payerName: dto.payerName,
+    payerNameEn: null,
+    payerWorkplace: null,
     branchName: dto.branchName,
     payerAddress: dto.payerAddress,
     payerTaxId: dto.payerTaxId,
     payerPhone: dto.payerPhone,
     note: dto.note,
     paymentNote: null,
+    warnings: [],
     printed,
     printedBy: printed ? dto.reviewedBy : null,
     printedAt: printed ? dto.reviewedAt : null,
@@ -348,7 +476,10 @@ export async function listAllReceiptRequests(): Promise<AdminReceiptRequest[]> {
 
   const memberNos = [...new Set(registrantSlips.map((r) => r.slip.member_no).filter((v): v is string => Boolean(v)))];
   const members = memberNos.length
-    ? await prisma.member.findMany({ where: { member_no: { in: memberNos } }, select: { member_no: true, fullNameTh: true, email: true, address: true } })
+    ? await prisma.member.findMany({
+        where: { member_no: { in: memberNos } },
+        select: { member_no: true, fullNameTh: true, fullNameEn: true, email: true, address: true, workplace: true, mobile: true },
+      })
     : [];
   const memberByNo = new Map(members.map((m) => [m.member_no, m]));
 
@@ -357,6 +488,8 @@ export async function listAllReceiptRequests(): Promise<AdminReceiptRequest[]> {
     const member = s.member_no ? memberByNo.get(s.member_no) : undefined;
     const requesterName = (group && payload.companyName) || member?.fullNameTh || s.guest_name || s.guest_workplace || '-';
     const other = request.issueTo === 'other';
+    const tax = receiptNeedsTaxDetails(request, group);
+    const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
     const mark = printedSlips[s.slip_id];
     const name = meetingName.get(s.meeting_id) || s.meeting_id;
     return {
@@ -368,13 +501,20 @@ export async function listAllReceiptRequests(): Promise<AdminReceiptRequest[]> {
       meetingNames: [name],
       items: [{ label: name, ref: s.ticket_code || s.slip_id, amount: s.amount }],
       totalAmount: s.amount,
-      payerName: other ? request.name : requesterName,
+      payerKind: tax ? 'tax' : 'self',
+      issueTo: request.issueTo,
+      // ในนามบริษัท/ในนามอื่น: ใช้ค่าที่กรอกในคำขอ (รายการเก่าที่ยังไม่มีค่า ใช้ข้อมูลบริษัทในบิล)
+      // ในนามตนเอง: ชื่อและสถานที่ทำงานจากข้อมูลผู้ลงทะเบียน
+      payerName: tax ? text(request.name) || requesterName : text(payload.nameTh) || requesterName,
+      payerNameEn: tax ? null : text(payload.nameEn) || member?.fullNameEn || null,
+      payerWorkplace: tax ? null : text(payload.workplace) || s.guest_workplace || member?.workplace || null,
       branchName: null,
-      payerAddress: other ? request.address : (group ? payload.taxInvoiceAddress || payload.companyAddress : member?.address) || null,
-      payerTaxId: other ? request.taxId : (group ? payload.taxId : null) || null,
-      payerPhone: other ? request.phone : s.guest_phone || null,
+      payerAddress: tax ? text(request.address) || (group ? text(payload.taxInvoiceAddress) || text(payload.companyAddress) : null) : null,
+      payerTaxId: tax ? text(request.taxId) || (group ? text(payload.taxId) : null) : null,
+      payerPhone: text(request.phone) || s.guest_phone || member?.mobile || null,
       note: other ? 'ขอใบเสร็จในนามอื่น' : null,
       paymentNote: s.status === 'approved' ? null : 'บิลรอตรวจการชำระเงิน',
+      warnings: [],
       printed: Boolean(mark),
       printedBy: mark?.by || null,
       printedAt: mark?.at || null,
@@ -382,6 +522,23 @@ export async function listAllReceiptRequests(): Promise<AdminReceiptRequest[]> {
     };
   });
 
-  const all = [...companyRows.map((r) => toAdminCompanyRequest(serializeSponsorReceiptRequest(r))), ...registrant];
+  const company = companyRows.map((r) => ({ request: toAdminCompanyRequest(serializeSponsorReceiptRequest(r)), sponsorId: r.sponsor_id, items: itemsOf(r.items) }));
+  // คำขอของบริษัท: เทียบกับบิลปัจจุบัน (ยอดและสถานะต้องยังตรงกับตอนขอ) ด้วยตัวตรวจกลาง
+  const sponsorIds = [...new Set(company.filter((c) => !c.request.printed).map((c) => c.sponsorId))];
+  if (sponsorIds.length > 0) {
+    const { checkSponsorBillConsistency } = await import('@/lib/services/sponsorBillConsistencyService');
+    const issues = await checkSponsorBillConsistency({ sponsorIds });
+    const byBill = new Map<string, string[]>();
+    for (const i of issues) {
+      const key = `${i.sponsorId}|${i.billNo}`;
+      byBill.set(key, [...(byBill.get(key) || []), `${i.billNo}: ${i.message}`]);
+    }
+    for (const c of company) {
+      if (c.request.printed) continue;
+      c.request.warnings = c.items.filter((i) => i.kind === 'bill').flatMap((i) => byBill.get(`${c.sponsorId}|${i.ref}`) || []);
+    }
+  }
+
+  const all = [...company.map((c) => c.request), ...registrant];
   return all.sort((a, b) => Number(a.printed) - Number(b.printed) || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }

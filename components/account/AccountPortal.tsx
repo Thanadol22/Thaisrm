@@ -31,14 +31,13 @@ import { SponsorBoothSlips } from '@/components/account/SponsorBoothSlips';
 import { SponsorHistory } from '@/components/account/SponsorHistory';
 import { SponsorPaymentSlips } from '@/components/account/SponsorPaymentSlips';
 import { SponsorReceiptRequests } from '@/components/account/SponsorReceiptRequests';
-import type { SponsorBill, SponsorInfo } from '@/components/account/sponsorTypes';
+import type { SponsorBill, SponsorInfo, SponsorTab } from '@/components/account/sponsorTypes';
 
 type Me =
   | { userType: 'member'; email: string; member: MemberProfileData }
   | { userType: 'sponsor'; email: string; sponsor: SponsorInfo };
 
 type MemberTab = 'profile' | 'history' | 'password';
-type SponsorTab = 'history' | 'attendees' | 'bills' | 'payment' | 'booth' | 'receipts' | 'password';
 
 // "|" คือจุดที่ยอมให้ขึ้นบรรทัดใหม่บนจอแคบ ไม่ให้ตัดกลางคำ เช่น "ลง|ทะเบียน"
 const MEMBER_MENU: { id: MemberTab; label: string; icon: React.ElementType }[] = [
@@ -236,6 +235,12 @@ export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }
   const menu = me?.userType === 'member' ? MEMBER_MENU : SPONSOR_MENU;
   const displayName = me?.userType === 'member' ? me.member.fullNameTh : me?.sponsor.name;
 
+  // ปุ่มในแท็บบิล/แนบสลิป/ขอใบเสร็จ พาไปแท็บที่เกี่ยวข้องของบิลเดียวกัน
+  const goToTab = (next: SponsorTab) => {
+    setTab(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const renderSponsorData = (render: (b: SponsorBill[]) => React.ReactNode) =>
     billsError ? <Alert type="error">{billsError}</Alert> : bills ? render(bills) : <Spinner />;
 
@@ -253,11 +258,11 @@ export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }
       );
     }
     if (tab === 'attendees') return renderSponsorData((b) => <SponsorAttendees bills={b} />);
-    if (tab === 'bills') return renderSponsorData((b) => <SponsorBills bills={b} sponsor={me.sponsor} />);
-    // แนบสลิปแล้วโหลดบิลใหม่ เพื่อให้สถานะในเมนูประวัติ รายชื่อ และบิลตรงกัน
-    if (tab === 'payment') return <SponsorPaymentSlips onPaid={() => setBills(null)} />;
+    if (tab === 'bills') return renderSponsorData((b) => <SponsorBills bills={b} sponsor={me.sponsor} onNavigate={goToTab} />);
+    // แนบสลิปหรือขอใบเสร็จแล้วโหลดบิลใหม่ เพื่อให้สถานะในเมนูประวัติ รายชื่อ และบิลตรงกัน
+    if (tab === 'payment') return <SponsorPaymentSlips onPaid={() => setBills(null)} onNavigate={goToTab} />;
     if (tab === 'booth') return <SponsorBoothSlips />;
-    if (tab === 'receipts') return <SponsorReceiptRequests />;
+    if (tab === 'receipts') return <SponsorReceiptRequests onChanged={() => setBills(null)} onNavigate={goToTab} />;
     return renderSponsorData((b) => <SponsorHistory bills={b} />);
   };
 

@@ -214,6 +214,38 @@ export function BrandCard({
   );
 }
 
+/* ─── ป้ายสถานะ ───────────────────────────────────────────────────── */
+
+/**
+ * ป้ายสั้นบนการ์ด/รายการ
+ * brand = ชมพู (ประเภทหลัก), sky = ฟ้า (ประเภทรอง/คู่ตรงข้าม), neutral = เทา (ข้อมูลประกอบ เช่น ช่องทาง)
+ * success / warning / danger = สถานะเท่านั้น (สำเร็จ / รอตรวจ / ผิดพลาด)
+ */
+export const brandBadgeVariants = cva(
+  'inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold whitespace-nowrap [&_svg]:size-3 [&_svg]:shrink-0',
+  {
+    variants: {
+      tone: {
+        brand: 'bg-brand-50 text-brand-700 border-brand-200',
+        sky: 'bg-sky-50 text-sky-700 border-sky-200',
+        neutral: 'bg-slate-50 text-slate-600 border-slate-200',
+        success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        warning: 'bg-amber-50 text-amber-800 border-amber-200',
+        danger: 'bg-rose-50 text-rose-700 border-rose-200',
+      },
+    },
+    defaultVariants: { tone: 'neutral' },
+  }
+);
+
+export function BrandBadge({
+  tone,
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLSpanElement> & VariantProps<typeof brandBadgeVariants>) {
+  return <span className={cn(brandBadgeVariants({ tone }), className)} {...props} />;
+}
+
 /* ─── แจ้งเตือนในหน้า ─────────────────────────────────────────────── */
 
 export function BrandAlert({ type, children }: { type: 'error' | 'success' | 'info'; children: React.ReactNode }) {

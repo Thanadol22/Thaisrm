@@ -3,9 +3,20 @@ import prisma from '@/lib/prisma';
 import { accountJson, getAccountFromRequest, unauthorized } from '@/lib/security/accountSession';
 import { getSponsorRegistrationRows, groupRowsByBill, rowsForSponsor } from '@/lib/services/sponsorRegistrationService';
 import { checkinKey, getCheckinsForPeople } from '@/lib/services/sponsorCheckinService';
+import { getSponsorBillLinks } from '@/lib/services/sponsorReceiptRequestService';
 import { memberNoVariants, normalizeMemberNo } from '@/lib/memberRules';
 
 export const dynamic = 'force-dynamic';
+
+const linkFields = (l: Awaited<ReturnType<typeof getSponsorBillLinks>>[number] | undefined) => ({
+  round: l?.round ?? 1,
+  title: l?.title ?? '',
+  canAttachSlip: l?.canAttachSlip ?? false,
+  receipt: l?.receipt ?? 'not_applicable',
+  receiptLabel: l?.receiptLabel ?? '',
+  canRequestReceipt: l?.canRequestReceipt ?? false,
+  receiptBlockedReason: l?.receiptBlockedReason ?? null,
+});
 
 /**
  * GET /api/account/sponsor/registrations - การลงทะเบียนแบบกลุ่มทุกรอบของบริษัท
@@ -62,7 +73,10 @@ export async function GET(req: NextRequest) {
     const englishNameOf = (r: (typeof rows)[number]) =>
       r.nameEn || memberEnByNo.get(normalizeMemberNo(r.memberNo)) || memberEnByEmail.get(r.email.trim().toLowerCase()) || '';
 
+    // รอบ สถานะการแนบสลิป และสถานะใบเสร็จ จากระบบกลางชุดเดียวกับแท็บแนบสลิปและขอใบเสร็จ
+    const linkOf = new Map((await getSponsorBillLinks(sponsor)).map((l) => [l.billNo, l]));
     const bills = groupRowsByBill(rows).map((b) => ({
+      ...linkFields(linkOf.get(b.billNo)),
       billNo: b.billNo,
       billDate: b.billDate,
       billType: b.billType,

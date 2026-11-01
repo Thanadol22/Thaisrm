@@ -20,7 +20,8 @@ import {
   resultText,
   usePagedList,
 } from '@/components/account/accountUi';
-import { BILL_STATUS_TONE, meetingsOf, type SponsorBill } from '@/components/account/sponsorTypes';
+import { meetingsOf, type SponsorBill } from '@/components/account/sponsorTypes';
+import { BillReceiptBadge, BillStatusBadge } from '@/components/account/BillBadges';
 
 const time = (b: SponsorBill) => new Date(b.billDate).getTime();
 
@@ -134,9 +135,8 @@ export function SponsorHistory({ bills }: { bills: SponsorBill[] }) {
                       <div className="flex-1 min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm sm:text-base font-bold text-slate-900">{bill.meetingName}</span>
-                          <span className={`px-2 py-0.5 rounded-md border text-xs font-bold ${BILL_STATUS_TONE[bill.billStatus] || BILL_STATUS_TONE.pending}`}>
-                            {bill.billStatusLabel}
-                          </span>
+                          <BillStatusBadge status={bill.billStatus} label={bill.billStatusLabel} />
+                          <BillReceiptBadge status={bill.receipt} label={bill.receiptLabel} />
                         </div>
                         <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs sm:text-sm text-slate-600">
                           <span>{formatThaiDate(bill.billDate, true)}</span>

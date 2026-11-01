@@ -1,5 +1,9 @@
 import type { RegistrationStatusKey } from '@/lib/registrationStatus';
 import type { PersonCheckin } from '@/lib/services/sponsorCheckinService';
+import type { BillReceiptStatus } from '@/lib/statusLabels';
+
+/** แท็บของพอร์ทัลบริษัท */
+export type SponsorTab = 'history' | 'attendees' | 'bills' | 'payment' | 'booth' | 'receipts' | 'password';
 
 /** แถวรายคนในบิล (จาก /api/account/sponsor/registrations) */
 export interface SponsorBillAttendee {
@@ -38,6 +42,14 @@ export interface SponsorBill {
   meetingId: string;
   meetingName: string;
   attendees: SponsorBillAttendee[];
+  /** ข้อมูลเชื่อมโยงจากระบบกลาง (getSponsorBillLinks) ใช้ชุดเดียวกับแท็บแนบสลิปและขอใบเสร็จ */
+  round: number;
+  title: string;
+  canAttachSlip: boolean;
+  receipt: BillReceiptStatus;
+  receiptLabel: string;
+  canRequestReceipt: boolean;
+  receiptBlockedReason: string | null;
 }
 
 export interface SponsorInfo {
@@ -47,15 +59,6 @@ export interface SponsorInfo {
   contactName: string;
   contactEmail: string;
 }
-
-export const BILL_STATUS_TONE: Record<string, string> = {
-  paid: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  free: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  review: 'bg-sky-50 text-sky-800 border-sky-200',
-  awaiting: 'bg-orange-50 text-orange-800 border-orange-200',
-  pending: 'bg-amber-50 text-amber-800 border-amber-200',
-  rejected: 'bg-rose-50 text-rose-800 border-rose-200',
-};
 
 /** การประชุมที่มีบิล เรียงจากบิลล่าสุด */
 export function meetingsOf(bills: SponsorBill[]): { id: string; name: string }[] {

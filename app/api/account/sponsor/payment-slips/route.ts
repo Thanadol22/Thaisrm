@@ -5,15 +5,30 @@ import { limitRequests } from '@/lib/services/accountAuthService';
 import { isUploadedSlipUrl } from '@/lib/services/boothSlipService';
 import { buildSponsorPortalData, type SponsorPortalData } from '@/lib/services/sponsorPortalService';
 import { getPaymentChannel } from '@/lib/services/settingsService';
+import { getSponsorBillLinks } from '@/lib/services/sponsorReceiptRequestService';
 import { attachSlipToBill, CANCELLED_BILL_MESSAGE, findSponsorBill, notifySlipReceived } from '@/lib/services/sponsorSlipAttachService';
 
 export const dynamic = 'force-dynamic';
 
-/** บิลที่มียอดชำระ พร้อมสถานะแบบเดียวกับพอร์ทัลบริษัทเดิม */
-function paymentItems(data: SponsorPortalData) {
+const billLinkFields = (l: Awaited<ReturnType<typeof getSponsorBillLinks>>[number] | undefined) => ({
+  billTitle: l?.title || '',
+  billType: l?.billType || '',
+  billStatus: l?.statusKey || '',
+  billStatusLabel: l?.statusLabel || '',
+  receipt: l?.receipt ?? 'not_applicable',
+  receiptLabel: l?.receiptLabel || '',
+  canRequestReceipt: l?.canRequestReceipt ?? false,
+});
+
+const sponsorOf = (id: string) => prisma.sponsors.findUnique({ where: { id }, select: { id: true, name: true, contact_email: true } });
+
+/** บิลที่มียอดชำระ: ชื่อรอบ สถานะบิล และสถานะใบเสร็จ ใช้ระบบกลางชุดเดียวกับแท็บบิลและขอใบเสร็จ */
+async function paymentItems(data: SponsorPortalData, sponsor: { id: string; name: string; contact_email: string }) {
+  const linkOf = new Map((await getSponsorBillLinks(sponsor)).filter((l) => l.slipId).map((l) => [l.slipId as string, l]));
   return data.slips
     .filter((s) => s.amount > 0)
     .map((s) => ({
+      ...billLinkFields(linkOf.get(s.slip_id)),
       slipId: s.slip_id,
       ticketCode: s.ticket_code,
       meetingName: s.meeting_name,
@@ -34,9 +49,9 @@ export async function GET(req: NextRequest) {
   try {
     const account = await getAccountFromRequest(req, 'sponsor');
     if (!account) return unauthorized();
-    const data = await buildSponsorPortalData(account.email);
-    if (!data) return unauthorized();
-    return accountJson(account, { success: true, items: paymentItems(data), bank: await getPaymentChannel() });
+    const [data, sponsor] = await Promise.all([buildSponsorPortalData(account.email), sponsorOf(account.id)]);
+    if (!data || !sponsor) return unauthorized();
+    return accountJson(account, { success: true, items: await paymentItems(data, sponsor), bank: await getPaymentChannel() });
   } catch (error) {
     console.error('[AccountPaymentSlips] GET Error:', error);
     return NextResponse.json({ success: false, message: 'โหลดรายการชำระเงินไม่สำเร็จ' }, { status: 500 });
@@ -58,7 +73,7 @@ export async function POST(req: NextRequest) {
       return accountJson(account, { success: false, message: 'กรุณาแนบไฟล์สลิปโอนเงิน' }, { status: 400 });
     }
 
-    const sponsor = await prisma.sponsors.findUnique({ where: { id: account.id }, select: { id: true, name: true, contact_email: true } });
+    const sponsor = await sponsorOf(account.id);
     if (!sponsor) return unauthorized();
 
     const bill = await findSponsorBill(sponsor, account.email, { slipId });
@@ -78,7 +93,7 @@ export async function POST(req: NextRequest) {
     return accountJson(account, {
       success: true,
       message: 'แนบสลิปเรียบร้อยแล้ว เจ้าหน้าที่จะตรวจสอบยอดเงิน',
-      items: refreshed ? paymentItems(refreshed) : [],
+      items: refreshed ? await paymentItems(refreshed, sponsor) : [],
     });
   } catch (error) {
     console.error('[AccountPaymentSlips] POST Error:', error);
