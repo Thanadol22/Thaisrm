@@ -5,7 +5,28 @@ import { FileText, RotateCw, Send, XCircle } from 'lucide-react';
 import { BrandButton } from '@/components/ui/brand';
 import { normalizeTaxId, payerError, type ReceiptPayerInput } from '@/lib/receiptRequest';
 import type { RequestableItem, SponsorReceiptRequestDto } from '@/lib/services/sponsorReceiptRequestService';
-import { Alert, Card, EmptyNote, Spinner, baht, errorMessage, formatThaiDate, inputClass, primaryButtonClass, useAccount, useAccountRequest } from '@/components/account/accountUi';
+import {
+  Alert,
+  Card,
+  EmptyNote,
+  FilterBar,
+  FilterField,
+  Pagination,
+  SHOW_FILTERS_FROM,
+  Select,
+  Spinner,
+  baht,
+  activeFilterCount,
+  countOptions,
+  errorMessage,
+  formatThaiDate,
+  inputClass,
+  primaryButtonClass,
+  resultText,
+  useAccount,
+  useAccountRequest,
+  usePagedList,
+} from '@/components/account/accountUi';
 
 const STATUS_TONE: Record<SponsorReceiptRequestDto['status'], string> = {
   pending: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -13,6 +34,38 @@ const STATUS_TONE: Record<SponsorReceiptRequestDto['status'], string> = {
   rejected: 'bg-rose-50 text-rose-800 border-rose-200',
   cancelled: 'bg-slate-100 text-slate-600 border-slate-300',
 };
+
+const itemTime = (i: RequestableItem) => new Date(i.date).getTime();
+const requestTime = (r: SponsorReceiptRequestDto) => new Date(r.createdAt).getTime();
+
+const ITEM_SORTS = {
+  newest: { label: 'ล่าสุดก่อน', compare: (a: RequestableItem, b: RequestableItem) => itemTime(b) - itemTime(a) },
+  oldest: { label: 'เก่าสุดก่อน', compare: (a: RequestableItem, b: RequestableItem) => itemTime(a) - itemTime(b) },
+  amount_desc: {
+    label: 'ยอดเงินมากไปน้อย',
+    compare: (a: RequestableItem, b: RequestableItem) => (b.amount ?? -1) - (a.amount ?? -1) || itemTime(b) - itemTime(a),
+  },
+  name_asc: {
+    label: 'ชื่อการประชุม A ถึง Z',
+    compare: (a: RequestableItem, b: RequestableItem) =>
+      a.meetingName.localeCompare(b.meetingName, 'th') || a.label.localeCompare(b.label, 'th') || itemTime(b) - itemTime(a),
+  },
+} as const;
+const DEFAULT_ITEM_FILTERS = { kind: 'all', availability: 'available', sort: 'newest' as keyof typeof ITEM_SORTS };
+
+const REQUEST_SORTS = {
+  newest: { label: 'ส่งล่าสุดก่อน', compare: (a: SponsorReceiptRequestDto, b: SponsorReceiptRequestDto) => requestTime(b) - requestTime(a) },
+  oldest: { label: 'ส่งเก่าสุดก่อน', compare: (a: SponsorReceiptRequestDto, b: SponsorReceiptRequestDto) => requestTime(a) - requestTime(b) },
+  amount_desc: {
+    label: 'ยอดเงินมากไปน้อย',
+    compare: (a: SponsorReceiptRequestDto, b: SponsorReceiptRequestDto) => b.totalAmount - a.totalAmount || requestTime(b) - requestTime(a),
+  },
+  payer_asc: {
+    label: 'ชื่อที่ออกใบเสร็จ A ถึง Z',
+    compare: (a: SponsorReceiptRequestDto, b: SponsorReceiptRequestDto) => a.payerName.localeCompare(b.payerName, 'th') || requestTime(b) - requestTime(a),
+  },
+} as const;
+const DEFAULT_REQUEST_FILTERS = { status: 'all', sort: 'newest' as keyof typeof REQUEST_SORTS };
 
 const EMPTY_PAYER: ReceiptPayerInput = { payerName: '', branchName: '', payerAddress: '', payerTaxId: '', payerPhone: '', note: '' };
 
@@ -57,7 +110,39 @@ export function SponsorReceiptRequests() {
     load();
   }, [load]);
 
+  const [itemFilters, setItemFilters] = useState(DEFAULT_ITEM_FILTERS);
+  const [requestFilters, setRequestFilters] = useState(DEFAULT_REQUEST_FILTERS);
+
   const available = useMemo(() => (items || []).filter((i) => i.available), [items]);
+  const visibleItems = useMemo(
+    () =>
+      (items || [])
+        .filter(
+          (i) =>
+            (itemFilters.kind === 'all' || i.kind === itemFilters.kind) &&
+            (itemFilters.availability === 'all' || i.available === (itemFilters.availability === 'available'))
+        )
+        .sort(ITEM_SORTS[itemFilters.sort].compare),
+    [items, itemFilters]
+  );
+  const { anchorRef: itemListRef, ...itemPager } = usePagedList(visibleItems, { pageSize: 10, resetKey: JSON.stringify(itemFilters) });
+  const itemsFiltered = JSON.stringify(itemFilters) !== JSON.stringify(DEFAULT_ITEM_FILTERS);
+
+  const requestStatusOptions = useMemo(() => countOptions(requests, (r) => r.status, (r) => r.statusLabel), [requests]);
+  // ลำดับคำขอนับตามวันที่ส่ง คงเดิมเมื่อกรองหรือเรียง
+  const requestSeqOf = useMemo(
+    () => new Map([...requests].sort((a, b) => requestTime(a) - requestTime(b)).map((r, i) => [r.id, i + 1])),
+    [requests]
+  );
+  const visibleRequests = useMemo(
+    () =>
+      requests
+        .filter((r) => requestFilters.status === 'all' || r.status === requestFilters.status)
+        .sort(REQUEST_SORTS[requestFilters.sort].compare),
+    [requests, requestFilters]
+  );
+  const { anchorRef: requestListRef, ...requestPager } = usePagedList(visibleRequests, { pageSize: 5, resetKey: JSON.stringify(requestFilters) });
+  const requestsFiltered = JSON.stringify(requestFilters) !== JSON.stringify(DEFAULT_REQUEST_FILTERS);
   const selectedItems = available.filter((i) => selected.has(i.key));
   const selectedTotal = selectedItems.reduce((s, i) => s + (i.amount || 0), 0);
   const hasBooth = selectedItems.some((i) => i.kind === 'booth');
@@ -123,52 +208,91 @@ export function SponsorReceiptRequests() {
                   onClick={() => setSelected(selected.size === available.length ? new Set() : new Set(available.map((i) => i.key)))}
                   className="text-sm font-bold text-brand-600 hover:underline cursor-pointer"
                 >
-                  {selected.size === available.length ? 'ล้างที่เลือก' : 'เลือกทั้งหมด'}
+                  {selected.size === available.length ? 'ล้างที่เลือก' : `เลือกทั้งหมดที่ขอได้ (${available.length})`}
                 </button>
               )}
             </div>
+            {items.length >= SHOW_FILTERS_FROM && (
+              <FilterBar
+                resultText={resultText(visibleItems.length, items.length)}
+                onReset={itemsFiltered ? () => setItemFilters(DEFAULT_ITEM_FILTERS) : undefined}
+                activeCount={activeFilterCount(itemFilters, DEFAULT_ITEM_FILTERS)}
+              >
+                <FilterField label="ประเภท">
+                  <Select value={itemFilters.kind} onChange={(e) => setItemFilters((f) => ({ ...f, kind: e.target.value }))}>
+                    <option value="all">ทุกประเภท</option>
+                    <option value="bill">ค่าลงทะเบียน</option>
+                    <option value="booth">ค่าบูธ</option>
+                  </Select>
+                </FilterField>
+                <FilterField label="การขอใบเสร็จ">
+                  <Select value={itemFilters.availability} onChange={(e) => setItemFilters((f) => ({ ...f, availability: e.target.value }))}>
+                    <option value="available">ขอได้ ({available.length})</option>
+                    <option value="blocked">ส่งคำขอแล้วหรือยังขอไม่ได้ ({items.length - available.length})</option>
+                    <option value="all">ทั้งหมด ({items.length})</option>
+                  </Select>
+                </FilterField>
+                <FilterField label="เรียงตาม">
+                  <Select
+                    value={itemFilters.sort}
+                    onChange={(e) => setItemFilters((f) => ({ ...f, sort: e.target.value as keyof typeof ITEM_SORTS }))}
+                  >
+                    {Object.entries(ITEM_SORTS).map(([key, o]) => (
+                      <option key={key} value={key}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </Select>
+                </FilterField>
+              </FilterBar>
+            )}
             {items.length === 0 ? (
               <EmptyNote>ยังไม่มีบิลหรือสลิปค่าบูธที่ขอใบเสร็จได้</EmptyNote>
+            ) : visibleItems.length === 0 ? (
+              <EmptyNote>ไม่พบรายการตามตัวกรอง</EmptyNote>
             ) : (
-              <ul className="space-y-2">
-                {items.map((i) => (
-                  <li key={i.key}>
-                    <label
-                      className={`flex items-start gap-3 p-3 rounded-xl border transition ${
-                        !i.available
-                          ? 'border-slate-200 bg-slate-50 opacity-70 cursor-not-allowed'
-                          : selected.has(i.key)
-                            ? 'border-brand-600 bg-brand-50 cursor-pointer'
-                            : 'border-slate-200 hover:border-brand-600/40 cursor-pointer'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selected.has(i.key)}
-                        disabled={!i.available}
-                        onChange={() => toggle(i.key)}
-                        className="mt-1 w-4 h-4 accent-brand-600 shrink-0"
-                      />
-                      <span className="flex-1 min-w-0 space-y-0.5">
-                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="font-bold text-slate-900 text-balance">{i.label}</span>
-                          <span className="text-xs text-slate-500">{i.statusLabel}</span>
-                          {i.blockedReason && (
-                            <span className="px-2 py-0.5 rounded-md border border-slate-300 bg-white text-xs font-bold text-slate-600">{i.blockedReason}</span>
-                          )}
+              <div ref={itemListRef} className="scroll-mt-24">
+                <ul className="space-y-2">
+                  {itemPager.pageItems.map((i) => (
+                    <li key={i.key}>
+                      <label
+                        className={`flex items-start gap-3 p-3 rounded-xl border transition ${
+                          !i.available
+                            ? 'border-slate-200 bg-slate-50 opacity-70 cursor-not-allowed'
+                            : selected.has(i.key)
+                              ? 'border-brand-600 bg-brand-50 cursor-pointer'
+                              : 'border-slate-200 hover:border-brand-600/40 cursor-pointer'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selected.has(i.key)}
+                          disabled={!i.available}
+                          onChange={() => toggle(i.key)}
+                          className="mt-1 w-4 h-4 accent-brand-600 shrink-0"
+                        />
+                        <span className="flex-1 min-w-0 space-y-0.5">
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="font-bold text-slate-900 text-balance">{i.label}</span>
+                            <span className="text-xs text-slate-500">{i.statusLabel}</span>
+                            {i.blockedReason && (
+                              <span className="px-2 py-0.5 rounded-md border border-slate-300 bg-white text-xs font-bold text-slate-600">{i.blockedReason}</span>
+                            )}
+                          </span>
+                          <span className="block text-sm text-slate-600 break-words">{i.meetingName}</span>
+                          <span className="block text-xs text-slate-500">
+                            {i.kind === 'bill' ? `เลขที่ ${i.ref} · ` : ''}
+                            {formatThaiDate(i.date)}
+                          </span>
                         </span>
-                        <span className="block text-sm text-slate-600 break-words">{i.meetingName}</span>
-                        <span className="block text-xs text-slate-500">
-                          {i.kind === 'bill' ? `เลขที่ ${i.ref} · ` : ''}
-                          {formatThaiDate(i.date)}
-                        </span>
-                      </span>
-                      <span className="text-sm font-bold text-slate-900 tabular-nums shrink-0">{i.amount === null ? '-' : baht(i.amount)}</span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
+                        <span className="text-sm font-bold text-slate-900 tabular-nums shrink-0">{i.amount === null ? '-' : baht(i.amount)}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
+            <Pagination {...itemPager} />
           </div>
 
           {available.length > 0 && (
@@ -219,37 +343,76 @@ export function SponsorReceiptRequests() {
         {requests.length === 0 ? (
           <EmptyNote>ยังไม่มีคำขอใบเสร็จ</EmptyNote>
         ) : (
-          <ol className="space-y-2">
-            {requests.map((r, idx) => (
-              <li key={r.id} className="p-3 rounded-xl border border-slate-200 space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-slate-400">{requests.length - idx}.</span>
-                  <span className={`px-2 py-0.5 rounded-md border text-xs font-bold ${STATUS_TONE[r.status]}`}>{r.statusLabel}</span>
-                  <span className="text-xs text-slate-500">ส่งเมื่อ {formatThaiDate(r.createdAt, true)}</span>
-                  <span className="ml-auto text-sm font-black text-slate-900">{baht(r.totalAmount)}</span>
-                </div>
-                <ul className="text-sm text-slate-700 space-y-0.5">
-                  {r.items.map((i) => (
-                    <li key={`${i.kind}:${i.ref}`} className="break-words">
-                      {i.label} · {i.meetingName}
-                      {i.kind === 'bill' && <span className="text-xs text-slate-500"> เลขที่ {i.ref}</span>}
+          <div className="space-y-4">
+            {requests.length >= SHOW_FILTERS_FROM && (
+              <FilterBar
+                resultText={resultText(visibleRequests.length, requests.length, 'คำขอ')}
+                onReset={requestsFiltered ? () => setRequestFilters(DEFAULT_REQUEST_FILTERS) : undefined}
+                activeCount={activeFilterCount(requestFilters, DEFAULT_REQUEST_FILTERS)}
+              >
+                <FilterField label="สถานะ">
+                  <Select value={requestFilters.status} onChange={(e) => setRequestFilters((f) => ({ ...f, status: e.target.value }))}>
+                    <option value="all">ทุกสถานะ</option>
+                    {requestStatusOptions.map((o) => (
+                      <option key={o.key} value={o.key}>
+                        {o.label} ({o.count})
+                      </option>
+                    ))}
+                  </Select>
+                </FilterField>
+                <FilterField label="เรียงตาม">
+                  <Select
+                    value={requestFilters.sort}
+                    onChange={(e) => setRequestFilters((f) => ({ ...f, sort: e.target.value as keyof typeof REQUEST_SORTS }))}
+                  >
+                    {Object.entries(REQUEST_SORTS).map(([key, o]) => (
+                      <option key={key} value={key}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </Select>
+                </FilterField>
+              </FilterBar>
+            )}
+            {visibleRequests.length === 0 ? (
+              <EmptyNote>ไม่พบคำขอตามตัวกรอง</EmptyNote>
+            ) : (
+              <div ref={requestListRef} className="scroll-mt-24">
+                <ol className="space-y-2">
+                  {requestPager.pageItems.map((r) => (
+                    <li key={r.id} className="p-3 rounded-xl border border-slate-200 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-slate-400">{requestSeqOf.get(r.id)}.</span>
+                        <span className={`px-2 py-0.5 rounded-md border text-xs font-bold ${STATUS_TONE[r.status]}`}>{r.statusLabel}</span>
+                        <span className="text-xs text-slate-500">ส่งเมื่อ {formatThaiDate(r.createdAt, true)}</span>
+                        <span className="ml-auto text-sm font-black text-slate-900">{baht(r.totalAmount)}</span>
+                      </div>
+                      <ul className="text-sm text-slate-700 space-y-0.5">
+                        {r.items.map((i) => (
+                          <li key={`${i.kind}:${i.ref}`} className="break-words">
+                            {i.label} · {i.meetingName}
+                            {i.kind === 'bill' && <span className="text-xs text-slate-500"> เลขที่ {i.ref}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="text-xs text-slate-500 break-words">
+                        ออกในนาม {r.payerName}
+                        {r.branchName ? ` (${r.branchName})` : ''} · เลขประจำตัวผู้เสียภาษี {r.payerTaxId}
+                      </div>
+                      {r.status === 'issued' && r.receiptNo && <p className="text-sm font-bold text-emerald-700">เลขที่ใบเสร็จ {r.receiptNo}</p>}
+                      {r.status === 'rejected' && r.rejectionReason && <p className="text-sm text-rose-700">เหตุผล: {r.rejectionReason}</p>}
+                      {r.status === 'pending' && (
+                        <BrandButton variant="danger" size="sm" icon={XCircle} disabled={cancellingId === r.id} onClick={() => cancel(r)}>
+                          {cancellingId === r.id ? 'กำลังยกเลิก...' : 'ยกเลิกคำขอ'}
+                        </BrandButton>
+                      )}
                     </li>
                   ))}
-                </ul>
-                <div className="text-xs text-slate-500 break-words">
-                  ออกในนาม {r.payerName}
-                  {r.branchName ? ` (${r.branchName})` : ''} · เลขประจำตัวผู้เสียภาษี {r.payerTaxId}
-                </div>
-                {r.status === 'issued' && r.receiptNo && <p className="text-sm font-bold text-emerald-700">เลขที่ใบเสร็จ {r.receiptNo}</p>}
-                {r.status === 'rejected' && r.rejectionReason && <p className="text-sm text-rose-700">เหตุผล: {r.rejectionReason}</p>}
-                {r.status === 'pending' && (
-                  <BrandButton variant="danger" size="sm" icon={XCircle} disabled={cancellingId === r.id} onClick={() => cancel(r)}>
-                    {cancellingId === r.id ? 'กำลังยกเลิก...' : 'ยกเลิกคำขอ'}
-                  </BrandButton>
-                )}
-              </li>
-            ))}
-          </ol>
+                </ol>
+              </div>
+            )}
+            <Pagination {...requestPager} itemLabel="คำขอ" pageSizeOptions={[5, 10, 20]} />
+          </div>
         )}
       </Card>
     </div>

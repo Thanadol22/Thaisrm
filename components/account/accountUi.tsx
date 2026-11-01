@@ -2,7 +2,18 @@
 
 import React, { createContext, useCallback, useContext } from 'react';
 import { Loader2 } from 'lucide-react';
-import { BrandAlert, BrandCard, brandButtonVariants, brandInputClass } from '@/components/ui/brand';
+import {
+  BrandAlert,
+  BrandCard,
+  BrandFilterBar,
+  BrandFilterField,
+  BrandPagination,
+  BrandSearchInput,
+  BrandSelect,
+  brandButtonVariants,
+  brandInputClass,
+  usePagedList,
+} from '@/components/ui/brand';
 
 /* ─── การเรียก API ของหน้า /account ─────────────────────────────────── */
 
@@ -76,6 +87,65 @@ export const secondaryButtonClass = brandButtonVariants({ variant: 'secondary', 
 export const Card = BrandCard;
 
 export const Alert = BrandAlert;
+
+/* ─── รายการยาว ─────────────────────────────────────────────────────── */
+
+export { usePagedList };
+export const FilterBar = BrandFilterBar;
+export const FilterField = BrandFilterField;
+export const Select = BrandSelect;
+export const SearchInput = BrandSearchInput;
+export const Pagination = BrandPagination;
+
+/** แสดงแถบตัวกรองเมื่อรายการมีตั้งแต่จำนวนนี้ (รายการน้อยไม่ต้องรกหน้าจอ) */
+export const SHOW_FILTERS_FROM = 4;
+
+/** ตัวเลือกจากข้อมูลจริงพร้อมจำนวน เช่น สถานะที่มีในรายการ (เรียงตามที่พบก่อน) */
+export function countOptions<T>(items: T[], keyOf: (item: T) => string, labelOf: (item: T) => string) {
+  const map = new Map<string, { label: string; count: number }>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const cur = map.get(key);
+    map.set(key, { label: cur?.label || labelOf(item), count: (cur?.count || 0) + 1 });
+  }
+  return [...map].map(([key, v]) => ({ key, ...v }));
+}
+
+/** ค้นหาแบบไม่สนตัวพิมพ์เล็กใหญ่ ในข้อความหลายช่อง */
+export const matchesQuery = (query: string, ...values: unknown[]) => {
+  const q = query.trim().toLowerCase();
+  return !q || values.some((v) => String(v ?? '').toLowerCase().includes(q));
+};
+
+/** จำนวนตัวกรองที่ต่างจากค่าเริ่มต้น (ไม่นับช่องค้นหา query) */
+export const activeFilterCount = (filters: Record<string, unknown>, defaults: Record<string, unknown>) =>
+  Object.keys(defaults).filter((k) => k !== 'query' && filters[k] !== defaults[k]).length;
+
+/* ─── ชื่อบุคคลสองภาษา ─────────────────────────────────────────────── */
+
+type Named = { name: string; nameEn?: string | null };
+
+/** เรียงตามชื่ออังกฤษ A ถึง Z (ไม่มีชื่ออังกฤษใช้ชื่อไทย ซึ่งจะอยู่ท้ายรายการ) */
+export const compareEnglishName = (a: Named, b: Named) =>
+  (a.nameEn || a.name).localeCompare(b.nameEn || b.name, 'en', { sensitivity: 'base' }) || a.name.localeCompare(b.name, 'th');
+
+/** เรียงตามชื่อไทย ก ถึง ฮ */
+export const compareThaiName = (a: Named, b: Named) => a.name.localeCompare(b.name, 'th');
+
+/** ชื่อไทยตัวหนา ชื่ออังกฤษบรรทัดล่าง (ไม่แสดงซ้ำเมื่อชื่อไทยเป็นชื่ออังกฤษอยู่แล้ว) */
+export function PersonName({ name, nameEn, size = 'md' }: Named & { size?: 'sm' | 'md' }) {
+  const en = (nameEn || '').trim();
+  const showEn = en && en.toLowerCase() !== name.trim().toLowerCase();
+  return (
+    <span className="block min-w-0">
+      <span className={`block font-bold text-slate-900 break-words leading-snug ${size === 'sm' ? 'text-sm' : 'text-sm sm:text-base'}`}>{name}</span>
+      {showEn && <span className={`block text-slate-600 break-words leading-snug ${size === 'sm' ? 'text-xs' : 'text-xs sm:text-sm'}`}>{en}</span>}
+    </span>
+  );
+}
+
+export const resultText = (shown: number, total: number, unit = 'รายการ') =>
+  shown === total ? `ทั้งหมด ${total.toLocaleString('th-TH')} ${unit}` : `พบ ${shown.toLocaleString('th-TH')} จาก ${total.toLocaleString('th-TH')} ${unit}`;
 
 export function Spinner({ label = 'กำลังโหลดข้อมูล...' }: { label?: string }) {
   return (

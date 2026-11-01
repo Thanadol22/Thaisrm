@@ -207,6 +207,13 @@ export async function buildSponsorPortalData(email: string) {
       attendeeNames: people
         .map((a: any) => a?.nameTh || a?.nameEn || a?.fullNameTh || a?.full_name_th || a?.fullName || '')
         .filter(Boolean),
+      /** ชื่อไทยและอังกฤษของแต่ละคน (หน้าบัญชีบริษัทแสดงทั้งสองภาษา) */
+      attendeePeople: people
+        .map((a: any) => ({
+          name: String(a?.nameTh || a?.fullNameTh || a?.full_name_th || a?.fullName || a?.nameEn || '').trim(),
+          nameEn: String(a?.nameEn || a?.fullNameEn || a?.full_name_en || '').trim(),
+        }))
+        .filter((a: { name: string }) => a.name),
       reviewed_at: s.reviewed_at,
       updated_at: s.updated_at,
       created_at: s.created_at,

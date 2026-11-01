@@ -3,23 +3,45 @@
 import React, { useMemo, useState } from 'react';
 import { Receipt } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
-import { Card, EmptyNote, baht, formatThaiDate, inputClass } from '@/components/account/accountUi';
-import { BILL_STATUS_TONE, meetingsOf, type SponsorBill, type SponsorInfo } from '@/components/account/sponsorTypes';
+import {
+  Card,
+  EmptyNote,
+  FilterBar,
+  FilterField,
+  Pagination,
+  PersonName,
+  Select,
+  baht,
+  compareEnglishName,
+  compareThaiName,
+  formatThaiDate,
+  usePagedList,
+} from '@/components/account/accountUi';
+import { BILL_STATUS_TONE, meetingsOf, type SponsorBill, type SponsorBillAttendee, type SponsorInfo } from '@/components/account/sponsorTypes';
 
 /** ยอดที่ชำระครบแล้ว (อนุมัติแล้วหรือไม่มีค่าใช้จ่าย) */
 const isSettled = (b: SponsorBill) => b.billStatus === 'paid' || b.billStatus === 'free';
 
-function AttendeeTable({ bill, showRound }: { bill: SponsorBill; showRound?: number }) {
+/** ลำดับรายชื่อในบิล: ตามที่ส่ง (ค่าเริ่มต้น) หรือตามชื่อ เลขลำดับในบิลคงเดิม */
+const ATTENDEE_ORDERS = {
+  seq: { label: 'ตามลำดับที่ส่งรายชื่อ', compare: (a: SponsorBillAttendee, b: SponsorBillAttendee) => a.seq - b.seq },
+  name_en: { label: 'ชื่ออังกฤษ A ถึง Z', compare: compareEnglishName },
+  name_th: { label: 'ชื่อไทย ก ถึง ฮ', compare: compareThaiName },
+} as const;
+type AttendeeOrder = keyof typeof ATTENDEE_ORDERS;
+
+function AttendeeTable({ bill, showRound, order }: { bill: SponsorBill; showRound?: number; order: AttendeeOrder }) {
+  const attendees = [...bill.attendees].sort(ATTENDEE_ORDERS[order].compare);
   return (
     <>
       {/* มือถือ: เรียงเป็นรายการ เพื่อให้เห็นราคาครบโดยไม่ต้องเลื่อนตารางด้านข้าง */}
       <ul className="sm:hidden divide-y divide-slate-100 border-y border-slate-200 text-sm">
-        {bill.attendees.map((a) => (
+        {attendees.map((a) => (
           <li key={a.key} className="py-3 space-y-1.5">
             <div className="flex items-start gap-2">
               <span className="text-slate-500 tabular-nums shrink-0">{showRound ? `${showRound}.${a.seq}` : a.seq}.</span>
-              <div className="min-w-0">
-                <div className="font-semibold text-slate-900 break-words">{a.name}</div>
+              <div className="min-w-0 space-y-0.5">
+                <PersonName name={a.name} nameEn={a.nameEn} size="sm" />
                 {a.memberNo && <div className="text-xs text-slate-500">เลขสมาชิก {a.memberNo}</div>}
                 {a.pricingReason && <div className="text-xs text-amber-700">{a.pricingReason}</div>}
                 <div className="text-slate-700 break-words">{a.programs || 'การประชุมหลัก'}</div>
@@ -55,11 +77,11 @@ function AttendeeTable({ bill, showRound }: { bill: SponsorBill; showRound?: num
             </tr>
           </thead>
           <tbody>
-            {bill.attendees.map((a) => (
+            {attendees.map((a) => (
               <tr key={a.key} className="border-b border-slate-100 align-top">
                 <td className="py-2 pr-2 text-slate-500">{showRound ? `${showRound}.${a.seq}` : a.seq}</td>
                 <td className="py-2 pr-2">
-                  <div className="font-semibold text-slate-900">{a.name}</div>
+                  <PersonName name={a.name} nameEn={a.nameEn} size="sm" />
                   {a.memberNo && <div className="text-xs text-slate-500">เลขสมาชิก {a.memberNo}</div>}
                   {a.pricingReason && <div className="text-xs text-amber-700">{a.pricingReason}</div>}
                 </td>
@@ -112,6 +134,8 @@ export function SponsorBills({ bills, sponsor }: { bills: SponsorBill[]; sponsor
   const [meetingId, setMeetingId] = useState(meetings[0]?.id || '');
   const [mode, setMode] = useState<'separate' | 'combined'>('separate');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [sort, setSort] = useState<'newest' | 'oldest'>('newest');
+  const [attendeeOrder, setAttendeeOrder] = useState<AttendeeOrder>('seq');
 
   const meetingBills = useMemo(
     () => bills.filter((b) => b.meetingId === meetingId).sort((a, b) => new Date(a.billDate).getTime() - new Date(b.billDate).getTime()),
@@ -138,6 +162,12 @@ export function SponsorBills({ bills, sponsor }: { bills: SponsorBill[]; sponsor
   const total = activeBills.reduce((s, b) => s + b.billAmount, 0);
   const settled = activeBills.filter(isSettled).reduce((s, b) => s + b.billAmount, 0);
 
+  // ทั้งแยกรายรอบและบิลรวมเรียงตามที่เลือก ค่าเริ่มต้นรอบล่าสุดก่อน (ไม่ต้องเลื่อนหารอบใหม่)
+  const ordered = (list: SponsorBill[]) => (sort === 'newest' ? [...list].reverse() : list);
+  const resetKey = JSON.stringify([meetingId, activeStatus, sort, mode]);
+  const { anchorRef: separateListRef, ...separatePager } = usePagedList(ordered(visibleBills), { pageSize: 5, resetKey });
+  const { anchorRef: combinedListRef, ...combinedPager } = usePagedList(ordered(activeBills), { pageSize: 5, resetKey });
+
   if (bills.length === 0) {
     return (
       <Card title="บิล" icon={Receipt}>
@@ -149,23 +179,8 @@ export function SponsorBills({ bills, sponsor }: { bills: SponsorBill[]; sponsor
   return (
     <div className="space-y-4">
       <Card title="บิล" icon={Receipt}>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <select value={meetingId} onChange={(e) => setMeetingId(e.target.value)} className={`${inputClass} sm:flex-1`} aria-label="เลือกการประชุม">
-            {meetings.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-          <select value={activeStatus} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} sm:w-64`} aria-label="กรองตามสถานะบิล">
-            <option value="all">ทุกสถานะ ({meetingBills.length})</option>
-            {statusOptions.map((o) => (
-              <option key={o.key} value={o.key}>
-                {o.label} ({o.count})
-              </option>
-            ))}
-          </select>
-          <div className="inline-flex rounded-xl border border-slate-300 p-1 bg-slate-50 shrink-0" role="tablist">
+        <div className="space-y-3">
+          <div className="inline-flex w-full sm:w-auto rounded-xl border border-slate-300 p-1 bg-slate-50" role="tablist" aria-label="รูปแบบบิล">
             {(
               [
                 ['separate', 'แยกรายรอบ'],
@@ -178,12 +193,58 @@ export function SponsorBills({ bills, sponsor }: { bills: SponsorBill[]; sponsor
                 role="tab"
                 aria-selected={mode === key}
                 onClick={() => setMode(key)}
-                className={`px-4 py-2 rounded-lg text-sm font-bold cursor-pointer transition ${mode === key ? 'bg-brand-600 text-white shadow' : 'text-slate-600 hover:bg-white'}`}
+                className={`flex-1 sm:flex-none min-h-[42px] px-4 rounded-lg text-sm font-bold cursor-pointer transition ${mode === key ? 'bg-brand-600 text-white shadow' : 'text-slate-600 hover:bg-white'}`}
               >
                 {label}
               </button>
             ))}
           </div>
+          <FilterBar
+            resultText={`${mode === 'separate' ? visibleBills.length : activeBills.length} บิลในการประชุมนี้`}
+            onReset={activeStatus !== 'all' || sort !== 'newest' || attendeeOrder !== 'seq' ? () => {
+              setStatusFilter('all');
+              setSort('newest');
+              setAttendeeOrder('seq');
+            } : undefined}
+            activeCount={(activeStatus !== 'all' ? 1 : 0) + (sort !== 'newest' ? 1 : 0) + (attendeeOrder !== 'seq' ? 1 : 0)}
+            pinned={
+              <FilterField label="การประชุม">
+                <Select value={meetingId} onChange={(e) => setMeetingId(e.target.value)}>
+                  {meetings.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </Select>
+              </FilterField>
+            }
+          >
+            <FilterField label="สถานะบิล">
+              <Select value={activeStatus} onChange={(e) => setStatusFilter(e.target.value)}>
+                <option value="all">ทุกสถานะ ({meetingBills.length})</option>
+                {statusOptions.map((o) => (
+                  <option key={o.key} value={o.key}>
+                    {o.label} ({o.count})
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="เรียงรอบ">
+              <Select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+                <option value="newest">รอบล่าสุดก่อน</option>
+                <option value="oldest">รอบแรกก่อน</option>
+              </Select>
+            </FilterField>
+            <FilterField label="เรียงรายชื่อในบิล">
+              <Select value={attendeeOrder} onChange={(e) => setAttendeeOrder(e.target.value as AttendeeOrder)}>
+                {Object.entries(ATTENDEE_ORDERS).map(([key, o]) => (
+                  <option key={key} value={key}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+          </FilterBar>
         </div>
       </Card>
 
@@ -193,28 +254,32 @@ export function SponsorBills({ bills, sponsor }: { bills: SponsorBill[]; sponsor
         </Card>
       )}
 
-      {mode === 'separate' &&
-        visibleBills.map((bill) => (
-          <Card key={bill.billNo}>
-            <div className="space-y-3">
-              <BillHeader
-                sponsor={sponsor}
-                meetingName={meetingName}
-                title={`บิลรอบที่ ${roundOf(bill)}`}
-                sub={`เลขที่ ${bill.billNo} วันที่ ${formatThaiDate(bill.billDate)}`}
-              />
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <StatusChip bill={bill} />
-                <span className="text-slate-600">{bill.billType}</span>
-                {bill.couponCode && <span className="text-slate-600">คูปอง {bill.couponCode}</span>}
-                <span className="ml-auto text-base font-black text-slate-900">
-                  ยอดรวม {baht(bill.billAmount)} <span className="text-sm font-semibold text-slate-500">({bill.attendees.length} คน)</span>
-                </span>
+      {mode === 'separate' && visibleBills.length > 0 && (
+        <div ref={separateListRef} className="space-y-4 scroll-mt-24">
+          {separatePager.pageItems.map((bill) => (
+            <Card key={bill.billNo}>
+              <div className="space-y-3">
+                <BillHeader
+                  sponsor={sponsor}
+                  meetingName={meetingName}
+                  title={`บิลรอบที่ ${roundOf(bill)}`}
+                  sub={`เลขที่ ${bill.billNo} วันที่ ${formatThaiDate(bill.billDate)}`}
+                />
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <StatusChip bill={bill} />
+                  <span className="text-slate-600">{bill.billType}</span>
+                  {bill.couponCode && <span className="text-slate-600">คูปอง {bill.couponCode}</span>}
+                  <span className="ml-auto text-base font-black text-slate-900">
+                    ยอดรวม {baht(bill.billAmount)} <span className="text-sm font-semibold text-slate-500">({bill.attendees.length} คน)</span>
+                  </span>
+                </div>
+                <AttendeeTable bill={bill} order={attendeeOrder} />
               </div>
-              <AttendeeTable bill={bill} />
-            </div>
-          </Card>
-        ))}
+            </Card>
+          ))}
+          <Pagination {...separatePager} itemLabel="บิล" pageSizeOptions={[5, 10, 20]} />
+        </div>
+      )}
 
       {mode === 'combined' && (
         <Card>
@@ -246,21 +311,24 @@ export function SponsorBills({ bills, sponsor }: { bills: SponsorBill[]; sponsor
             {activeBills.length === 0 ? (
               <EmptyNote>{activeStatus === 'all' ? 'ไม่มีบิลในการประชุมนี้' : 'ไม่มีบิลในสถานะนี้'}</EmptyNote>
             ) : (
-              activeBills.map((bill) => (
-                <div key={bill.billNo} className="space-y-2 pt-2 border-t border-slate-100">
-                  <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="font-bold text-slate-900">รอบที่ {roundOf(bill)}</span>
-                    <span className="text-slate-600">
-                      {formatThaiDate(bill.billDate)} เลขที่ {bill.billNo}
-                    </span>
-                    <StatusChip bill={bill} />
-                    <span className="ml-auto font-bold text-slate-800">
-                      รวมรอบที่ {roundOf(bill)} {baht(bill.billAmount)}
-                    </span>
+              <div ref={combinedListRef} className="space-y-4 scroll-mt-24">
+                {combinedPager.pageItems.map((bill) => (
+                  <div key={bill.billNo} className="space-y-2 pt-2 border-t border-slate-100">
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="font-bold text-slate-900">รอบที่ {roundOf(bill)}</span>
+                      <span className="text-slate-600">
+                        {formatThaiDate(bill.billDate)} เลขที่ {bill.billNo}
+                      </span>
+                      <StatusChip bill={bill} />
+                      <span className="ml-auto font-bold text-slate-800">
+                        รวมรอบที่ {roundOf(bill)} {baht(bill.billAmount)}
+                      </span>
+                    </div>
+                    <AttendeeTable bill={bill} showRound={roundOf(bill)} order={attendeeOrder} />
                   </div>
-                  <AttendeeTable bill={bill} showRound={roundOf(bill)} />
-                </div>
-              ))
+                ))}
+                <Pagination {...combinedPager} itemLabel="รอบ" pageSizeOptions={[5, 10, 20]} />
+              </div>
             )}
           </div>
         </Card>

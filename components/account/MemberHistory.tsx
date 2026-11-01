@@ -1,11 +1,30 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, CheckCircle2, Clock, History, Ticket, Users } from 'lucide-react';
 import { formatLabel } from '@/lib/services/attendanceFormatService';
 import { registrationStatusBadge, registrationStatusLabel } from '@/lib/registrationStatus';
 import type { HistoryAttendance, HistoryMeeting, HistoryProgram, HistoryTransaction } from '@/lib/services/registrationHistoryService';
-import { Alert, Card, errorMessage, EmptyNote, Spinner, baht, useAccountRequest } from '@/components/account/accountUi';
+import {
+  Alert,
+  Card,
+  EmptyNote,
+  FilterBar,
+  FilterField,
+  Pagination,
+  SHOW_FILTERS_FROM,
+  SearchInput,
+  Select,
+  Spinner,
+  baht,
+  activeFilterCount,
+  countOptions,
+  errorMessage,
+  matchesQuery,
+  resultText,
+  useAccountRequest,
+  usePagedList,
+} from '@/components/account/accountUi';
 
 const CHANNEL_LABEL: Record<HistoryAttendance['channel'], string> = {
   self: 'ลงทะเบียนเอง',
@@ -152,11 +171,28 @@ function MeetingCard({ meeting }: { meeting: HistoryMeeting }) {
   );
 }
 
-/** ประวัติการเข้าประชุมของสมาชิก แยกตามการประชุม (ล่าสุดก่อน) */
+const NO_ATTENDANCE = 'none';
+const statusKeyOf = (m: HistoryMeeting) => m.attendance?.status || NO_ATTENDANCE;
+const statusLabelOf = (m: HistoryMeeting) => (m.attendance?.status ? registrationStatusLabel(m.attendance.status) : 'ยังไม่ได้รับสิทธิ์เข้าร่วม');
+const buddhistYearOf = (m: HistoryMeeting) => String(new Date(`${m.meetingDate}T00:00:00Z`).getUTCFullYear() + 543);
+
+const SORTS = {
+  newest: { label: 'การประชุมล่าสุดก่อน', compare: (a: HistoryMeeting, b: HistoryMeeting) => b.meetingDate.localeCompare(a.meetingDate) },
+  oldest: { label: 'การประชุมเก่าสุดก่อน', compare: (a: HistoryMeeting, b: HistoryMeeting) => a.meetingDate.localeCompare(b.meetingDate) },
+  name_asc: { label: 'ชื่อการประชุม A ถึง Z', compare: (a: HistoryMeeting, b: HistoryMeeting) => a.meetingName.localeCompare(b.meetingName, 'th') },
+  name_desc: { label: 'ชื่อการประชุม Z ถึง A', compare: (a: HistoryMeeting, b: HistoryMeeting) => b.meetingName.localeCompare(a.meetingName, 'th') },
+} as const;
+type SortKey = keyof typeof SORTS;
+
+const DEFAULT_FILTERS = { query: '', year: 'all', status: 'all', sort: 'newest' as SortKey };
+
+/** ประวัติการเข้าประชุมของสมาชิก แยกตามการประชุม: ค้นหา กรองปีและสถานะ เรียงตามวันประชุม แบ่งหน้า */
 export function MemberHistory() {
   const request = useAccountRequest();
   const [meetings, setMeetings] = useState<HistoryMeeting[] | null>(null);
   const [error, setError] = useState('');
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const set = <K extends keyof typeof DEFAULT_FILTERS>(key: K, value: (typeof DEFAULT_FILTERS)[K]) => setFilters((f) => ({ ...f, [key]: value }));
 
   useEffect(() => {
     let cancelled = false;
@@ -168,8 +204,28 @@ export function MemberHistory() {
     };
   }, [request]);
 
+  const all = useMemo(() => meetings || [], [meetings]);
+  const years = useMemo(() => [...new Set(all.map(buddhistYearOf))].sort((a, b) => Number(b) - Number(a)), [all]);
+  const statusOptions = useMemo(() => countOptions(all, statusKeyOf, statusLabelOf), [all]);
+
+  const visible = useMemo(
+    () =>
+      all
+        .filter(
+          (m) =>
+            matchesQuery(filters.query, m.meetingName, m.attendance?.ticketCode, ...m.transactions.map((t) => t.ticketCode)) &&
+            (filters.year === 'all' || buddhistYearOf(m) === filters.year) &&
+            (filters.status === 'all' || statusKeyOf(m) === filters.status)
+        )
+        .sort(SORTS[filters.sort].compare),
+    [all, filters]
+  );
+  const { anchorRef: listRef, ...pager } = usePagedList(visible, { pageSize: 5, resetKey: JSON.stringify(filters) });
+
   if (error) return <Alert type="error">{error}</Alert>;
   if (!meetings) return <Spinner />;
+
+  const isFiltered = JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS);
 
   return (
     <div className="space-y-4">
@@ -177,7 +233,58 @@ export function MemberHistory() {
         <History className="w-4 h-4" />
         <span>เข้าร่วมทั้งหมด {meetings.filter((m) => m.attendance).length} การประชุม</span>
       </div>
-      {meetings.length === 0 ? <EmptyNote>ยังไม่มีประวัติการลงทะเบียนเข้าประชุม</EmptyNote> : meetings.map((m) => <MeetingCard key={m.meetingId} meeting={m} />)}
+      {meetings.length >= SHOW_FILTERS_FROM && (
+        <FilterBar
+          resultText={resultText(visible.length, meetings.length, 'การประชุม')}
+          onReset={isFiltered ? () => setFilters(DEFAULT_FILTERS) : undefined}
+          activeCount={activeFilterCount(filters, DEFAULT_FILTERS)}
+          pinned={
+            <FilterField label="ค้นหา">
+              <SearchInput value={filters.query} onChange={(e) => set('query', e.target.value)} placeholder="ชื่อการประชุม หรือรหัส" />
+            </FilterField>
+          }
+        >
+          <FilterField label="ปี">
+            <Select value={filters.year} onChange={(e) => set('year', e.target.value)}>
+              <option value="all">ทุกปี</option>
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  พ.ศ. {y}
+                </option>
+              ))}
+            </Select>
+          </FilterField>
+          <FilterField label="สถานะ">
+            <Select value={filters.status} onChange={(e) => set('status', e.target.value)}>
+              <option value="all">ทุกสถานะ</option>
+              {statusOptions.map((o) => (
+                <option key={o.key} value={o.key}>
+                  {o.label} ({o.count})
+                </option>
+              ))}
+            </Select>
+          </FilterField>
+          <FilterField label="เรียงตาม">
+            <Select value={filters.sort} onChange={(e) => set('sort', e.target.value as SortKey)}>
+              {Object.entries(SORTS).map(([key, o]) => (
+                <option key={key} value={key}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          </FilterField>
+        </FilterBar>
+      )}
+      <div ref={listRef} className="scroll-mt-24 space-y-4">
+        {meetings.length === 0 ? (
+          <EmptyNote>ยังไม่มีประวัติการลงทะเบียนเข้าประชุม</EmptyNote>
+        ) : visible.length === 0 ? (
+          <EmptyNote>ไม่พบการประชุมตามตัวกรอง</EmptyNote>
+        ) : (
+          pager.pageItems.map((m) => <MeetingCard key={m.meetingId} meeting={m} />)
+        )}
+      </div>
+      <Pagination {...pager} itemLabel="การประชุม" pageSizeOptions={[5, 10, 20]} />
     </div>
   );
 }

@@ -1,11 +1,30 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Eye, FileText, RotateCw, Store, Upload } from 'lucide-react';
 import { uploadImageToStorage } from '@/lib/blobUpload';
 import type { BoothSlipDto } from '@/lib/services/boothSlipService';
 import { PaymentChannelBox, type PaymentChannel } from '@/components/account/PaymentChannelBox';
-import { Alert, Card, errorMessage, EmptyNote, Spinner, formatThaiDate, primaryButtonClass, useAccount, useAccountRequest } from '@/components/account/accountUi';
+import {
+  Alert,
+  Card,
+  EmptyNote,
+  FilterBar,
+  FilterField,
+  Pagination,
+  SHOW_FILTERS_FROM,
+  Select,
+  Spinner,
+  activeFilterCount,
+  countOptions,
+  errorMessage,
+  formatThaiDate,
+  primaryButtonClass,
+  resultText,
+  useAccount,
+  useAccountRequest,
+  usePagedList,
+} from '@/components/account/accountUi';
 
 const STATUS_TONE: Record<BoothSlipDto['status'], string> = {
   pending: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -14,6 +33,92 @@ const STATUS_TONE: Record<BoothSlipDto['status'], string> = {
 };
 
 const isPdf = (name: string) => name.split('?')[0].toLowerCase().endsWith('.pdf');
+
+const time = (s: BoothSlipDto) => new Date(s.createdAt).getTime();
+const SORTS = {
+  newest: { label: 'ส่งล่าสุดก่อน', compare: (a: BoothSlipDto, b: BoothSlipDto) => time(b) - time(a) },
+  oldest: { label: 'ส่งเก่าสุดก่อน', compare: (a: BoothSlipDto, b: BoothSlipDto) => time(a) - time(b) },
+  meeting_asc: {
+    label: 'ชื่อการประชุม A ถึง Z',
+    compare: (a: BoothSlipDto, b: BoothSlipDto) => a.meetingName.localeCompare(b.meetingName, 'th') || time(b) - time(a),
+  },
+} as const;
+type SortKey = keyof typeof SORTS;
+const DEFAULT_FILTERS = { status: 'all', sort: 'newest' as SortKey };
+
+/** สลิปค่าบูธที่ส่งแล้ว: กรองสถานะ เรียงตามวันที่ส่ง และแบ่งหน้า (เลขลำดับนับตามวันที่ส่ง คงเดิมเมื่อกรอง) */
+function SentBoothSlips({ slips }: { slips: BoothSlipDto[] }) {
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const statusOptions = useMemo(() => countOptions(slips, (s) => s.status, (s) => s.statusLabel), [slips]);
+  const seqOf = useMemo(() => new Map([...slips].sort((a, b) => time(a) - time(b)).map((s, i) => [s.id, i + 1])), [slips]);
+  const visible = useMemo(
+    () =>
+      slips
+        .filter((s) => filters.status === 'all' || s.status === filters.status)
+        .sort(SORTS[filters.sort].compare),
+    [slips, filters]
+  );
+  const { anchorRef: listRef, ...pager } = usePagedList(visible, { pageSize: 10, resetKey: JSON.stringify(filters) });
+  const isFiltered = JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS);
+
+  if (slips.length === 0) return <EmptyNote>ยังไม่มีสลิปค่าบูธ</EmptyNote>;
+
+  return (
+    <div className="space-y-4">
+      {slips.length >= SHOW_FILTERS_FROM && (
+        <FilterBar
+          resultText={resultText(visible.length, slips.length)}
+          onReset={isFiltered ? () => setFilters(DEFAULT_FILTERS) : undefined}
+          activeCount={activeFilterCount(filters, DEFAULT_FILTERS)}
+        >
+          <FilterField label="สถานะ">
+            <Select value={filters.status} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}>
+              <option value="all">ทุกสถานะ</option>
+              {statusOptions.map((o) => (
+                <option key={o.key} value={o.key}>
+                  {o.label} ({o.count})
+                </option>
+              ))}
+            </Select>
+          </FilterField>
+          <FilterField label="เรียงตาม">
+            <Select value={filters.sort} onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as SortKey }))}>
+              {Object.entries(SORTS).map(([key, o]) => (
+                <option key={key} value={key}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          </FilterField>
+        </FilterBar>
+      )}
+      {visible.length === 0 ? (
+        <EmptyNote>ไม่พบสลิปตามตัวกรอง</EmptyNote>
+      ) : (
+        <ol ref={listRef} className="space-y-2 scroll-mt-24">
+          {pager.pageItems.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-start gap-3 p-3 rounded-xl border border-slate-200">
+              <span className="w-7 text-right text-sm font-bold text-slate-400 shrink-0">{seqOf.get(s.id)}.</span>
+              <div className="flex-1 min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`px-2 py-0.5 rounded-md border text-xs font-bold ${STATUS_TONE[s.status]}`}>{s.statusLabel}</span>
+                  <span className="text-sm text-slate-700">{s.meetingName}</span>
+                </div>
+                <div className="text-xs text-slate-500">ส่งเมื่อ {formatThaiDate(s.createdAt, true)}</div>
+                {s.status === 'rejected' && s.rejectionReason && <p className="text-sm text-rose-700">เหตุผล: {s.rejectionReason} กรุณาส่งสลิปใหม่</p>}
+              </div>
+              <a href={s.slipUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-bold text-brand-600 hover:underline">
+                <Eye className="w-4 h-4" />
+                ดูสลิป
+              </a>
+            </li>
+          ))}
+        </ol>
+      )}
+      <Pagination {...pager} itemLabel="สลิป" />
+    </div>
+  );
+}
 
 /** อัปโหลดสลิปค่าบูธ: ฟอร์มมีแค่ไฟล์สลิป ด้านล่างเป็นรายการที่เคยส่งพร้อมสถานะ */
 export function SponsorBoothSlips() {
@@ -105,33 +210,7 @@ export function SponsorBoothSlips() {
       </Card>
 
       <Card title="สลิปค่าบูธที่ส่งแล้ว">
-        {!slips ? (
-          <Spinner />
-        ) : slips.length === 0 ? (
-          <EmptyNote>ยังไม่มีสลิปค่าบูธ</EmptyNote>
-        ) : (
-          <ol className="space-y-2">
-            {slips.map((s, idx) => (
-              <li key={s.id} className="flex flex-wrap items-start gap-3 p-3 rounded-xl border border-slate-200">
-                <span className="w-7 text-right text-sm font-bold text-slate-400 shrink-0">{slips.length - idx}.</span>
-                <div className="flex-1 min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={`px-2 py-0.5 rounded-md border text-xs font-bold ${STATUS_TONE[s.status]}`}>{s.statusLabel}</span>
-                    <span className="text-sm text-slate-700">{s.meetingName}</span>
-                  </div>
-                  <div className="text-xs text-slate-500">ส่งเมื่อ {formatThaiDate(s.createdAt, true)}</div>
-                  {s.status === 'rejected' && s.rejectionReason && (
-                    <p className="text-sm text-rose-700">เหตุผล: {s.rejectionReason} กรุณาส่งสลิปใหม่</p>
-                  )}
-                </div>
-                <a href={s.slipUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-bold text-brand-600 hover:underline">
-                  <Eye className="w-4 h-4" />
-                  ดูสลิป
-                </a>
-              </li>
-            ))}
-          </ol>
-        )}
+        {!slips ? <Spinner /> : <SentBoothSlips slips={slips} />}
       </Card>
     </div>
   );

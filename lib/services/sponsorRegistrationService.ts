@@ -36,6 +36,8 @@ export interface SponsorRegistrationRow {
   seq: number;
   memberNo: string;
   name: string;
+  /** ชื่อภาษาอังกฤษ (ว่างเมื่อไม่ได้กรอก) */
+  nameEn: string;
   email: string;
   phone: string;
   programs: string;
@@ -134,6 +136,7 @@ export function describeGroupPerson(
     memberNo,
     email,
     name: String(att.nameTh || att.fullNameTh || att.full_name_th || att.fullName || att.nameEn || att.fullNameEn || att.full_name_en || '-'),
+    nameEn: String(att.nameEn || att.fullNameEn || att.full_name_en || '').trim(),
     phone: String(att.phone || att.mobile || ''),
     programItems,
     programs: programItems.map((x) => x.name),
@@ -240,6 +243,7 @@ export async function getSponsorRegistrationRows(): Promise<SponsorRegistrationR
         seq: idx + 1,
         memberNo: memberNo || '',
         name: person.name,
+        nameEn: person.nameEn,
         email,
         phone: person.phone,
         programs: programs.join(', '),
@@ -296,6 +300,8 @@ export async function getSponsorRegistrationRows(): Promise<SponsorRegistrationR
         seq: idx + 1,
         memberNo: gm.member_no || '',
         name: gm.attendee_name || '-',
+        // รายการโควต้าไม่มีชื่ออังกฤษ หน้าบัญชีบริษัทเติมจากทะเบียนสมาชิกเมื่อมีเลขสมาชิก
+        nameEn: '',
         email: (gm.attendee_email || '').toLowerCase(),
         phone: gm.attendee_phone || '',
         programs: '',

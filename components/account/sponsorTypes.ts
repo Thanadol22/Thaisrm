@@ -7,6 +7,8 @@ export interface SponsorBillAttendee {
   seq: number;
   memberNo: string;
   name: string;
+  /** ชื่อภาษาอังกฤษ (ว่างเมื่อไม่มีข้อมูล) */
+  nameEn: string;
   email: string;
   phone: string;
   programs: string;

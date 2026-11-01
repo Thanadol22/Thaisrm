@@ -11,7 +11,7 @@
 
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { AlertCircle, CheckCircle2, Info, Loader2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Info, Loader2, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { BackgroundGradientGlow } from '@/components/ui/background-gradient-glow';
@@ -265,5 +265,245 @@ export function BrandSwitch({
         className={cn('inline-block h-5 w-5 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-6' : 'translate-x-1')}
       />
     </button>
+  );
+}
+
+/* ─── รายการยาว: ตัวกรอง การเรียง และการแบ่งหน้า ─────────────────────── */
+
+/**
+ * แบ่งหน้ารายการฝั่งหน้าเว็บ: resetKey เปลี่ยน (เช่น ตัวกรองหรือการเรียงเปลี่ยน) จะกลับไปหน้า 1
+ * anchorRef ใส่ไว้ที่ต้นรายการ เปลี่ยนหน้าแล้วเลื่อนกลับมาต้นรายการ (มือถือไม่ต้องเลื่อนขึ้นเอง)
+ */
+export function usePagedList<T>(items: T[], { pageSize: initialPageSize = 10, resetKey = '' }: { pageSize?: number; resetKey?: string } = {}) {
+  const [page, setPageState] = React.useState(1);
+  const [pageSize, setPageSizeState] = React.useState(initialPageSize);
+  const [lastResetKey, setLastResetKey] = React.useState(resetKey);
+  // เก็บ element ต้นรายการด้วย callback ref จึงใส่ได้ทั้ง div, ol และ ul
+  const [anchorEl, anchorRef] = React.useState<HTMLElement | null>(null);
+
+  if (lastResetKey !== resetKey) {
+    setLastResetKey(resetKey);
+    setPageState(1);
+  }
+
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const current = Math.min(page, totalPages);
+  const offset = (current - 1) * pageSize;
+
+  const scrollToList = () =>
+    requestAnimationFrame(() => {
+      if (anchorEl && anchorEl.getBoundingClientRect().top < 80) anchorEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+  return {
+    page: current,
+    pageSize,
+    total: items.length,
+    offset,
+    pageItems: items.slice(offset, offset + pageSize),
+    anchorRef,
+    setPage: (next: number) => {
+      setPageState(next);
+      scrollToList();
+    },
+    setPageSize: (next: number) => {
+      setPageSizeState(next);
+      setPageState(1);
+      scrollToList();
+    },
+  };
+}
+
+/** ช่องเลือกพร้อมหัวข้อเหนือช่อง (ผู้ใช้สูงอายุอ่านหัวข้อได้โดยไม่ต้องเดาจากไอคอน) */
+export function BrandFilterField({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block min-w-0 space-y-1">
+      <span className="block text-xs sm:text-sm font-bold text-slate-600">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+export function BrandSelect({ className, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...props} className={cn(brandInputClass, 'cursor-pointer pr-8', className)} />;
+}
+
+export function BrandSearchInput({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <span className="relative block">
+      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+      <input type="search" {...props} className={cn(brandInputClass, 'pl-9', className)} />
+    </span>
+  );
+}
+
+/**
+ * แถบตัวกรองเหนือรายการ: ช่อง pinned (เช่น ค้นหา) แสดงเสมอ ตัวกรองและการเรียงอยู่ในตาราง
+ * มือถือพับตัวกรองไว้หลังปุ่มที่มีข้อความ (ไม่ให้แถบสูงจนดันรายการลงไป) จอใหญ่แสดงตลอด
+ */
+export function BrandFilterBar({
+  pinned,
+  children,
+  resultText,
+  onReset,
+  activeCount = 0,
+  className,
+}: {
+  /** ช่องที่แสดงเสมอแม้บนมือถือ เช่น ช่องค้นหา หรือการเลือกการประชุมที่จำเป็นต้องเลือก */
+  pinned?: React.ReactNode;
+  /** ช่องตัวกรองและการเรียง (BrandFilterField + BrandSelect) */
+  children?: React.ReactNode;
+  /** เช่น "พบ 12 รายการ" */
+  resultText?: React.ReactNode;
+  /** ส่งมาเมื่อมีตัวกรองที่ไม่ใช่ค่าเริ่มต้น */
+  onReset?: () => void;
+  /** จำนวนตัวกรองที่เลือกอยู่ (ไม่นับช่องค้นหา) แสดงบนปุ่มพับของมือถือ */
+  activeCount?: number;
+  className?: string;
+}) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <div className={cn('rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4 space-y-3', className)}>
+      {pinned}
+      {children && (
+        <>
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className="sm:hidden w-full flex items-center gap-2 min-h-[44px] px-3.5 rounded-xl border border-brand-200 bg-white text-sm font-bold text-brand-700 cursor-pointer"
+          >
+            <SlidersHorizontal className="w-4 h-4 shrink-0" />
+            <span className="flex-1 text-left">{open ? 'ซ่อนตัวกรอง' : 'ตัวกรองและการเรียง'}</span>
+            {activeCount > 0 && (
+              <span className="px-2 py-0.5 rounded-md bg-brand-600 text-white text-xs font-black whitespace-nowrap">เลือกอยู่ {activeCount}</span>
+            )}
+            <ChevronDown className={cn('w-4 h-4 shrink-0 transition-transform', open && 'rotate-180')} />
+          </button>
+          <div className={cn(open ? 'grid' : 'hidden', 'sm:grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-3')}>{children}</div>
+        </>
+      )}
+      {(resultText || onReset) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {resultText && <span className="text-sm font-semibold text-slate-700">{resultText}</span>}
+          {onReset && (
+            <button
+              type="button"
+              onClick={onReset}
+              className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-lg text-sm font-bold text-brand-700 hover:bg-brand-50 cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+              ล้างตัวกรอง
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * ตัวแบ่งหน้า: ปุ่มก่อนหน้า/ถัดไปมีข้อความเสมอ มือถือเลือกเลขหน้าจากช่องกลาง จอใหญ่มีปุ่มเลขหน้า
+ * ซ่อนตัวเองเมื่อรายการไม่เกินตัวเลือกจำนวนต่อหน้าที่เล็กที่สุด
+ */
+export function BrandPagination({
+  page,
+  pageSize,
+  total,
+  setPage,
+  setPageSize,
+  pageSizeOptions = [5, 10, 20, 50],
+  itemLabel = 'รายการ',
+  className,
+}: {
+  page: number;
+  pageSize: number;
+  total: number;
+  setPage: (page: number) => void;
+  setPageSize?: (size: number) => void;
+  pageSizeOptions?: number[];
+  itemLabel?: string;
+  className?: string;
+}) {
+  if (total <= Math.min(pageSize, ...pageSizeOptions)) return null;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const start = (page - 1) * pageSize + 1;
+  const end = Math.min(page * pageSize, total);
+  const pages = Array.from({ length: totalPages }, (_, i) => i + 1).filter((p) => p === 1 || p === totalPages || Math.abs(p - page) <= 1);
+  const navButton = cn(brandButtonVariants({ variant: 'secondary', size: 'md' }), 'px-3 whitespace-nowrap');
+
+  return (
+    <nav aria-label="เปลี่ยนหน้ารายการ" className={cn('rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 space-y-3', className)}>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+        <span>
+          แสดง <strong className="text-slate-900">{start.toLocaleString('th-TH')}</strong>–
+          <strong className="text-slate-900">{end.toLocaleString('th-TH')}</strong> จาก{' '}
+          <strong className="text-slate-900">{total.toLocaleString('th-TH')}</strong> {itemLabel}
+        </span>
+        {setPageSize && (
+          <label className="inline-flex items-center gap-2">
+            <span className="text-sm font-semibold text-slate-600 whitespace-nowrap">หน้าละ</span>
+            <select
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+              className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm font-bold text-slate-800 cursor-pointer outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
+            >
+              {pageSizeOptions.map((n) => (
+                <option key={n} value={n}>
+                  {n} {itemLabel}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {/* จอแคบ: ช่องเลือกหน้าอยู่บน ปุ่มก่อนหน้า/ถัดไปอยู่ล่างคนละครึ่ง / จอกว้างขึ้นเรียงแถวเดียว */}
+      {totalPages > 1 && (
+        <div className="grid grid-cols-2 min-[400px]:grid-cols-[1fr_auto_1fr] sm:flex sm:items-center sm:justify-center gap-2">
+          <button type="button" onClick={() => setPage(page - 1)} disabled={page <= 1} className={navButton}>
+            <ChevronLeft />
+            ก่อนหน้า
+          </button>
+          {/* มือถือ: เลือกเลขหน้าจากช่องกลาง */}
+          <label className="sm:hidden col-span-2 min-[400px]:col-span-1 order-first min-[400px]:order-none flex items-center">
+            <span className="sr-only">เลือกหน้า</span>
+            <select
+              value={page}
+              onChange={(e) => setPage(Number(e.target.value))}
+              className="w-full min-h-[42px] rounded-xl border border-brand-200 bg-brand-50 px-2 text-sm font-bold text-brand-700 cursor-pointer outline-none focus:ring-2 focus:ring-brand-100"
+            >
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                <option key={p} value={p}>
+                  หน้า {p}/{totalPages}
+                </option>
+              ))}
+            </select>
+          </label>
+          {/* จอใหญ่: ปุ่มเลขหน้า */}
+          <div className="hidden sm:flex items-center gap-1.5">
+            {pages.map((p, i) => (
+              <React.Fragment key={p}>
+                {i > 0 && p - pages[i - 1] > 1 && <span className="px-1 text-slate-400">…</span>}
+                <button
+                  type="button"
+                  onClick={() => setPage(p)}
+                  aria-current={p === page ? 'page' : undefined}
+                  className={cn(
+                    'min-w-[42px] min-h-[42px] px-2 rounded-xl text-sm font-bold transition cursor-pointer',
+                    p === page ? 'bg-brand-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-700 hover:bg-brand-50'
+                  )}
+                >
+                  {p}
+                </button>
+              </React.Fragment>
+            ))}
+          </div>
+          <button type="button" onClick={() => setPage(page + 1)} disabled={page >= totalPages} className={navButton}>
+            ถัดไป
+            <ChevronRight />
+          </button>
+        </div>
+      )}
+    </nav>
   );
 }

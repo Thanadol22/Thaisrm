@@ -1,11 +1,34 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CreditCard, FileText, Receipt, RotateCw, Upload } from 'lucide-react';
 import { uploadImageToStorage } from '@/lib/blobUpload';
 import { PaymentChannelBox, type PaymentChannel } from '@/components/account/PaymentChannelBox';
 import { registrationStatusBadge, registrationStatusLabel, type RegistrationStatusKey } from '@/lib/registrationStatus';
-import { Alert, Card, EmptyNote, Spinner, baht, errorMessage, formatThaiDate, primaryButtonClass, useAccount, useAccountRequest } from '@/components/account/accountUi';
+import {
+  Alert,
+  Card,
+  EmptyNote,
+  FilterBar,
+  FilterField,
+  Pagination,
+  PersonName,
+  SHOW_FILTERS_FROM,
+  SearchInput,
+  Select,
+  Spinner,
+  baht,
+  activeFilterCount,
+  countOptions,
+  errorMessage,
+  formatThaiDate,
+  matchesQuery,
+  primaryButtonClass,
+  resultText,
+  useAccount,
+  useAccountRequest,
+  usePagedList,
+} from '@/components/account/accountUi';
 
 /** สถานะของพอร์ทัลบริษัท → สถานะกลาง (ตรงกับ lib/services/sponsorPortalService) */
 const PORTAL_TO_REGISTRATION_STATUS: Record<string, RegistrationStatusKey> = {
@@ -28,10 +51,98 @@ interface PaymentItem {
   requiresSlipUpload: boolean;
   rejectionReason: string | null;
   attendeeNames: string[];
+  attendees: { name: string; nameEn: string }[];
   createdAt: string;
 }
 
 const isPdf = (name: string) => name.toLowerCase().endsWith('.pdf');
+
+const statusLabelOf = (item: PaymentItem) => registrationStatusLabel(PORTAL_TO_REGISTRATION_STATUS[item.statusKey] || 'pending');
+const time = (item: PaymentItem) => new Date(item.createdAt).getTime();
+const SORTS = {
+  newest: { label: 'ล่าสุดก่อน', compare: (a: PaymentItem, b: PaymentItem) => time(b) - time(a) },
+  oldest: { label: 'เก่าสุดก่อน', compare: (a: PaymentItem, b: PaymentItem) => time(a) - time(b) },
+  amount_desc: { label: 'ยอดเงินมากไปน้อย', compare: (a: PaymentItem, b: PaymentItem) => b.amount - a.amount || time(b) - time(a) },
+  amount_asc: { label: 'ยอดเงินน้อยไปมาก', compare: (a: PaymentItem, b: PaymentItem) => a.amount - b.amount || time(b) - time(a) },
+  meeting_asc: {
+    label: 'ชื่อการประชุม A ถึง Z',
+    compare: (a: PaymentItem, b: PaymentItem) => a.meetingName.localeCompare(b.meetingName, 'th') || time(b) - time(a),
+  },
+} as const;
+type SortKey = keyof typeof SORTS;
+const DEFAULT_FILTERS = { query: '', status: 'all', sort: 'newest' as SortKey };
+
+/** รายการที่ไม่ต้องแนบสลิปแล้ว (ชำระแล้ว รอตรวจ ฟรี ฯลฯ): ค้นหา กรองสถานะ เรียง และแบ่งหน้า */
+function OtherPayments({ items }: { items: PaymentItem[] }) {
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const set = <K extends keyof typeof DEFAULT_FILTERS>(key: K, value: (typeof DEFAULT_FILTERS)[K]) => setFilters((f) => ({ ...f, [key]: value }));
+  const statusOptions = useMemo(() => countOptions(items, (i) => i.statusKey, statusLabelOf), [items]);
+  const visible = useMemo(
+    () =>
+      items
+        .filter(
+          (i) =>
+            matchesQuery(filters.query, i.title, i.ticketCode, i.meetingName, ...i.attendees.flatMap((a) => [a.name, a.nameEn])) &&
+            (filters.status === 'all' || i.statusKey === filters.status)
+        )
+        .sort(SORTS[filters.sort].compare),
+    [items, filters]
+  );
+  const { anchorRef: listRef, ...pager } = usePagedList(visible, { pageSize: 10, resetKey: JSON.stringify(filters) });
+  const isFiltered = JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS);
+
+  return (
+    <Card title="รายการชำระเงินอื่น" icon={Receipt}>
+      <div className="space-y-4">
+        {items.length >= SHOW_FILTERS_FROM && (
+          <FilterBar
+            resultText={resultText(visible.length, items.length)}
+            onReset={isFiltered ? () => setFilters(DEFAULT_FILTERS) : undefined}
+            activeCount={activeFilterCount(filters, DEFAULT_FILTERS)}
+            pinned={
+              <FilterField label="ค้นหา">
+                <SearchInput value={filters.query} onChange={(e) => set('query', e.target.value)} placeholder="ชื่อผู้ลงทะเบียน หรือเลขที่บิล" />
+              </FilterField>
+            }
+          >
+            <FilterField label="สถานะ">
+              <Select value={filters.status} onChange={(e) => set('status', e.target.value)}>
+                <option value="all">ทุกสถานะ</option>
+                {statusOptions.map((o) => (
+                  <option key={o.key} value={o.key}>
+                    {o.label} ({o.count})
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="เรียงตาม">
+              <Select value={filters.sort} onChange={(e) => set('sort', e.target.value as SortKey)}>
+                {Object.entries(SORTS).map(([key, o]) => (
+                  <option key={key} value={key}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+          </FilterBar>
+        )}
+        {visible.length === 0 ? (
+          <EmptyNote>ไม่พบรายการตามตัวกรอง</EmptyNote>
+        ) : (
+          <ol ref={listRef} className="divide-y divide-slate-100 scroll-mt-24">
+            {pager.pageItems.map((item) => (
+              <li key={item.slipId} className="py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                <BillSummary item={item} />
+                <div className="text-sm font-bold text-slate-900 shrink-0">{baht(item.amount)}</div>
+              </li>
+            ))}
+          </ol>
+        )}
+        <Pagination {...pager} />
+      </div>
+    </Card>
+  );
+}
 
 function StatusBadge({ statusKey }: { statusKey: string }) {
   const key = PORTAL_TO_REGISTRATION_STATUS[statusKey] || 'pending';
@@ -50,7 +161,19 @@ function BillSummary({ item }: { item: PaymentItem }) {
         <span>เลขที่ {item.ticketCode}</span>
         <span>{formatThaiDate(item.createdAt)}</span>
       </div>
-      {item.attendeeNames.length > 0 && <div className="text-xs text-slate-500 break-words">รายชื่อ {item.attendeeNames.join(', ')}</div>}
+      {item.attendees.length > 0 && (
+        <div className="pt-1 space-y-1">
+          <div className="text-xs font-semibold text-slate-500">รายชื่อ {item.attendees.length} คน</div>
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
+            {item.attendees.map((a, i) => (
+              <li key={i} className="flex items-start gap-1.5">
+                <span className="w-5 text-right text-xs text-slate-400 shrink-0 pt-0.5">{i + 1}.</span>
+                <PersonName name={a.name} nameEn={a.nameEn} size="sm" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
@@ -186,18 +309,7 @@ export function SponsorPaymentSlips({ onPaid }: { onPaid: () => void }) {
         )}
       </Card>
 
-      {others.length > 0 && (
-        <Card title="รายการชำระเงินอื่น" icon={Receipt}>
-          <ol className="divide-y divide-slate-100">
-            {others.map((item) => (
-              <li key={item.slipId} className="py-3 flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                <BillSummary item={item} />
-                <div className="text-sm font-bold text-slate-900 shrink-0">{baht(item.amount)}</div>
-              </li>
-            ))}
-          </ol>
-        </Card>
-      )}
+      {others.length > 0 && <OtherPayments items={others} />}
     </div>
   );
 }

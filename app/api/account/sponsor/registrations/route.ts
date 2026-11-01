@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { accountJson, getAccountFromRequest, unauthorized } from '@/lib/security/accountSession';
 import { getSponsorRegistrationRows, groupRowsByBill, rowsForSponsor } from '@/lib/services/sponsorRegistrationService';
 import { checkinKey, getCheckinsForPeople } from '@/lib/services/sponsorCheckinService';
+import { memberNoVariants, normalizeMemberNo } from '@/lib/memberRules';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,6 +35,33 @@ export async function GET(req: NextRequest) {
         }))
     );
 
+    // ชื่ออังกฤษที่ไม่ได้กรอกในบิล เติมจากทะเบียนสมาชิก: จับคู่เลขสมาชิก (ไม่สนเลขศูนย์นำหน้า) หรืออีเมลเมื่อไม่มีเลขสมาชิก
+    const missingEn = rows.filter((r) => !r.nameEn);
+    const missingEnNos = [...new Set(missingEn.map((r) => normalizeMemberNo(r.memberNo)))].filter(Boolean);
+    const missingEnEmails = [...new Set(missingEn.map((r) => r.email.trim().toLowerCase()))].filter(Boolean);
+    const memberEnByNo = new Map<string, string>();
+    const memberEnByEmail = new Map<string, string>();
+    if (missingEnNos.length > 0 || missingEnEmails.length > 0) {
+      const members = await prisma.member.findMany({
+        where: {
+          fullNameEn: { not: null },
+          OR: [
+            { member_no: { in: missingEnNos.flatMap(memberNoVariants) } },
+            { email: { in: missingEnEmails, mode: 'insensitive' } },
+          ],
+        },
+        select: { member_no: true, email: true, fullNameEn: true },
+      });
+      for (const m of members) {
+        const en = (m.fullNameEn || '').trim();
+        if (!en) continue;
+        memberEnByNo.set(normalizeMemberNo(m.member_no), en);
+        if (m.email) memberEnByEmail.set(m.email.trim().toLowerCase(), en);
+      }
+    }
+    const englishNameOf = (r: (typeof rows)[number]) =>
+      r.nameEn || memberEnByNo.get(normalizeMemberNo(r.memberNo)) || memberEnByEmail.get(r.email.trim().toLowerCase()) || '';
+
     const bills = groupRowsByBill(rows).map((b) => ({
       billNo: b.billNo,
       billDate: b.billDate,
@@ -50,6 +78,7 @@ export async function GET(req: NextRequest) {
         seq: r.seq,
         memberNo: r.memberNo,
         name: r.name,
+        nameEn: englishNameOf(r),
         email: r.email,
         phone: r.phone,
         programs: r.programs,

@@ -24,6 +24,7 @@ function paymentItems(data: SponsorPortalData) {
       requiresSlipUpload: s.requiresSlipUpload,
       rejectionReason: s.rejection_reason || null,
       attendeeNames: s.attendeeNames as string[],
+      attendees: s.attendeePeople as { name: string; nameEn: string }[],
       createdAt: s.created_at,
     }));
 }
