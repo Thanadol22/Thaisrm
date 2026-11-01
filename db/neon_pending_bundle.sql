@@ -179,19 +179,25 @@ WHERE transfer_at IS DISTINCT FROM parse_slip_transfer_at(transfer_date, transfe
 
 CREATE INDEX IF NOT EXISTS "idx_slips_transfer_at" ON "payment_slips" ("transfer_at");
 
+-- ----------------------------------------------------------------------------
+-- 6) db/migration_medical_proof_doc.sql
+-- ----------------------------------------------------------------------------
+ALTER TABLE "members" ADD COLUMN IF NOT EXISTS "medical_proof_doc" VARCHAR(500);
+
 COMMIT;
 
 -- ============================================================================
 -- ตรวจหลังรัน (SELECT อย่างเดียว)
 -- ============================================================================
--- ทุกแถวต้องได้ count = 1 (ครบ 7 รายการ)
+-- ทุกแถวต้องได้ count = 1 (ครบ 8 รายการ)
 SELECT 'sponsors.password_hash' AS item, count(*) FROM information_schema.columns WHERE table_name = 'sponsors' AND column_name = 'password_hash'
 UNION ALL SELECT 'sponsor_booth_slips', count(*) FROM information_schema.tables WHERE table_name = 'sponsor_booth_slips'
 UNION ALL SELECT 'members.fellow_proof_doc', count(*) FROM information_schema.columns WHERE table_name = 'members' AND column_name = 'fellow_proof_doc'
 UNION ALL SELECT 'sponsor_receipt_requests', count(*) FROM information_schema.tables WHERE table_name = 'sponsor_receipt_requests'
 UNION ALL SELECT 'sponsor_quotas.tier', count(*) FROM information_schema.columns WHERE table_name = 'sponsor_quotas' AND column_name = 'tier'
 UNION ALL SELECT 'fellows', count(*) FROM information_schema.tables WHERE table_name = 'fellows'
-UNION ALL SELECT 'payment_slips.transfer_at', count(*) FROM information_schema.columns WHERE table_name = 'payment_slips' AND column_name = 'transfer_at';
+UNION ALL SELECT 'payment_slips.transfer_at', count(*) FROM information_schema.columns WHERE table_name = 'payment_slips' AND column_name = 'transfer_at'
+UNION ALL SELECT 'members.medical_proof_doc', count(*) FROM information_schema.columns WHERE table_name = 'members' AND column_name = 'medical_proof_doc';
 
 -- สลิปที่มีวันโอนแต่อ่านไม่ได้ (ควรเป็น 0 แถว)
 SELECT slip_id, transfer_date, transfer_time FROM payment_slips

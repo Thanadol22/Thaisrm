@@ -16,7 +16,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { PositionSelect } from '@/components/PositionSelect';
-import { MEDICAL_LICENSE_REQUIRED_MESSAGE } from '@/lib/memberPosition';
+import { MEDICAL_LICENSE_REQUIRED_MESSAGE, MEDICAL_PROOF_HINT, MEDICAL_PROOF_LABEL, requiresMedicalProof } from '@/lib/memberPosition';
 import { ThaiDatePicker } from '@/components/ThaiDatePicker';
 import { SmartEmailInput } from '@/components/SmartEmailInput';
 import NamePrefixHint from '@/components/NamePrefixHint';
@@ -47,6 +47,9 @@ export interface MembershipFormData {
   selectedDegreeCertFile: File | null;
   workCertPreview: string | null;
   selectedWorkCertFile: File | null;
+  /** หลักฐานรับรองการเป็นแพทย์ (ตำแหน่ง 1 RM / 2 Fellow RM) */
+  medicalProofPreview: string | null;
+  selectedMedicalProofFile: File | null;
   /** หลักฐานตำแหน่ง Fellow ที่แนบไว้ตอนสมัคร (คงไว้ตามเดิม) */
   fellowProofDoc: string | null;
 }
@@ -96,6 +99,15 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
     }
   };
 
+  const handleMedicalProofUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      onChange('selectedMedicalProofFile', file);
+      onChange('medicalProofPreview', URL.createObjectURL(file));
+    }
+    e.target.value = '';
+  };
+
   const handleEducationChange = (id: string, field: keyof EducationRow, val: string) => {
     const updated = formData.educations.map((edu) =>
       edu.id === id ? { ...edu, [field]: val } : edu
@@ -118,6 +130,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
 
   const isDegreeCertPdf = isPdfFile(formData.selectedDegreeCertFile, formData.degreeCertPreview);
   const isWorkCertPdf = isPdfFile(formData.selectedWorkCertFile, formData.workCertPreview);
+  const isMedicalProofPdf = isPdfFile(formData.selectedMedicalProofFile, formData.medicalProofPreview);
 
   return (
     <div className="space-y-4">
@@ -423,6 +436,100 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
             </div>
           </div>
         </div>
+
+        {/* หลักฐานรับรองการเป็นแพทย์: บังคับแนบเมื่อเลือกตำแหน่ง 1 RM / 2 Fellow RM */}
+        {requiresMedicalProof(formData.position) && (
+          <div className="p-3.5 sm:p-4 rounded-2xl border border-indigo-200 bg-indigo-50/50 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <FileCheck className="w-4 h-4 text-brand-600 shrink-0" />
+                <span className="text-xs sm:text-sm font-bold text-slate-800">
+                  {MEDICAL_PROOF_LABEL.th}&nbsp;<span className="text-rose-500">*</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 bg-white p-3 rounded-xl border border-slate-200/80">
+              {formData.medicalProofPreview ? (
+                isMedicalProofPdf ? (
+                  <div className="relative w-14 h-14 rounded-xl border border-rose-200 bg-rose-50 flex flex-col items-center justify-center text-rose-600 shrink-0 shadow-xs">
+                    <FileText className="w-6 h-6 text-rose-500" />
+                    <span className="text-[9px] font-black uppercase tracking-wider text-rose-700 mt-0.5">PDF</span>
+                  </div>
+                ) : (
+                  <div className="relative w-14 h-14 rounded-xl overflow-hidden border border-slate-300 bg-slate-50 shrink-0 shadow-xs">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={formData.medicalProofPreview} alt={MEDICAL_PROOF_LABEL.th} className="w-full h-full object-cover" />
+                  </div>
+                )
+              ) : (
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl border-2 border-dashed border-indigo-300 bg-indigo-50/50 flex items-center justify-center text-indigo-500 shrink-0">
+                  <FileCheck className="w-6 h-6" />
+                </div>
+              )}
+
+              <div className="flex-1 space-y-1 min-w-0">
+                {formData.medicalProofPreview ? (
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>แนบ{MEDICAL_PROOF_LABEL.th}แล้ว</span>
+                    </div>
+                    {formData.selectedMedicalProofFile?.name && (
+                      <p className="text-[11px] text-slate-500 font-mono truncate max-w-xs sm:max-w-md">
+                        {formData.selectedMedicalProofFile.name}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
+                    {MEDICAL_PROOF_HINT.th} (JPG, PNG หรือ PDF ไม่เกิน 10MB)
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  {formData.medicalProofPreview && (
+                    <a
+                      href={formData.medicalProofPreview}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-brand-600 text-xs font-bold border border-blue-200 shadow-xs transition active:scale-95 min-h-[32px]"
+                      title="เปิดดูไฟล์ในแท็บใหม่"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-brand-600" />
+                      <span>{isMedicalProofPdf ? 'เปิดดู PDF' : 'ดูรูปภาพ'}</span>
+                    </a>
+                  )}
+
+                  <label className="relative cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 text-xs font-bold border border-indigo-200 shadow-xs transition active:scale-95 min-h-[32px]">
+                    <Upload className="w-3.5 h-3.5 text-brand-600" />
+                    <span>{formData.medicalProofPreview ? 'เปลี่ยนไฟล์' : 'อัปโหลดหลักฐาน'}</span>
+                    <input
+                      type="file"
+                      accept="image/*,application/pdf,.pdf"
+                      onChange={handleMedicalProofUpload}
+                      className="absolute inset-0 opacity-0 cursor-pointer"
+                    />
+                  </label>
+
+                  {formData.medicalProofPreview && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChange('medicalProofPreview', null);
+                        onChange('selectedMedicalProofFile', null);
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-xl border border-rose-200 transition cursor-pointer min-h-[32px]"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>ลบเอกสาร</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 3. ประวัติการศึกษาและหลักฐานปริญญาบัตร */}

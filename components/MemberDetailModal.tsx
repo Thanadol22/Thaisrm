@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 
 import { membershipStatusLabel, statusLabelTh } from '@/lib/statusLabels';
-import { LICENSE_FIELD_LABEL_TH } from '@/lib/memberPosition';
+import { LICENSE_FIELD_LABEL_TH, MEDICAL_PROOF_LABEL } from '@/lib/memberPosition';
 
 interface MemberDetailModalProps {
   member: Member | any | null;
@@ -85,6 +85,7 @@ export function MemberDetailModal({
   const startDate = member?.work_start_date || member?.workStartDate || member?.start_date;
   const workCertDoc = member?.work_cert_doc || member?.workCertDoc || null;
   const degreeCertDoc = member?.degree_cert_doc || member?.degreeCertDoc || null;
+  const medicalProofDoc = member?.medical_proof_doc || null;
   const fellowProofDoc = member?.fellow_proof_doc || null;
   const idCardDoc = member?.id_card_doc || member?.idCardDoc || null;
   const educations = member?.educations || [];
@@ -717,7 +718,7 @@ export function MemberDetailModal({
           </div>
 
           {/* 5. เอกสารหลักฐานประกอบการสมัคร (Attached Application Documents) */}
-          {(workCertDoc || degreeCertDoc || fellowProofDoc || idCardDoc) && (
+          {(workCertDoc || degreeCertDoc || medicalProofDoc || fellowProofDoc || idCardDoc) && (
             <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
               <h4 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-2">
                 <FileText className="w-4 h-4 text-brand-600" />
@@ -769,6 +770,33 @@ export function MemberDetailModal({
                     </div>
                     <a
                       href={degreeCertDoc}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-brand-600 font-bold text-xs flex items-center gap-1 transition shrink-0 shadow-2xs"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>เปิดดู</span>
+                    </a>
+                  </div>
+                )}
+
+                {medicalProofDoc && (
+                  <div className="p-3 bg-white rounded-xl border border-slate-200/80 flex items-center justify-between gap-3 shadow-2xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                        medicalProofDoc.toLowerCase().includes('.pdf') ? 'bg-rose-50 text-rose-600' : 'bg-blue-50 text-blue-600'
+                      }`}>
+                        <FileText className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900 text-xs truncate">{MEDICAL_PROOF_LABEL.th}</div>
+                        <div className="text-[10px] text-slate-500">
+                          {medicalProofDoc.toLowerCase().includes('.pdf') ? 'เอกสาร PDF' : 'ไฟล์รูปภาพ'}
+                        </div>
+                      </div>
+                    </div>
+                    <a
+                      href={medicalProofDoc}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-brand-600 font-bold text-xs flex items-center gap-1 transition shrink-0 shadow-2xs"

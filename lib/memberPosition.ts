@@ -119,6 +119,36 @@ export function requiresScientistLicense(value: unknown): boolean {
   return type === MemberType.RM || type === MemberType.FELLOW_RM;
 }
 
+/**
+ * ตำแหน่งที่แสดงช่องเลข ว. ในฟอร์ม: แพทย์ (บังคับกรอก ตาม requiresScientistLicense) และ "0 อื่นๆ" (กรอกหรือไม่ก็ได้)
+ * ทุกฟอร์มต้องใช้กฎนี้ร่วมกับ requiresScientistLicense เพื่อแยกว่าบังคับหรือไม่
+ */
+export function showsScientistLicense(value: unknown): boolean {
+  const type = isResolvedPosition(value) ? value.type : positionTypeOf(value);
+  return type === MemberType.RM || type === MemberType.FELLOW_RM || type === MemberType.OTHER;
+}
+
+/**
+ * ตำแหน่ง 1 RM และ 2 Fellow RM ต้องแนบหลักฐานรับรองการเป็นแพทย์ (members.medical_proof_doc)
+ * กลุ่มตำแหน่งเดียวกับที่บังคับเลข ว.
+ */
+export function requiresMedicalProof(value: unknown): boolean {
+  return requiresScientistLicense(value);
+}
+
+/** ชื่อช่องหลักฐานรับรองการเป็นแพทย์ — ทุกหน้าและข้อความแจ้งเตือนต้องใช้ค่านี้ */
+export const MEDICAL_PROOF_LABEL = { th: 'หลักฐานรับรองการเป็นแพทย์', en: 'Proof of medical licensure' } as const;
+export const MEDICAL_PROOF_HINT = {
+  th: 'เช่น ใบอนุญาตประกอบวิชาชีพเวชกรรม หรือบัตรสมาชิกแพทยสภา',
+  en: 'e.g. medical license or Medical Council membership card',
+} as const;
+
+/** คำอธิบายช่องเลข ว. ของตำแหน่ง "0 อื่นๆ" ซึ่งไม่บังคับกรอก */
+export const OPTIONAL_LICENSE_HINT = {
+  th: 'ไม่บังคับ กรอกเมื่อมีเลขใบประกอบวิชาชีพ',
+  en: 'Optional. Fill in if you hold a professional license.',
+} as const;
+
 /** เลขใบประกอบวิชาชีพ (เลข ว.) ที่ใช้ได้จริง ค่าว่างหรือค่าที่นำเข้าจากข้อมูลเก่า ("-", "null") คืนค่าว่าง */
 export function scientistLicenseOf(value: unknown): string {
   const s = text(value);
@@ -138,7 +168,7 @@ export const MEDICAL_LICENSE_LABEL = { th: 'เลข ว.', en: 'Medical licens
 export const MEDICAL_LICENSE_PLACEHOLDER = { th: 'เช่น ว.12345', en: 'e.g. 12345' } as const;
 /**
  * ชื่อช่องเดียวกันเมื่อเป็นตำแหน่งอื่น — ใช้เฉพาะหน้าแอดมิน
- * ช่องทางสมัครและลงทะเบียนแสดงช่องนี้ผ่าน PositionSelect เฉพาะตำแหน่ง RM / Fellow RM เท่านั้น
+ * ช่องทางสมัครและลงทะเบียนแสดงช่องนี้ผ่าน PositionSelect ตาม showsScientistLicense (RM / Fellow RM บังคับ, อื่นๆ ไม่บังคับ)
  */
 export const PROFESSIONAL_LICENSE_LABEL = { th: 'เลขที่ใบประกอบวิชาชีพ', en: 'Professional license number' } as const;
 

@@ -32,6 +32,8 @@ model Member {
   degree_cert_doc      String?               @db.VarChar(500)
   work_cert_doc        String?               @db.VarChar(500)
   fellow_proof_doc     String?               @db.VarChar(500)
+  /// หลักฐานรับรองการเป็นแพทย์ (บังคับเมื่อตำแหน่ง 1 RM / 2 Fellow RM)
+  medical_proof_doc    String?               @db.VarChar(500)
   membership_status    String?               @default("Active") @db.VarChar(50)
   membership_type      String?               @default("Regular") @db.VarChar(50)
   applied_at           DateTime?             @default(now()) @db.Timestamptz(6)

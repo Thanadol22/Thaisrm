@@ -79,6 +79,7 @@ export interface Member {
   degree_cert_doc?: string | null; // เอกสารปริญญาบัตร (path/URL)
   work_cert_doc?: string | null; // เอกสารใบรับรองงาน (path/URL)
   fellow_proof_doc?: string | null; // หลักฐานตำแหน่ง Fellow RM (path/URL)
+  medical_proof_doc?: string | null; // หลักฐานรับรองการเป็นแพทย์ ตำแหน่ง 1 RM / 2 Fellow RM (path/URL)
   qr_code_path?: string | null; // QR code (path/URL หรือ Base64 Data URL)
   created_at: string;
   updated_at: string;
@@ -124,6 +125,7 @@ export interface CreateMemberInput {
   degree_cert_doc?: string | null;
   work_cert_doc?: string | null;
   fellow_proof_doc?: string | null;
+  medical_proof_doc?: string | null;
   educations?: Omit<MemberEducation, 'education_id' | 'member_id'>[];
 }
 
@@ -154,6 +156,7 @@ export interface UpdateMemberInput {
   degree_cert_doc?: string | null;
   work_cert_doc?: string | null;
   fellow_proof_doc?: string | null;
+  medical_proof_doc?: string | null;
   educations?: Omit<MemberEducation, 'member_id'>[];
 }
 

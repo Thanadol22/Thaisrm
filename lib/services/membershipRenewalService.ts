@@ -111,6 +111,7 @@ const RENEWABLE_FIELDS = [
   'degree_cert_doc',
   'work_cert_doc',
   'fellow_proof_doc',
+  'medical_proof_doc',
 ] as const;
 
 /**

@@ -70,6 +70,8 @@ export function CorporateResubmitForm({ formData, onChange }: CorporateResubmitF
     selectedDegreeCertFile: null,
     workCertPreview: null,
     selectedWorkCertFile: null,
+    medicalProofPreview: null,
+    selectedMedicalProofFile: null,
     fellowProofDoc: null,
   };
 
@@ -138,6 +140,8 @@ export function CorporateResubmitForm({ formData, onChange }: CorporateResubmitF
         selectedDegreeCertFile: null,
         workCertPreview: null,
         selectedWorkCertFile: null,
+        medicalProofPreview: null,
+        selectedMedicalProofFile: null,
         fellowProofDoc: null,
       };
       onChange('applicants', [...formData.applicants, newApplicant]);

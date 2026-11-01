@@ -48,8 +48,8 @@ import { useLanguage } from '@/context/LanguageContext';
 import { uploadImageToStorage } from '@/lib/blobUpload';
 import { CreateMemberInput } from '@/types/member';
 import NamePrefixHint from '@/components/NamePrefixHint';
-import { missingFieldsMessage, missingMemberProfileFields, requiresFellowProof, requiresScientistLicense } from '@/lib/validators/memberProfileRequired';
-import { MEDICAL_LICENSE_LABEL, MEDICAL_LICENSE_REQUIRED_MESSAGE } from '@/lib/memberPosition';
+import { missingFieldsMessage, missingMemberProfileFields, requiresFellowProof, requiresMedicalProof, requiresScientistLicense } from '@/lib/validators/memberProfileRequired';
+import { MEDICAL_LICENSE_LABEL, MEDICAL_LICENSE_REQUIRED_MESSAGE, MEDICAL_PROOF_HINT, MEDICAL_PROOF_LABEL } from '@/lib/memberPosition';
 import {
   clearMembershipSignupDraft,
   loadMembershipSignupDraft,
@@ -114,6 +114,8 @@ export interface ApplicantFormData {
   selectedDegreeCertFile: File | null;
   workCertPreview: string | null;
   selectedWorkCertFile: File | null;
+  medicalProofPreview: string | null;
+  selectedMedicalProofFile: File | null;
   fellowProofPreview: string | null;
   selectedFellowProofFile: File | null;
 }
@@ -137,6 +139,8 @@ const createInitialApplicant = (id: string, workplace = ''): ApplicantFormData =
   selectedDegreeCertFile: null,
   workCertPreview: null,
   selectedWorkCertFile: null,
+  medicalProofPreview: null,
+  selectedMedicalProofFile: null,
   fellowProofPreview: null,
   selectedFellowProofFile: null,
 });
@@ -315,6 +319,7 @@ export function SignupView({
       selectedPhotoFile: null,
       selectedDegreeCertFile: null,
       selectedWorkCertFile: null,
+      selectedMedicalProofFile: null,
       selectedFellowProofFile: null,
     }));
     setApplicants(restored);
@@ -497,7 +502,118 @@ export function SignupView({
     e.target.value = '';
   };
 
-  const handleFellowProofUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  /** กล่องแนบหลักฐานตามตำแหน่ง (การเป็นแพทย์ / ตำแหน่ง Fellow) */
+  const renderProofUpload = ({ title, hint, preview, file, onPick, onRemove }: {
+    title: string;
+    hint: string;
+    preview: string | null;
+    file: File | null;
+    onPick: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onRemove: () => void;
+  }) => {
+    const isPdf = isPdfFile(file, preview);
+    return (
+      <div className="p-3.5 sm:p-4 rounded-2xl border border-indigo-200 bg-indigo-50/50 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <FileCheck className="w-4 h-4 text-brand-600 shrink-0" />
+            <span className="text-xs sm:text-sm font-bold text-slate-800">
+              {title}
+            </span>
+            <span className="text-red-500 font-black shrink-0">*</span>
+          </div>
+          <span className="text-[10px] sm:text-[11px] font-bold text-red-700 bg-red-100 border border-red-200 px-2 py-0.5 rounded-md whitespace-nowrap shrink-0">
+            {lang === 'th' ? 'บังคับแนบเอกสาร' : 'Required'}
+          </span>
+        </div>
+
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 bg-white p-3 rounded-xl border border-slate-200/80">
+          {preview ? (
+            isPdf ? (
+              <div className="relative w-14 h-14 rounded-xl border border-rose-200 bg-rose-50 flex flex-col items-center justify-center text-rose-600 shrink-0 shadow-2xs">
+                <FileText className="w-6 h-6 text-rose-500" />
+                <span className="text-[9px] font-black uppercase tracking-wider text-rose-700 mt-0.5">PDF</span>
+              </div>
+            ) : (
+              <div className="relative w-14 h-14 rounded-xl overflow-hidden border border-slate-300 bg-slate-50 shrink-0 shadow-2xs">
+                <img
+                  src={preview}
+                  alt={title}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            )
+          ) : (
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl border-2 border-dashed border-indigo-300 bg-indigo-50/50 flex items-center justify-center text-indigo-500 shrink-0">
+              <FileCheck className="w-6 h-6" />
+            </div>
+          )}
+
+          <div className="flex-1 space-y-1 min-w-0">
+            {preview ? (
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>
+                    {lang === 'th' ? `แนบ${title}แล้ว` : `${title} attached`}
+                  </span>
+                </div>
+                {file?.name && (
+                  <p className="text-[11px] text-slate-500 font-mono truncate max-w-xs sm:max-w-md">
+                    {file.name}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
+                {hint}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              {preview && (
+                <a
+                  href={preview}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-brand-600 text-xs font-bold border border-blue-200 shadow-2xs transition active:scale-95 min-h-[34px]"
+                  title="เปิดดูไฟล์ในแท็บใหม่"
+                >
+                  <Eye className="w-3.5 h-3.5 text-brand-600" />
+                  <span>{isPdf ? (lang === 'th' ? 'เปิดดู PDF' : 'View PDF') : (lang === 'th' ? 'ดูรูปภาพ' : 'View Photo')}</span>
+                </a>
+              )}
+
+              <label className="relative cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 text-xs font-bold border border-indigo-200 shadow-2xs transition active:scale-95 min-h-[34px]">
+                <Upload className="w-3.5 h-3.5 text-brand-600" />
+                <span>{preview ? (lang === 'th' ? 'เปลี่ยนไฟล์' : 'Change') : (lang === 'th' ? 'อัปโหลดหลักฐาน' : 'Upload')}</span>
+                <input
+                  type="file"
+                  accept="image/*,application/pdf,.pdf"
+                  onChange={onPick}
+                  className="absolute inset-0 opacity-0 cursor-pointer"
+                />
+              </label>
+
+              {preview && (
+                <button
+                  type="button"
+                  onClick={onRemove}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-xl border border-red-200 transition cursor-pointer min-h-[34px]"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>{lang === 'th' ? 'ลบเอกสาร' : 'Remove'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  /** หลักฐานตามตำแหน่ง: medical = การเป็นแพทย์ (1 RM / 2 Fellow RM), fellow = ตำแหน่ง Fellow (2 Fellow RM) */
+  const handleProofUpload = (kind: 'medical' | 'fellow') => (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -508,8 +624,13 @@ export function SignupView({
     }
 
     const objectUrl = URL.createObjectURL(file);
-    updateCurrentApplicant('fellowProofPreview', objectUrl);
-    updateCurrentApplicant('selectedFellowProofFile', file);
+    if (kind === 'medical') {
+      updateCurrentApplicant('medicalProofPreview', objectUrl);
+      updateCurrentApplicant('selectedMedicalProofFile', file);
+    } else {
+      updateCurrentApplicant('fellowProofPreview', objectUrl);
+      updateCurrentApplicant('selectedFellowProofFile', file);
+    }
     e.target.value = '';
   };
 
@@ -638,7 +759,14 @@ export function SignupView({
             : `Please upload work certificate document ${personLabel}`).trim();
       }
 
-      // 1.7.3 Fellow Proof Document (Mandatory for Position 2 Fellow RM)
+      // 1.7.3 หลักฐานรับรองการเป็นแพทย์ (บังคับตำแหน่ง 1 RM / 2 Fellow RM)
+      if (requiresMedicalProof(app.position) && !app.selectedMedicalProofFile && !app.medicalProofPreview) {
+        return (lang === 'th'
+            ? `กรุณาแนบ${MEDICAL_PROOF_LABEL.th} ${personLabel}`
+            : `Please upload ${MEDICAL_PROOF_LABEL.en.toLowerCase()} ${personLabel}`).trim();
+      }
+
+      // 1.7.4 Fellow Proof Document (Mandatory for Position 2 Fellow RM)
       if (requiresFellowProof(app.position) && !app.selectedFellowProofFile && !app.fellowProofPreview) {
         return (lang === 'th'
             ? `กรุณาแนบหลักฐานตำแหน่ง Fellow ${personLabel}`
@@ -661,6 +789,7 @@ export function SignupView({
           photo_url: app.selectedPhotoFile || app.photoPreview ? 'selected' : '',
           work_cert_doc: app.selectedWorkCertFile || app.workCertPreview ? 'selected' : '',
           degree_cert_doc: app.selectedDegreeCertFile || app.degreeCertPreview ? 'selected' : '',
+          medical_proof_doc: app.selectedMedicalProofFile || app.medicalProofPreview ? 'selected' : '',
           fellow_proof_doc: app.selectedFellowProofFile || app.fellowProofPreview ? 'selected' : '',
           educations: app.educations.map((edu) => ({ degree: edu.degree, institution: edu.institution, graduation_year: edu.year })),
         },
@@ -799,6 +928,21 @@ export function SignupView({
           }
         }
 
+        // หลักฐานรับรองการเป็นแพทย์ (เฉพาะตำแหน่ง 1 RM / 2 Fellow RM)
+        const needsMedicalProof = requiresMedicalProof(app.position);
+        let finalMedicalProofUrl: string | null = null;
+        if (needsMedicalProof) {
+          finalMedicalProofUrl = app.medicalProofPreview && !app.medicalProofPreview.startsWith('blob:') ? app.medicalProofPreview : null;
+          if (app.selectedMedicalProofFile) {
+            try {
+              const uploadRes = await uploadImageToStorage(app.selectedMedicalProofFile, 'documents');
+              if (uploadRes?.url) finalMedicalProofUrl = uploadRes.url;
+            } catch (uploadErr) {
+              console.warn('Medical proof upload failed for applicant', i, uploadErr);
+            }
+          }
+        }
+
         // Fellow Proof Upload (เฉพาะตำแหน่ง 2 Fellow RM)
         const needsFellowProof = requiresFellowProof(app.position);
         let finalFellowProofUrl: string | null = null;
@@ -815,7 +959,7 @@ export function SignupView({
         }
 
         // เอกสารทุกชนิดบังคับแนบ อัปโหลดไม่สำเร็จต้องแจ้งให้ลองใหม่ ไม่ส่งใบสมัครที่ไม่มีเอกสาร
-        if (!finalPhotoUrl || !finalDegreeCertUrl || !finalWorkCertUrl || (needsFellowProof && !finalFellowProofUrl)) {
+        if (!finalPhotoUrl || !finalDegreeCertUrl || !finalWorkCertUrl || (needsMedicalProof && !finalMedicalProofUrl) || (needsFellowProof && !finalFellowProofUrl)) {
           const name = app.nameTh || app.nameEn || String(i + 1);
           throw new Error(
             lang === 'th'
@@ -844,6 +988,7 @@ export function SignupView({
           photo_path: finalPhotoUrl,
           degree_cert_doc: finalDegreeCertUrl,
           work_cert_doc: finalWorkCertUrl,
+          medical_proof_doc: finalMedicalProofUrl,
           fellow_proof_doc: finalFellowProofUrl,
           membership_type: 'Regular',
           membership_status: 'Active',
@@ -872,6 +1017,8 @@ export function SignupView({
             selectedDegreeCertFile: null,
             workCertPreview: processedApplicants[i]?.work_cert_doc || null,
             selectedWorkCertFile: null,
+            medicalProofPreview: processedApplicants[i]?.medical_proof_doc || null,
+            selectedMedicalProofFile: null,
             fellowProofPreview: processedApplicants[i]?.fellow_proof_doc || null,
             selectedFellowProofFile: null,
           })),
@@ -1459,114 +1606,37 @@ export function SignupView({
                 );
               })()}
 
+              {/* หลักฐานรับรองการเป็นแพทย์: บังคับแนบเมื่อเลือกตำแหน่ง 1 RM / 2 Fellow RM */}
+              {requiresMedicalProof(currentApplicant.position) &&
+                renderProofUpload({
+                  title: MEDICAL_PROOF_LABEL[lang === 'th' ? 'th' : 'en'],
+                  hint: lang === 'th'
+                    ? `${MEDICAL_PROOF_HINT.th} (JPG, PNG หรือ PDF ไม่เกิน 10MB) *จำเป็นต้องแนบ`
+                    : `${MEDICAL_PROOF_HINT.en} (JPG, PNG, PDF max 10MB) *Required`,
+                  preview: currentApplicant.medicalProofPreview,
+                  file: currentApplicant.selectedMedicalProofFile,
+                  onPick: handleProofUpload('medical'),
+                  onRemove: () => {
+                    updateCurrentApplicant('medicalProofPreview', null);
+                    updateCurrentApplicant('selectedMedicalProofFile', null);
+                  },
+                })}
+
               {/* หลักฐานตำแหน่ง Fellow: บังคับแนบเมื่อเลือกตำแหน่ง 2 Fellow RM */}
-              {(() => {
-                if (!requiresFellowProof(currentApplicant.position)) return null;
-                const isFellowProofPdf = isPdfFile(currentApplicant.selectedFellowProofFile, currentApplicant.fellowProofPreview);
-                return (
-                  <div className="p-3.5 sm:p-4 rounded-2xl border border-indigo-200 bg-indigo-50/50 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <FileCheck className="w-4 h-4 text-brand-600 shrink-0" />
-                        <span className="text-xs sm:text-sm font-bold text-slate-800">
-                          {lang === 'th' ? 'หลักฐานตำแหน่ง Fellow' : 'Fellow Position Proof'}
-                        </span>
-                        <span className="text-red-500 font-black shrink-0">*</span>
-                      </div>
-                      <span className="text-[10px] sm:text-[11px] font-bold text-red-700 bg-red-100 border border-red-200 px-2 py-0.5 rounded-md whitespace-nowrap shrink-0">
-                        {lang === 'th' ? 'บังคับแนบเอกสาร' : 'Required'}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 bg-white p-3 rounded-xl border border-slate-200/80">
-                      {currentApplicant.fellowProofPreview ? (
-                        isFellowProofPdf ? (
-                          <div className="relative w-14 h-14 rounded-xl border border-rose-200 bg-rose-50 flex flex-col items-center justify-center text-rose-600 shrink-0 shadow-2xs">
-                            <FileText className="w-6 h-6 text-rose-500" />
-                            <span className="text-[9px] font-black uppercase tracking-wider text-rose-700 mt-0.5">PDF</span>
-                          </div>
-                        ) : (
-                          <div className="relative w-14 h-14 rounded-xl overflow-hidden border border-slate-300 bg-slate-50 shrink-0 shadow-2xs">
-                            <img
-                              src={currentApplicant.fellowProofPreview}
-                              alt="Fellow Proof"
-                              className="w-full h-full object-cover"
-                            />
-                          </div>
-                        )
-                      ) : (
-                        <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl border-2 border-dashed border-indigo-300 bg-indigo-50/50 flex items-center justify-center text-indigo-500 shrink-0">
-                          <FileCheck className="w-6 h-6" />
-                        </div>
-                      )}
-
-                      <div className="flex-1 space-y-1 min-w-0">
-                        {currentApplicant.fellowProofPreview ? (
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                              <span>
-                                {isFellowProofPdf
-                                  ? (lang === 'th' ? 'แนบเอกสาร PDF หลักฐานตำแหน่ง Fellow แล้ว' : 'PDF fellow proof attached')
-                                  : (lang === 'th' ? 'แนบหลักฐานตำแหน่ง Fellow เรียบร้อยแล้ว' : 'Fellow proof attached')}
-                              </span>
-                            </div>
-                            {currentApplicant.selectedFellowProofFile?.name && (
-                              <p className="text-[11px] text-slate-500 font-mono truncate max-w-xs sm:max-w-md">
-                                {currentApplicant.selectedFellowProofFile.name}
-                              </p>
-                            )}
-                          </div>
-                        ) : (
-                          <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
-                            {lang === 'th' ? 'อัปโหลดหลักฐานการเป็นแพทย์ประจำบ้านต่อยอด เช่น หนังสือรับรองจากสถาบัน (JPG, PNG หรือ PDF ไม่เกิน 10MB) *จำเป็นต้องแนบ' : 'Upload proof of fellowship, e.g. a letter from your institution (JPG, PNG, PDF max 10MB) *Required'}
-                          </p>
-                        )}
-
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                          {currentApplicant.fellowProofPreview && (
-                            <a
-                              href={currentApplicant.fellowProofPreview}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-brand-600 text-xs font-bold border border-blue-200 shadow-2xs transition active:scale-95 min-h-[34px]"
-                              title="เปิดดูไฟล์ในแท็บใหม่"
-                            >
-                              <Eye className="w-3.5 h-3.5 text-brand-600" />
-                              <span>{isFellowProofPdf ? (lang === 'th' ? 'เปิดดู PDF' : 'View PDF') : (lang === 'th' ? 'ดูรูปภาพ' : 'View Photo')}</span>
-                            </a>
-                          )}
-
-                          <label className="relative cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 text-xs font-bold border border-indigo-200 shadow-2xs transition active:scale-95 min-h-[34px]">
-                            <Upload className="w-3.5 h-3.5 text-brand-600" />
-                            <span>{currentApplicant.fellowProofPreview ? (lang === 'th' ? 'เปลี่ยนไฟล์' : 'Change') : (lang === 'th' ? 'อัปโหลดหลักฐาน Fellow' : 'Upload Fellow Proof')}</span>
-                            <input
-                              type="file"
-                              accept="image/*,application/pdf,.pdf"
-                              onChange={handleFellowProofUpload}
-                              className="absolute inset-0 opacity-0 cursor-pointer"
-                            />
-                          </label>
-
-                          {currentApplicant.fellowProofPreview && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                updateCurrentApplicant('fellowProofPreview', null);
-                                updateCurrentApplicant('selectedFellowProofFile', null);
-                              }}
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-xl border border-red-200 transition cursor-pointer min-h-[34px]"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                              <span>{lang === 'th' ? 'ลบเอกสาร' : 'Remove'}</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
+              {requiresFellowProof(currentApplicant.position) &&
+                renderProofUpload({
+                  title: lang === 'th' ? 'หลักฐานตำแหน่ง Fellow' : 'Fellow Position Proof',
+                  hint: lang === 'th'
+                    ? 'อัปโหลดหลักฐานการเป็นแพทย์ประจำบ้านต่อยอด เช่น หนังสือรับรองจากสถาบัน (JPG, PNG หรือ PDF ไม่เกิน 10MB) *จำเป็นต้องแนบ'
+                    : 'Upload proof of fellowship, e.g. a letter from your institution (JPG, PNG, PDF max 10MB) *Required',
+                  preview: currentApplicant.fellowProofPreview,
+                  file: currentApplicant.selectedFellowProofFile,
+                  onPick: handleProofUpload('fellow'),
+                  onRemove: () => {
+                    updateCurrentApplicant('fellowProofPreview', null);
+                    updateCurrentApplicant('selectedFellowProofFile', null);
+                  },
+                })}
             </div>
 
             {/* 3. ประวัติการศึกษาและหลักฐานปริญญาบัตร (Education Background & Degree Certificate) */}

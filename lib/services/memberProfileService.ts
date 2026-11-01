@@ -29,6 +29,7 @@ export interface MemberProfileData {
   degree_cert_doc: string;
   work_cert_doc: string;
   fellow_proof_doc: string;
+  medical_proof_doc: string;
   membership_status: string;
   membership_type: string;
   applied_at: string | null;
@@ -67,6 +68,7 @@ export async function loadMemberProfile(memberNo: string): Promise<MemberProfile
     degree_cert_doc: m.degree_cert_doc || '',
     work_cert_doc: m.work_cert_doc || '',
     fellow_proof_doc: m.fellow_proof_doc || '',
+    medical_proof_doc: m.medical_proof_doc || '',
     membership_status: m.membership_status || '',
     membership_type: m.membership_type || '',
     applied_at: m.applied_at ? m.applied_at.toISOString() : null,
@@ -141,6 +143,7 @@ export async function updateMemberProfile(
         degree_cert_doc: text(body.degree_cert_doc),
         work_cert_doc: text(body.work_cert_doc),
         fellow_proof_doc: text(body.fellow_proof_doc),
+        medical_proof_doc: text(body.medical_proof_doc),
       },
     });
 

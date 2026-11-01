@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS members (
     degree_cert_doc      VARCHAR(500),                           -- URL หรือ Path เอกสารวุฒิการศึกษา
     work_cert_doc        VARCHAR(500),                           -- URL หรือ Path เอกสารรับรองการทำงาน
     fellow_proof_doc     VARCHAR(500),                           -- URL หรือ Path หลักฐานตำแหน่ง Fellow RM
+    medical_proof_doc    VARCHAR(500),                           -- URL หรือ Path หลักฐานรับรองการเป็นแพทย์ (ตำแหน่ง 1 RM / 2 Fellow RM)
     membership_status    VARCHAR(50) DEFAULT 'Active',           -- สถานะสมาชิก (Active, Inactive, etc.)
     membership_type      VARCHAR(50) DEFAULT 'Regular',          -- ประเภทสมาชิก (Regular, Associate, etc.)
     applied_at           TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,  -- วันที่สมัครสมาชิก

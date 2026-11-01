@@ -33,7 +33,7 @@ import {
   missingMemberProfileFields,
   requiresFellowProof,
 } from '@/lib/validators/memberProfileRequired';
-import { MEDICAL_LICENSE_REQUIRED_MESSAGE } from '@/lib/memberPosition';
+import { MEDICAL_LICENSE_REQUIRED_MESSAGE, MEDICAL_PROOF_HINT, MEDICAL_PROOF_LABEL, requiresMedicalProof } from '@/lib/memberPosition';
 import type { MemberProfileData } from '@/lib/services/memberProfileService';
 import {
   Alert,
@@ -87,9 +87,10 @@ function SectionTitle({ icon: Icon, children }: { icon: React.ElementType; child
   );
 }
 
-/** ไฟล์หลักฐาน (ใบรับรองการทำงาน / ปริญญาบัตร / ตำแหน่ง Fellow) */
-function DocumentUpload({ label, value, uploading, onUpload, onRemove }: {
+/** ไฟล์หลักฐาน (ใบรับรองการทำงาน / ปริญญาบัตร / การเป็นแพทย์ / ตำแหน่ง Fellow) */
+function DocumentUpload({ label, hint, value, uploading, onUpload, onRemove }: {
   label: string;
+  hint?: string;
   value: string;
   uploading: boolean;
   onUpload: (file: File) => void;
@@ -98,8 +99,9 @@ function DocumentUpload({ label, value, uploading, onUpload, onRemove }: {
   return (
     <div className={`p-3.5 rounded-2xl border space-y-2.5 ${value ? 'border-slate-200 bg-slate-50/60' : 'border-amber-300 bg-amber-50/40'}`}>
       <div className="text-sm font-bold text-slate-800">
-        {label} <span className="text-rose-500">*</span>
+        {label}&nbsp;<span className="text-rose-500">*</span>
       </div>
+      {hint && <p className="text-xs text-slate-500 text-pretty">{hint}</p>}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         {value ? (
           isPdf(value) ? (
@@ -275,14 +277,14 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
   const [data, setData] = useState<MemberProfileData>(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [uploading, setUploading] = useState<'photo' | 'work' | 'degree' | 'fellow' | null>(null);
+  const [uploading, setUploading] = useState<'photo' | 'work' | 'degree' | 'medical' | 'fellow' | null>(null);
   const [emailOpen, setEmailOpen] = useState(false);
 
   const set = <K extends keyof MemberProfileData>(key: K, value: MemberProfileData[K]) => setData((d) => ({ ...d, [key]: value }));
   const empty = (v: unknown) => isBlankValue(v);
   const missing = missingMemberProfileFields(data);
 
-  const upload = async (kind: 'photo' | 'work' | 'degree' | 'fellow', file: File) => {
+  const upload = async (kind: 'photo' | 'work' | 'degree' | 'medical' | 'fellow', file: File) => {
     const maxMb = kind === 'photo' ? 5 : 10;
     if (file.size > maxMb * 1024 * 1024) {
       setError(`ขนาดไฟล์เกิน ${maxMb}MB`);
@@ -292,7 +294,7 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
     setError('');
     try {
       const res = await uploadImageToStorage(file, kind === 'photo' ? 'avatars' : 'documents');
-      const key = kind === 'photo' ? 'photo_url' : kind === 'work' ? 'work_cert_doc' : kind === 'fellow' ? 'fellow_proof_doc' : 'degree_cert_doc';
+      const key = ({ photo: 'photo_url', work: 'work_cert_doc', degree: 'degree_cert_doc', medical: 'medical_proof_doc', fellow: 'fellow_proof_doc' } as const)[kind];
       set(key, res.url);
     } catch {
       setError('อัปโหลดไฟล์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
@@ -491,6 +493,16 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
             onUpload={(file) => upload('work', file)}
             onRemove={() => set('work_cert_doc', '')}
           />
+          {requiresMedicalProof(data.position) && (
+            <DocumentUpload
+              label={MEDICAL_PROOF_LABEL.th}
+              hint={MEDICAL_PROOF_HINT.th}
+              value={data.medical_proof_doc}
+              uploading={uploading === 'medical'}
+              onUpload={(file) => upload('medical', file)}
+              onRemove={() => set('medical_proof_doc', '')}
+            />
+          )}
           {requiresFellowProof(data.position) && (
             <DocumentUpload
               label="หลักฐานตำแหน่ง Fellow"

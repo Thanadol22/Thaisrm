@@ -10,7 +10,7 @@ import {
 import { TsrmLogo } from '@/components/TsrmLogo';
 import { uploadImageToStorage } from '@/lib/blobUpload';
 import { POSITION_CATEGORY_OPTIONS, normalizePosition } from '@/components/PositionSelect';
-import { MEDICAL_LICENSE_LABEL, requiresScientistLicense } from '@/lib/memberPosition';
+import { MEDICAL_LICENSE_LABEL, MEDICAL_PROOF_LABEL, requiresMedicalProof, requiresScientistLicense } from '@/lib/memberPosition';
 import {
   MembershipResubmitForm,
   MembershipFormData,
@@ -92,6 +92,8 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
     selectedDegreeCertFile: null,
     workCertPreview: null,
     selectedWorkCertFile: null,
+    medicalProofPreview: null,
+    selectedMedicalProofFile: null,
     fellowProofDoc: null,
   });
 
@@ -173,6 +175,8 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
               selectedDegreeCertFile: null,
               workCertPreview: mp.work_cert_doc || null,
               selectedWorkCertFile: null,
+              medicalProofPreview: mp.medical_proof_doc || null,
+              selectedMedicalProofFile: null,
               fellowProofDoc: mp.fellow_proof_doc || null,
             });
           }
@@ -232,6 +236,8 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
                 selectedDegreeCertFile: null,
                 workCertPreview: app.work_cert_doc || app.workCertPreview || null,
                 selectedWorkCertFile: null,
+                medicalProofPreview: app.medical_proof_doc || null,
+                selectedMedicalProofFile: null,
                 fellowProofDoc: app.fellow_proof_doc || null,
               };
             });
@@ -300,6 +306,8 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
                       selectedDegreeCertFile: null,
                       workCertPreview: null,
                       selectedWorkCertFile: null,
+                      medicalProofPreview: null,
+                      selectedMedicalProofFile: null,
                       fellowProofDoc: null,
                     },
                   ],
@@ -399,6 +407,11 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
               handleCorporateChange('activePersonIndex', i);
               return;
             }
+            if (requiresMedicalProof(app.position) && !app.medicalProofPreview) {
+              alert(`กรุณาแนบ${MEDICAL_PROOF_LABEL.th} ของผู้สมัครคนที่ ${i + 1} เนื่องจากเลือกตำแหน่ง RM หรือ Fellow RM`);
+              handleCorporateChange('activePersonIndex', i);
+              return;
+            }
           }
         } else {
           for (let i = 0; i < corporateData.attendees.length; i++) {
@@ -439,6 +452,10 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
         }
         if (requiresScientistLicense(membershipData.position) && !membershipData.scientistNo.trim()) {
           alert(`กรุณากรอก${MEDICAL_LICENSE_LABEL.th} เนื่องจากเลือกตำแหน่ง RM หรือ Fellow RM`);
+          return;
+        }
+        if (requiresMedicalProof(membershipData.position) && !membershipData.medicalProofPreview) {
+          alert(`กรุณาแนบ${MEDICAL_PROOF_LABEL.th} เนื่องจากเลือกตำแหน่ง RM หรือ Fellow RM`);
           return;
         }
       } else {
@@ -522,6 +539,16 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
                 }
               }
 
+              let medicalProofUrl = requiresMedicalProof(app.position) ? app.medicalProofPreview : null;
+              if (medicalProofUrl && app.selectedMedicalProofFile) {
+                try {
+                  const uploadRes = await uploadImageToStorage(app.selectedMedicalProofFile, 'documents');
+                  medicalProofUrl = uploadRes.url;
+                } catch (e) {
+                  console.warn('Medical proof upload failed:', e);
+                }
+              }
+
               const finalPos =
                 app.position === '0 อื่นๆ' || app.position === 'อื่นๆ'
                   ? app.positionOther.trim()
@@ -544,6 +571,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
                 photo_path: photoUrl,
                 degree_cert_doc: degreeUrl,
                 work_cert_doc: workUrl,
+                medical_proof_doc: medicalProofUrl,
                 membership_type: 'Regular',
                 membership_status: 'Active',
                 educations: app.educations
@@ -648,6 +676,16 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
           }
         }
 
+        let finalMedicalProofUrl = requiresMedicalProof(membershipData.position) ? membershipData.medicalProofPreview : null;
+        if (finalMedicalProofUrl && membershipData.selectedMedicalProofFile) {
+          try {
+            const uploadRes = await uploadImageToStorage(membershipData.selectedMedicalProofFile, 'documents');
+            finalMedicalProofUrl = uploadRes.url;
+          } catch (e) {
+            console.warn('Medical proof upload failed:', e);
+          }
+        }
+
         const finalPosition =
           membershipData.position === '0 อื่นๆ' || membershipData.position === 'อื่นๆ'
             ? membershipData.positionOther.trim()
@@ -669,6 +707,7 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
           photo_path: finalPhotoUrl,
           degree_cert_doc: finalDegreeCertUrl,
           work_cert_doc: finalWorkCertUrl,
+          medical_proof_doc: finalMedicalProofUrl,
           fellow_proof_doc: membershipData.fellowProofDoc,
           membership_type: 'Regular',
           membership_status: 'Active',

@@ -1,13 +1,14 @@
 /**
  * ช่องที่ต้องกรอกในฟอร์มข้อมูลสมาชิก (สมัครสมาชิก และแก้ไขข้อมูลในพอร์ทัลสมาชิก)
  * ทุกช่องต้องมีข้อมูล ยกเว้นเลข ว. ซึ่งบังคับเฉพาะตำแหน่ง 1 RM และ 2 Fellow RM (ตำแหน่งอื่นไม่ได้มีทุกคน)
+ * หลักฐานรับรองการเป็นแพทย์ซึ่งบังคับเฉพาะตำแหน่ง 1 RM และ 2 Fellow RM
  * และหลักฐานตำแหน่ง Fellow ซึ่งบังคับเฉพาะตำแหน่ง 2 Fellow RM
  * ใช้ร่วมกันทั้งหน้าเว็บและ API เพื่อให้ข้อมูลที่ส่งจากระบบไม่มีช่องว่าง
  */
 
 /** กฎว่าตำแหน่งใดต้องมีเลข ว. อยู่ที่ lib/memberPosition.ts ที่เดียว */
-import { requiresScientistLicense, scientistLicenseOf } from '@/lib/memberPosition';
-export { requiresScientistLicense };
+import { MEDICAL_PROOF_LABEL, requiresMedicalProof, requiresScientistLicense, scientistLicenseOf } from '@/lib/memberPosition';
+export { requiresMedicalProof, requiresScientistLicense };
 
 export interface MemberProfileFields {
   fullNameTh?: string | null;
@@ -23,6 +24,7 @@ export interface MemberProfileFields {
   work_cert_doc?: string | null;
   degree_cert_doc?: string | null;
   fellow_proof_doc?: string | null;
+  medical_proof_doc?: string | null;
   educations?: Array<{ degree?: string | null; institution?: string | null; graduation_year?: string | number | null }> | null;
 }
 
@@ -42,6 +44,7 @@ const LABELS = {
   scientistNo: { th: 'เลข ว.', en: 'Scientist registration number' },
   photo: { th: 'รูปถ่ายหน้าตรง', en: 'Portrait photo' },
   workCert: { th: 'หลักฐานใบรับรองการทำงาน', en: 'Work certificate' },
+  medicalProof: MEDICAL_PROOF_LABEL,
   fellowProof: { th: 'หลักฐานตำแหน่ง Fellow', en: 'Fellow position proof' },
   educations: { th: 'ประวัติการศึกษา', en: 'Education history' },
   educationRows: { th: 'ประวัติการศึกษา (วุฒิ สถาบัน และปีที่จบให้ครบทุกแถว)', en: 'Education history: degree, institution and year in every row' },
@@ -81,6 +84,7 @@ export function missingMemberProfileFields(input: MemberProfileFields, lang: Lan
   if (requiresScientistLicense(input.position)) need(scientistLicenseOf(input.scientist_license_no), 'scientistNo');
   need(input.photo_url, 'photo');
   need(input.work_cert_doc, 'workCert');
+  if (requiresMedicalProof(input.position)) need(input.medical_proof_doc, 'medicalProof');
   if (requiresFellowProof(input.position)) need(input.fellow_proof_doc, 'fellowProof');
 
   // แถวที่ว่างทั้งแถว (กดเพิ่มแล้วไม่ได้กรอก) ไม่ถูกบันทึกอยู่แล้ว จึงไม่นับ
@@ -119,6 +123,7 @@ export function profileFieldsFromCreateInput(app: {
   work_cert_doc?: string | null;
   degree_cert_doc?: string | null;
   fellow_proof_doc?: string | null;
+  medical_proof_doc?: string | null;
   educations?: MemberProfileFields['educations'];
 }): MemberProfileFields {
   return {
@@ -136,6 +141,7 @@ export function profileFieldsFromCreateInput(app: {
     work_cert_doc: app.work_cert_doc,
     degree_cert_doc: app.degree_cert_doc,
     fellow_proof_doc: app.fellow_proof_doc,
+    medical_proof_doc: app.medical_proof_doc,
     educations: app.educations,
   };
 }
