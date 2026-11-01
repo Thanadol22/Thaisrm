@@ -17,6 +17,8 @@ import {
   dateKeyOf,
 } from '@/lib/services/eventPassService';
 import { getPrintBatches, type PrintBatch } from '@/lib/services/printBatchService';
+import { findAttendeeNameEn } from '@/lib/services/attendeeProgramService';
+import { getPaymentSlipSnapshot } from '@/lib/services/paymentSlipSnapshot';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -27,16 +29,27 @@ async function personOfPass(pass: PassRow, printBatches: PrintBatch[]) {
   const [att, passes] = await Promise.all([
     prisma.meeting_attendances.findUnique({
       where: { attendance_id: pass.attendance_id },
-      include: { members: { select: { fullNameTh: true, email: true, membership_status: true, photo_url: true } } },
+      include: { members: { select: { fullNameTh: true, fullNameEn: true, email: true, mobile: true, membership_status: true, photo_url: true } } },
     }),
     prisma.meeting_daily_checkins.findMany({
       where: { attendance_id: pass.attendance_id, checkin_status: { not: PASS_STATUS.void } },
       orderBy: [{ checkin_date: 'asc' }, { program_name: 'asc' }],
     }),
   ]);
+  // บุคคลทั่วไปไม่มีทะเบียนสมาชิก ชื่อภาษาอังกฤษอยู่ในข้อมูลที่กรอกตอนลงทะเบียน (สลิป)
+  let nameEn = att?.members?.fullNameEn?.trim() || '';
+  if (!nameEn && att) {
+    const slips = (await getPaymentSlipSnapshot()).filter((s) => s.meeting_id === pass.meeting_id);
+    nameEn = findAttendeeNameEn(null, slips, {
+      memberNo: att.member_no,
+      email: att.members?.email || att.attendee_email,
+      phone: att.members?.mobile || att.attendee_phone,
+    });
+  }
   return {
     attendanceId: pass.attendance_id.toString(),
     name: att?.members?.fullNameTh || att?.attendee_name || 'ผู้เข้าร่วมประชุม',
+    nameEn,
     photoUrl: att?.members?.photo_url || null,
     memberNo: att?.member_no || null,
     memberStatus: att ? memberStatusOf(att) : 'non_member',

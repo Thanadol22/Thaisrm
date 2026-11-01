@@ -80,6 +80,32 @@ export function extractAttendeeNameEn(rawActivities: any, match: AttendeeMatch):
 }
 
 /**
+ * ชื่อภาษาอังกฤษของผู้เข้าร่วมจากสลิป: ดูสลิปที่จับคู่ได้ก่อน
+ * สลิปนั้นอาจเป็นรายการลงเพิ่มที่ไม่มีชื่อ จึงหาต่อจากสลิปอื่นในรอบเดียวกันที่มีคนนี้อยู่
+ */
+export function findAttendeeNameEn(
+  matchingSlip: { selected_activities: unknown } | null | undefined,
+  meetingSlips: Array<{ selected_activities: unknown; guest_email?: string | null; guest_phone?: string | null }>,
+  match: AttendeeMatch
+): string {
+  const email = String(match.email || '').trim().toLowerCase();
+  const phone = String(match.phone || '').trim();
+  for (const s of [matchingSlip, ...meetingSlips]) {
+    if (!s) continue;
+    const parsed = parseActivities(s.selected_activities);
+    const guest = s as { guest_email?: string | null; guest_phone?: string | null };
+    const isOwn =
+      s === matchingSlip ||
+      (isGroupActivities(parsed)
+        ? Boolean(findGroupPerson(parsed, match))
+        : (!!email && guest.guest_email?.trim().toLowerCase() === email) || (!!phone && guest.guest_phone?.trim() === phone));
+    const nameEn = isOwn ? extractAttendeeNameEn(s.selected_activities, match) : '';
+    if (nameEn) return nameEn;
+  }
+  return '';
+}
+
+/**
  * รูปแบบการเข้าร่วม (ออนไซต์ / ออนไลน์) จาก selected_activities ของสลิป
  * ไม่มีข้อมูลถือว่าเป็นออนไซต์ ตามค่าเริ่มต้นของฟอร์มลงทะเบียน
  */

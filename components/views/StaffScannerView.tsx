@@ -49,6 +49,8 @@ type MemberStatus = 'member' | 'inactive_member' | 'non_member';
 interface StaffPerson {
   attendanceId: string;
   name: string;
+  /** ชื่อภาษาอังกฤษ ('' = ไม่มี) */
+  nameEn?: string;
   photoUrl?: string | null;
   memberNo: string | null;
   memberStatus?: MemberStatus;
@@ -73,6 +75,7 @@ interface ScanHistoryEntry {
   time: string;
   status: ScanResult['status'] | 'undone';
   name: string | null;
+  nameEn?: string;
   memberStatus?: MemberStatus;
   memberNo: string | null;
   programName: string | null;
@@ -95,6 +98,12 @@ function loadScanHistory(): ScanHistoryEntry[] {
   }
 }
 
+/** ชื่อภาษาอังกฤษที่ควรแสดง (ไม่แสดงถ้าว่างหรือซ้ำกับชื่อไทย) */
+function englishNameOf(person?: { name: string; nameEn?: string } | null): string {
+  const en = person?.nameEn?.trim() || '';
+  return en && en !== person?.name.trim() ? en : '';
+}
+
 /** แปลงผลการสแกนเป็นรายการประวัติ (ผลค้นหาที่ยังไม่ได้เลือกบัตรไม่นับ) */
 function historyEntryOf(result: ScanResult, owner?: StaffPerson | null): ScanHistoryEntry | null {
   if (result.status === 'select' && !result.pass) return null;
@@ -105,6 +114,7 @@ function historyEntryOf(result: ScanResult, owner?: StaffPerson | null): ScanHis
     time: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
     status: result.status,
     name: person?.name || null,
+    nameEn: englishNameOf(person),
     memberStatus: person?.memberStatus,
     memberNo: person?.memberNo ?? null,
     programName: pass?.programName || null,
@@ -1064,6 +1074,7 @@ function ScanHistoryList({ entries, lang }: { entries: ScanHistoryEntry[]; lang:
                     </span>
                   )}
                 </div>
+                {e.nameEn && <div className="text-[11px] text-slate-500 font-semibold truncate leading-tight">{e.nameEn}</div>}
                 {e.programName && (
                   <div className="text-[11px] text-slate-500 font-medium truncate">
                     {e.listNo !== null ? (
@@ -1168,7 +1179,12 @@ function ScanResultCard({
               <MemberStatusBadge status={owner.memberStatus} memberNo={owner.memberNo} lang={lang} size="lg" />
               {statusBadge}
             </div>
-            <h4 className="font-black text-xl sm:text-2xl leading-tight text-slate-900 text-balance">{owner.name}</h4>
+            <div>
+              <h4 className="font-black text-xl sm:text-2xl leading-tight text-slate-900 text-balance">{owner.name}</h4>
+              {englishNameOf(owner) && (
+                <p className="font-bold text-sm sm:text-base leading-tight text-slate-500 text-balance mt-0.5">{englishNameOf(owner)}</p>
+              )}
+            </div>
           </div>
         </div>
       ) : (
@@ -1214,6 +1230,9 @@ function ScanResultCard({
                   <MemberStatusBadge status={person.memberStatus} memberNo={person.memberNo} lang={lang} />
                 </span>
               </div>
+              {englishNameOf(person) && (
+                <div className="text-xs font-semibold text-slate-500 leading-tight -mt-1">{englishNameOf(person)}</div>
+              )}
               {person.email && <div className="text-[10px] text-slate-400">{person.email}</div>}
               {person.passes.length === 0 && (
                 <div className="text-[11px] text-rose-600 font-bold">

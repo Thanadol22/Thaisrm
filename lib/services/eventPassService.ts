@@ -10,6 +10,7 @@ import {
   extractAttendeePrograms,
   extractSlipEmail,
   filterPrimarySlips,
+  findAttendeeNameEn,
   groupPersonFormat,
   groupPersonPrograms,
   isGroupActivities,
@@ -96,6 +97,8 @@ export interface EventAttendee {
   memberNo: string | null;
   memberStatus: AttendeeMemberStatus;
   name: string;
+  /** ชื่อภาษาอังกฤษ: สมาชิกจาก members.fullNameEn, บุคคลทั่วไปจากข้อมูลที่กรอกตอนลงทะเบียน ('' = ไม่มี) */
+  nameEn: string;
   /** รูปสมาชิก (members.photo_url) ให้เจ้าหน้าที่เทียบหน้าตอนเช็คอิน */
   photoUrl: string | null;
   email: string; // '' = ไม่มีอีเมลที่ใช้ได้
@@ -285,7 +288,11 @@ export async function computeEventAttendees(
   const [attendances, rawSlips, sponsorGroupMembers] = await Promise.all([
     prisma.meeting_attendances.findMany({
       where: { meeting_id: meetingId },
-      include: { members: { select: { member_no: true, fullNameTh: true, email: true, mobile: true, membership_status: true, photo_url: true } } },
+      include: {
+        members: {
+          select: { member_no: true, fullNameTh: true, fullNameEn: true, email: true, mobile: true, membership_status: true, photo_url: true },
+        },
+      },
       orderBy: { attendance_id: 'asc' },
     }),
     getPaymentSlipSnapshot().then((rows) =>
@@ -386,6 +393,7 @@ export async function computeEventAttendees(
       memberNo: att.member_no,
       memberStatus: memberStatusOf(att),
       name: mem?.fullNameTh || att.attendee_name || 'ผู้เข้าร่วมประชุม',
+      nameEn: mem?.fullNameEn?.trim() || findAttendeeNameEn(slip, rawSlips, match),
       photoUrl: mem?.photo_url || null,
       email,
       phone: mem?.mobile || att.attendee_phone || '',
@@ -1039,6 +1047,7 @@ export function serializeAttendeeForStaff(attendee: EventAttendee, passes: PassR
   return {
     attendanceId: attendee.attendanceId.toString(),
     name: attendee.name,
+    nameEn: attendee.nameEn,
     photoUrl: attendee.photoUrl,
     memberNo: attendee.memberNo,
     memberStatus: attendee.memberStatus,
