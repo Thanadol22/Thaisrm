@@ -29,13 +29,3 @@ ALTER TABLE "sponsor_booth_slips" ADD CONSTRAINT "sponsor_booth_slips_sponsor_id
 -- AddForeignKey
 ALTER TABLE "sponsor_booth_slips" ADD CONSTRAINT "sponsor_booth_slips_meeting_id_fkey" FOREIGN KEY ("meeting_id") REFERENCES "meetings"("meeting_id") ON DELETE CASCADE ON UPDATE NO ACTION;
 
-┌─────────────────────────────────────────────────────────┐
-│  Update available 6.4.1 -> 8.0.0-rc.28                  │
-│                                                         │
-│  This is a major update - please follow the guide at    │
-│  https://pris.ly/d/major-version-upgrade                │
-│                                                         │
-│  Run the following to update                            │
-│    npm i --save-dev prisma@latest                       │
-│    npm i @prisma/client@latest                          │
-└─────────────────────────────────────────────────────────┘

@@ -207,6 +207,7 @@ export interface SlipRecord {
     amount: number;
     transferDate: string;
     transferTime: string;
+    transferAt?: string | null;
     refNo: string;
     slipUrl: string;
     activities: SlipActivityItem[];
@@ -228,6 +229,7 @@ export interface SlipRecord {
   bank: string;
   transferTime: string;
   transferDate: string;
+  transferAt?: string | null;
   refNo: string;
   slipUrl: string;
   status: 'pending' | 'approved' | 'rejected' | 'cancelled';
@@ -2378,7 +2380,7 @@ export function AdminSlipsView({
                               selectedSlip.memberPayload.submittedAt ||
                               selectedSlip.memberPayload.submitted_at ||
                               selectedSlip.createdAt ||
-                              (selectedSlip.transferDate ? `${selectedSlip.transferDate}T${selectedSlip.transferTime || '00:00:00'}` : undefined) ||
+                              selectedSlip.transferAt ||
                               new Date().toISOString(),
                             workplace: selectedSlip.memberPayload.workplace || selectedSlip.companyName || selectedSlip.workplace,
                           })
@@ -2514,7 +2516,7 @@ export function AdminSlipsView({
                                   app.submitted_at ||
                                   selectedSlip.groupPayload?.submittedAt ||
                                   selectedSlip.createdAt ||
-                                  (selectedSlip.transferDate ? `${selectedSlip.transferDate}T${selectedSlip.transferTime || '00:00:00'}` : undefined) ||
+                                  selectedSlip.transferAt ||
                                   new Date().toISOString(),
                                 workplace: app.workplace || selectedSlip.companyName || selectedSlip.workplace,
                               })

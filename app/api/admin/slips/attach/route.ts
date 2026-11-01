@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { toAdminAttachedSlipUrl } from '@/lib/adminAttachedSlip';
+import { slipTransferView } from '@/lib/slipTransfer';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -81,8 +82,7 @@ export async function POST(req: NextRequest) {
         slipUrl,
         awaitingApproval: !hasActualSlip,
         status: updated.status,
-        transferDate: updated.transfer_date || '',
-        transferTime: updated.transfer_time || '',
+        ...slipTransferView(updated),
       },
     });
   } catch (error) {

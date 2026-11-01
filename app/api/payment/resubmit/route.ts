@@ -6,6 +6,7 @@ import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind
 import { scientistLicenseOf } from '@/lib/memberPosition';
 import { normalizeMemberNo } from '@/lib/memberRules';
 import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
+import { slipTransferView } from '@/lib/slipTransfer';
 
 // GET: Retrieve slip & rejection details by token with full registration details
 export async function GET(request: NextRequest) {
@@ -432,8 +433,7 @@ export async function GET(request: NextRequest) {
         } : null,
         amount: slip.amount,
         bank: slip.bank,
-        transferDate: slip.transfer_date,
-        transferTime: slip.transfer_time,
+        ...slipTransferView(slip),
         refNo: slip.ref_no,
         rejectionReason: slip.rejection_reason,
         status: slip.status,

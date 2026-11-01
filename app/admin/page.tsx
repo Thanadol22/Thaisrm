@@ -394,6 +394,7 @@ export default function AdminPage() {
           bank: s.bank,
           transferDate: s.transferDate,
           transferTime: s.transferTime,
+          transferAt: s.transferAt ?? null,
           slipUrl: s.slipUrl,
           status: s.status,
           rejectionReason: s.notes,

@@ -76,17 +76,12 @@ function niceMax(v: number) {
   return nf * exp;
 }
 
-function toGregorian(y: number) {
-  return y > 2400 ? y - 543 : y;
-}
-
-// วันที่ของสลิป: ใช้วันที่โอนก่อน (รองรับ ISO และรูปแบบไทย วว/ดด/ปปปป) แล้วจึงใช้วันที่ส่งสลิป
+// วันที่ของสลิป: ใช้วันเวลาโอน (transferAt จากฐานข้อมูล) ก่อน แล้วจึงใช้วันที่ส่งสลิป
 function slipDate(s: SlipItem): Date | null {
-  const t = (s.transferDate || '').trim();
-  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (m) return new Date(toGregorian(+m[1]), +m[2] - 1, +m[3]);
-  m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  if (m) return new Date(toGregorian(+m[3]), +m[2] - 1, +m[1]);
+  if (s.transferAt) {
+    const d = new Date(s.transferAt);
+    if (!isNaN(d.getTime())) return d;
+  }
   if (s.createdAt) {
     const d = new Date(s.createdAt);
     if (!isNaN(d.getTime())) return d;

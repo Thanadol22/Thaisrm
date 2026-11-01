@@ -208,7 +208,7 @@ export function MemberDetailModal({
     member?.created_at ||
     member?.applied_at ||
     member?.appliedAt ||
-    (member?.transferDate ? `${member.transferDate}T${member.transferTime || '00:00:00'}` : null) ||
+    member?.transferAt ||
     null;
 
   const formattedTimestamp = formatTimestamp(rawApplied);

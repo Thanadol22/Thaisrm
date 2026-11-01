@@ -8,6 +8,7 @@ import { registrationStatusLabel, type RegistrationStatusKey } from '@/lib/regis
 import { configuredProgramFormat, isMainProgram } from '@/lib/registrationRules';
 import { normalizeMemberNo } from '@/lib/memberRules';
 import { isGroupMembershipTicket } from '@/lib/slipKind';
+import { slipTransferView } from '@/lib/slipTransfer';
 
 /**
  * ข้อมูลหน้าบริษัท (ตรวจสอบสถานะและสลิปการชำระเงินบริษัท)
@@ -190,8 +191,9 @@ export async function buildSponsorPortalData(email: string) {
       title,
       amount: Number(s.amount) || 0,
       bank: s.bank,
-      transfer_date: s.transfer_date,
-      transfer_time: s.transfer_time,
+      // วันโอนจัดรูปแบบเดียวกันทั้งระบบจาก transfer_at (lib/slipTransfer)
+      transfer_date: slipTransferView(s).transferDate || null,
+      transfer_time: slipTransferView(s).transferTime || null,
       slip_url: hasActualSlip ? s.slip_url : '',
       raw_slip_url: s.slip_url,
       status: s.status,

@@ -87,6 +87,8 @@ export interface SlipItem {
   bank: string;
   transferDate: string;
   transferTime: string;
+  /** วันเวลาโอนแบบ ISO (null = ไม่มีหรืออ่านไม่ได้) */
+  transferAt?: string | null;
   slipUrl: string;
   /** merged = รายการเพิ่มเติมที่รวมยอดเข้ารายการเดิมแล้ว, cancelled = แอดมินยกเลิกทั้งบิล */
   status: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'merged';

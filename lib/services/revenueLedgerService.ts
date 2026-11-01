@@ -5,6 +5,7 @@ import { companyOfSlip, createSponsorMatcher } from '@/lib/services/companyReven
 import { describeGroupPerson, groupPeople } from '@/lib/services/sponsorRegistrationService';
 import { isCarriedOverActivity, parseSlipPayload, slipActivityList } from '@/lib/services/registrationAddOnService';
 import { getAttendeePricingReason } from '@/lib/attendeePricingReason';
+import { slipTransferText, slipTransferView } from '@/lib/slipTransfer';
 import {
   classifyBill,
   REVENUE_CATEGORY,
@@ -54,6 +55,8 @@ export interface RevenueLedgerEntry {
   createdAt: string;
   reviewedAt: string | null;
   transferDate: string | null;
+  /** วันเวลาโอนแบบ ISO (null = ไม่มีหรืออ่านไม่ได้) */
+  transferAt: string | null;
   category: RevenueCategory;
   categoryLabel: string;
   channel: 'individual' | 'company';
@@ -188,7 +191,8 @@ export async function getRevenueLedger(): Promise<RevenueLedgerEntry[]> {
       meetingName: m?.meeting_name || s.meeting_id,
       createdAt: s.created_at.toISOString(),
       reviewedAt: s.reviewed_at ? s.reviewed_at.toISOString() : null,
-      transferDate: [s.transfer_date, s.transfer_time].filter(Boolean).join(' ') || null,
+      transferDate: slipTransferText(s),
+      transferAt: slipTransferView(s).transferAt,
       category,
       categoryLabel: REVENUE_CATEGORY[category].th,
       channel: REVENUE_CATEGORY[category].channel,

@@ -16,6 +16,7 @@ import {
 import { isMainProgram, mainProgramPrice, type MeetingPricing } from '@/lib/registrationRules';
 import { normalizeMemberNo } from '@/lib/memberRules';
 import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind';
+import { slipTransferView } from '@/lib/slipTransfer';
 
 
 type GroupPaidInfo = { slipId: string; ticketCode: string; companyName: string; price: number };
@@ -728,8 +729,7 @@ export async function GET(request: NextRequest) {
             ticketCode: a.ticket_code || '',
             amount: a.amount,
             bank: a.bank || '',
-            transferDate: a.transfer_date || '',
-            transferTime: a.transfer_time || '',
+            ...slipTransferView(a),
             refNo: a.ref_no || '',
             slipUrl: a.slip_url,
             activities: slipActivityList(a.selected_activities),
@@ -949,8 +949,7 @@ export async function GET(request: NextRequest) {
           receiptRequest: sanitizeReceiptRequest(parseSlipPayload(s.selected_activities)?.receiptRequest),
           amount: s.amount,
           bank: s.bank || defaultBank,
-          transferTime: s.transfer_time || '',
-          transferDate: s.transfer_date || '',
+          ...slipTransferView(s),
           refNo: s.ref_no || s.slip_id,
           slipUrl: getAdminAttachedSlipUrl(s.slip_url) || s.slip_url,
           adminAttachedSlip: Boolean(getAdminAttachedSlipUrl(s.slip_url)),
@@ -994,7 +993,7 @@ export async function GET(request: NextRequest) {
       let query = `
         SELECT 
           s.id, s.slip_id, s.meeting_id, s.member_no, s.guest_name, s.guest_email, s.guest_phone,
-          s.guest_workplace, s.is_member, s.ticket_code, s.amount, s.bank, s.transfer_date, s.transfer_time,
+          s.guest_workplace, s.is_member, s.ticket_code, s.amount, s.bank, s.transfer_date, s.transfer_time, s.transfer_at,
           s.ref_no, s.slip_url, s.status, s.rejection_reason, s.resubmit_token, s.selected_activities,
           s.reviewed_by, s.reviewed_at, s.created_at, s.updated_at,
           m.full_name_th AS member_full_name_th,
@@ -1293,8 +1292,7 @@ export async function GET(request: NextRequest) {
           cancelInfo: cancelInfoOf(s.status, s.selected_activities),
           amount: Number(s.amount) || 0,
           bank: s.bank || defaultBank,
-          transferTime: s.transfer_time || '',
-          transferDate: s.transfer_date || '',
+          ...slipTransferView(s),
           refNo: s.ref_no || s.slip_id,
           slipUrl: getAdminAttachedSlipUrl(s.slip_url) || s.slip_url,
           adminAttachedSlip: Boolean(getAdminAttachedSlipUrl(s.slip_url)),

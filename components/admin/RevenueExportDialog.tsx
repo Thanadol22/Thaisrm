@@ -236,7 +236,7 @@ export function RevenueExportDialog({ onClose, slips, meetings, initialMeetingId
     return result;
   };
 
-  const time = (s: SlipItem) => new Date(s.createdAt || s.transferDate || 0).getTime() || 0;
+  const time = (s: SlipItem) => new Date(s.createdAt || s.transferAt || 0).getTime() || 0;
 
   return (
     <ExportDialog

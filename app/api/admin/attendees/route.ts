@@ -46,6 +46,7 @@ import {
 import { memberNoWhere } from '@/lib/memberRules';
 import { effectiveProgramFormat, programPrice } from '@/lib/registrationRules';
 import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
+import { slipTransferView } from '@/lib/slipTransfer';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -163,6 +164,8 @@ export async function GET(request: NextRequest) {
         'status',
         'rejection_reason',
         'transfer_date',
+        'transfer_time',
+        'transfer_at',
         'is_member',
         'selected_activities',
       ]);
@@ -401,7 +404,7 @@ export async function GET(request: NextRequest) {
         rejectionReason: matchingSlip?.rejection_reason || null,
         meetingId: att.meeting_id,
         meetingTitle: att.meetings?.meeting_name || att.meeting_id,
-        registeredDate: matchingSlip?.transfer_date || (att.meetings?.meeting_date ? new Date(att.meetings.meeting_date).toLocaleDateString('th-TH') : '10 มี.ค. 2569'),
+        registeredDate: (matchingSlip ? slipTransferView(matchingSlip).transferDate : '') || (att.meetings?.meeting_date ? new Date(att.meetings.meeting_date).toLocaleDateString('th-TH') : '10 มี.ค. 2569'),
         paymentStatus,
         checkInStatus: (isCheckedIn ? 'checked_in' : 'not_checked_in') as 'checked_in' | 'not_checked_in',
         checkInTime: checkInTimeFormatted,
