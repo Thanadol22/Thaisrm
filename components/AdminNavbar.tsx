@@ -26,10 +26,11 @@ import {
   Building2,
   History,
   FileSpreadsheet,
-  Wrench
+  Wrench,
+  Award
 } from 'lucide-react';
 
-export type AdminTab = 'dashboard' | 'tools' | 'forms' | 'revenue-ledger' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'export-history' | 'receipt-requests' | 'emails' | 'settings';
+export type AdminTab = 'dashboard' | 'tools' | 'forms' | 'revenue-ledger' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'export-history' | 'receipt-requests' | 'fellows' | 'emails' | 'settings';
 
 interface AdminNavbarProps {
   activeTab: AdminTab;
@@ -122,6 +123,7 @@ export const navGroups: { title: string; items: NavItem[] }[] = [
       { id: 'members', labelTh: 'จัดการสมาชิก', labelEn: 'Member Management', icon: Users, badgeKey: 'members' },
       { id: 'sponsors', labelTh: 'จัดการบริษัท', labelEn: 'Companies', icon: Building2 },
       { id: 'coupons', labelTh: 'จัดการคูปอง', labelEn: 'Coupons', icon: Ticket, badgeKey: 'coupons' },
+      { id: 'fellows', labelTh: 'Fellow', labelEn: 'Fellows', icon: Award },
     ],
   },
   {

@@ -5,6 +5,8 @@ import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
 import { Btn, FormActionBar } from './ui';
 import { createPortal } from 'react-dom';
 import { MeetingPricingTiers, DEFAULT_PRICING_TIERS, MeetingItem } from './types';
+import { ProgramPricingTable, workshopTiersOf, withWorkshopTier, type PricingRow } from './ProgramPricingTable';
+import type { PriceTier } from '@/lib/registrationRules';
 import { AdminTab } from '@/components/AdminNavbar';
 import { ThaiDateRangePicker } from '@/components/ThaiDateRangePicker';
 import { ThaiDatePicker } from '@/components/ThaiDatePicker';
@@ -142,6 +144,8 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
     maxSeats?: number;
     memberPrice?: number;
     nonMemberPrice?: number;
+    /** ตารางราคาแบบ Main Program (Participant / Fellow) */
+    priceTiers?: { participant?: PriceTier; fellow?: PriceTier };
   }
 
   const createEmptyActivity = (type: 'main' | 'workshop'): ActivityItem => ({
@@ -186,12 +190,6 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
   const [activities, setActivities] = useState<ActivityItem[]>([createEmptyActivity('main')]);
 
   const [pricing, setPricing] = useState<MeetingPricingTiers>(DEFAULT_PRICING_TIERS);
-  const fellowPricing = pricing.fellow || { onsiteMember: 0, onsiteNonMember: 0, onlineMember: 0 };
-  const updateFellow = (field: 'onsiteMember' | 'onsiteNonMember' | 'onlineMember', value: number) =>
-    setPricing((prev) => ({
-      ...prev,
-      fellow: { ...(prev.fellow || { onsiteMember: 0, onsiteNonMember: 0, onlineMember: 0 }), [field]: value },
-    }));
 
   const [isSaved, setIsSaved] = useState(false);
   const [lastCreatedId, setLastCreatedId] = useState<string>('');
@@ -225,6 +223,10 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
 
   const handleUpdateActivity = (id: string, field: keyof ActivityItem, value: string | number) => {
     setActivities((prev) => prev.map((a) => (a.id === id ? { ...a, [field]: value } : a)));
+  };
+
+  const handleUpdateWorkshopTier = (id: string, row: PricingRow, next: PriceTier) => {
+    setActivities((prev) => prev.map((a) => (a.id === id ? withWorkshopTier(a, row, next) : a)));
   };
 
   const handleToggleActivityDay = (activityId: string, choiceId: string) => {
@@ -356,7 +358,12 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
         if (act.type !== 'workshop') return act;
         const from = srcWorkshops[wsIdx++];
         return from
-          ? { ...act, memberPrice: act.memberPrice || Number(from.memberPrice) || 0, nonMemberPrice: act.nonMemberPrice || Number(from.nonMemberPrice) || 0 }
+          ? {
+              ...act,
+              memberPrice: act.memberPrice || Number(from.memberPrice) || 0,
+              nonMemberPrice: act.nonMemberPrice || Number(from.nonMemberPrice) || 0,
+              ...(act.priceTiers || !from.priceTiers ? {} : { priceTiers: from.priceTiers }),
+            }
           : act;
       })
     );
@@ -385,7 +392,7 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
       remark: '',
     });
     setActivities((prev) =>
-      prev.map((act) => (act.type === 'workshop' ? { ...act, memberPrice: 0, nonMemberPrice: 0 } : act))
+      prev.map((act) => (act.type === 'workshop' ? { ...act, memberPrice: 0, nonMemberPrice: 0, priceTiers: undefined } : act))
     );
   };
 
@@ -1052,7 +1059,7 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
                                   อัตราค่าลงทะเบียน Main Program
                                 </div>
                                 <p className="text-[11px] text-slate-500">
-                                  กรอกราคาเป็นบาท ราคา Fellow ใช้กับฟอร์ม fellow อัตโนมัติ
+                                  กรอกราคาเป็นบาท ราคา Fellow ใช้กับคนในรายชื่อ Fellow อัตโนมัติ
                                 </p>
                               </div>
                               <div className="flex items-center gap-1.5 self-start sm:self-auto">
@@ -1074,181 +1081,23 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
                                 </button>
                               </div>
                             </div>
-                      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
-                        <table className="w-full min-w-[540px] text-left border-collapse text-xs sm:text-sm">
-                          <thead>
-                            {/* Top Group Header */}
-                            <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-700 font-bold">
-                              <th className="py-2.5 px-3 w-[32%] min-w-[140px] text-slate-800">ประเภทผู้เข้าร่วม</th>
-                              <th
-                                colSpan={2}
-                                className="py-2 px-3 text-center border-l border-slate-200 bg-emerald-50/70 text-emerald-900"
-                              >
-                                Onsite (เข้าร่วม ณ สถานที่)
-                              </th>
-                              <th className="py-2 px-3 text-center border-l border-slate-200 bg-blue-50/70 text-brand-600">
-                                Online (ออนไลน์)
-                              </th>
-                            </tr>
-                            {/* Sub Header */}
-                            <tr className="bg-slate-50 border-b border-slate-200 text-[11px] sm:text-xs text-slate-600 font-bold">
-                              <th className="py-2 px-3">กลุ่มราคา</th>
-                              <th className="py-2 px-3 text-center border-l border-slate-200 w-[22%]">
-                                Member<span className="text-rose-500">*</span>
-                              </th>
-                              <th className="py-2 px-3 text-center border-l border-slate-200 w-[22%]">Non-member</th>
-                              <th className="py-2 px-3 text-center border-l border-slate-200 w-[24%] text-brand-600">
-                                Member<span className="text-rose-500">*</span>
-                              </th>
-                            </tr>
-                          </thead>
-
-                          <tbody className="divide-y divide-slate-200">
-                            {/* Row 1: Participant */}
-                            <tr className="hover:bg-slate-50/50 transition">
-                              <td className="py-2.5 px-3 font-extrabold text-slate-900">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
-                                  <span>Participant</span>
-                                </div>
-                                <div className="text-[10px] text-slate-400 font-normal pl-3">ผู้เข้าร่วมทั่วไป / แพทย์</div>
-                              </td>
-                              {/* Onsite Member */}
-                              <td className="py-2 px-2.5 border-l border-slate-200">
-                                <div className="relative">
-                                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                                    ฿
-                                  </span>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step={100}
-                                    value={pricing.participant.onsiteMember || ''}
-                                    onChange={(e) =>
-                                      setPricing({
-                                        ...pricing,
-                                        participant: {
-                                          ...pricing.participant,
-                                          onsiteMember: parseInt(e.target.value) || 0,
-                                        },
-                                      })
-                                    }
-                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
-                                  />
-                                </div>
-                              </td>
-                              {/* Onsite Non-member */}
-                              <td className="py-2 px-2.5 border-l border-slate-200">
-                                <div className="relative">
-                                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                                    ฿
-                                  </span>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step={100}
-                                    value={pricing.participant.onsiteNonMember || ''}
-                                    onChange={(e) =>
-                                      setPricing({
-                                        ...pricing,
-                                        participant: {
-                                          ...pricing.participant,
-                                          onsiteNonMember: parseInt(e.target.value) || 0,
-                                        },
-                                      })
-                                    }
-                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
-                                  />
-                                </div>
-                              </td>
-                              {/* Online Member */}
-                              <td className="py-2 px-2.5 border-l border-slate-200 bg-blue-50/20">
-                                <div className="relative">
-                                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                                    ฿
-                                  </span>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step={100}
-                                    value={pricing.participant.onlineMember || ''}
-                                    onChange={(e) =>
-                                      setPricing({
-                                        ...pricing,
-                                        participant: {
-                                          ...pricing.participant,
-                                          onlineMember: parseInt(e.target.value) || 0,
-                                        },
-                                      })
-                                    }
-                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
-                                  />
-                                </div>
-                              </td>
-                            </tr>
-
-                            {/* Row 1.5: Fellow (ผูกกับฟอร์ม fellow อัตโนมัติ) */}
-                            <tr className="hover:bg-slate-50/50 transition bg-violet-50/30">
-                              <td className="py-2.5 px-3 font-extrabold text-slate-900">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-violet-600"></span>
-                                  <span>Fellow</span>
-                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 border border-violet-200">
-                                    Main Program
-                                  </span>
-                                </div>
-                                <div className="text-[10px] text-slate-400 font-normal pl-3">ใช้กับฟอร์ม fellow อัตโนมัติ เว้น 0 = ไม่ผูกราคา</div>
-                              </td>
-                              <td className="py-2 px-2.5 border-l border-slate-200">
-                                <div className="relative">
-                                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                                    ฿
-                                  </span>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step={100}
-                                    value={fellowPricing.onsiteMember || ''}
-                                    onChange={(e) => updateFellow('onsiteMember', parseInt(e.target.value) || 0)}
-                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
-                                  />
-                                </div>
-                              </td>
-                              <td className="py-2 px-2.5 border-l border-slate-200">
-                                <div className="relative">
-                                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                                    ฿
-                                  </span>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step={100}
-                                    value={fellowPricing.onsiteNonMember || ''}
-                                    onChange={(e) => updateFellow('onsiteNonMember', parseInt(e.target.value) || 0)}
-                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
-                                  />
-                                </div>
-                              </td>
-                              <td className="py-2 px-2.5 border-l border-slate-200 bg-blue-50/20">
-                                <div className="relative">
-                                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                                    ฿
-                                  </span>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step={100}
-                                    value={fellowPricing.onlineMember || ''}
-                                    onChange={(e) => updateFellow('onlineMember', parseInt(e.target.value) || 0)}
-                                    className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
-                                  />
-                                </div>
-                              </td>
-                            </tr>
-
-                          </tbody>
-                        </table>
-                      </div>
+                      <ProgramPricingTable
+                        participant={pricing.participant}
+                        fellow={pricing.fellow}
+                        onlineEnabled={(activity.format || 'both') !== 'onsite'}
+                        onChange={(row, next) =>
+                          setPricing((prev) => ({
+                            ...prev,
+                            // Main Program เก็บเป็นตัวเลข (ช่องว่าง = 0 ตามกฎเดิมของ pricing_tiers)
+                            [row]: {
+                              ...(prev[row] || {}),
+                              onsiteMember: Number(next.onsiteMember) || 0,
+                              onsiteNonMember: Number(next.onsiteNonMember) || 0,
+                              onlineMember: Number(next.onlineMember) || 0,
+                            },
+                          }))
+                        }
+                      />
                           </div>
                         )}
                       </>
@@ -1322,90 +1171,21 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
                           </div>
                         </div>
 
-                        {/* Workshop Registration Fee (Member* and Non-member) */}
+                        {/* ค่าลงทะเบียนเวิร์กช็อป: ตารางราคาแบบเดียวกับ Main Program */}
                         <div className="pt-2 border-t border-slate-100 space-y-1.5">
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-2">
                             <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                               <Coins className="w-3.5 h-3.5 text-violet-600" />
-                              <span>กำหนดค่าลงทะเบียนเวิร์กช็อป</span>
+                              <span>ค่าลงทะเบียนเวิร์กช็อป</span>
                             </label>
-                            <span className="text-[10px] text-slate-400">ระบุ 0 หากไม่มีค่าใช้จ่าย</span>
+                            <span className="text-[10px] text-slate-400">เว้นว่างทั้งแถว Participant = ไม่มีค่าใช้จ่าย</span>
                           </div>
-
-                          <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50/60 shadow-2xs">
-                            <table className="w-full text-left border-collapse text-xs">
-                              <thead>
-                                <tr className="bg-slate-100/90 border-b border-slate-200 text-slate-700 font-extrabold text-[11px]">
-                                  <th className="py-2 px-3 w-1/2">
-                                    Member<span className="text-rose-500 font-bold">*</span>
-                                    <span className="text-[10px] text-slate-400 font-normal ml-1">(สมาชิกสมาคม)</span>
-                                  </th>
-                                  <th className="py-2 px-3 w-1/2 border-l border-slate-200">
-                                    Non-member
-                                    <span className="text-[10px] text-slate-400 font-normal ml-1">(บุคคลทั่วไป)</span>
-                                  </th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                <tr className="bg-white">
-                                  {/* Member* */}
-                                  <td className="p-2">
-                                    <div className="relative">
-                                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                                        ฿
-                                      </span>
-                                      <input
-                                        type="number"
-                                        min={0}
-                                        step={100}
-                                        value={
-                                          activity.memberPrice !== undefined && activity.memberPrice !== null
-                                            ? activity.memberPrice === 0
-                                              ? ''
-                                              : activity.memberPrice
-                                            : ''
-                                        }
-                                        onChange={(e) =>
-                                          handleUpdateActivity(activity.id, 'memberPrice', parseInt(e.target.value) || 0)
-                                        }
-                                        placeholder="0"
-                                        className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
-                                      />
-                                    </div>
-                                  </td>
-                                  {/* Non-member */}
-                                  <td className="p-2 border-l border-slate-200">
-                                    <div className="relative">
-                                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                                        ฿
-                                      </span>
-                                      <input
-                                        type="number"
-                                        min={0}
-                                        step={100}
-                                        value={
-                                          activity.nonMemberPrice !== undefined && activity.nonMemberPrice !== null
-                                            ? activity.nonMemberPrice === 0
-                                              ? ''
-                                              : activity.nonMemberPrice
-                                            : ''
-                                        }
-                                        onChange={(e) =>
-                                          handleUpdateActivity(
-                                            activity.id,
-                                            'nonMemberPrice',
-                                            parseInt(e.target.value) || 0
-                                          )
-                                        }
-                                        placeholder="0"
-                                        className="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg pl-6 pr-2 py-1.5 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 text-right"
-                                      />
-                                    </div>
-                                  </td>
-                                </tr>
-                              </tbody>
-                            </table>
-                          </div>
+                          <ProgramPricingTable
+                            participant={workshopTiersOf(activity).participant}
+                            fellow={workshopTiersOf(activity).fellow}
+                            onlineEnabled={(activity.format || 'onsite') !== 'onsite'}
+                            onChange={(row, next) => handleUpdateWorkshopTier(activity.id, row, next)}
+                          />
                         </div>
                       </>
                     )}

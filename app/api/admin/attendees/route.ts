@@ -44,6 +44,7 @@ import {
   SeatUnavailableError,
 } from '@/lib/services/activitySeatService';
 import { memberNoWhere } from '@/lib/memberRules';
+import { effectiveProgramFormat, programPrice } from '@/lib/registrationRules';
 import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
 
 export const dynamic = 'force-dynamic';
@@ -450,6 +451,27 @@ export async function GET(request: NextRequest) {
  * POST /api/admin/attendees
  * บันทึกผู้เข้าร่วมประชุมลงฐานข้อมูลจริง (ลงทะเบียนโดยแอดมิน)
  */
+/** ยอดลงทะเบียนจากราคาที่ตั้งไว้ในการประชุม (ใช้เมื่อหน้าแอดมินไม่ได้ส่งยอดมา) */
+async function meetingRegistrationAmount(
+  meetingId: string,
+  programs: AttendeeProgram[],
+  who: { isMember: boolean; format: 'onsite' | 'online'; fellow: boolean }
+): Promise<number> {
+  const meeting = await prisma.meetings.findUnique({
+    where: { meeting_id: meetingId },
+    select: { pricing_tiers: true, base_price: true, activities: true },
+  });
+  if (!meeting) return 0;
+  const meetingActs: any[] = Array.isArray(meeting.activities) ? (meeting.activities as any[]) : [];
+  const list = programs.length > 0 ? programs : [{ id: 'main', name: '' }];
+  return list.reduce((sum, p: any) => {
+    const act = meetingActs.find((a) => String(a?.id) === String(p.id)) || (p.id === 'main' ? { id: 'main', type: 'main' } : null);
+    if (!act) return sum;
+    const requested = p.format === 'online' || p.format === 'onsite' ? p.format : who.format;
+    return sum + programPrice(act, meeting, who.isMember, effectiveProgramFormat(act, requested), { fellow: who.fellow });
+  }, 0);
+}
+
 export async function POST(request: NextRequest) {
   const session = getAdminSessionFromRequest(request);
   if (!session) {
@@ -468,7 +490,7 @@ export async function POST(request: NextRequest) {
       ticketType,
       paymentStatus = 'pending',
       checkInNow = false,
-      amount = 3500,
+      amount,
       programs = [],
       position,
       memberNo,
@@ -593,8 +615,17 @@ export async function POST(request: NextRequest) {
             ...(seatOverride ? { seatOverride: true } : {}),
           }
         : null;
-    const parsedAmount = Number(amount);
-    const slipAmount = freeReg ? 0 : Number.isFinite(parsedAmount) && parsedAmount >= 0 ? parsedAmount : 3500;
+    // ยอดจากหน้าแอดมิน (คิดจากราคาที่ตั้งตอนสร้างการประชุม) ไม่ได้ส่งมา: คิดใหม่จากราคาการประชุม ไม่มีราคาฝังในโค้ด
+    const parsedAmount = amount === undefined || amount === null || amount === '' ? NaN : Number(amount);
+    const slipAmount = freeReg
+      ? 0
+      : Number.isFinite(parsedAmount) && parsedAmount >= 0
+        ? parsedAmount
+        : await meetingRegistrationAmount(meetingId, activities, {
+            isMember: isActiveMember,
+            format: attendFormat,
+            fellow: isFellow === true,
+          });
 
     // สร้างสลิปเสมอ (ทั้งสถานะ paid และ pending) เพื่อให้การลงทะเบียนบันทึกรูปแบบเดียวกับระบบอื่นๆ
     const canCreateSlip = Boolean((prisma as any).payment_slips);

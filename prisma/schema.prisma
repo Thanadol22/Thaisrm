@@ -48,6 +48,7 @@ model Member {
   daily_checkins       meeting_daily_checkins[]
   coupon_usages        coupon_usages[]
   sponsor_group_members sponsor_group_members[]
+  fellows              fellows[]
 
   @@index([email], map: "idx_members_email")
   @@index([fullNameTh], map: "idx_members_name_th")
@@ -358,6 +359,31 @@ model sponsor_receipt_requests {
   @@index([sponsor_id], map: "idx_receipt_requests_sponsor")
   @@index([status], map: "idx_receipt_requests_status")
   @@map("sponsor_receipt_requests")
+}
+
+/// รายชื่อ Fellow ที่รับรองแล้ว (ระดับบุคคล ใช้ได้ทุกรอบการประชุม) ใช้คิดราคา Fellow อัตโนมัติ
+/// จับคู่ด้วย member_no ก่อน ไม่มีเลขสมาชิกใช้ email (เก็บเป็นตัวพิมพ์เล็ก)
+model fellows {
+  id           BigInt    @id @default(autoincrement())
+  member_no    String?   @db.VarChar(20)
+  full_name_th String    @db.VarChar(255)
+  full_name_en String?   @db.VarChar(255)
+  email        String?   @db.VarChar(255)
+  /// manual = แอดมินกรอกหลังตรวจจากภายนอก, signup = สมัครสมาชิกตำแหน่ง Fellow แนบหลักฐานและอนุมัติแล้ว, history = นำเข้าจากรายการที่เคยได้ราคา Fellow
+  source       String    @default("manual") @db.VarChar(20)
+  proof_doc    String?   @db.VarChar(500)
+  note         String?
+  /// ไม่มีวันหมดสิทธิ์ (เหมือนสถานะสมาชิก) แอดมินปิดสิทธิ์เองด้วย is_active
+  is_active    Boolean   @default(true)
+  verified_by  String?   @db.VarChar(100)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+
+  member Member? @relation(fields: [member_no], references: [member_no], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([member_no], map: "idx_fellows_member_no")
+  @@index([email], map: "idx_fellows_email")
+  @@map("fellows")
 }
 
 model sponsor_otp_codes {

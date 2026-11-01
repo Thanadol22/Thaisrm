@@ -1556,6 +1556,8 @@ export function LoginView({
               price,
               memberPrice: a.memberPrice,
               nonMemberPrice: a.nonMemberPrice,
+              // ตารางราคาของกิจกรรม ให้หน้าชำระเงินคิดราคาเดียวกัน
+              priceTiers: (a as any).priceTiers,
             };
           });
 

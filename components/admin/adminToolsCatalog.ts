@@ -49,6 +49,7 @@ import {
   Mail,
   MapPin,
   Users,
+  Award,
 } from 'lucide-react';
 import type { AdminTab } from '@/components/AdminNavbar';
 
@@ -125,6 +126,15 @@ export const TOOL_GROUPS: ToolGroup[] = [
         tab: 'verify-attendees',
         action: 'add',
         keywords: 'เพิ่ม ผู้เข้าร่วม ลงทะเบียนแทน',
+      },
+      {
+        id: 'add-fellow',
+        title: 'เพิ่มรายชื่อ Fellow',
+        description: 'บันทึก Fellow ที่ตรวจสอบแล้ว เพื่อให้ได้ราคา Fellow อัตโนมัติ',
+        icon: Award,
+        tab: 'fellows',
+        action: 'create',
+        keywords: 'fellow เฟลโล่ ราคาพิเศษ รายชื่อ',
       },
       {
         id: 'add-company',

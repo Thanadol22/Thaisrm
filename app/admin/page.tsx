@@ -25,6 +25,7 @@ import {
 import { formatBangkokDate } from '@/lib/services/dailyCheckinService';
 import { DashboardOverviewPanel } from '@/components/admin/DashboardOverviewPanel';
 import { FormsHubPanel } from '@/components/admin/FormsHubPanel';
+import { FellowsPanel } from '@/components/admin/FellowsPanel';
 import { RevenueReportPanel } from '@/components/admin/RevenueReportPanel';
 import { CompanyRevenuePanel } from '@/components/admin/CompanyRevenuePanel';
 import { RevenueLedgerPanel } from '@/components/admin/RevenueLedgerPanel';
@@ -64,6 +65,7 @@ const VALID_ADMIN_TABS: AdminTab[] = [
   'verify-attendees',
   'export-history',
   'receipt-requests',
+  'fellows',
   'emails',
   'settings',
 ];
@@ -884,6 +886,8 @@ export default function AdminPage() {
         return <RevenueLedgerPanel />;
       case 'receipt-requests':
         return <ReceiptRequestsPanel onNotification={showGlobalToast} onUnprintedCountChange={setReceiptRequestsCount} />;
+      case 'fellows':
+        return <FellowsPanel meetings={meetings} initialAction={toolAction} onShowToast={showGlobalToast} />;
       case 'add-meeting':
         return <AddMeetingPanel meetings={meetings} onMeetingCreated={handleMeetingCreated} onNavigateTab={handleNavigateTab} />;
       case 'meeting-history':

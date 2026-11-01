@@ -452,6 +452,14 @@ export async function POST(
         }
       }
 
+      // ราคา fellow: เฉพาะแอดมินลงทะเบียนให้ และฟอร์มเฉพาะเดิม ผู้ลงทะเบียนเองระบุ fellow ไม่ได้
+      if (!specialFormMeta && !getAdminSessionFromRequest(request)) {
+        for (const att of attendees) {
+          delete att.isFellow;
+          if (att?.priceTier === 'fellow') delete att.priceTier;
+        }
+      }
+
       // นับเป็นการใช้สิทธิ์คูปองเฉพาะผู้ที่ได้รับส่วนลดจริง และลงโปรแกรมที่คูปองครอบคลุม
       // (เช่น คูปองฟรีการประชุมหลัก แต่ลงเฉพาะเวิร์กช็อป จะไม่ตัดโควต้า)
       const couponCoveredAttendees = groupCoupon
@@ -1339,6 +1347,14 @@ export async function POST(
         originalSlipId: addOnOriginalSlip.slip_id,
         originalTicketCode: addOnOriginalSlip.ticket_code,
       };
+    }
+
+    // ราคา fellow: เฉพาะแอดมินลงทะเบียนให้ ผู้ลงทะเบียนเองระบุ fellow ไม่ได้
+    if (!getAdminSessionFromRequest(request) && effectiveSelectedActivities) {
+      const rest = { ...effectiveSelectedActivities };
+      delete rest.isFellow;
+      if (rest.priceTier === 'fellow') delete rest.priceTier;
+      effectiveSelectedActivities = rest;
     }
 
     // 2. Record payment slip in payment_slips table (ตัดที่นั่งเวิร์กช็อปพร้อมกันใน Transaction)

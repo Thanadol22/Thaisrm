@@ -124,7 +124,6 @@ function getRegisteredActivities(att: any): { name: string; price?: number }[] {
   return [];
 }
 
-const MAIN_PROGRAM_PRICE = 4000;
 
 function attendeeHasMainProgram(att: any): boolean {
   const raw = [
@@ -153,7 +152,7 @@ function attendeeHasMainProgram(att: any): boolean {
  * ส่วนลดคูปองของผู้ลงทะเบียนในกลุ่ม: ใช้ค่าที่บันทึกไว้ตอนลงทะเบียน (รวมถึง 0)
  * ประมาณค่าเฉพาะรายการเก่าที่ไม่มีข้อมูลส่วนลด และคูปองครอบคลุมเฉพาะการประชุมหลักของสมาชิก
  */
-export function getGroupAttendeeDiscount(att: any, slip: Pick<SlipRecord, 'couponCode' | 'couponInfo' | 'couponUsages'>): number {
+export function getGroupAttendeeDiscount(att: any, slip: Pick<SlipRecord, 'couponCode' | 'couponInfo' | 'couponUsages' | 'mainMemberPrice'>): number {
   if (!att) return 0;
   // ลงเพิ่ม: ได้ส่วนลดเฉพาะกรณีลงการประชุมหลักเพิ่มด้วยคูปองบริษัท (ใช้ค่าที่บันทึกไว้เท่านั้น)
   if (att.isAddOn) return Number(att.discountTotal ?? att.discountAmount) || 0;
@@ -170,7 +169,7 @@ export function getGroupAttendeeDiscount(att: any, slip: Pick<SlipRecord, 'coupo
 
   const hasCoupon = Boolean(slip.couponCode || slip.couponInfo?.code);
   const isMember = Boolean(att.isMember || att.memberNo);
-  return hasCoupon && isMember && attendeeHasMainProgram(att) ? MAIN_PROGRAM_PRICE : 0;
+  return hasCoupon && isMember && attendeeHasMainProgram(att) ? Number(slip.mainMemberPrice) || 0 : 0;
 }
 
 export interface SlipRecord {
@@ -250,6 +249,8 @@ export interface SlipRecord {
     remarks?: string;
     usedCount?: number;
   } | null;
+  /** ราคา Main Program สำหรับสมาชิกจากการตั้งค่าการประชุมของรายการนี้ (เซิร์ฟเวอร์ส่งมา) */
+  mainMemberPrice?: number;
   couponUsages?: Array<{
     id: string;
     couponCode?: string;
@@ -3095,7 +3096,7 @@ export function AdminSlipsView({
                         )
                       : (selectedSlip.discountTotal && selectedSlip.discountTotal > 0)
                         ? selectedSlip.discountTotal
-                        : (selectedSlip.couponInfo?.discountType === 'free' || selectedSlip.couponCode ? MAIN_PROGRAM_PRICE : 0);
+                        : (selectedSlip.couponInfo?.discountType === 'free' || selectedSlip.couponCode ? Number(selectedSlip.mainMemberPrice) || 0 : 0);
                     if (effDiscount <= 0) return null;
                     return (
                       <div className="flex items-center justify-between py-1.5 border-b border-slate-200/80 gap-3">
@@ -3161,7 +3162,7 @@ export function AdminSlipsView({
                                   }
                                   return (selectedSlip.discountTotal && selectedSlip.discountTotal > 0)
                                     ? selectedSlip.discountTotal
-                                    : (selectedSlip.couponInfo?.discountType === 'free' || Boolean(selectedSlip.couponCode) ? attendeesCount * 4000 : 0);
+                                    : (selectedSlip.couponInfo?.discountType === 'free' || Boolean(selectedSlip.couponCode) ? attendeesCount * (Number(selectedSlip.mainMemberPrice) || 0) : 0);
                                 })();
 
                                 if (effGroupDiscount > 0) {
@@ -4007,9 +4008,11 @@ export function AdminSlipsView({
                       <div className="space-y-1.5 pt-1">
                         {attendeeActs.map((act: any, idx: number) => {
                           const isMain = act.name?.toLowerCase().includes('main') || act.name?.includes('Main Program') || act.name?.includes('การประชุมหลัก');
-                          const isActDisc = viewingAttendee.hasDiscount && isMain && (viewingAttendee.attDiscount >= 4000 || viewingAttendee.couponCode);
-                          const rawPrice = Number(act.price) || (isMain ? 4000 : 0);
-                          const discPrice = isActDisc ? Math.max(0, rawPrice - (viewingAttendee.attDiscount > 0 ? Math.min(viewingAttendee.attDiscount, rawPrice) : 4000)) : rawPrice;
+                          // ราคา Main Program จากการตั้งค่าการประชุมของรายการนี้ (ไม่มีราคาฝังในโค้ด)
+                          const mainPrice = Number(selectedSlip?.mainMemberPrice) || 0;
+                          const isActDisc = viewingAttendee.hasDiscount && isMain && ((mainPrice > 0 && viewingAttendee.attDiscount >= mainPrice) || viewingAttendee.couponCode);
+                          const rawPrice = Number(act.price) || (isMain ? mainPrice : 0);
+                          const discPrice = isActDisc ? Math.max(0, rawPrice - (viewingAttendee.attDiscount > 0 ? Math.min(viewingAttendee.attDiscount, rawPrice) : rawPrice)) : rawPrice;
 
                           return (
                             <div key={idx} className={`p-2.5 rounded-xl border flex justify-between items-center gap-2 ${isActDisc ? 'bg-emerald-50/50 border-emerald-200' : 'bg-white border-slate-200'}`}>

@@ -13,7 +13,7 @@ import {
   parseSlipPayload,
   slipActivityList,
 } from '@/lib/services/registrationAddOnService';
-import { isMainProgram } from '@/lib/registrationRules';
+import { isMainProgram, mainProgramPrice, type MeetingPricing } from '@/lib/registrationRules';
 import { normalizeMemberNo } from '@/lib/memberRules';
 import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind';
 
@@ -90,8 +90,6 @@ function tagGroupPaidActivities(activities: any, paid: Map<string, GroupPaidInfo
 // ส่งอีเมล (รวมงานใน after()) ทีละฉบับ — ให้เวลาพอสำหรับกลุ่มใหญ่
 export const maxDuration = 300;
 
-const MAIN_PROGRAM_PRICE = 4000;
-
 function attendeeHasMainProgram(att: any): boolean {
   const acts = [
     ...(Array.isArray(att?.selectedActivities) ? att.selectedActivities : []),
@@ -118,7 +116,7 @@ function attendeeHasMainProgram(att: any): boolean {
  * ส่วนลดคูปองของผู้ลงทะเบียนในกลุ่ม: ใช้ค่าที่บันทึกไว้ตอนลงทะเบียน (รวมถึง 0)
  * ประมาณค่าเฉพาะรายการเก่าที่ไม่มีข้อมูลส่วนลด โดยคูปองครอบคลุมเฉพาะการประชุมหลักของสมาชิก
  */
-function estimateAttendeeCouponDiscount(att: any, couponRecord: any): number {
+function estimateAttendeeCouponDiscount(att: any, couponRecord: any, meeting: MeetingPricing | null): number {
   if (!att) return 0;
   // ลงเพิ่ม: ได้ส่วนลดเฉพาะกรณีลงการประชุมหลักเพิ่มด้วยคูปองบริษัท (ใช้ค่าที่บันทึกไว้เท่านั้น)
   if (att.isAddOn) return Number(att.discountTotal ?? att.discountAmount) || 0;
@@ -129,7 +127,8 @@ function estimateAttendeeCouponDiscount(att: any, couponRecord: any): number {
   if (!isMember) return 0;
   const type = String(couponRecord?.discount_type || 'free').toLowerCase();
   if (type === 'fixed') return Number(couponRecord?.discount_value) || 0;
-  return attendeeHasMainProgram(att) ? MAIN_PROGRAM_PRICE : 0;
+  // คูปองฟรีครอบคลุมการประชุมหลัก: ใช้ราคาสมาชิกที่ตั้งไว้ในการประชุมของรายการนี้
+  return attendeeHasMainProgram(att) ? mainProgramPrice(meeting, true, att.attendanceType === 'online' ? 'online' : 'onsite') : 0;
 }
 
 // GET: Fetch all payment slips for Admin Review
@@ -232,7 +231,8 @@ export async function GET(request: NextRequest) {
       }
 
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.type === 'membership_registration') {
-        const effectivePrice = Number(slipAmount) || Number(parsed.amount) || 1000;
+        // ไม่มียอดในสลิป: ใช้ค่าสมาชิกจากหน้าตั้งค่าระบบ
+        const effectivePrice = Number(slipAmount) || Number(parsed.amount) || settings.annual_membership_fee;
         // ตอนสมัครพบบัญชีสมาชิกเดิม -> บันทึก renewMemberNo ไว้ = การต่ออายุ
         const renewMemberNo = parsed.renewMemberNo || null;
         return {
@@ -354,6 +354,9 @@ export async function GET(request: NextRequest) {
       }
     ) => {
       const { allCoupons, allCouponUsages, allSponsorGroupMembers, allMeetingAttendances } = ctx;
+      // ราคาจากการตั้งค่าการประชุมของรายการนี้ (ไม่มีราคาฝังในโค้ด)
+      const meetingPricing: MeetingPricing | null = s.meetings || (s.pricing_tiers !== undefined ? { pricing_tiers: s.pricing_tiers, base_price: s.base_price } : null);
+      const mainMemberPrice = mainProgramPrice(meetingPricing, true, 'onsite');
 
       const matchedUsages = allCouponUsages.filter(
         (cu: any) => (s.ticket_code && cu.ticket_code === s.ticket_code) || (s.slip_id && cu.slip_id === s.slip_id)
@@ -433,7 +436,7 @@ export async function GET(request: NextRequest) {
           if (matchedCu?.discount_applied && Number(matchedCu.discount_applied) > 0) {
             return sum + Number(matchedCu.discount_applied);
           }
-          return sum + (couponCode ? estimateAttendeeCouponDiscount(att, couponRecord) : 0);
+          return sum + (couponCode ? estimateAttendeeCouponDiscount(att, couponRecord, meetingPricing) : 0);
         }, 0);
       }
 
@@ -442,7 +445,7 @@ export async function GET(request: NextRequest) {
       if (matchedUsages.length > 0) {
         usageSum = matchedUsages.reduce((sum: number, cu: any) => sum + (Number(cu.discount_applied) || 0), 0);
         if (usageSum === 0 && (couponRecord?.discount_type === 'free' || couponInfo?.discountType === 'free')) {
-          usageSum = matchedUsages.length * 4000;
+          usageSum = matchedUsages.length * mainMemberPrice;
         }
       }
 
@@ -462,7 +465,7 @@ export async function GET(request: NextRequest) {
       let singleFreeDiscount = 0;
       if (!Array.isArray(attendees) || attendees.length === 0) {
         if (couponRecord?.discount_type === 'free' || couponInfo?.discountType === 'free' || Boolean(couponCode)) {
-          singleFreeDiscount = 4000;
+          singleFreeDiscount = mainMemberPrice;
         }
       }
 
@@ -483,7 +486,7 @@ export async function GET(request: NextRequest) {
         attendeeEmail: cu.attendee_email,
         attendeePhone: cu.attendee_phone,
         workplace: cu.workplace,
-        discountApplied: Number(cu.discount_applied) > 0 ? Number(cu.discount_applied) : (couponRecord?.discount_type === 'free' ? 4000 : 0),
+        discountApplied: Number(cu.discount_applied) > 0 ? Number(cu.discount_applied) : (couponRecord?.discount_type === 'free' ? mainMemberPrice : 0),
         finalAmount: Number(cu.final_amount) || 0,
       }));
 
@@ -495,7 +498,7 @@ export async function GET(request: NextRequest) {
             );
             const discount = Number(sgm.discount_amount) > 0
               ? Number(sgm.discount_amount)
-              : (attInGroup ? estimateAttendeeCouponDiscount(attInGroup, couponRecord) : 0);
+              : (attInGroup ? estimateAttendeeCouponDiscount(attInGroup, couponRecord, meetingPricing) : 0);
             if (discount <= 0) return;
 
             couponUsagesList.push({
@@ -512,7 +515,7 @@ export async function GET(request: NextRequest) {
           });
         } else if (Array.isArray(attendees) && attendees.length > 0) {
           attendees.forEach((att: any, idx: number) => {
-            const discount = estimateAttendeeCouponDiscount(att, couponRecord);
+            const discount = estimateAttendeeCouponDiscount(att, couponRecord, meetingPricing);
             if (discount <= 0) return; // ผู้ที่ลงเพิ่ม บุคคลทั่วไป หรือไม่ได้ลงการประชุมหลัก ไม่ได้ใช้สิทธิ์คูปอง
             couponUsagesList.push({
               id: `att-${idx}`,
@@ -535,7 +538,7 @@ export async function GET(request: NextRequest) {
               (att.email && cu.attendeeEmail?.toLowerCase() === att.email.toLowerCase()) ||
               (att.nameTh && cu.attendeeName === att.nameTh)
           );
-          const discount = alreadyInList ? 0 : estimateAttendeeCouponDiscount(att, couponRecord);
+          const discount = alreadyInList ? 0 : estimateAttendeeCouponDiscount(att, couponRecord, meetingPricing);
           if (discount > 0) {
             couponUsagesList.push({
               id: `att-supp-${idx}`,
@@ -557,6 +560,7 @@ export async function GET(request: NextRequest) {
         couponInfo,
         discountTotal,
         couponUsagesList,
+        mainMemberPrice,
       };
     };
 
@@ -585,7 +589,7 @@ export async function GET(request: NextRequest) {
               },
             })
           : Promise.resolve([]),
-        prisma.meetings.findMany({ select: { meeting_id: true, meeting_name: true, meeting_date: true } }),
+        prisma.meetings.findMany({ select: { meeting_id: true, meeting_name: true, meeting_date: true, pricing_tiers: true, base_price: true } }),
       ]);
       const memberByNo = new Map(slipMembers.map((m) => [m.member_no, m]));
       const meetingById = new Map(slipMeetings.map((m) => [m.meeting_id, m]));
@@ -870,7 +874,7 @@ export async function GET(request: NextRequest) {
             : (s.guest_workplace || parsedAct.memberPayload?.workplace || guestPayload.workplace || '');
 
         // Resolve coupon and discount
-        const { couponCode, couponInfo, discountTotal, couponUsagesList } = resolveSlipCouponAndDiscount(
+        const { couponCode, couponInfo, discountTotal, couponUsagesList, mainMemberPrice } = resolveSlipCouponAndDiscount(
           s,
           parsedAct,
           companyName,
@@ -960,6 +964,8 @@ export async function GET(request: NextRequest) {
           couponInfo: couponInfo || null,
           couponUsages: couponUsagesList,
           discountTotal: discountTotal || 0,
+          // ราคา Main Program สำหรับสมาชิกจากการตั้งค่าการประชุมของรายการนี้ (ใช้ประมาณส่วนลดคูปองฟรี)
+          mainMemberPrice,
           // บันทึกแยกสำหรับผู้ดูแลระบบ (ยอดรวมอยู่ในบิลอื่นแล้ว): ไม่นับรายได้/ยอดค้างชำระซ้ำ
           isAdminLedger: Boolean(parseSlipPayload(s.selected_activities)?.adminOnly),
           includedInTicketCode: parseSlipPayload(s.selected_activities)?.includedInTicketCode || null,
@@ -998,7 +1004,9 @@ export async function GET(request: NextRequest) {
           m.workplace AS member_workplace,
           m.position AS member_position,
           mtg.meeting_name,
-          mtg.meeting_date
+          mtg.meeting_date,
+          mtg.pricing_tiers,
+          mtg.base_price
         FROM payment_slips s
         LEFT JOIN members m ON s.member_no = m.member_no
         LEFT JOIN meetings mtg ON s.meeting_id = mtg.meeting_id
@@ -1230,7 +1238,7 @@ export async function GET(request: NextRequest) {
             : (s.guest_workplace || parsedAct.memberPayload?.workplace || guestPayload.workplace || '');
 
         // Resolve coupon and discount
-        const { couponCode, couponInfo, discountTotal, couponUsagesList } = resolveSlipCouponAndDiscount(
+        const { couponCode, couponInfo, discountTotal, couponUsagesList, mainMemberPrice } = resolveSlipCouponAndDiscount(
           s,
           parsedAct,
           companyName,
@@ -1300,6 +1308,8 @@ export async function GET(request: NextRequest) {
           couponInfo: couponInfo || null,
           couponUsages: couponUsagesList,
           discountTotal: discountTotal || 0,
+          // ราคา Main Program สำหรับสมาชิกจากการตั้งค่าการประชุมของรายการนี้ (ใช้ประมาณส่วนลดคูปองฟรี)
+          mainMemberPrice,
           // บันทึกแยกสำหรับผู้ดูแลระบบ (ยอดรวมอยู่ในบิลอื่นแล้ว): ไม่นับรายได้/ยอดค้างชำระซ้ำ
           isAdminLedger: Boolean(parseSlipPayload(s.selected_activities)?.adminOnly),
           includedInTicketCode: parseSlipPayload(s.selected_activities)?.includedInTicketCode || null,

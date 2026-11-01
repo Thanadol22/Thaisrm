@@ -113,7 +113,21 @@ export function fellowTierOf(meeting: MeetingPricing | null | undefined): PriceT
   return total > 0 ? f : null;
 }
 
-/** ราคาการประชุมหลัก (fellow ใช้ชุดราคา fellow เมื่อตั้งไว้) */
+/**
+ * ราคา Fellow ของช่องที่ตรงกับคนนี้เท่านั้น (ไม่ใช้ช่องใกล้เคียงแทน)
+ * ช่องว่างหรือ 0 = ไม่ได้ระบุ คือไม่มีราคา Fellow สำหรับกรณีนั้น ให้คิดราคาปกติ
+ */
+export function fellowCellPrice(tier: PriceTier | null | undefined, isMember: boolean, format: AttendanceFormat): number | null {
+  if (!tier) return null;
+  const v =
+    format === 'online'
+      ? isMember ? tier.onlineMember : tier.onlineNonMember
+      : isMember ? tier.onsiteMember : tier.onsiteNonMember;
+  const n = num(v);
+  return n !== null && n > 0 ? n : null;
+}
+
+/** ราคาการประชุมหลัก (Fellow ใช้ช่องที่ระบุไว้ในแถว Fellow ช่องที่ไม่ได้ระบุใช้ราคาปกติ) */
 export function mainProgramPrice(
   meeting: MeetingPricing | null | undefined,
   isMember: boolean,
@@ -121,15 +135,50 @@ export function mainProgramPrice(
   options: { fellow?: boolean } = {}
 ): number {
   const base = num(meeting?.base_price ?? meeting?.basePrice) ?? 0;
-  const fellow = options.fellow ? fellowTierOf(meeting) : null;
-  return tierPrice(fellow || meetingTiers(meeting)?.participant, isMember, format, base);
+  const fellow = options.fellow ? fellowCellPrice(fellowTierOf(meeting), isMember, format) : null;
+  return fellow ?? tierPrice(meetingTiers(meeting)?.participant, isMember, format, base);
 }
 
-/** ราคาเวิร์กช็อปหรือหลักสูตรอื่นที่ตั้งราคาในรายการกิจกรรม */
-export function addOnProgramPrice(program: any, isMember: boolean): number {
-  const member = num(program?.memberPrice) ?? num(program?.price) ?? 0;
-  const nonMember = num(program?.nonMemberPrice) ?? member;
-  return isMember ? member : nonMember;
+/** ชุดราคามีราคาตั้งไว้จริงหรือไม่ (ว่างหรือ 0 ทั้งหมด = ไม่ได้ตั้ง) */
+function isTierSet(t: PriceTier | null | undefined): t is PriceTier {
+  return Boolean(t) && [t!.onsiteMember, t!.onsiteNonMember, t!.onlineMember, t!.onlineNonMember].some((v) => (num(v) ?? 0) > 0);
+}
+
+/**
+ * ตารางราคาของเวิร์กช็อปหรือหลักสูตรอื่น (activities[].priceTiers แบบเดียวกับ Main Program)
+ * ข้อมูลเก่าที่ไม่มีตารางใช้ memberPrice / nonMemberPrice เป็นราคา Participant ที่งาน
+ */
+export function addOnPriceTiers(program: any): { participant: PriceTier; fellow: PriceTier | null } {
+  const t = program?.priceTiers || {};
+  const legacyMember = num(program?.memberPrice) ?? num(program?.price);
+  const legacyNonMember = num(program?.nonMemberPrice);
+  const p = t.participant || {};
+  return {
+    participant: {
+      ...p,
+      onsiteMember: num(p.onsiteMember) ?? legacyMember,
+      onsiteNonMember: num(p.onsiteNonMember) ?? legacyNonMember,
+    },
+    fellow: isTierSet(t.fellow) ? t.fellow : null,
+  };
+}
+
+/** ราคาเวิร์กช็อปหรือหลักสูตรอื่น (Fellow ใช้ช่องที่ระบุไว้ในแถว Fellow ช่องที่ไม่ได้ระบุใช้ราคาปกติ) */
+export function addOnProgramPrice(
+  program: any,
+  isMember: boolean,
+  options: { fellow?: boolean; format?: AttendanceFormat } = {}
+): number {
+  const tiers = addOnPriceTiers(program);
+  const format = options.format || 'onsite';
+  const fellow = options.fellow ? fellowCellPrice(tiers.fellow, isMember, format) : null;
+  return fellow ?? tierPrice(tiers.participant, isMember, format, 0);
+}
+
+/** หลักสูตรนี้มีราคา fellow ที่ตั้งไว้หรือไม่ */
+export function hasFellowPrice(program: any, meeting: MeetingPricing | null | undefined): boolean {
+  if (isMainProgram(program)) return Boolean(fellowTierOf(meeting));
+  return Boolean(addOnPriceTiers(program).fellow);
 }
 
 /** ราคาของหลักสูตรหนึ่งตามสถานะสมาชิกและรูปแบบที่ใช้จริง */
@@ -140,7 +189,9 @@ export function programPrice(
   format: AttendanceFormat,
   options: { fellow?: boolean } = {}
 ): number {
-  return isMainProgram(program) ? mainProgramPrice(meeting, isMember, format, options) : addOnProgramPrice(program, isMember);
+  return isMainProgram(program)
+    ? mainProgramPrice(meeting, isMember, format, options)
+    : addOnProgramPrice(program, isMember, { ...options, format });
 }
 
 /** ค่าธรรมเนียมเปลี่ยนรูปแบบการเข้าร่วมที่ตั้งไว้ในงานประชุม (ไม่ได้ตั้ง = 0) */

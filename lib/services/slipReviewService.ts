@@ -17,6 +17,8 @@ import {
   sendPaymentRejectedEmail
 } from '@/lib/email';
 import { createMember } from '@/lib/services/memberService';
+import { addFellowFromApprovedMember } from '@/lib/services/fellowService';
+import { getSystemSettings } from '@/lib/services/settingsService';
 import { renewMembership } from '@/lib/services/membershipRenewalService';
 import { getAdminAttachedSlipUrl } from '@/lib/adminAttachedSlip';
 import {
@@ -529,6 +531,8 @@ export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<Nex
                 const created = await createMember(applicant);
                 applicantMemberNo = created.member_no || '';
               }
+              // ตำแหน่ง Fellow ที่แนบหลักฐาน: อนุมัติแล้วนับเป็น Fellow ทันที
+              if (applicantMemberNo) await addFellowFromApprovedMember(applicantMemberNo, reviewer || ctx.username || 'Admin');
               if (applicant.email) {
                 try {
                   const applicantEmail = applicant.email;
@@ -541,7 +545,8 @@ export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<Nex
                       to: applicantEmail,
                       recipientName: applicantName,
                       memberNo: newMemberNo,
-                      amountPaid: 1000,
+                      // ค่าสมาชิกจากหน้าตั้งค่าระบบ (ไม่ฝังในโค้ด)
+                      amountPaid: (await getSystemSettings()).annual_membership_fee,
                     }).catch((e) => console.error('Failed to send group member approval email:', e));
                   });
                 } catch (e) {
@@ -649,6 +654,8 @@ export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<Nex
             const newMember = await createMember(memberPayload);
             assignedMemberNo = newMember.member_no;
           }
+          // ตำแหน่ง Fellow ที่แนบหลักฐาน: อนุมัติแล้วนับเป็น Fellow ทันที
+          if (assignedMemberNo) await addFellowFromApprovedMember(assignedMemberNo, reviewer || ctx.username || 'Admin');
         } catch (createErr: any) {
           console.error('Failed to create member on slip approval:', createErr);
           return NextResponse.json(
@@ -1033,7 +1040,7 @@ export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<Nex
                 to: recipientEmail,
                 recipientName,
                 memberNo: targetMemberNo || '',
-                amountPaid: slip.amount || 1000,
+                amountPaid: slip.amount || (await getSystemSettings()).annual_membership_fee,
               });
             } else {
               console.warn(`⚠️ [SLIP APPROVAL] No recipient email found for membership slip ${slip.slip_id}`);

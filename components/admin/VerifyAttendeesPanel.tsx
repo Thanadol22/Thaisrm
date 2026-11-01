@@ -1,7 +1,7 @@
 'use client';
 
-import { configuredProgramFormat, programFormatOf } from '@/lib/services/attendanceFormatService';
-import { canChooseOnline, effectiveProgramFormat, fellowTierOf, isMainProgram, programPrice, resolveAttendanceType, tierPrice } from '@/lib/registrationRules';
+import { configuredProgramFormat, formatLabel, programFormatOf } from '@/lib/services/attendanceFormatService';
+import { effectiveProgramFormat, hasFellowPrice, isMainProgram, programPrice, resolveAttendanceType } from '@/lib/registrationRules';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
 import { OnlineAttendeesPanel } from './OnlineAttendeesPanel';
@@ -54,6 +54,11 @@ import {
   Trash2,
   Monitor,
   Laptop,
+  Hash,
+  User,
+  Building2,
+  Lock,
+  Award,
 } from 'lucide-react';
 import NamePrefixHint from '@/components/NamePrefixHint';
 
@@ -61,6 +66,21 @@ import NamePrefixHint from '@/components/NamePrefixHint';
 
 // ประเภทสมาชิกเดียวกับที่ระบบใช้แสดงผลผู้เข้าร่วม (สามัญ / ตลอดชีพ / บุคคลทั่วไป)
 const ADMIN_REG_MEMBER_TYPES = ['บุคคลทั่วไป', 'สมาชิกสามัญ', 'สมาชิกตลอดชีพ'];
+
+// ช่องกรอกแบบเดียวกับฟอร์มลงทะเบียนหน้าแรก (มีไอคอนด้านซ้าย)
+const adminRegInputClass =
+  'w-full pl-9 sm:pl-10 pr-3.5 py-2.5 rounded-xl border text-sm font-medium transition min-h-[44px] bg-slate-50 text-slate-900 border-slate-200 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-brand-600 focus:outline-none';
+const adminRegLockedInputClass =
+  'w-full pl-9 sm:pl-10 pr-3.5 py-2.5 rounded-xl border text-sm transition min-h-[44px] bg-slate-100/90 text-slate-700 border-slate-200 cursor-not-allowed select-none font-semibold';
+
+function AdminRegMemberBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 text-[13px] text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+      <Lock className="w-2.5 h-2.5" />
+      ข้อมูลสมาชิก
+    </span>
+  );
+}
 
 export interface VerifyAttendeesPanelProps {
   attendees: AttendeeItem[];
@@ -310,7 +330,6 @@ export function VerifyAttendeesPanel({
             ? 'สมาชิกตลอดชีพ'
             : 'สมาชิกสามัญ',
         position: posOption ? posOption.value : jobText ? '0 อื่นๆ' : prev.position,
-        isFellow: posOption?.value === '2 Fellow RM' ? true : prev.isFellow,
         positionOther: posOption ? '' : jobText || prev.positionOther,
       }));
       setLinkedMember({ memberNo, nameTh: m.full_name_th || '', status, isActive });
@@ -320,25 +339,70 @@ export function VerifyAttendeesPanel({
       setMemberLookup({ state: 'error', message: 'ค้นหาสมาชิกไม่สำเร็จ กรุณาลองใหม่' });
     }
   };
+
+  // อยู่ในรายชื่อ Fellow (เมนู Fellow) หรือไม่: ติ๊กราคา Fellow ให้อัตโนมัติ
+  const [fellowListed, setFellowListed] = useState<boolean | null>(null);
+  const fellowMemberNo = linkedMember?.memberNo || '';
+  const fellowEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminRegData.email.trim()) ? adminRegData.email.trim().toLowerCase() : '';
+  useEffect(() => {
+    if (!isAddModalOpen || (!fellowMemberNo && !fellowEmail)) {
+      setFellowListed(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/admin/fellows/check?memberNo=${encodeURIComponent(fellowMemberNo)}&email=${encodeURIComponent(fellowEmail)}`);
+        const json = await res.json().catch(() => null);
+        if (cancelled || !json?.success) return;
+        setFellowListed(Boolean(json.isFellow));
+        setAdminRegData((prev) => ({ ...prev, isFellow: Boolean(json.isFellow) }));
+      } catch {
+        if (!cancelled) setFellowListed(null);
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isAddModalOpen, fellowMemberNo, fellowEmail]);
+
+  // กรอกเลขสมาชิกแล้วค้นหาอัตโนมัติ เหมือนฟอร์มลงทะเบียนหน้าแรก
+  useEffect(() => {
+    const raw = adminRegData.memberNo.trim();
+    if (!isAddModalOpen || !raw || linkedMember) return;
+    const timer = setTimeout(() => handleLookupAdminRegMember(raw), 600);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adminRegData.memberNo, isAddModalOpen, linkedMember]);
   const adminRegActivities = useMemo<any[]>(
     () => (Array.isArray(adminRegMeeting?.activities) ? adminRegMeeting.activities.filter((a: any) => a && a.id) : []),
     [adminRegMeeting]
   );
   const adminRegIsMember = adminRegData.memberType !== 'บุคคลทั่วไป';
-  // ราคา fellow ของการประชุมหลัก (0 ทั้งหมด = ยังไม่ได้ตั้ง ใช้ราคาปกติ)
-  const adminRegFellowTier = fellowTierOf(adminRegMeeting);
   const adminRegMainAct = adminRegActivities.find(isMainProgram);
   const adminRegSelectedActs = adminRegActivities.filter((a) => adminRegData.selectedPrograms.includes(String(a.id)));
   // ออนไลน์สงวนสิทธิ์เฉพาะสมาชิกสถานะปกติ (ต้องผูกเลขสมาชิกก่อน) และต้องมีหลักสูตรที่เปิดออนไลน์
   const adminRegCanOnline = Boolean(linkedMember?.isActive);
-  const adminRegHasOnlineProgram = adminRegSelectedActs.some((a) => configuredProgramFormat(a) !== 'onsite');
   const adminRegAttendanceType = resolveAttendanceType(adminRegData.attendanceType, adminRegSelectedActs, adminRegCanOnline);
-  const adminRegIsOnline = adminRegAttendanceType === 'online';
   // รูปแบบและราคาใช้กฎกลางชุดเดียวกับหน้าลงทะเบียน (lib/registrationRules.ts)
   const getAdminRegPrice = (act: any) =>
     programPrice(act, adminRegMeeting, adminRegIsMember, effectiveProgramFormat(act, adminRegAttendanceType), {
       fellow: adminRegData.isFellow,
     });
+  // ราคา Fellow ของหลักสูตรที่เลือก จากตารางราคาที่ตั้งตอนสร้างการประชุม (แถว Fellow ว่าง = ใช้ราคาปกติ)
+  // ช่อง Fellow ที่เว้นว่าง = ไม่มีราคา Fellow ของกรณีนั้น จึงแสดงเฉพาะหลักสูตรที่ราคา Fellow ต่างจากราคาปกติ
+  const adminRegFellowPrices = adminRegSelectedActs
+    .filter((a) => hasFellowPrice(a, adminRegMeeting))
+    .map((a) => {
+      const format = effectiveProgramFormat(a, adminRegAttendanceType);
+      return {
+        name: String(a.name || a.id),
+        price: programPrice(a, adminRegMeeting, adminRegIsMember, format, { fellow: true }),
+        normal: programPrice(a, adminRegMeeting, adminRegIsMember, format),
+      };
+    })
+    .filter((f) => f.price !== f.normal);
   const adminRegFullTotal = adminRegSelectedActs.reduce((sum, a) => sum + getAdminRegPrice(a), 0);
   const adminRegTotal = adminRegData.isFree ? 0 : adminRegFullTotal;
   // ที่นั่งคงเหลือของหลักสูตรที่จำกัดจำนวน (null = ไม่จำกัด)
@@ -391,8 +455,18 @@ export function VerifyAttendeesPanel({
   const handleCreateAdminReg = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
-    if (adminRegData.memberNo.trim() && !linkedMember) {
-      alert('กรุณากดค้นหาเลขสมาชิกก่อน หรือลบเลขสมาชิกออกหากไม่ใช่สมาชิก');
+    if (memberLookup.state === 'loading') {
+      alert('กำลังตรวจสอบเลขสมาชิก กรุณารอสักครู่');
+      return;
+    }
+    // ไม่บังคับกรอก: เลขสมาชิกที่ไม่พบในระบบให้แอดมินยืนยันว่าบันทึกเป็นบุคคลทั่วไป
+    if (
+      adminRegData.memberNo.trim() &&
+      !linkedMember &&
+      !confirm(`ไม่พบเลขสมาชิก ${adminRegData.memberNo.trim()} ในระบบ
+
+บันทึกเป็นบุคคลทั่วไปหรือไม่`)
+    ) {
       return;
     }
     if (priorReg) {
@@ -416,6 +490,28 @@ export function VerifyAttendeesPanel({
     if (emailTrimmed && !linkedMember && !isPersonalEmail(emailTrimmed)) {
       alert(personalEmailRequiredMessage('th'));
       return;
+    }
+    // ติ๊ก Fellow ให้คนที่ไม่อยู่ในรายชื่อ: ถามว่าจะเพิ่มเข้ารายชื่อด้วยไหม (ครั้งหน้าระบบจะคิดราคา Fellow ให้เอง)
+    if (adminRegData.isFellow && fellowListed !== true && (linkedMember || emailTrimmed)) {
+      const who = adminRegData.nameTh.trim() || adminRegData.nameEn.trim() || emailTrimmed;
+      if (confirm(`${who} ยังไม่อยู่ในรายชื่อ Fellow
+
+เพิ่มเข้ารายชื่อด้วยหรือไม่ (ตรวจสอบแล้วว่าเป็น Fellow)`)) {
+        const res = await fetch('/api/admin/fellows', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            memberNo: linkedMember?.memberNo || '',
+            fullNameTh: adminRegData.nameTh.trim(),
+            fullNameEn: adminRegData.nameEn.trim(),
+            email: emailTrimmed,
+            note: 'เพิ่มจากการลงทะเบียนผู้เข้าร่วมโดยแอดมิน',
+          }),
+        }).catch(() => null);
+        const json = await res?.json().catch(() => null);
+        if (!json?.success && res?.status !== 409) alert(`เพิ่มเข้ารายชื่อ Fellow ไม่สำเร็จ: ${json?.error || 'เกิดข้อผิดพลาด'} การลงทะเบียนครั้งนี้ยังใช้ราคา Fellow`);
+        else setFellowListed(true);
+      }
     }
     const isOtherPosition = adminRegData.position === '0 อื่นๆ';
 
@@ -1775,7 +1871,7 @@ export function VerifyAttendeesPanel({
         typeof document !== 'undefined' &&
         createPortal(
           <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in">
-            <div className="bg-white rounded-2xl sm:rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto space-y-4">
+            <div className="bg-white rounded-2xl sm:rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center text-brand-600">
@@ -1791,169 +1887,202 @@ export function VerifyAttendeesPanel({
                 </button>
               </div>
 
-              <form onSubmit={handleCreateAdminReg} className="space-y-3.5 text-xs sm:text-sm">
+              <form onSubmit={handleCreateAdminReg} noValidate className="space-y-3.5 sm:space-y-4 text-xs sm:text-sm">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">รอบการประชุมที่ลงทะเบียน *</label>
-                  <select
-                    value={adminRegData.meetingId}
-                    onChange={(e) => {
-                      setAdminRegData({ ...adminRegData, meetingId: e.target.value });
-                      if (linkedMember) checkAdminRegRegistration(e.target.value, { memberNo: linkedMember.memberNo });
-                    }}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 font-medium focus:bg-white focus:outline-none focus:border-brand-600"
-                    required
-                  >
-                    {meetings.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.titleTh} ({m.date})
-                      </option>
-                    ))}
-                  </select>
+                  <label className="block text-[13px] sm:text-sm font-bold text-slate-700 mb-1">รอบการประชุมที่ลงทะเบียน</label>
+                  <div className="relative">
+                    <CalendarDays className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <select
+                      value={adminRegData.meetingId}
+                      onChange={(e) => {
+                        setAdminRegData({ ...adminRegData, meetingId: e.target.value });
+                        if (linkedMember) checkAdminRegRegistration(e.target.value, { memberNo: linkedMember.memberNo });
+                      }}
+                      className={`${adminRegInputClass} pr-3.5 cursor-pointer`}
+                    >
+                      {meetings.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.titleTh} ({m.date})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
-                {/* เลขสมาชิก: ค้นหาแล้วเติมข้อมูลอัตโนมัติ */}
-                <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-3 space-y-2">
-                  <label className="block text-xs font-bold text-slate-700">
-                    เลขสมาชิก <span className="font-normal text-slate-500">ถ้าเป็นสมาชิก กรอกแล้วกดค้นหาเพื่อเติมข้อมูลอัตโนมัติ</span>
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={adminRegData.memberNo}
-                      disabled={!!linkedMember}
-                      onChange={(e) => {
-                        setAdminRegData({ ...adminRegData, memberNo: e.target.value.replace(/\s/g, '').slice(0, 20) });
-                        if (memberLookup.state === 'error') setMemberLookup({ state: 'idle' });
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleLookupAdminRegMember();
-                        }
-                      }}
-                      placeholder="เช่น 0123"
-                      className="flex-1 min-w-0 bg-white border border-slate-300 rounded-xl px-3 py-2 font-mono font-bold text-slate-800 focus:outline-none focus:border-brand-600 disabled:bg-slate-100 disabled:text-slate-500"
-                    />
-                    {linkedMember ? (
-                      <Btn variant="secondary" icon={X} onClick={unlinkAdminRegMember}>
-                        ยกเลิกการผูก
-                      </Btn>
-                    ) : (
-                      <Btn
-                        variant="primary"
-                        icon={Search}
-                        loading={memberLookup.state === 'loading'}
-                        disabled={!adminRegData.memberNo.trim()}
-                        onClick={() => handleLookupAdminRegMember()}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5">
+                  {/* 1. รหัสสมาชิก: กรอกแล้วระบบดึงข้อมูลอัตโนมัติ เหมือนหน้าลงทะเบียน */}
+                  <div className="sm:col-span-2 bg-brand-50/70 border border-brand-200 rounded-2xl p-3 sm:p-4 space-y-1.5 sm:space-y-2">
+                    <div className="flex items-center justify-between flex-wrap gap-1.5">
+                      <label className="text-sm font-black text-slate-800 flex items-center gap-1.5">
+                        <Hash className="w-4 h-4 text-brand-600" />
+                        <span>รหัสสมาชิก TSRM</span>
+                      </label>
+                      <span className="text-[13px] text-brand-700 font-extrabold bg-white border border-brand-200 px-2.5 py-0.5 rounded-full">
+                        กรอกเลขสมาชิกเพื่อดึงข้อมูลอัตโนมัติ
+                      </span>
+                    </div>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none font-mono font-bold text-sm text-slate-400">#</span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={adminRegData.memberNo}
+                        onChange={(e) => {
+                          const value = e.target.value.replace(/\s/g, '').slice(0, 20);
+                          if (linkedMember && value !== linkedMember.memberNo) unlinkAdminRegMember();
+                          setAdminRegData({ ...adminRegData, memberNo: value });
+                          if (memberLookup.state === 'error') setMemberLookup({ state: 'idle' });
+                        }}
+                        placeholder="กรอกเลขสมาชิก เว้นว่างหากไม่ใช่สมาชิก"
+                        className={`w-full pl-9 sm:pl-10 ${adminRegData.memberNo ? 'pr-9' : 'pr-3.5'} py-2.5 bg-white text-slate-900 rounded-xl border text-sm font-mono font-bold tracking-wider placeholder:font-sans placeholder:tracking-normal placeholder:font-normal placeholder:text-slate-400 focus:ring-2 focus:outline-none transition min-h-[44px] ${
+                          linkedMember
+                            ? linkedMember.isActive
+                              ? 'border-emerald-500 ring-1 ring-emerald-400/50 focus:ring-emerald-500'
+                              : 'border-amber-400 ring-1 ring-amber-300 focus:ring-amber-500'
+                            : memberLookup.state === 'error'
+                              ? 'border-rose-400 ring-1 ring-rose-300 focus:ring-rose-500'
+                              : 'border-slate-300 focus:ring-brand-600'
+                        }`}
+                      />
+                      {adminRegData.memberNo && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            unlinkAdminRegMember();
+                            setAdminRegData({ ...adminRegData, memberNo: '' });
+                          }}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition cursor-pointer"
+                          title="ล้างเลขสมาชิก"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                    {memberLookup.state === 'loading' && (
+                      <p className="text-[13px] font-bold text-brand-800 bg-brand-100/80 border border-brand-200 px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                        กำลังตรวจสอบเลขสมาชิก...
+                      </p>
+                    )}
+                    {memberLookup.state === 'error' && (
+                      <p className="text-[13px] font-bold text-rose-800 bg-rose-100/90 border border-rose-300/80 px-2.5 py-1 rounded-lg">
+                        {memberLookup.message}
+                      </p>
+                    )}
+                    {linkedMember && (
+                      <p
+                        className={`text-[13px] font-bold px-2.5 py-1 rounded-lg border flex items-center gap-1.5 ${
+                          linkedMember.isActive
+                            ? 'text-emerald-800 bg-emerald-100/90 border-emerald-300/80'
+                            : 'text-amber-800 bg-amber-100/90 border-amber-300/80'
+                        }`}
                       >
-                        ค้นหา
-                      </Btn>
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        {linkedMember.isActive
+                          ? `สมาชิกเลขที่ ${linkedMember.memberNo} ${linkedMember.nameTh} เติมข้อมูลจากฐานข้อมูลแล้ว`
+                          : `สมาชิกเลขที่ ${linkedMember.memberNo} ${linkedMember.nameTh} สถานะไม่ปกติ คิดราคาบุคคลทั่วไป`}
+                      </p>
                     )}
                   </div>
-                  {memberLookup.state === 'error' && (
-                    <p className="text-[11px] font-semibold text-rose-600">{memberLookup.message}</p>
-                  )}
-                  {linkedMember && (
-                    <div className="space-y-1">
-                      <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
-                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                        ผูกกับสมาชิกเลขที่ {linkedMember.memberNo} {linkedMember.nameTh} เติมข้อมูลจากฐานข้อมูลแล้ว
-                      </p>
-                      {!linkedMember.isActive && (
-                        <p className="text-[11px] font-semibold text-amber-700">
-                          สมาชิกภาพหมดอายุ คิดราคาบุคคลทั่วไป
-                        </p>
-                      )}
 
+                  {linkedMember && (
+                    <div className="sm:col-span-2 bg-emerald-50/90 border border-emerald-200/90 rounded-xl px-3 py-2 flex items-center gap-2 text-[13px] sm:text-sm text-emerald-900 font-semibold">
+                      <Lock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>ชื่อใช้ตามข้อมูลสมาชิก ล้างเลขสมาชิกเพื่อแก้ไข ช่องอื่นแก้ไขได้</span>
                     </div>
                   )}
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* 2. ชื่อ-นามสกุล (ไทย) */}
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      ชื่อ-นามสกุล
-                    </label>
-                    <input
-                      type="text"
-                      readOnly={!!linkedMember}
-                      title={linkedMember ? 'ชื่อตามข้อมูลสมาชิก ยกเลิกการผูกเพื่อแก้ไข' : undefined}
-                      value={adminRegData.nameTh}
-                      onChange={(e) =>
-                        setAdminRegData({
-                          ...adminRegData,
-                          nameTh: e.target.value.replace(/[^\u0E00-\u0E7F\s\.\-]/g, ''),
-                        })
-                      }
-                      placeholder="ชื่อ-นามสกุล"
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-none focus:border-brand-600"
-                    />
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[13px] sm:text-sm font-bold text-slate-700">ชื่อ-นามสกุล</label>
+                      {linkedMember && <AdminRegMemberBadge />}
+                    </div>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        readOnly={!!linkedMember}
+                        value={adminRegData.nameTh}
+                        onChange={(e) =>
+                          setAdminRegData({
+                            ...adminRegData,
+                            nameTh: e.target.value.replace(/[^฀-๿\s\.\-]/g, ''),
+                          })
+                        }
+                        placeholder="ชื่อ-นามสกุล"
+                        className={linkedMember ? adminRegLockedInputClass : adminRegInputClass}
+                      />
+                    </div>
                     <NamePrefixHint script="th" />
                   </div>
+
+                  {/* 3. ชื่อ-นามสกุล (อังกฤษ) */}
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      ชื่อ-นามสกุล ภาษาอังกฤษ
-                    </label>
-                    <input
-                      type="text"
-                      value={adminRegData.nameEn}
-                      onChange={(e) =>
-                        setAdminRegData({ ...adminRegData, nameEn: e.target.value.replace(/[^a-zA-Z\s\.\-']/g, '') })
-                      }
-                      placeholder="Full Name (English)"
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-none focus:border-brand-600"
-                    />
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[13px] sm:text-sm font-bold text-slate-700">ชื่อ-นามสกุล ภาษาอังกฤษ</label>
+                    </div>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={adminRegData.nameEn}
+                        onChange={(e) =>
+                          setAdminRegData({ ...adminRegData, nameEn: e.target.value.replace(/[^a-zA-Z\s\.\-']/g, '') })
+                        }
+                        placeholder="Full Name (English)"
+                        className={adminRegInputClass}
+                      />
+                    </div>
                     <NamePrefixHint script="en" />
                   </div>
-                </div>
 
-                {!linkedMember && (nameMatchLoading || nameMatches.length > 0) && (
-                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2">
-                    <p className="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-amber-900">
-                      <Search className="w-3.5 h-3.5 shrink-0" />
-                      {nameMatchLoading && nameMatches.length === 0
-                        ? 'กำลังค้นหาชื่อในข้อมูลสมาชิก...'
-                        : `พบสมาชิกที่ชื่อใกล้เคียง ${nameMatches.length} คน ตรวจสอบแล้วกดผูกเพื่อคิดราคาสมาชิก`}
-                    </p>
-                    {nameMatches.map((m) => {
-                      const st = m.status.toLowerCase();
-                      const isActive = st === '' || st === 'active';
-                      return (
-                        <div
-                          key={m.memberNo}
-                          className="flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-white px-3 py-2"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-slate-900 truncate">
-                              {m.nameTh || m.nameEn}
-                              {m.nameTh && m.nameEn && <span className="ml-1.5 font-semibold text-slate-500">{m.nameEn}</span>}
-                            </p>
-                            <p className="text-[11px] text-slate-500 truncate">
-                              เลขสมาชิก <span className="font-mono font-bold text-slate-700">{m.memberNo}</span>
-                              {' · '}
-                              <span className={isActive ? 'text-emerald-700 font-semibold' : 'text-rose-600 font-semibold'}>
-                                {isActive ? 'สถานะปกติ' : 'ไม่ปกติ'}
-                              </span>
-                              {m.workplace && ` · ${m.workplace}`}
-                              {m.email && ` · ${m.email}`}
-                            </p>
-                          </div>
-                          <Btn
-                            variant="primary"
-                            icon={Check}
-                            loading={memberLookup.state === 'loading'}
-                            onClick={() => handleLookupAdminRegMember(m.memberNo)}
+                  {!linkedMember && (nameMatchLoading || nameMatches.length > 0) && (
+                    <div className="sm:col-span-2 rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2">
+                      <p className="flex items-center gap-1.5 text-[13px] font-bold text-amber-900">
+                        <Search className="w-3.5 h-3.5 shrink-0" />
+                        {nameMatchLoading && nameMatches.length === 0
+                          ? 'กำลังค้นหาชื่อในข้อมูลสมาชิก...'
+                          : `พบสมาชิกที่ชื่อใกล้เคียง ${nameMatches.length} คน ตรวจสอบแล้วกดผูกเพื่อคิดราคาสมาชิก`}
+                      </p>
+                      {nameMatches.map((m) => {
+                        const st = m.status.toLowerCase();
+                        const isActive = st === '' || st === 'active';
+                        return (
+                          <div
+                            key={m.memberNo}
+                            className="flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-white px-3 py-2"
                           >
-                            ผูก
-                          </Btn>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-slate-900 truncate">
+                                {m.nameTh || m.nameEn}
+                                {m.nameTh && m.nameEn && <span className="ml-1.5 font-semibold text-slate-500">{m.nameEn}</span>}
+                              </p>
+                              <p className="text-[11px] text-slate-500 truncate">
+                                เลขสมาชิก <span className="font-mono font-bold text-slate-700">{m.memberNo}</span>
+                                {' · '}
+                                <span className={isActive ? 'text-emerald-700 font-semibold' : 'text-rose-600 font-semibold'}>
+                                  {isActive ? 'สถานะปกติ' : 'ไม่ปกติ'}
+                                </span>
+                                {m.workplace && ` · ${m.workplace}`}
+                                {m.email && ` · ${m.email}`}
+                              </p>
+                            </div>
+                            <Btn
+                              variant="primary"
+                              icon={Check}
+                              loading={memberLookup.state === 'loading'}
+                              onClick={() => handleLookupAdminRegMember(m.memberNo)}
+                            >
+                              ผูก
+                            </Btn>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* 4. อีเมล */}
                   <div>
                     <SmartEmailInput
                       value={adminRegData.email}
@@ -1967,138 +2096,111 @@ export function VerifyAttendeesPanel({
                       personalOnly={!linkedMember}
                     />
                   </div>
+
+                  {/* 5. หน่วยงาน */}
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      หน่วยงาน / บริษัท
-                    </label>
-                    <input
-                      type="text"
-                      value={adminRegData.workplace}
-                      onChange={(e) => setAdminRegData({ ...adminRegData, workplace: e.target.value })}
-                      placeholder="โรงพยาบาล / คลินิก / บริษัท"
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-none focus:border-brand-600"
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[13px] sm:text-sm font-bold text-slate-700">หน่วยงาน / บริษัท</label>
+                    </div>
+                    <div className="relative">
+                      <Building2 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={adminRegData.workplace}
+                        onChange={(e) => setAdminRegData({ ...adminRegData, workplace: e.target.value })}
+                        placeholder="โรงพยาบาล / คลินิก / บริษัท"
+                        className={adminRegInputClass}
+                      />
+                    </div>
+                  </div>
+
+                  {/* 6. ตำแหน่ง */}
+                  <div className="sm:col-span-2">
+                    <PositionSelect
+                      value={adminRegData.position}
+                      onChange={(val) => setAdminRegData({ ...adminRegData, position: val })}
+                      otherValue={adminRegData.positionOther}
+                      onOtherChange={(val) => setAdminRegData({ ...adminRegData, positionOther: val })}
+                      label="ตำแหน่ง"
                     />
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">ประเภทสมาชิก</label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {ADMIN_REG_MEMBER_TYPES.map((type) => {
-                      const isActive = adminRegData.memberType === type;
-                      return (
-                        <button
-                          key={type}
-                          type="button"
-                          onClick={() => setAdminRegData({ ...adminRegData, memberType: type })}
-                          className={`px-2 py-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                            isActive
-                              ? 'bg-blue-50 border-brand-600 text-brand-600 ring-1 ring-brand-600/30'
-                              : 'bg-slate-50 border-slate-300 text-slate-600 hover:border-slate-400'
-                          }`}
-                        >
-                          {type}
-                        </button>
-                      );
-                    })}
+                {/* ประเภทสมาชิกและ Fellow: ใช้คิดราคา (ผูกเลขสมาชิกแล้วระบบเลือกให้) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5">
+                  <div>
+                    <label className="block text-[13px] sm:text-sm font-bold text-slate-700 mb-1">ประเภทสมาชิก</label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {ADMIN_REG_MEMBER_TYPES.map((type) => {
+                        const isActive = adminRegData.memberType === type;
+                        return (
+                          <button
+                            key={type}
+                            type="button"
+                            onClick={() => setAdminRegData({ ...adminRegData, memberType: type })}
+                            className={`px-2 py-2 rounded-xl border text-xs font-bold transition cursor-pointer min-h-[42px] ${
+                              isActive
+                                ? 'bg-white border-brand-600 text-brand-600 ring-1 ring-brand-600/30'
+                                : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
+                            }`}
+                          >
+                            {type}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">รูปแบบการเข้าร่วม</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(['onsite', 'online'] as const).map((fmt) => {
-                      const isActive = adminRegAttendanceType === fmt;
-                      const isAllowed = fmt === 'onsite' || canChooseOnline(adminRegSelectedActs, adminRegCanOnline);
-                      return (
-                        <button
-                          key={fmt}
-                          type="button"
-                          disabled={!isAllowed}
-                          onClick={() => setAdminRegData({ ...adminRegData, attendanceType: fmt })}
-                          className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl border text-xs font-bold transition ${
-                            !isAllowed
-                              ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
-                              : isActive
-                              ? fmt === 'online'
-                                ? 'bg-violet-50 border-violet-500 text-violet-700 ring-1 ring-violet-300 cursor-pointer'
-                                : 'bg-blue-50 border-brand-600 text-brand-600 ring-1 ring-brand-600/30 cursor-pointer'
-                              : 'bg-slate-50 border-slate-300 text-slate-600 hover:border-slate-400 cursor-pointer'
-                          }`}
-                        >
-                          {fmt === 'onsite' ? <MapPin className="w-3.5 h-3.5" /> : <Monitor className="w-3.5 h-3.5" />}
-                          {fmt === 'onsite' ? 'ออนไซต์' : 'ออนไลน์'}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {!adminRegCanOnline && adminRegHasOnlineProgram && (
-                    <p className="mt-1 text-[11px] text-slate-500">ออนไลน์ได้เฉพาะสมาชิกสถานะปกติ ผูกเลขสมาชิกก่อนจึงเลือกได้</p>
-                  )}
-                  {adminRegIsOnline && (
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      ใช้ราคาออนไลน์ของการประชุมหลัก เวิร์กช็อปที่จัดออนไซต์อย่างเดียวยังเป็นออนไซต์
-                    </p>
-                  )}
-                </div>
-
-                <label
-                  className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer transition ${
-                    adminRegData.isFellow ? 'border-violet-400 bg-violet-50 ring-1 ring-violet-300' : 'border-slate-300 bg-slate-50 hover:border-slate-400'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={adminRegData.isFellow}
-                    onChange={(e) => setAdminRegData({ ...adminRegData, isFellow: e.target.checked })}
-                    className="mt-0.5 w-4 h-4 accent-violet-600 cursor-pointer"
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-xs font-bold text-slate-800">ลงทะเบียนเป็น Fellow</span>
-                    <span className="block text-[11px] text-slate-500">
-                      {adminRegFellowTier
-                        ? `ใช้ราคา Fellow ${adminRegIsOnline ? 'ออนไลน์' : 'ออนไซต์'}ของการประชุมหลัก สมาชิก ${tierPrice(adminRegFellowTier, true, adminRegAttendanceType).toLocaleString()} บาท บุคคลทั่วไป ${tierPrice(adminRegFellowTier, false, adminRegAttendanceType).toLocaleString()} บาท`
-                        : 'การประชุมนี้ยังไม่ได้ตั้งราคา Fellow จะบันทึกว่าเป็น Fellow แต่คิดราคาปกติ'}
+                  <label
+                    className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer transition self-end ${
+                      adminRegData.isFellow ? 'border-violet-400 bg-violet-50 ring-1 ring-violet-300' : 'border-slate-200 bg-slate-50 hover:border-slate-300'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={adminRegData.isFellow}
+                      onChange={(e) => setAdminRegData({ ...adminRegData, isFellow: e.target.checked })}
+                      className="mt-0.5 w-4 h-4 accent-violet-600 cursor-pointer"
+                    />
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-1.5 flex-wrap text-xs font-bold text-slate-800">
+                        ลงทะเบียนเป็น Fellow
+                        {fellowListed && (
+                          <span className="text-[11px] font-bold px-1.5 py-0.5 rounded border bg-emerald-50 text-emerald-700 border-emerald-200">อยู่ในรายชื่อ Fellow</span>
+                        )}
+                      </span>
+                      <span className="block text-[11px] text-slate-500 text-pretty">
+                        {adminRegSelectedActs.length === 0
+                          ? 'เลือกหลักสูตรก่อน ระบบจะแสดงราคา Fellow ที่ตั้งไว้ในการประชุม'
+                          : adminRegFellowPrices.length > 0
+                          ? `ราคา Fellow ${adminRegIsMember ? 'สมาชิก' : 'บุคคลทั่วไป'} ${adminRegFellowPrices.map((f) => `${f.name} ${f.price.toLocaleString()} บาท`).join(' · ')}`
+                          : `หลักสูตรที่เลือกไม่มีราคา Fellow สำหรับ${adminRegIsMember ? 'สมาชิก' : 'บุคคลทั่วไป'} จะคิดราคาปกติ`}
+                      </span>
                     </span>
-                  </span>
-                </label>
+                  </label>
+                </div>
 
-                <PositionSelect
-                  value={adminRegData.position}
-                  onChange={(val) => setAdminRegData({ ...adminRegData, position: val })}
-                  label="ตำแหน่ง"
-                  showOtherInput={false}
-                />
-                {adminRegData.position === '0 อื่นๆ' && (
-                  <input
-                    type="text"
-                    value={adminRegData.positionOther}
-                    onChange={(e) => setAdminRegData({ ...adminRegData, positionOther: e.target.value })}
-                    placeholder="โปรดระบุตำแหน่งอื่นๆ..."
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:bg-white focus:outline-none focus:border-brand-600"
-                  />
-                )}
-
-                <div className="space-y-2">
+                {/* เลือกหลักสูตร: การ์ดแบบเดียวกับหน้าลงทะเบียน เลือกรูปแบบการเข้าร่วมในการ์ด */}
+                <div className="space-y-2 pt-1">
                   <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-slate-700">
-                      โปรแกรมที่เข้าร่วม
+                    <label className="text-sm font-black text-slate-800 flex items-center gap-1.5">
+                      <Award className="w-4 h-4 text-brand-600" />
+                      <span>เลือกหลักสูตรที่ต้องการเข้าร่วม</span>
                     </label>
                     {adminRegActivities.length > 0 && (
-                      <span className="text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
+                      <span className="text-[13px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
                         เลือกแล้ว {adminRegSelectedActs.length} รายการ
                       </span>
                     )}
                   </div>
 
                   {priorReg && (
-                    <div className="mb-2 p-2.5 rounded-xl border border-amber-300 bg-amber-50 text-[11px] sm:text-xs font-semibold text-amber-900 leading-relaxed">
+                    <div className="p-3 rounded-xl border border-amber-300 bg-amber-50 text-[13px] font-semibold text-amber-900 leading-relaxed">
                       {linkedMember ? 'สมาชิกคนนี้' : 'อีเมลนี้'}ลงทะเบียนการประชุมรอบนี้ไว้แล้ว
                       {priorReg.registeredVia ? `: ${priorReg.registeredVia}` : ''} เลือกได้เฉพาะกิจกรรมที่ยังไม่ได้ลง ระบบจะบันทึกเป็นรายการเพิ่ม
                     </div>
                   )}
                   {adminRegActivities.length === 0 ? (
-                    <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5">
+                    <p className="text-sm text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5">
                       รอบการประชุมนี้ยังไม่มีรายการโปรแกรม
                     </p>
                   ) : (
@@ -2109,68 +2211,166 @@ export function VerifyAttendeesPanel({
                         const isSelected = !isRegistered && adminRegData.selectedPrograms.includes(id);
                         const price = getAdminRegPrice(act);
                         const remainingSeats = adminRegRemainingSeats(act);
+                        const fmt = configuredProgramFormat(act);
+
+                        if (isRegistered) {
+                          return (
+                            <div
+                              key={id}
+                              className="p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 bg-slate-100/80 text-slate-500 flex items-center justify-between gap-3 cursor-not-allowed"
+                            >
+                              <div className="flex-1 min-w-0">
+                                <span className="inline-block text-xs font-black px-2 py-0.5 rounded border mb-1 bg-emerald-100 text-emerald-700 border-emerald-200">
+                                  ลงไว้แล้ว
+                                </span>
+                                <h4 className="text-sm font-bold leading-snug">{act.name || id}</h4>
+                              </div>
+                              <Lock className="w-4 h-4 text-slate-400 shrink-0" />
+                            </div>
+                          );
+                        }
+
+                        // ออนไลน์ของหลักสูตรที่เปิดทั้งสองแบบสงวนสิทธิ์เฉพาะสมาชิกสถานะปกติ
+                        const onlineBlocked = fmt === 'both' && !adminRegCanOnline;
+                        const chosen = programFormatOf(act, adminRegAttendanceType);
+
                         return (
-                          <button
+                          <div
                             key={id}
-                            type="button"
-                            disabled={isRegistered}
-                            onClick={() => toggleAdminRegProgram(id)}
-                            className={`p-3 rounded-xl border text-left transition flex items-center justify-between gap-3 ${
-                              isRegistered
-                                ? 'bg-slate-100 border-slate-200 opacity-70 cursor-not-allowed'
-                                : 'cursor-pointer'
-                            } ${
-                              isRegistered
-                                ? ''
-                                : isSelected
-                                ? 'bg-blue-50/90 border-brand-600 ring-1 ring-brand-600/30'
+                            className={`rounded-xl sm:rounded-2xl border transition-all overflow-hidden ${
+                              isSelected
+                                ? 'bg-brand-50 border-brand-600 ring-1 ring-brand-600/30'
                                 : 'bg-slate-50/80 border-slate-200 hover:border-slate-300'
                             }`}
                           >
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-1.5 mb-1 flex-wrap">
-                                <span
-                                  className={`text-[10px] font-black px-2 py-0.5 rounded shrink-0 ${
-                                    isSelected
-                                      ? act.type === 'main'
-                                        ? 'bg-brand-600 text-white'
-                                        : 'bg-indigo-600 text-white'
-                                      : 'bg-slate-200 text-slate-700'
+                            <button
+                              type="button"
+                              onClick={() => toggleAdminRegProgram(id)}
+                              className="w-full p-3 sm:p-4 text-left flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99]"
+                            >
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-1.5 mb-1 flex-wrap">
+                                  <span
+                                    className={`text-xs font-black px-2 py-0.5 rounded shrink-0 ${
+                                      isSelected
+                                        ? isMainProgram(act)
+                                          ? 'bg-brand-600 text-white'
+                                          : 'bg-indigo-600 text-white'
+                                        : 'bg-slate-200 text-slate-700'
+                                    }`}
+                                  >
+                                    {isMainProgram(act) ? 'หลักสูตรหลัก' : 'เวิร์กช็อป'}
+                                  </span>
+                                  <span
+                                    className={`text-xs font-extrabold px-2 py-0.5 rounded shrink-0 border ${
+                                      fmt === 'online'
+                                        ? 'bg-sky-50 text-sky-700 border-sky-200'
+                                        : fmt === 'both'
+                                          ? 'bg-purple-50 text-purple-700 border-purple-200'
+                                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    }`}
+                                  >
+                                    {formatLabel(fmt, 'th')}
+                                  </span>
+                                  {act.date && (
+                                    <span className="text-[13px] text-slate-500 flex items-center gap-1">
+                                      <CalendarDays className="w-3 h-3 text-slate-400 shrink-0" />
+                                      <span className="truncate">{act.date}</span>
+                                    </span>
+                                  )}
+                                  {remainingSeats !== null && (
+                                    <span
+                                      className={`text-xs font-extrabold px-2 py-0.5 rounded shrink-0 border ${
+                                        remainingSeats === 0
+                                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                          : remainingSeats <= 10
+                                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                            : 'bg-slate-50 text-slate-600 border-slate-200'
+                                      }`}
+                                    >
+                                      {remainingSeats === 0 ? 'ที่นั่งเต็มแล้ว' : `เหลือ ${remainingSeats} ที่นั่ง`}
+                                    </span>
+                                  )}
+                                </div>
+                                <h4 className="text-sm font-extrabold leading-snug text-slate-900">{act.name || id}</h4>
+                              </div>
+                              <div className="flex items-center gap-2.5 shrink-0">
+                                <span className="text-sm font-extrabold text-slate-700">
+                                  {price > 0 ? `${price.toLocaleString()} บาท` : 'ฟรี'}
+                                </span>
+                                <div
+                                  className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center ${
+                                    isSelected ? 'bg-brand-600 text-white' : 'border border-slate-300 bg-white'
                                   }`}
                                 >
-                                  {act.type === 'main' ? 'หลักสูตรหลัก' : 'เวิร์กช็อป'}
-                                </span>
-                                {act.date && <span className="text-[11px] text-slate-500 truncate">{act.date}</span>}
+                                  {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                                </div>
                               </div>
-                              <p className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">{act.name || id}</p>
-                            </div>
-                            <div className="flex items-center gap-2.5 shrink-0">
-                              {!isRegistered && remainingSeats !== null && (
-                                <span
-                                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                                    remainingSeats === 0 ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600'
-                                  }`}
-                                >
-                                  {remainingSeats === 0 ? 'ที่นั่งเต็ม' : `เหลือ ${remainingSeats} ที่`}
-                                </span>
-                              )}
-                              <span className="text-xs font-extrabold text-slate-700">
-                                {isRegistered ? 'ลงไว้แล้ว' : price > 0 ? `${price.toLocaleString()} บาท` : 'ฟรี'}
-                              </span>
-                              <div
-                                className={`w-5 h-5 rounded-full flex items-center justify-center ${
-                                  isSelected ? 'bg-brand-600 text-white' : 'border border-slate-300 bg-white'
-                                }`}
-                              >
-                                {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                            </button>
+
+                            {/* รูปแบบการเข้าร่วมของหลักสูตรนี้: รูปแบบที่ไม่ได้เปิดเป็นสีเทาและกดไม่ได้ */}
+                            {isSelected && (
+                              <div className="px-3 sm:px-4 pb-3 sm:pb-4 pt-2.5 border-t border-brand-200/70">
+                                <p className="text-xs font-bold text-slate-500 mb-1.5">รูปแบบการเข้าร่วม</p>
+                                <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                                  {([
+                                    { value: 'onsite' as const, Icon: MapPin, label: 'เข้าร่วมที่งาน' },
+                                    { value: 'online' as const, Icon: Monitor, label: 'เข้าร่วมออนไลน์' },
+                                  ]).map(({ value, Icon, label }) => {
+                                    const allowed = fmt === 'both' ? !(value === 'online' && onlineBlocked) : fmt === value;
+                                    const active = allowed && chosen === value;
+                                    const selectable = allowed && fmt === 'both';
+                                    return (
+                                      <button
+                                        key={value}
+                                        type="button"
+                                        disabled={!allowed}
+                                        aria-pressed={active}
+                                        onClick={() => {
+                                          if (selectable) setAdminRegData({ ...adminRegData, attendanceType: value });
+                                        }}
+                                        className={`py-2 px-3 sm:px-4 rounded-xl border text-sm font-bold transition-all flex items-center justify-center gap-2 min-h-[42px] ${
+                                          !allowed
+                                            ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-60'
+                                            : active
+                                              ? `bg-white border-brand-600 text-brand-600 ring-1 ring-brand-600/30 font-black ${selectable ? 'cursor-pointer' : 'cursor-default'}`
+                                              : 'bg-white border-slate-200 hover:border-slate-300 text-slate-600 font-medium cursor-pointer'
+                                        }`}
+                                      >
+                                        <Icon className="w-4 h-4 shrink-0" />
+                                        <span className="truncate">{label}</span>
+                                        {value === 'online' && onlineBlocked && (
+                                          <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-500 shrink-0">
+                                            เฉพาะสมาชิก
+                                          </span>
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                {(fmt !== 'both' || onlineBlocked) && (
+                                  <p className="mt-2 flex items-start gap-1.5 text-[13px] font-semibold text-slate-600 leading-relaxed text-pretty">
+                                    <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-slate-400" />
+                                    <span>
+                                      {fmt !== 'both'
+                                        ? `${act.name || id} เปิดเฉพาะ${formatLabel(fmt, 'th')}`
+                                        : `${act.name || id} เข้าร่วมออนไลน์ได้เฉพาะสมาชิกสถานะปกติ กรอกเลขสมาชิกเพื่อเลือกออนไลน์`}
+                                    </span>
+                                  </p>
+                                )}
                               </div>
-                            </div>
-                          </button>
+                            )}
+                          </div>
                         );
                       })}
-                      <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
-                        <span className="text-xs font-bold text-slate-600">ยอดชำระรวม</span>
-                        <span className="text-sm font-extrabold text-brand-600">
+                      {adminRegSelectedActs.filter((a) => configuredProgramFormat(a) === 'both').length > 1 && (
+                        <p className="flex items-start gap-2 px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[13px] font-semibold text-sky-900 leading-relaxed">
+                          หลักสูตรที่เลือกได้ทั้งสองแบบจะใช้รูปแบบเดียวกัน
+                        </p>
+                      )}
+                      <div className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                        <span className="text-sm font-bold text-slate-600">ยอดชำระรวม</span>
+                        <span className="text-base font-extrabold text-brand-600">
                           {adminRegData.isFree && adminRegFullTotal > 0 && (
                             <span className="mr-2 text-xs font-bold text-slate-400 line-through">
                               {adminRegFullTotal.toLocaleString()} บาท

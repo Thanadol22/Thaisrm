@@ -1,0 +1,47 @@
+import { NextRequest, NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
+import { findExistingFellow, normalizeFellowInput, serializeFellow } from '@/lib/services/fellowService';
+
+export const dynamic = 'force-dynamic';
+
+const parseId = (raw: string): bigint | null => (/^\d+$/.test(raw) ? BigInt(raw) : null);
+
+/** PATCH /api/admin/fellows/[id] — แก้ไขข้อมูล หรือเปิด/ปิดสิทธิ์ (ส่ง { isActive } อย่างเดียวได้) */
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!getAdminSessionFromRequest(req)) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
+  const id = parseId((await params).id);
+  if (!id) return NextResponse.json({ success: false, error: 'ไม่พบรายชื่อ' }, { status: 404 });
+  try {
+    const body = await req.json();
+    const current = await prisma.fellows.findUnique({ where: { id } });
+    if (!current) return NextResponse.json({ success: false, error: 'ไม่พบรายชื่อ' }, { status: 404 });
+
+    const onlyToggle = Object.keys(body).every((k) => k === 'isActive');
+    const data: any = onlyToggle ? {} : await normalizeFellowInput(body);
+    if (!onlyToggle) {
+      const dup = await findExistingFellow(data, id);
+      if (dup) return NextResponse.json({ success: false, error: `${dup.full_name_th} อยู่ในรายชื่อ Fellow แล้ว` }, { status: 409 });
+      // ไม่ได้แนบหลักฐานใหม่: คงหลักฐานเดิม
+      if (!data.proof_doc) data.proof_doc = current.proof_doc;
+    }
+    if (typeof body.isActive === 'boolean') data.is_active = body.isActive;
+    const row = await prisma.fellows.update({ where: { id }, data });
+    return NextResponse.json({ success: true, data: serializeFellow(row) });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err?.message || 'บันทึกไม่สำเร็จ' }, { status: 400 });
+  }
+}
+
+/** DELETE /api/admin/fellows/[id] — ลบรายชื่อที่เพิ่มผิด (ถ้าแค่หมดสิทธิ์ให้ปิดสิทธิ์แทน) */
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!getAdminSessionFromRequest(req)) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
+  const id = parseId((await params).id);
+  if (!id) return NextResponse.json({ success: false, error: 'ไม่พบรายชื่อ' }, { status: 404 });
+  await prisma.fellows.delete({ where: { id } }).catch(() => null);
+  return NextResponse.json({ success: true });
+}
