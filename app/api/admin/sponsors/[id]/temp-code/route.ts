@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import crypto from 'crypto';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
@@ -14,7 +15,7 @@ const TEMP_CODE_EXPIRES_MINUTES = 30;
  * ผู้ดูแลระบบออกรหัสผ่านชั่วคราว 6 หลักให้บริษัทสปอนเซอร์ กรณีตัวแทนหาอีเมล OTP ไม่เจอ
  * รหัสถูกบันทึกใน sponsor_otp_codes เหมือน OTP ปกติ จึงใช้เข้าสู่ระบบผ่านหน้าเดิมได้ทันที
  */
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -81,3 +82,5 @@ export async function POST(
     );
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'sponsor_temp_code', action: 'create' });

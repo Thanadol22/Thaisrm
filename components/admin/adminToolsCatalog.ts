@@ -505,6 +505,14 @@ export const TOOL_GROUPS: ToolGroup[] = [
     tone: 'slate',
     tools: [
       {
+        id: 'audit-log',
+        title: 'บันทึกการใช้งาน',
+        description: 'ดูว่าแอดมินคนไหนเข้าระบบ เพิ่ม ลบ แก้ไข หรืออนุมัติอะไร เมื่อไร',
+        icon: ScrollText,
+        tab: 'audit-log',
+        keywords: 'ประวัติ ใครทำ ผู้ดูแล log',
+      },
+      {
         id: 'forms',
         title: 'ฟอร์มลงทะเบียนและลิงก์',
         description: 'ดูและคัดลอกลิงก์ฟอร์มทั้งหมดของระบบ',

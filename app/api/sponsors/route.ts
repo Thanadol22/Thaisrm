@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { getSponsorRegistrationRows, sponsorMemberHistory } from '@/lib/services/sponsorRegistrationService';
@@ -180,7 +181,7 @@ function generateSponsorCouponCode(meetingId: string, companyName: string): stri
 }
 
 // POST /api/sponsors - เพิ่มบริษัทใหม่
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const session = getAdminSessionFromRequest(req);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -358,3 +359,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'sponsor', action: 'create' });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { getSystemSettings } from '@/lib/services/settingsService';
 import { cleanNameFields } from '@/lib/personName';
 import { isCompletePosition, MEDICAL_LICENSE_REQUIRED_MESSAGE, memberPositionOf, missingScientistLicense, registrationPositionOf } from '@/lib/memberPosition';
@@ -62,7 +63,7 @@ class CouponQuotaExceededError extends Error {
   }
 }
 
-export async function POST(
+async function handlePOST(
   request: NextRequest,
   { params }: { params: Promise<{ meetingId: string }> }
 ) {
@@ -1608,3 +1609,5 @@ export async function POST(
     );
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'registration', action: 'create' });

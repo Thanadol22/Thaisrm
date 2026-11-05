@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { normalizeSpecialFormInput, serializeSpecialForm, specialFormInclude } from '@/lib/services/specialFormAdmin';
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 }
 
 /** PUT /api/admin/special-forms/[id] — แก้ไขฟอร์ม รายการ ราคา และบริษัทที่มีสิทธิ์ (ราคาใหม่ใช้กับการลงทะเบียนครั้งถัดไป) */
-export async function PUT(req: NextRequest, { params }: Ctx) {
+async function handlePUT(req: NextRequest, { params }: Ctx) {
   if (!getAdminSessionFromRequest(req)) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
@@ -57,7 +58,7 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
 }
 
 /** PATCH /api/admin/special-forms/[id] — เปิดหรือปิดรับลงทะเบียน */
-export async function PATCH(req: NextRequest, { params }: Ctx) {
+async function handlePATCH(req: NextRequest, { params }: Ctx) {
   if (!getAdminSessionFromRequest(req)) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
@@ -71,7 +72,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
 }
 
 /** DELETE /api/admin/special-forms/[id] — ลบฟอร์ม (ลบได้เฉพาะฟอร์มที่ยังไม่มีผู้ลงทะเบียน) */
-export async function DELETE(req: NextRequest, { params }: Ctx) {
+async function handleDELETE(req: NextRequest, { params }: Ctx) {
   if (!getAdminSessionFromRequest(req)) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
@@ -86,3 +87,7 @@ export async function DELETE(req: NextRequest, { params }: Ctx) {
   await prisma.special_forms.delete({ where: { id } }).catch(() => null);
   return NextResponse.json({ success: true });
 }
+
+export const PUT = withAdminAudit(handlePUT, { target: 'special_form', action: 'update' });
+export const PATCH = withAdminAudit(handlePATCH, { target: 'special_form', action: 'update' });
+export const DELETE = withAdminAudit(handleDELETE, { target: 'special_form', action: 'delete' });

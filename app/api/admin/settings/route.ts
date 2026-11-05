@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { getSystemSettings, updateSystemSettings, SystemSettings } from '@/lib/services/settingsService';
 
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
  * POST /api/admin/settings
  * Update system settings (Admin only)
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const session = getAdminSessionFromRequest(req);
     if (!session) {
@@ -93,3 +94,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'settings', action: 'update' });

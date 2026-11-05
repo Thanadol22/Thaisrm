@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { parseProgramImageInput, serializeProgramImage, toDbData } from '@/lib/services/programImageService';
@@ -12,7 +13,7 @@ function parseId(id: string): bigint | null {
 }
 
 /** PUT /api/admin/program-images/[id] — แก้ไขข้อมูลหรือเปลี่ยนรูป */
-export async function PUT(req: NextRequest, { params }: Ctx) {
+async function handlePUT(req: NextRequest, { params }: Ctx) {
   if (!getAdminSessionFromRequest(req)) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
@@ -35,7 +36,7 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
 }
 
 /** DELETE /api/admin/program-images/[id] */
-export async function DELETE(req: NextRequest, { params }: Ctx) {
+async function handleDELETE(req: NextRequest, { params }: Ctx) {
   if (!getAdminSessionFromRequest(req)) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
@@ -51,3 +52,6 @@ export async function DELETE(req: NextRequest, { params }: Ctx) {
     return NextResponse.json({ success: false, error: 'ไม่สามารถลบรูปตารางกิจกรรมได้' }, { status: 500 });
   }
 }
+
+export const PUT = withAdminAudit(handlePUT, { target: 'program_image', action: 'update' });
+export const DELETE = withAdminAudit(handleDELETE, { target: 'program_image', action: 'delete' });

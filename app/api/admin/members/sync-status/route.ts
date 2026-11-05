@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { batchSyncAllMemberStatuses, getQualifyingActiveMeetings } from '@/lib/services/membershipStatusService';
 
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest) {
  * POST /api/admin/members/sync-status
  * ดำเนินการอัปเดตสถานะสมาชิกลงฐานข้อมูลจริงตามกฎ 4 ครั้งล่าสุด
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const session = getAdminSessionFromRequest(req);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -66,3 +67,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'member_status', action: 'update' });

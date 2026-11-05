@@ -1,12 +1,15 @@
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { NextRequest } from 'next/server';
+import { findAdminAccount, type AdminAccount } from '@/lib/security/adminAccounts';
 
 export const ADMIN_COOKIE_NAME = 'tsrm_admin_session';
 export const ADMIN_SESSION_MAX_AGE = 24 * 60 * 60; // 24 hours in seconds (ครอบคลุมทั้งวันงาน)
 
-interface AdminSessionPayload {
+export interface AdminSessionPayload {
   username: string;
+  /** รหัสการเข้าสู่ระบบรอบนี้ (session ที่ออกก่อนมีระบบบันทึกจะไม่มีค่านี้) */
+  sessionId?: string;
   role: 'admin';
   issuedAt: number;
   expiresAt: number;
@@ -50,49 +53,47 @@ export async function hashAdminPassword(password: string): Promise<string> {
 }
 
 /**
- * Verify admin credentials against environment variables
+ * Verify admin credentials: ชื่อผู้ใช้ต้องอยู่ในรายการบัญชี และรหัสผ่านตรงกับรหัสกลางใน environment
  * รองรับทั้ง bcrypt hash (ADMIN_PASSWORD_HASH) และ plaintext (ADMIN_PASSWORD)
  * Production ควรใช้ ADMIN_PASSWORD_HASH เท่านั้น
+ * คืนบัญชีที่เข้าสู่ระบบ หรือ null ถ้าไม่ผ่าน
  */
 export async function verifyAdminCredentials(
   usernameInput: string,
   passwordInput: string
-): Promise<boolean> {
-  const configuredUsername = (process.env.ADMIN_USERNAME || 'admin').trim();
+): Promise<AdminAccount | null> {
   const configuredPassword = process.env.ADMIN_PASSWORD;
   const configuredPasswordHash = process.env.ADMIN_PASSWORD_HASH;
 
   // Reject if neither password nor password hash is configured
   if (!configuredPassword && !configuredPasswordHash) {
     console.error('ADMIN_PASSWORD or ADMIN_PASSWORD_HASH environment variable is not configured.');
-    return false;
+    return null;
   }
 
   // ใน production บังคับใช้ hash เท่านั้น
   if (process.env.NODE_ENV === 'production' && !configuredPasswordHash) {
     console.error('ADMIN_PASSWORD_HASH is required in production. Please set it in your environment variables.');
-    return false;
+    return null;
   }
 
-  const cleanUser = usernameInput.trim();
   const cleanPass = passwordInput.trim();
 
-  // 1. Verify username (timing-safe)
-  if (!timingSafeCompare(cleanUser.toLowerCase(), configuredUsername.toLowerCase())) {
-    return false;
-  }
+  // 1. ชื่อผู้ใช้ต้องอยู่ในรายการบัญชี
+  const account = findAdminAccount(usernameInput);
+  if (!account) return null;
 
   // 2. Verify password using bcrypt hash if available (preferred)
   if (configuredPasswordHash) {
     try {
-      return await bcrypt.compare(cleanPass, configuredPasswordHash);
+      return (await bcrypt.compare(cleanPass, configuredPasswordHash)) ? account : null;
     } catch {
-      return false;
+      return null;
     }
   }
 
   // 3. Fallback: direct timing-safe comparison with plaintext (dev only)
-  return timingSafeCompare(cleanPass, configuredPassword!);
+  return timingSafeCompare(cleanPass, configuredPassword!) ? account : null;
 }
 
 /**
@@ -102,6 +103,7 @@ export function createAdminSessionToken(username: string): string {
   const now = Math.floor(Date.now() / 1000);
   const payload: AdminSessionPayload = {
     username,
+    sessionId: crypto.randomUUID(),
     role: 'admin',
     issuedAt: now,
     expiresAt: now + ADMIN_SESSION_MAX_AGE,

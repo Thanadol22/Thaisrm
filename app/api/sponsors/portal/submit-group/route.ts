@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
 import { isCouponApplicableToActivities, retireUsedSponsorCoupon } from '@/lib/services/sponsorCouponService';
@@ -26,7 +27,7 @@ interface MemberEntry {
   scientistNo?: string;
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = cleanNameFields(await req.json());
     const {
@@ -482,3 +483,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'group_registration', action: 'create' });

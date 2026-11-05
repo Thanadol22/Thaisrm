@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import {
@@ -29,7 +30,7 @@ function parseActivities(raw: any): any {
  * - กลุ่ม: ระบุ attendeeIndex เพื่อปรับเฉพาะผู้เข้าร่วมคนนั้น
  * ไม่คิดค่าธรรมเนียมและไม่สร้างคำขอเปลี่ยนรูปแบบ (ต่างจากเมนูที่ผู้ลงทะเบียนแจ้งขอเอง)
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const session = getAdminSessionFromRequest(req);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -162,3 +163,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'registration', action: 'update' });

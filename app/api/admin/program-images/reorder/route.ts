@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { listProgramImages, reorderProgramImages } from '@/lib/services/programImageService';
 
@@ -8,7 +9,7 @@ export const dynamic = 'force-dynamic';
  * PUT /api/admin/program-images/reorder
  * body: { meetingId, ids: string[] } — ลำดับใหม่ของรูปทั้งหมดในการประชุม (จากการลากในหน้าแอดมิน)
  */
-export async function PUT(req: NextRequest) {
+async function handlePUT(req: NextRequest) {
   if (!getAdminSessionFromRequest(req)) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
@@ -27,3 +28,5 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'ไม่สามารถบันทึกลำดับรูปได้' }, { status: 500 });
   }
 }
+
+export const PUT = withAdminAudit(handlePUT, { target: 'program_image', action: 'update' });

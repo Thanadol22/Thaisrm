@@ -39,7 +39,7 @@ import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind
 import { sendBillResultEmail, type BillResultEmailParams } from '@/lib/services/billNotificationService';
 
 export type SlipReviewContext = {
-  /** ชื่อผู้ตรวจที่บันทึกเมื่อไม่ได้ส่ง reviewer มา */
+  /** บัญชีแอดมินที่ทำรายการ บันทึกเป็นผู้ตรวจ */
   username: string;
   /** โดเมนสำรองสำหรับลิงก์ส่งสลิปใหม่ เมื่อไม่ได้ตั้ง FRONTEND_URL */
   origin: string;
@@ -256,7 +256,9 @@ async function resolveCorporateEmail(slip: any, groupPayload: any): Promise<{ em
 // POST: Review slip (Approve / Reject / Reset)
 export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<NextResponse> {
   try {
-    const { slipId, action, notes, reviewer, rejectType } = body;
+    const { slipId, action, notes, rejectType } = body;
+    // ผู้ตรวจมาจาก session เท่านั้น ไม่รับค่าจากคำขอ เพื่อให้บันทึกตรงกับบัญชีที่ทำรายการจริง
+    const reviewer = ctx.username;
 
     if (!slipId || !action || !['approve', 'reject', 'reset', 'cancel'].includes(action)) {
       return NextResponse.json(

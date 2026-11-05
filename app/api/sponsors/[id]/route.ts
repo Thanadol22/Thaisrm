@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { getSponsorRegistrationRows, sponsorMemberHistory } from '@/lib/services/sponsorRegistrationService';
@@ -112,7 +113,7 @@ export async function GET(
 }
 
 // PUT /api/sponsors/[id] - แก้ไขข้อมูลบริษัทและโควต้า
-export async function PUT(
+async function handlePUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -266,7 +267,7 @@ export async function PUT(
 }
 
 // DELETE /api/sponsors/[id] - ลบข้อมูลบริษัทสปอนเซอร์
-export async function DELETE(
+async function handleDELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -314,3 +315,6 @@ export async function DELETE(
     );
   }
 }
+
+export const PUT = withAdminAudit(handlePUT, { target: 'sponsor', action: 'update' });
+export const DELETE = withAdminAudit(handleDELETE, { target: 'sponsor', action: 'delete' });

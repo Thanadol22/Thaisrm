@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import {
   getMeetingById,
   toPublicMeeting,
@@ -46,7 +47,7 @@ export async function GET(
  * PUT /api/meetings/[meetingId]
  * อัปเดตข้อมูลการประชุม
  */
-export async function PUT(
+async function handlePUT(
   req: NextRequest,
   { params }: { params: Promise<{ meetingId: string }> }
 ) {
@@ -93,7 +94,7 @@ export async function PUT(
  * DELETE /api/meetings/[meetingId]
  * ลบการประชุม (และ attendance records ที่เกี่ยวข้อง)
  */
-export async function DELETE(
+async function handleDELETE(
   req: NextRequest,
   { params }: { params: Promise<{ meetingId: string }> }
 ) {
@@ -132,3 +133,6 @@ export async function DELETE(
     );
   }
 }
+
+export const PUT = withAdminAudit(handlePUT, { target: 'meeting', action: 'update' });
+export const DELETE = withAdminAudit(handleDELETE, { target: 'meeting', action: 'delete' });

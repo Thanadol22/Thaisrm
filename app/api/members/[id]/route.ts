@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { getMemberById, updateMember, deleteMember } from '@/lib/services/memberService';
 import { validateUpdateMember } from '@/lib/validators/memberValidator';
 import { UpdateMemberInput, ApiResponse } from '@/types/member';
@@ -64,7 +65,7 @@ export async function GET(
  * PUT /api/members/[id]
  * แก้ไขข้อมูลสมาชิก
  */
-export async function PUT(
+async function handlePUT(
   req: NextRequest,
   context: RouteContext
 ) {
@@ -128,7 +129,7 @@ export async function PUT(
  * DELETE /api/members/[id]
  * ลบข้อมูลสมาชิก
  */
-export async function DELETE(
+async function handleDELETE(
   req: NextRequest,
   context: RouteContext
 ) {
@@ -172,3 +173,6 @@ export async function DELETE(
     );
   }
 }
+
+export const PUT = withAdminAudit(handlePUT, { target: 'member', action: 'update' });
+export const DELETE = withAdminAudit(handleDELETE, { target: 'member', action: 'delete' });

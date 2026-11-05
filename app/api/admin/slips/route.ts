@@ -1,4 +1,5 @@
 import { sanitizeReceiptRequest } from '@/lib/receiptRequest';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { NextRequest, NextResponse } from 'next/server';
 import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
@@ -1358,7 +1359,7 @@ function cancelInfoOf(status: string, raw: unknown) {
   };
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const session = getAdminSessionFromRequest(request);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -1376,3 +1377,5 @@ export async function POST(request: NextRequest) {
   const origin = request.headers.get('origin') || (request.headers.get('host') ? `https://${request.headers.get('host')}` : '');
   return reviewSlip(body, { username: session.username, origin });
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'slip', action: (b) => (b.action === 'approve' ? 'approve' : b.action === 'reject' ? 'reject' : b.action === 'cancel' ? 'cancel' : 'reset') });

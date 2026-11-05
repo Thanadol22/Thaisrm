@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { deletePrintBatch, getPrintBatches, savePrintBatch, type PrintBatchPerson } from '@/lib/services/printBatchService';
@@ -27,7 +28,7 @@ const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice
  * POST /api/admin/print-batches { meetingId, listKey, listLabel, kind, people: [{ id, name, code, no }] }
  * บันทึกรายชื่อที่ส่งออกเป็นรอบใหม่ของรายการ — เก็บเฉพาะรายชื่อที่เป็นของงานนี้จริง (ตรวจจากฐานข้อมูล)
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const session = getAdminSessionFromRequest(request);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -79,7 +80,7 @@ export async function POST(request: NextRequest) {
 }
 
 /** DELETE /api/admin/print-batches?meetingId=&listKey=&no= — ลบรอบที่บันทึกผิด */
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   if (!getAdminSessionFromRequest(request)) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
@@ -100,3 +101,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: false, error: 'ลบรอบไม่สำเร็จ' }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'print_batch', action: 'create' });
+export const DELETE = withAdminAudit(handleDELETE, { target: 'print_batch', action: 'delete' });

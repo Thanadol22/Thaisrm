@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 
 // POST /api/coupons/usages/revoke - คืนสิทธิ์โควตาคูปองและยกเลิกการใช้สิทธิ์
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const session = getAdminSessionFromRequest(request);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -149,3 +150,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'coupon_usage', action: 'delete' });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import {
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
  * POST /api/admin/program-images
  * body: { meetingId, programDate, kind, workshopNo?, topic, imageUrl, sortOrder? }
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   if (!getAdminSessionFromRequest(req)) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
@@ -66,3 +67,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'ไม่สามารถเพิ่มรูปตารางกิจกรรมได้' }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'program_image', action: 'create' });

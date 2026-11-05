@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { getEmailLayoutContext, sendSponsorHistoryEmail } from '@/lib/email';
@@ -90,7 +91,7 @@ function scopeLabelOf(scope: Scope, bills: SponsorBillSummary[], meetingName: st
 }
 
 // POST /api/email/sponsor-history - ดูตัวอย่าง ทดสอบส่ง หรือส่งอีเมลประวัติ/แจ้งค้างชำระให้บริษัท
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const session = getAdminSessionFromRequest(req);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -242,3 +243,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: error?.message || 'เกิดข้อผิดพลาดในการส่งอีเมล' }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'email', action: 'send', skip: (b) => b?.mode !== 'test' && b?.mode !== 'send' });

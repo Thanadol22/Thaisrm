@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { sendCustomBroadcastEmail } from '@/lib/email';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
@@ -7,7 +8,7 @@ export const dynamic = 'force-dynamic';
 // ส่งอีเมลทีละฉบับต่อกัน — ให้เวลาพอสำหรับรายชื่อยาว
 export const maxDuration = 300;
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const session = getAdminSessionFromRequest(req);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -206,3 +207,5 @@ export async function POST(req: NextRequest) {
     }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'email', action: 'send' });

@@ -36,6 +36,7 @@ import { VerifyAttendeesPanel } from '@/components/admin/VerifyAttendeesPanel';
 import { AdminCheckInResultModal, type AdminCheckInPopup } from '@/components/admin/AdminCheckInResultModal';
 import { ExportHistoryPanel } from '@/components/admin/ExportHistoryPanel';
 import { RegistrationHistoryPanel } from '@/components/admin/RegistrationHistoryPanel';
+import { AuditLogPanel } from '@/components/admin/AuditLogPanel';
 import { ToolsHubPanel, ToolHintBanner } from '@/components/admin/ToolsHubPanel';
 import type { AdminTool } from '@/components/admin/adminToolsCatalog';
 
@@ -67,6 +68,7 @@ const VALID_ADMIN_TABS: AdminTab[] = [
   'receipt-requests',
   'fellows',
   'emails',
+  'audit-log',
   'settings',
 ];
 
@@ -235,7 +237,7 @@ export default function AdminPage() {
   // ─── Admin Authentication State ───
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
-  const [adminUser, setAdminUser] = useState<{ username: string; role: string } | null>(null);
+  const [adminUser, setAdminUser] = useState<{ username: string; name: string; role: string } | null>(null);
 
   // Check Admin Session on mount
   useEffect(() => {
@@ -957,6 +959,8 @@ export default function AdminPage() {
             }}
           />
         );
+      case 'audit-log':
+        return <AuditLogPanel />;
       case 'settings':
         return (
           <AdminSettingsPanel
@@ -1012,6 +1016,7 @@ export default function AdminPage() {
         membersCount={membersCount}
         receiptRequestsCount={receiptRequestsCount}
         onLogout={handleLogout}
+        adminName={adminUser?.name}
       />
 
       {/* Main Content Area */}

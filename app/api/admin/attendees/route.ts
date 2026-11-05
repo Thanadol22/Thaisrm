@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { ONLINE_MEMBERS_ONLY_MESSAGE } from '@/lib/services/onlineEligibilityService';
 import { cleanNameFields } from '@/lib/personName';
 import { matchesAttendeeSearch } from '@/lib/attendeeSearch';
@@ -477,7 +478,7 @@ async function meetingRegistrationAmount(
   }, 0);
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const session = getAdminSessionFromRequest(request);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -772,7 +773,7 @@ export async function POST(request: NextRequest) {
  * PATCH /api/admin/attendees
  * อัปเดตสถานะการเช็คอิน (Toggle Check-in / Check-out) หรือ ปรับปรุงสถานะการชำระเงิน (paid / pending / rejected)
  */
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const session = getAdminSessionFromRequest(request);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -970,3 +971,13 @@ export async function PATCH(request: NextRequest) {
     );
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'attendee', action: 'create' });
+export const PATCH = withAdminAudit(handlePATCH, { target: 'attendee', action: (b) => {
+    if (b.paymentStatus === 'paid') return 'approve';
+    if (b.paymentStatus === 'rejected') return 'reject';
+    if (b.paymentStatus === 'pending') return 'reset';
+    if (b.action === 'checkin' || b.action === 'force_checkin') return 'checkin';
+    if (b.action === 'checkout') return 'undo_checkin';
+    return 'update';
+  } });

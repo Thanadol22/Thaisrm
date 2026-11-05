@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 
@@ -196,7 +197,7 @@ export async function GET(
 }
 
 // PUT /api/coupons/[id] - แก้ไขข้อมูลคูปอง
-export async function PUT(
+async function handlePUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -270,7 +271,7 @@ export async function PUT(
 }
 
 // PATCH /api/coupons/[id] - สลับสถานะเปิด/ปิดการใช้งาน (toggle is_active)
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -316,7 +317,7 @@ export async function PATCH(
 }
 
 // DELETE /api/coupons/[id] - ลบคูปอง
-export async function DELETE(
+async function handleDELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -365,3 +366,7 @@ export async function DELETE(
     );
   }
 }
+
+export const PUT = withAdminAudit(handlePUT, { target: 'coupon', action: 'update' });
+export const PATCH = withAdminAudit(handlePATCH, { target: 'coupon', action: 'update' });
+export const DELETE = withAdminAudit(handleDELETE, { target: 'coupon', action: 'delete' });

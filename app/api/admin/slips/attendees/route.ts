@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
@@ -483,7 +484,7 @@ export async function GET(req: NextRequest) {
  * - บันทึกประวัติทุกครั้งใน adminNote และ removedAttendees ของรายการ
  * ไม่ส่งอีเมลแจ้งผู้ลงทะเบียนอัตโนมัติ
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const session = getAdminSessionFromRequest(req);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -873,3 +874,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'registration', action: (b) => (b.action === 'create' ? 'create' : b.action === 'delete' ? 'delete' : 'update') });

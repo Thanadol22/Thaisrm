@@ -2,9 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   verifyAdminCredentials,
   createAdminSessionToken,
+  verifyAdminSessionToken,
   ADMIN_COOKIE_NAME,
   ADMIN_SESSION_MAX_AGE,
 } from '@/lib/security/adminAuth';
+import { findAdminAccount } from '@/lib/security/adminAccounts';
+import { recordAdminAudit } from '@/lib/services/adminAuditService';
 import { getClientIp, checkRateLimitAsync } from '@/lib/security/rateLimiter';
 
 export const dynamic = 'force-dynamic';
@@ -46,9 +49,19 @@ export async function POST(req: NextRequest) {
     }
 
     // Verify credentials (async เพราะใช้ bcrypt)
-    const isValid = await verifyAdminCredentials(username, password);
+    const account = await verifyAdminCredentials(username, password);
 
-    if (!isValid) {
+    if (!account) {
+      // บันทึกเฉพาะบัญชีที่มีอยู่จริง เพื่อไม่ให้ข้อความที่พิมพ์ผิด (ซึ่งอาจเป็นรหัสผ่าน) เข้าบันทึก
+      const knownAccount = findAdminAccount(username);
+      if (knownAccount) {
+        await recordAdminAudit(req, {
+          actorUsername: knownAccount.username,
+          action: 'login_failed',
+          target: 'session',
+          summary: 'เข้าสู่ระบบไม่สำเร็จ: รหัสผ่านไม่ถูกต้อง',
+        });
+      }
       return NextResponse.json(
         { success: false, error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' },
         { status: 401 }
@@ -56,7 +69,15 @@ export async function POST(req: NextRequest) {
     }
 
     // Create session token
-    const token = createAdminSessionToken(username.trim());
+    const token = createAdminSessionToken(account.username);
+
+    await recordAdminAudit(req, {
+      actorUsername: account.username,
+      sessionId: verifyAdminSessionToken(token)?.sessionId,
+      action: 'login',
+      target: 'session',
+      summary: 'เข้าสู่ระบบ',
+    });
 
     // Create response with secure HttpOnly cookie
     const isProd = process.env.NODE_ENV === 'production';
@@ -64,7 +85,8 @@ export async function POST(req: NextRequest) {
       success: true,
       message: 'เข้าสู่ระบบสำเร็จ',
       user: {
-        username: username.trim(),
+        username: account.username,
+        name: account.name,
         role: 'admin',
       },
     });

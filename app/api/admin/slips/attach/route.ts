@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { toAdminAttachedSlipUrl } from '@/lib/adminAttachedSlip';
@@ -13,7 +14,7 @@ export const revalidate = 0;
  * สถานะคงเดิม: สลิปถูกเก็บเป็นสลิปที่รออนุมัติ และจะนับเป็นชำระเงินเรียบร้อยเมื่อแอดมินกดอนุมัติ
  * ถ้ามีสลิปจริงอยู่แล้ว (แนบผิดรูป) จะเปลี่ยนรูปแทนที่โดยไม่กระทบสถานะการชำระเงิน
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const session = getAdminSessionFromRequest(req);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -93,3 +94,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'slip', action: 'update' });

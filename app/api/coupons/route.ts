@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 
@@ -104,7 +105,7 @@ export async function GET(request: NextRequest) {
 }
 
 // POST /api/coupons - สร้างคูปองใหม่
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const session = getAdminSessionFromRequest(request);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -206,3 +207,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'coupon', action: 'create' });

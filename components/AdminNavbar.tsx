@@ -27,10 +27,12 @@ import {
   History,
   FileSpreadsheet,
   Wrench,
-  Award
+  Award,
+  ScrollText,
+  UserRound
 } from 'lucide-react';
 
-export type AdminTab = 'dashboard' | 'tools' | 'forms' | 'revenue-ledger' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'export-history' | 'receipt-requests' | 'fellows' | 'emails' | 'settings';
+export type AdminTab = 'dashboard' | 'tools' | 'forms' | 'revenue-ledger' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'export-history' | 'receipt-requests' | 'fellows' | 'emails' | 'audit-log' | 'settings';
 
 interface AdminNavbarProps {
   activeTab: AdminTab;
@@ -43,6 +45,8 @@ interface AdminNavbarProps {
   couponsCount?: number;
   /** คำขอใบเสร็จที่ยังไม่พิมพ์ */
   receiptRequestsCount?: number;
+  /** ชื่อบัญชีแอดมินที่เข้าสู่ระบบอยู่ */
+  adminName?: string;
 }
 
 /** ตัวเลขแจ้งเตือนบนเมนู: slips / receipts = งานที่รอดำเนินการ (สีฟ้า) */
@@ -130,6 +134,7 @@ export const navGroups: { title: string; items: NavItem[] }[] = [
     title: 'ระบบ',
     items: [
       { id: 'emails', labelTh: 'ระบบจัดการอีเมล', labelEn: 'Email Center', icon: Mail },
+      { id: 'audit-log', labelTh: 'บันทึกการใช้งาน', labelEn: 'Audit Log', icon: ScrollText },
       { id: 'settings', labelTh: 'ตั้งค่าระบบ', labelEn: 'System Settings', icon: Settings },
     ],
   },
@@ -155,6 +160,7 @@ export function AdminNavbar({
   membersCount,
   couponsCount,
   receiptRequestsCount = 0,
+  adminName,
 }: AdminNavbarProps) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const activeNavId = navItemOf(activeTab)?.id;
@@ -288,6 +294,12 @@ export function AdminNavbar({
               {pendingSlipsCount} รายการ
             </span>
           </div>
+          {adminName && (
+            <div className="px-3 py-2 rounded-xl glass-on-color flex items-center gap-2 text-xs text-white font-bold min-w-0">
+              <UserRound className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate" title={adminName}>{adminName}</span>
+            </div>
+          )}
           {onLogout && (
             <button
               onClick={onLogout}
@@ -408,7 +420,13 @@ export function AdminNavbar({
               </div>
               ))}
               {onLogout && (
-                <div className="pt-3 border-t border-white/20">
+                <div className="pt-3 border-t border-white/20 space-y-2">
+                  {adminName && (
+                    <div className="px-3 py-2 rounded-xl glass-on-color flex items-center gap-2 text-xs text-white font-bold min-w-0">
+                      <UserRound className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{adminName}</span>
+                    </div>
+                  )}
                   <button
                     onClick={() => { setIsMobileOpen(false); onLogout?.(); }}
                     className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-brand-700 bg-white hover:bg-brand-50 transition cursor-pointer glass-on-light"

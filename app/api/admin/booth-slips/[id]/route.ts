@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { serializeBoothSlip } from '@/lib/services/boothSlipService';
@@ -6,7 +7,7 @@ import { serializeBoothSlip } from '@/lib/services/boothSlipService';
 export const dynamic = 'force-dynamic';
 
 // PATCH /api/admin/booth-slips/[id] - อนุมัติ หรือตีกลับสลิปค่าบูธ (ตีกลับต้องมีเหตุผล)
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = getAdminSessionFromRequest(req);
   if (!admin) {
     return NextResponse.json({ success: false, message: 'ไม่มีสิทธิ์เข้าถึง' }, { status: 401 });
@@ -53,3 +54,5 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ success: false, message: 'บันทึกผลการตรวจไม่สำเร็จ' }, { status: 500 });
   }
 }
+
+export const PATCH = withAdminAudit(handlePATCH, { target: 'booth_slip', action: (b) => (b.action === 'approve' ? 'approve' : b.action === 'reject' ? 'reject' : 'reset') });

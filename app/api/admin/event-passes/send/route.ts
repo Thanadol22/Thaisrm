@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import {
   type PassEmailResult,
@@ -23,7 +24,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
  * บัตรของวันอื่นไม่ถูกส่ง — แอดมินส่งแยกเป็นรายวัน
  * excludeIds = บัตรที่ส่งไม่สำเร็จในรอบนี้ ไม่ต้องลองซ้ำ
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const session = getAdminSessionFromRequest(req);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -85,3 +86,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: error?.message || 'ไม่สามารถส่งอีเมลได้' }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'event_pass', action: 'send' });

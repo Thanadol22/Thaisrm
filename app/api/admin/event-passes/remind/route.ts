@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { computeEventAttendees, thaiDateLabel } from '@/lib/services/eventPassService';
 import { getReminderLog, markRemindersSent, MEETING_REMINDER_DATE } from '@/lib/services/onlineReminderLog';
@@ -17,7 +18,7 @@ const BATCH_SIZE = 20;
  * 1 คนได้รับ 1 ฉบับ พร้อมรายการทั้งหมดที่ลงทะเบียน ผู้ที่เคยได้รับแล้วจะไม่ได้รับซ้ำ
  * excludeIds = attendance_id ที่ส่งไม่สำเร็จในรอบนี้ ไม่ต้องลองซ้ำ
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const session = getAdminSessionFromRequest(req);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -75,3 +76,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: error?.message || 'ไม่สามารถส่งอีเมลได้' }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'event_pass', action: 'send' });

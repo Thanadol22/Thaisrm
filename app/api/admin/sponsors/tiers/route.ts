@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { copyTiersFromPreviousMeeting, getTierSettings, saveTierSettings, setSponsorMeetingTier } from '@/lib/services/sponsorTierSettingsService';
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
 }
 
 // PUT /api/admin/sponsors/tiers - บันทึกโควต้าเริ่มต้นของแต่ละระดับ { meetingId, quotas }
-export async function PUT(req: NextRequest) {
+async function handlePUT(req: NextRequest) {
   if (!getAdminSessionFromRequest(req)) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
@@ -46,7 +47,7 @@ export async function PUT(req: NextRequest) {
 }
 
 // PATCH /api/admin/sponsors/tiers - เลือกระดับของบริษัทในงาน { meetingId, sponsorId, tier } (tier ว่าง = ยังไม่กำหนด)
-export async function PATCH(req: NextRequest) {
+async function handlePATCH(req: NextRequest) {
   if (!getAdminSessionFromRequest(req)) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
@@ -72,7 +73,7 @@ export async function PATCH(req: NextRequest) {
 }
 
 // POST /api/admin/sponsors/tiers - คัดลอกระดับของบริษัทจากรอบก่อน { meetingId }
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   if (!getAdminSessionFromRequest(req)) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
@@ -92,3 +93,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'คัดลอกระดับบริษัทไม่สำเร็จ' }, { status: 500 });
   }
 }
+
+export const PUT = withAdminAudit(handlePUT, { target: 'sponsor_tier', action: 'update' });
+export const PATCH = withAdminAudit(handlePATCH, { target: 'sponsor_tier', action: 'update' });
+export const POST = withAdminAudit(handlePOST, { target: 'sponsor_tier', action: 'update' });

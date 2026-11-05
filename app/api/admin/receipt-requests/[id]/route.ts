@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { setReceiptRequestPrinted } from '@/lib/services/sponsorReceiptRequestService';
 
 export const dynamic = 'force-dynamic';
 
 // PATCH /api/admin/receipt-requests/[id] - ติ๊กว่าพิมพ์ใบเสร็จแล้ว { printed: boolean } (id = company:<id> หรือ slip:<slip_id>)
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = getAdminSessionFromRequest(req);
   if (!admin) {
     return NextResponse.json({ success: false, message: 'ไม่มีสิทธิ์เข้าถึง' }, { status: 401 });
@@ -28,3 +29,5 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ success: false, message: 'บันทึกไม่สำเร็จ' }, { status: 500 });
   }
 }
+
+export const PATCH = withAdminAudit(handlePATCH, { target: 'receipt_request', action: 'update' });

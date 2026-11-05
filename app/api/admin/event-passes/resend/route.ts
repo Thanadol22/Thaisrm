@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { groupActivePasses, sendPassEmail, syncEventPasses } from '@/lib/services/eventPassService';
 
@@ -10,7 +11,7 @@ export const maxDuration = 120;
  * body: { meetingId, attendanceId, passIds?: string[], toEmail?: string }
  * ส่งบัตรของผู้เข้าร่วม 1 คนอีกครั้ง (ทุกใบ หรือเฉพาะที่เลือก) — ระบุ toEmail เพื่อส่งไปอีเมลอื่นได้
  */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const session = getAdminSessionFromRequest(req);
   if (!session) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -53,3 +54,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: error?.message || 'ไม่สามารถส่งอีเมลได้' }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit(handlePOST, { target: 'event_pass', action: 'send' });

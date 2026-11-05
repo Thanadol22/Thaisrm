@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { findExistingFellow, normalizeFellowInput, serializeFellow } from '@/lib/services/fellowService';
@@ -8,7 +9,7 @@ export const dynamic = 'force-dynamic';
 const parseId = (raw: string): bigint | null => (/^\d+$/.test(raw) ? BigInt(raw) : null);
 
 /** PATCH /api/admin/fellows/[id] — แก้ไขข้อมูล หรือเปิด/ปิดสิทธิ์ (ส่ง { isActive } อย่างเดียวได้) */
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handlePATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!getAdminSessionFromRequest(req)) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
@@ -36,7 +37,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 }
 
 /** DELETE /api/admin/fellows/[id] — ลบรายชื่อที่เพิ่มผิด (ถ้าแค่หมดสิทธิ์ให้ปิดสิทธิ์แทน) */
-export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handleDELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!getAdminSessionFromRequest(req)) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
@@ -45,3 +46,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   await prisma.fellows.delete({ where: { id } }).catch(() => null);
   return NextResponse.json({ success: true });
 }
+
+export const PATCH = withAdminAudit(handlePATCH, { target: 'fellow', action: 'update' });
+export const DELETE = withAdminAudit(handleDELETE, { target: 'fellow', action: 'delete' });

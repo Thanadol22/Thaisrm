@@ -19,7 +19,7 @@ import {
 import Link from 'next/link';
 
 interface AdminLoginViewProps {
-  onLoginSuccess: (adminUser: { username: string; role: string }) => void;
+  onLoginSuccess: (adminUser: { username: string; name: string; role: string }) => void;
 }
 
 export function AdminLoginView({ onLoginSuccess }: AdminLoginViewProps) {
@@ -33,7 +33,7 @@ export function AdminLoginView({ onLoginSuccess }: AdminLoginViewProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password.trim()) {
-      setErrorMessage('กรุณากรอกชื่อผู้ใช้และรหัสผ่าน');
+      setErrorMessage('กรุณากรอกชื่อผู้ใช้หรืออีเมล และรหัสผ่าน');
       return;
     }
 
@@ -129,7 +129,7 @@ export function AdminLoginView({ onLoginSuccess }: AdminLoginViewProps) {
           {/* Username Field */}
           <div>
             <label className="block text-xs font-bold text-slate-300 mb-1.5">
-              ชื่อผู้ใช้งาน
+              ชื่อผู้ใช้หรืออีเมล
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -139,7 +139,9 @@ export function AdminLoginView({ onLoginSuccess }: AdminLoginViewProps) {
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="ระบุชื่อผู้ใช้งาน"
+                placeholder="ระบุชื่อผู้ใช้หรืออีเมล"
+                autoCapitalize="none"
+                spellCheck={false}
                 disabled={loading || cooldownSeconds > 0}
                 required
                 autoComplete="username"
