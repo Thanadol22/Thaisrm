@@ -1,5 +1,6 @@
 import { randomInt } from 'crypto';
 import prisma from '@/lib/prisma';
+import { chosenFormatOf } from '@/lib/services/formatChangeService';
 import { programFormatOf } from '@/lib/services/attendanceFormatService';
 import {
   type AttendeeProgram,
@@ -370,7 +371,9 @@ export async function computeEventAttendees(
           : { programs: [], format: 'onsite', email: '' },
       ];
     }
-    const attendanceType: 'onsite' | 'online' = registrations.some((r) => r.format === 'onsite') ? 'onsite' : 'online';
+    // รูปแบบที่เลือกเป็นของหลักสูตรที่เลือกได้ทั้งสองแบบ (การประชุมหลัก) ไม่นับรายการเวิร์กช็อปที่ที่งานเท่านั้น
+    // ใช้กฎกลางเดียวกับรายชื่อผู้เข้าร่วมในหน้าแอดมิน (chosenFormatOf)
+    const attendanceType: 'onsite' | 'online' = chosenFormatOf(registrations, meeting.activities, 'onsite');
 
     const entitlements: PassEntitlement[] = [];
     const registeredPrograms: EventAttendee['registeredPrograms'] = [];

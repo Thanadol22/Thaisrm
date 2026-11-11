@@ -51,6 +51,7 @@ import { resolveSponsorAccess } from '@/lib/security/sponsorAccess';
 import { generateUniqueTicketCode, newSlipId } from '@/lib/services/ticketCodeService';
 import { receiptRequestError, sanitizeReceiptRequest } from '@/lib/receiptRequest';
 import { memberNameMatches, memberNoWhere } from '@/lib/memberRules';
+import { withProgramFormats } from '@/lib/services/attendanceFormatService';
 import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
 
 // ส่งอีเมล (รวมงานใน after()) ทีละฉบับ — ให้เวลาพอสำหรับกลุ่มใหญ่
@@ -643,7 +644,7 @@ async function handlePOST(
             ref_no: refNo || null,
             slip_url: isPayLaterMode ? 'PAY_LATER' : (slipUrl || 'GROUP_REGISTRATION'),
             status: registrationStatus,
-            selected_activities: groupPayload as any,
+            selected_activities: withProgramFormats(groupPayload, meeting.activities) as any,
             reviewed_by: isFreeRegistration ? 'SYSTEM:AUTO' : null,
             reviewed_at: isFreeRegistration ? new Date() : null,
           },
@@ -1434,7 +1435,7 @@ async function handlePOST(
           ref_no: refNo || (couponRecord ? `COUPON:${couponRecord.code}` : null),
           slip_url: effectiveSlipUrl,
           status: registrationStatus,
-          selected_activities: effectiveSelectedActivities as any,
+          selected_activities: withProgramFormats(effectiveSelectedActivities, meeting.activities) as any,
           reviewed_by: registrationStatus === 'approved' ? (couponRecord ? `SYSTEM:COUPON(${couponRecord.code})` : 'SYSTEM:AUTO_FREE') : null,
           reviewed_at: registrationStatus === 'approved' ? new Date() : null,
         },

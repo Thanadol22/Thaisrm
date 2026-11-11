@@ -139,3 +139,47 @@ export function applyAttendanceFormat(
       : {}),
   };
 }
+
+/**
+ * บันทึกรูปแบบของแต่ละหลักสูตรลงในรายการตอนลงทะเบียน ให้ตรงกับปุ่มที่ผู้ใช้เห็นและกด
+ * หลักสูตรที่เลือกได้ทั้งสองแบบ = รูปแบบที่ผู้ใช้เลือก (attendanceType), หลักสูตรรูปแบบตายตัว = รูปแบบนั้น (เช่น เวิร์กช็อปที่งาน)
+ * ใช้ programFormatOf กฎเดียวกับหน้าฟอร์ม ทุกจุดที่อ่านจึงได้ค่าเดียวกัน
+ */
+function stampProgramFormats(list: any, attendeeFormat: AttendanceFormat, meetingActivities: any[]): any {
+  if (!Array.isArray(list)) return list;
+  return list.map((a: any) => {
+    if (!a || typeof a !== 'object') return a;
+    const def = meetingActivities.find((m) => String(m?.id) === String(a.id)) || a;
+    return { ...a, format: programFormatOf(def, attendeeFormat) };
+  });
+}
+
+function stampAllLists(obj: any, attendeeFormat: AttendanceFormat, meetingActivities: any[]): Record<string, any> {
+  const patch: Record<string, any> = {};
+  for (const key of ACTIVITY_LIST_KEYS) {
+    if (Array.isArray(obj?.[key])) patch[key] = stampProgramFormats(obj[key], attendeeFormat, meetingActivities);
+  }
+  return patch;
+}
+
+/** ใส่รูปแบบรายหลักสูตรให้รายการลงทะเบียนทั้งรายบุคคลและกลุ่ม ก่อนบันทึก */
+export function withProgramFormats(payload: any, meetingActivities: unknown): any {
+  const defs = Array.isArray(meetingActivities) ? meetingActivities : [];
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return payload;
+  if (isGroupFormatPayload(payload)) {
+    return {
+      ...payload,
+      attendees: payload.attendees.map((att: any) =>
+        att && typeof att === 'object' ? { ...att, ...stampAllLists(att, attendeeFormatOf(att), defs) } : att
+      ),
+    };
+  }
+  const fmt: AttendanceFormat = payload.attendanceType === 'online' ? 'online' : 'onsite';
+  return {
+    ...payload,
+    ...stampAllLists(payload, fmt, defs),
+    ...(Array.isArray(payload.attendees)
+      ? { attendees: payload.attendees.map((att: any) => (att && typeof att === 'object' ? { ...att, ...stampAllLists(att, fmt, defs) } : att)) }
+      : {}),
+  };
+}
