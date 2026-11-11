@@ -27,11 +27,11 @@ async function handlePOST(req: NextRequest) {
     } = body;
 
     if (!subject || !subject.trim()) {
-      return NextResponse.json({ success: false, error: 'กรุณาระบุหัวข้ออีเมล (Subject)' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'กรุณาระบุหัวข้ออีเมล' }, { status: 400 });
     }
 
     if (!content || !content.trim()) {
-      return NextResponse.json({ success: false, error: 'กรุณากรอกเนื้อหาอีเมล (Content)' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'กรุณากรอกเนื้อหาอีเมล' }, { status: 400 });
     }
 
     // 1. If Test Send

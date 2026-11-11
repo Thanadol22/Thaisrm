@@ -280,7 +280,7 @@ export default function SponsorGroupRegisterPage() {
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!otpInput.trim()) {
-      setAuthError('กรุณากรอกรหัสชั่วคราว (OTP) 6 หลัก');
+      setAuthError('กรุณากรอกรหัสผ่านชั่วคราว 6 หลัก');
       return;
     }
 
@@ -752,7 +752,7 @@ export default function SponsorGroupRegisterPage() {
                 Corporate Group Registration
               </span>
               <h2 className="text-2xl font-black text-white tracking-tight">
-                {currentStep === 'email' ? 'เข้าสู่ระบบตัวแทนบริษัท' : 'กรอกรหัสชั่วคราว (OTP)'}
+                {currentStep === 'email' ? 'เข้าสู่ระบบตัวแทนบริษัท' : 'กรอกรหัสผ่านชั่วคราว'}
               </h2>
               <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
                 {currentStep === 'email'
@@ -780,7 +780,7 @@ export default function SponsorGroupRegisterPage() {
             {/* Dev OTP Helper */}
             {devOtpCode && (
               <div className="mb-4 p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 text-center">
-                <p className="text-xs text-blue-300 font-semibold mb-1">รหัสชั่วคราวสำหรับทดสอบ (Dev Mode):</p>
+                <p className="text-xs text-blue-300 font-semibold mb-1">รหัสชั่วคราวสำหรับทดสอบในเครื่อง:</p>
                 <div className="text-2xl font-mono font-black text-blue-400 tracking-widest">{devOtpCode}</div>
               </div>
             )}

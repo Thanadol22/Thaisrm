@@ -74,8 +74,8 @@ export async function POST(req: NextRequest) {
 
     const isMembership = systemType === 'membership';
     const successMessage = isMembership
-      ? `ระบบได้ส่งรหัสชั่วคราว (OTP) 6 หลักสำหรับเข้าสู่ระบบสมัครสมาชิก ไปยัง ${email} เรียบร้อยแล้ว`
-      : `ระบบได้ส่งรหัสชั่วคราว (OTP) 6 หลัก${activeRotatedCouponCode ? ' พร้อมรหัสคูปองสิทธิ์ฟรี' : ''} ไปยัง ${email} เรียบร้อยแล้ว`;
+      ? `ระบบได้ส่งรหัสผ่านชั่วคราว 6 หลักสำหรับเข้าสู่ระบบสมัครสมาชิก ไปยัง ${email} เรียบร้อยแล้ว`
+      : `ระบบได้ส่งรหัสผ่านชั่วคราว 6 หลัก${activeRotatedCouponCode ? ' พร้อมรหัสคูปองสิทธิ์ฟรี' : ''} ไปยัง ${email} เรียบร้อยแล้ว`;
 
     return NextResponse.json({
       success: true,

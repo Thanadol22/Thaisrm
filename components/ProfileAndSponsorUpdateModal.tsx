@@ -828,7 +828,7 @@ export function ProfileAndSponsorUpdateModal({
                   ? `เลขที่สมาชิก: ${memberData?.member_no} • ${memberData?.fullNameTh}`
                   : step === 'sponsor_view'
                   ? `${lang === 'th' ? 'บริษัท' : 'Company'} ${sponsorData?.sponsorName || ''}${sponsorData?.tier ? ` · ${lang === 'th' ? 'ระดับ' : 'Tier'} ${sponsorData.tier}` : ''}`
-                  : (lang === 'th' ? 'ยืนยันตัวตนด้วยรหัสชั่วคราว (OTP) ผ่านอีเมล' : 'Verify identity with OTP via email')}
+                  : (lang === 'th' ? 'ยืนยันตัวตนด้วยรหัสผ่านชั่วคราวทางอีเมล' : 'Verify identity with OTP via email')}
               </p>
             </div>
           </div>

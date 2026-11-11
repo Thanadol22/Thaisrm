@@ -508,7 +508,7 @@ export function CouponModal({
           <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
             <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
               <UserCheck className="w-4 h-4 text-blue-600" />
-              <span>วัตถุประสงค์การใช้สิทธิ์ (Applicable Scope) <span className="text-red-500">*</span></span>
+              <span>วัตถุประสงค์การใช้สิทธิ์ <span className="text-red-500">*</span></span>
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <label
@@ -598,7 +598,7 @@ export function CouponModal({
                       : 'bg-slate-200 text-slate-700'
                   }`}
                 >
-                  {allPrograms ? '✅ ครอบคลุมทุกโปรแกรม (All)' : 'เลือกเฉพาะโปรแกรม'}
+                  {allPrograms ? '✅ ครอบคลุมทุกโปรแกรม' : 'เลือกเฉพาะโปรแกรม'}
                 </button>
               </div>
 
@@ -665,7 +665,7 @@ export function CouponModal({
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                 <Ticket className="w-4 h-4 text-brand-600" />
-                <span>รหัสคูปอง (Coupon Code) <span className="text-red-500">*</span></span>
+                <span>รหัสคูปอง <span className="text-red-500">*</span></span>
               </label>
               <button
                 type="button"

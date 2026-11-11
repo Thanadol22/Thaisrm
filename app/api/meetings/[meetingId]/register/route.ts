@@ -612,7 +612,7 @@ async function handlePOST(
             is_member: hasMemberAttendees,
             ticket_code: ticketCode,
             amount: numericAmount,
-            bank: isPayLaterMode ? 'ชำระเงินภายหลัง (Pay Later)' : (bank || defaultBankName),
+            bank: isPayLaterMode ? 'ชำระเงินภายหลัง' : (bank || defaultBankName),
             transfer_date: transferDate || null,
             transfer_time: transferTime || null,
             ref_no: refNo || null,

@@ -547,7 +547,7 @@ export function PaymentFlow({
               specialFormToken: (regData as any)?.specialForm?.token || undefined,
               bank: isFreeOrSponsored
                 ? `สิทธิ์สปอนเซอร์: ${regData?.couponData?.companyName || (regData as any).companyName || 'Corporate Pass'}`
-                : (isPayLater ? 'ชำระเงินภายหลัง (Pay Later)' : systemSettings.bank_name),
+                : (isPayLater ? 'ชำระเงินภายหลัง' : systemSettings.bank_name),
               slipUrl: isPayLater
                 ? 'PAY_LATER'
                 : (isFreeOrSponsored
@@ -618,7 +618,7 @@ export function PaymentFlow({
               amount: calculationResult.totalAmount,
               originalAmount: calculationResult.originalAmount,
               bank: isPayLater
-                ? 'ชำระเงินภายหลัง (Pay Later)'
+                ? 'ชำระเงินภายหลัง'
                 : (isFreeOrSponsored ? `สิทธิ์สปอนเซอร์: ${regData?.couponData?.companyName || 'Corporate Pass'}` : systemSettings.bank_name),
               slipUrl: isPayLater
                 ? 'PAY_LATER'
@@ -667,7 +667,7 @@ export function PaymentFlow({
             applicants: membershipRegData.applicants,
             memberPayload: isGroupMembership ? undefined : membershipRegData,
             amount: calculationResult.totalAmount,
-            bank: isPayLater ? 'ชำระเงินภายหลัง (Pay Later)' : systemSettings.bank_name,
+            bank: isPayLater ? 'ชำระเงินภายหลัง' : systemSettings.bank_name,
             slipUrl: isPayLater ? 'PAY_LATER' : (slipFileUrl || ''),
           }),
         });
@@ -763,7 +763,7 @@ export function PaymentFlow({
   const successStatusBadge = adminSuccess
     ? adminSuccess.badge
     : isPayLaterSubmitted
-    ? (lang === 'th' ? 'สถานะ: รอชำระเงิน (Pending Payment)' : 'Status: Pending Payment')
+    ? (lang === 'th' ? 'สถานะ: รอชำระเงิน' : 'Status: Pending Payment')
     : undefined;
 
   return (

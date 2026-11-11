@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
 
     if (!email || !otp) {
       return NextResponse.json(
-        { success: false, message: 'กรุณากรอกอีเมลและรหัสชั่วคราว (OTP) ให้ครบถ้วน' },
+        { success: false, message: 'กรุณากรอกอีเมลและรหัสผ่านชั่วคราว ให้ครบถ้วน' },
         { status: 400 }
       );
     }
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     // (ยกเลิก master pass hardcode ทุกรูปแบบ)
     if (!/^\d{6}$/.test(otp)) {
       return NextResponse.json(
-        { success: false, message: 'รหัสชั่วคราว (OTP) ต้องเป็นตัวเลข 6 หลัก' },
+        { success: false, message: 'รหัสผ่านชั่วคราว ต้องเป็นตัวเลข 6 หลัก' },
         { status: 400 }
       );
     }
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
           success: false,
           message: otpCheck.reason === 'too_many_attempts'
             ? OTP_TOO_MANY_ATTEMPTS_MESSAGE
-            : 'รหัสชั่วคราว (OTP) ไม่ถูกต้อง หรือหมดอายุแล้ว กรุณาขอรหัสใหม่',
+            : 'รหัสผ่านชั่วคราว ไม่ถูกต้อง หรือหมดอายุแล้ว กรุณาขอรหัสใหม่',
         },
         { status: otpCheck.reason === 'too_many_attempts' ? 429 : 400 }
       );

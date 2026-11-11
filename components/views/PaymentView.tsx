@@ -1114,7 +1114,7 @@ export function PaymentView({
             >
               <Clock className="w-5 h-5 stroke-[2.5]" />
               <span>
-                {lang === 'th' ? 'ยืนยันและชำระเงินภายหลัง (Pay Later)' : 'Confirm & Pay Later'}
+                {lang === 'th' ? 'ยืนยันและชำระเงินภายหลัง' : 'Confirm & Pay Later'}
               </span>
               <span className="ml-1 text-[11px] bg-white/20 text-white px-2 py-0.5 rounded-full font-bold">
                 {lang === 'th' ? 'รอชำระ' : 'Pending'}

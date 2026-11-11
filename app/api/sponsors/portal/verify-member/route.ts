@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
         {
           success: false,
           valid: false,
-          message: 'กรุณาระบุเลขสมาชิก (Member No.)',
+          message: 'กรุณาระบุเลขสมาชิก',
         },
         { status: 400 }
       );

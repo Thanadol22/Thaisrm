@@ -1001,7 +1001,7 @@ export default function AdminSponsorsPanel({
                                     try {
                                       if (coupon.remarks.startsWith('{')) {
                                         const parsed = JSON.parse(coupon.remarks);
-                                        const progText = parsed.allPrograms ? '🌐 ทุกโปรแกรม (All)' : (parsed.programs?.join(', ') || '🎯 การประชุมหลัก (Main)');
+                                        const progText = parsed.allPrograms ? '🌐 ทุกโปรแกรม' : (parsed.programs?.join(', ') || '🎯 การประชุมหลัก');
                                         return `${progText}${parsed.note ? ` • ${parsed.note}` : ''}`;
                                       }
                                     } catch (e) {}
@@ -1643,7 +1643,7 @@ export default function AdminSponsorsPanel({
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    ชื่อผู้ประสานงาน (Optional)
+                    ชื่อผู้ประสานงาน (ไม่บังคับ)
                   </label>
                   <input
                     type="text"

@@ -436,7 +436,7 @@ export function AdminCouponsPanel({
                         {coupon.discount_type === 'free' ? (
                           <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg font-black text-xs">
                             <Sparkles className="w-3 h-3 text-emerald-600" />
-                            <span>ฟรี 100% (Free Pass)</span>
+                            <span>ฟรี 100%</span>
                           </span>
                         ) : coupon.discount_type === 'fixed' ? (
                           <span className="inline-flex items-center bg-blue-50 text-brand-600 border border-blue-200 px-2.5 py-1 rounded-lg font-black text-xs">

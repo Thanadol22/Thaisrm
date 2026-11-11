@@ -111,7 +111,7 @@ export function SponsorAuthModal({
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!otp.trim()) {
-      setErrorMsg('กรุณากรอกรหัสชั่วคราว (OTP) 6 หลัก');
+      setErrorMsg('กรุณากรอกรหัสผ่านชั่วคราว 6 หลัก');
       return;
     }
 
@@ -154,7 +154,7 @@ export function SponsorAuthModal({
             </div>
             <div>
               <h3 className="font-bold text-base leading-tight">
-                {step === 'email' ? 'ยืนยันตัวตนตัวแทนบริษัท' : 'กรอกรหัสชั่วคราว (OTP)'}
+                {step === 'email' ? 'ยืนยันตัวตนตัวแทนบริษัท' : 'กรอกรหัสผ่านชั่วคราว'}
               </h3>
               <p className="text-[11px] text-blue-100">
                 {systemType === 'membership'

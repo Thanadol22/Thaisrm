@@ -129,7 +129,7 @@ async function handlePOST(request: NextRequest) {
     // Validate required fields
     if (!code || !code.trim()) {
       return NextResponse.json(
-        { success: false, error: 'กรุณากรอกรหัสคูปอง (Coupon Code)' },
+        { success: false, error: 'กรุณากรอกรหัสคูปอง' },
         { status: 400 }
       );
     }
