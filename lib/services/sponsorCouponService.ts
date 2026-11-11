@@ -143,16 +143,22 @@ export async function ensureActiveSponsorCoupon(
   const companyWhere = { company_name: { equals: sponsor.name, mode: 'insensitive' as const } };
 
   const quota = await prisma.sponsor_quotas.findFirst({ where: { sponsor_id: sponsor.id, meeting_id: meetingId } });
-  if (!quota) return { coupon: null, remainingQuota: 0, totalQuota: 0, meetingName };
-
-  const totalQuota = quota.quota_seats || 0;
-  const remainingQuota = Math.max(0, totalQuota - (quota.used_seats || 0));
-
   const activeCoupon = await prisma.coupons.findFirst({
     where: { ...companyWhere, meeting_id: meetingId, is_active: true },
     include: { meetings: { select: { meeting_name: true } } },
     orderBy: { created_at: 'desc' },
   });
+
+  // ไม่มีแถวโควต้าของรอบนี้ (แอดมินสร้างคูปองให้บริษัทโดยไม่ตั้งระดับ): ใช้สิทธิ์ของคูปองรอบนี้เอง ไม่ดึงจากรอบอื่น
+  if (!quota) {
+    if (!activeCoupon) return { coupon: null, remainingQuota: 0, totalQuota: 0, meetingName };
+    const total = activeCoupon.max_uses || 0;
+    const left = Math.max(0, total - (activeCoupon.used_count || 0));
+    return { coupon: left > 0 ? activeCoupon : null, remainingQuota: left, totalQuota: total, meetingName };
+  }
+
+  const totalQuota = quota.quota_seats || 0;
+  const remainingQuota = Math.max(0, totalQuota - (quota.used_seats || 0));
 
   if (remainingQuota <= 0) return { coupon: null, remainingQuota: 0, totalQuota, meetingName };
   if (activeCoupon && activeCoupon.used_count === 0) return { coupon: activeCoupon, remainingQuota, totalQuota, meetingName };

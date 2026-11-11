@@ -3,6 +3,8 @@
  * ทุกจุดที่เทียบเลขสมาชิกหรือตรวจว่าเป็นสมาชิกสถานะปกติต้องใช้ฟังก์ชันในไฟล์นี้
  */
 
+import { cleanPersonName } from '@/lib/personName';
+
 /** ความยาวสูงสุดของเลขสมาชิก ตามคอลัมน์ members.member_no VARCHAR(20) (เลขเติมศูนย์ 4 หลัก แต่เกิน 9999 จะเป็น 5 หลักขึ้นไป) */
 export const MEMBER_NO_MAX_LENGTH = 20;
 
@@ -32,7 +34,8 @@ export function memberNoWhere(value: unknown): { OR: Array<{ member_no: string }
 
 /** ชื่อสำหรับเทียบกัน: ตัดช่องว่างซ้ำ ไม่สนตัวพิมพ์ */
 function nameKey(value: unknown): string {
-  return String(value ?? '').replace(/[​-‍⁠﻿]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+  // ทำความสะอาดแบบเดียวกับที่เซิร์ฟเวอร์ทำกับชื่อในคำขอ (cleanPersonName) เพื่อเทียบกับข้อมูลเก่าได้
+  return cleanPersonName(String(value ?? '')).replace(/\s+/g, ' ').toLowerCase();
 }
 
 /** ชื่อที่กรอกตรงกับชื่อสมาชิกในฐานข้อมูลหรือไม่ (ตรงอย่างใดอย่างหนึ่ง ไทยหรืออังกฤษ) กฎข้อ 10 */
