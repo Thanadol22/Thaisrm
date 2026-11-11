@@ -202,5 +202,35 @@ test('4. บริษัทที่มีโควต้าเฉพาะร�
   await expectNoPageProblems(problems);
 });
 
+test('5. สมัครสมาชิกแบบกลุ่ม: อีเมลซ้ำกันในกลุ่ม และใช้อีเมลบริษัท ถูกปฏิเสธก่อนไปหน้าชำระเงิน', async ({ page }, testInfo) => {
+  const problems = watchProblems(page);
+  const a = fakePerson('gdup');
+  const b = { ...fakePerson('gdup'), email: a.email };
+  await page.goto('/signup');
+  await page.getByRole('button', { name: 'สมัครแบบกลุ่มสำหรับบริษัท' }).click();
+  await verifyAsSponsor(page);
+  await expect(page.getByText('สมัครสมาชิกในนาม:')).toBeVisible({ timeout: 20_000 });
+
+  await fillSignupApplicant(page, a, '6 Nurse');
+  await page.getByRole('button', { name: 'เพิ่มผู้สมัคร' }).click();
+  await expect(page.getByText('ข้อมูลผู้สมัครคนที่ 2 จากทั้งหมด 2 ท่าน')).toBeVisible();
+  await fillSignupApplicant(page, b, '6 Nurse');
+  await page.getByText(/ข้าพเจ้ายินยอมให้สมาคมฯ/).click();
+  await page.getByRole('button', { name: /ส่งใบสมัครสมาชิก \(2 ท่าน/ }).click();
+  await expect(page.getByText(/ข้อมูลผู้สมัครยังไม่ผ่านการตรวจสอบ 1 ท่าน/).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(new RegExp(`อีเมล ${a.email.replace(/\./g, '\.')} ซ้ำกับผู้สมัครคนที่ 1`)).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/signup/);
+  await page.screenshot({ path: testInfo.outputPath('dup-email.png') });
+
+  // ใช้อีเมลบริษัทเป็นอีเมลผู้สมัคร: แจ้งทันทีใต้ช่องอีเมล
+  await page.keyboard.press('Escape');
+  await page.locator('input[type=email]').first().fill(company.email);
+  await expect(page.getByText(/ไม่อนุญาตให้ใช้อีเมลเดียวกับบริษัท/).first()).toBeVisible();
+  expect(await findMembershipSlipsFor(a.email)).toHaveLength(0);
+
+  await attachProblems(problems, testInfo);
+  await expectNoPageProblems(problems);
+});
+
 test.afterAll(closeDb);
 
