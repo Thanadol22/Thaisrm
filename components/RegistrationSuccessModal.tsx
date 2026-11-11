@@ -83,7 +83,8 @@ export function RegistrationSuccessModal({
           <div className="bg-blue-50/70 border border-blue-100 rounded-2xl p-3.5 space-y-2.5 text-left text-xs text-slate-700">
             <div className="flex items-center gap-2.5 text-brand-600 font-bold">
               <Mail className="w-4 h-4 shrink-0 text-brand-600" />
-              <span>{lang === 'th' ? 'ส่งข้อมูลยืนยันการสมัครไปยัง Email เรียบร้อยแล้ว' : 'Application confirmation sent to your email'}</span>
+              {/* ตอนส่งใบสมัครระบบยังไม่ส่งอีเมล อีเมลฉบับแรกคือผลการอนุมัติ */}
+              <span>{lang === 'th' ? 'ระบบบันทึกใบสมัครของท่านเรียบร้อยแล้ว' : 'Your application has been recorded'}</span>
             </div>
             <div className="flex items-center gap-2.5 text-emerald-800 font-semibold">
               <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-600" />
