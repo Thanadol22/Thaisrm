@@ -21,32 +21,36 @@ test.beforeEach(async ({ page }) => {
   await dismissCookieBannerWhenShown(page);
 });
 
+/** แอดมินเพิ่มบริษัทระดับ Gold ผูกกับรอบประชุมที่กำหนด ผ่านกล่องเครื่องมือ */
+async function addCompanyAsAdmin(page: Page, c: { name: string; email: string; contact: string }, meetingId: string) {
+  await loginAsAdmin(page);
+  await page.getByRole('button', { name: /เพิ่มบริษัท เพิ่มบริษัทสปอนเซอร์/ }).click();
+  await page.getByPlaceholder('ระบุชื่อบริษัทสปอนเซอร์').fill(c.name);
+  const modal = page.locator('div.fixed.inset-0', { has: page.getByPlaceholder('ระบุชื่อบริษัทสปอนเซอร์') });
+  await modal.locator('select').nth(1).selectOption({ value: meetingId });
+  await modal.locator('select').first().selectOption('Gold');
+  await page.getByPlaceholder('youremail@example.com').fill(c.email);
+  await page.getByPlaceholder('ชื่อผู้ประสานงาน').fill(c.contact);
+  await page.getByRole('button', { name: 'บันทึกข้อมูลบริษัท' }).click();
+  await expect.poll(async () => (await db().sponsor_quotas.findFirst({ where: { sponsor: { contact_email: c.email } } }))?.meeting_id, { timeout: 15_000 }).toBe(meetingId);
+}
+
 /** ตัวแทนบริษัทกรอกอีเมล ขอ OTP แล้วกรอกรหัสจากอีเมลใน sink */
-async function verifyAsSponsor(page: Page) {
+async function verifyAsSponsor(page: Page, email = company.email) {
   const since = Date.now();
-  await page.getByPlaceholder('youremail@example.com').fill(company.email);
+  await page.getByPlaceholder('youremail@example.com').fill(email);
   await page.getByPlaceholder('youremail@example.com').press('Enter');
   await expect(page.getByPlaceholder('XXXXXX')).toBeVisible({ timeout: 20_000 });
   let otp: string | null = null;
-  await expect.poll(() => (otp = latestOtpFor(company.email, since)), { timeout: 20_000 }).not.toBeNull();
+  await expect.poll(() => (otp = latestOtpFor(email, since)), { timeout: 20_000 }).not.toBeNull();
   await page.getByPlaceholder('XXXXXX').fill(otp!);
   await page.getByPlaceholder('XXXXXX').press('Enter');
 }
 
 test('1. แอดมินเพิ่มบริษัทสปอนเซอร์ระดับ Gold ผูกกับงาน TSRM35', async ({ page }, testInfo) => {
   const problems = watchProblems(page);
-  await loginAsAdmin(page);
-  await page.getByRole('button', { name: /เพิ่มบริษัท เพิ่มบริษัทสปอนเซอร์/ }).click();
-
-  await page.getByPlaceholder('ระบุชื่อบริษัทสปอนเซอร์').fill(company.name);
-  const modal = page.locator('div.fixed.inset-0', { has: page.getByPlaceholder('ระบุชื่อบริษัทสปอนเซอร์') });
-  await modal.locator('select').nth(1).selectOption({ value: 'TSRM35' });
-  await modal.locator('select').first().selectOption('Gold');
-  await page.getByPlaceholder('youremail@example.com').fill(company.email);
-  await page.getByPlaceholder('ชื่อผู้ประสานงาน').fill(company.contact);
+  await addCompanyAsAdmin(page, company, 'TSRM35');
   await page.screenshot({ path: testInfo.outputPath('add-company.png') });
-  await page.getByRole('button', { name: 'บันทึกข้อมูลบริษัท' }).click();
-
   await expect.poll(async () => db().sponsors.count({ where: { contact_email: company.email } }), { timeout: 15_000 }).toBe(1);
   await attachProblems(problems, testInfo);
   await expectNoPageProblems(problems);
@@ -165,6 +169,34 @@ dialogs=${JSON.stringify(problems.dialogs)}`);
   const payload = JSON.stringify(slips[0].selected_activities);
   expect(payload).toContain(b.email);
   for (const url of payload.match(/https?:\/\/[^"]+/g) ?? []) expect(url).toMatch(/blob\.vercel-storage\.com/);
+
+  await attachProblems(problems, testInfo);
+  await expectNoPageProblems(problems);
+});
+
+test('4. บริษัทที่มีโควต้าเฉพาะรอบอื่น เข้าฟอร์มรอบนี้ ไม่ได้คูปองและไม่ดึงสิทธิ์รอบอื่นมาใช้', async ({ page }, testInfo) => {
+  const problems = watchProblems(page);
+  const other = {
+    name: `บริษัท ทดสอบโควต้ารอบอื่น ${runId} จำกัด`,
+    email: `tsrmtest.sponsor.other.${runId}@example.test`,
+    contact: 'คุณทดสอบ รอบอื่น',
+  };
+  await addCompanyAsAdmin(page, other, 'MOCK-NOW');
+  await page.context().clearCookies();
+
+  await page.goto('/login?tab=conference');
+  await page.getByRole('button', { name: 'ลงทะเบียนกลุ่มบริษัท' }).click();
+  await verifyAsSponsor(page, other.email);
+  await expect(page.getByText(other.name).first()).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(2000);
+  await page.screenshot({ path: testInfo.outputPath('other-round-form.png') });
+
+  // ไม่มีคูปองถูกเติมหรือแจ้งแดงว่าใช้ไม่ได้
+  await expect(page.getByText(/ไม่ถูกต้องหรือหมดอายุ|ไม่ตรงกับรอบการประชุม/)).toHaveCount(0);
+  const couponBox = page.getByPlaceholder('กรอกคูปองบริษัท').first();
+  if (await couponBox.count()) await expect(couponBox).toHaveValue('');
+  // ไม่มีการออกคูปองรอบ TSRM35 ให้บริษัทนี้
+  expect(await db().coupons.count({ where: { company_name: other.name, meeting_id: 'TSRM35' } })).toBe(0);
 
   await attachProblems(problems, testInfo);
   await expectNoPageProblems(problems);

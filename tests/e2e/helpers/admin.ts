@@ -30,7 +30,7 @@ export async function loginAsAdmin(page: Page) {
 
 /** แอดมินค้นหาใบสมัครสมาชิกในหน้าตรวจสอบการชำระเงินแล้วกดอนุมัติ คืนเลขสมาชิกจากข้อความแจ้ง */
 export async function approveMembershipApplication(page: Page, nameTh: string): Promise<string> {
-  await page.getByRole('button', { name: /^ตรวจสลิปที่รออนุมัติ/ }).click();
+  await page.getByRole('button', { name: /ตรวจสลิปที่รออนุมัติ/ }).click();
   await page.getByPlaceholder(/ค้นหาชื่อ, เลขสมาชิก/).fill(nameTh);
   const card = page.locator('div', { has: page.getByRole('heading', { name: nameTh }) })
     .filter({ has: page.getByRole('button', { name: 'อนุมัติ', exact: true }) }).last();
