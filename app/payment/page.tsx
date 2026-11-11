@@ -23,6 +23,8 @@ function PaymentContent() {
   // Load conference registration / membership payload saved by the previous step
   const [regData, setRegData] = useState<RegistrationPaymentData | null>(null);
   const [membershipRegData, setMembershipRegData] = useState<any>(null);
+  // อ่านข้อมูลจาก localStorage เสร็จแล้วหรือยัง ก่อนหน้านั้นห้ามแสดงยอด เพราะยอดสำรองคือค่าสมัครสมาชิก (เคยขึ้น 1,000 บาทชั่วขณะ)
+  const [savedDataLoaded, setSavedDataLoaded] = useState(false);
 
   React.useEffect(() => {
     if (paymentType === 'registration') {
@@ -46,6 +48,7 @@ function PaymentContent() {
         console.error('Failed to parse membership_registration from localStorage', err);
       }
     }
+    setSavedDataLoaded(true);
   }, [paymentType]);
 
   // ลงทะเบียนผ่านฟอร์มเฉพาะ: ย้อนกลับ/ปิดหน้าสำเร็จแล้วกลับไปที่ลิงก์ฟอร์มเดิม
@@ -120,6 +123,11 @@ function PaymentContent() {
   return (
     <div className="min-h-screen app-canvas text-slate-900 flex flex-col items-center justify-start selection:bg-blossom-300 selection:text-slate-900 font-sans">
       <main className="w-full min-h-screen app-canvas shadow-2xl flex flex-col justify-between relative border-x border-slate-200/80 overflow-hidden transition-all duration-300">
+        {!savedDataLoaded ? (
+          <div className="flex-1 flex items-center justify-center p-4">
+            <div className="w-8 h-8 border-4 border-brand-600 border-t-transparent rounded-full animate-spin" />
+          </div>
+        ) : (
         <PaymentFlow
           paymentType={paymentType}
           regData={regData}
@@ -129,6 +137,7 @@ function PaymentContent() {
           onSuccessClose={() => router.push(specialFormSlug ? `/forms/${specialFormSlug}` : '/login')}
           onMissingMembershipData={() => router.push('/signup')}
         />
+        )}
       </main>
     </div>
   );
