@@ -30,6 +30,21 @@ export function memberNoWhere(value: unknown): { OR: Array<{ member_no: string }
   return { OR: memberNoVariants(value).map((member_no) => ({ member_no })) };
 }
 
+/** ชื่อสำหรับเทียบกัน: ตัดช่องว่างซ้ำ ไม่สนตัวพิมพ์ */
+function nameKey(value: unknown): string {
+  return String(value ?? '').replace(/[​-‍⁠﻿]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/** ชื่อที่กรอกตรงกับชื่อสมาชิกในฐานข้อมูลหรือไม่ (ตรงอย่างใดอย่างหนึ่ง ไทยหรืออังกฤษ) กฎข้อ 10 */
+export function memberNameMatches(
+  input: { nameTh?: unknown; nameEn?: unknown },
+  member: { fullNameTh?: string | null; fullNameEn?: string | null },
+): boolean {
+  const th = nameKey(input.nameTh);
+  const en = nameKey(input.nameEn);
+  return (th !== '' && th === nameKey(member.fullNameTh)) || (en !== '' && en === nameKey(member.fullNameEn));
+}
+
 /** สถานะสมาชิกปกติ: ค่าว่างถือเป็นปกติ (ข้อมูลเก่า) นอกนั้นต้องเป็น Active */
 export function isActiveMembershipStatus(status: unknown): boolean {
   const s = String(status ?? '').trim().toLowerCase();

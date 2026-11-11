@@ -50,7 +50,7 @@ import { computeMinimumRegistrationTotal } from '@/lib/services/registrationPric
 import { resolveSponsorAccess } from '@/lib/security/sponsorAccess';
 import { generateUniqueTicketCode, newSlipId } from '@/lib/services/ticketCodeService';
 import { receiptRequestError, sanitizeReceiptRequest } from '@/lib/receiptRequest';
-import { memberNoWhere } from '@/lib/memberRules';
+import { memberNameMatches, memberNoWhere } from '@/lib/memberRules';
 import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
 
 // ส่งอีเมล (รวมงานใน after()) ทีละฉบับ — ให้เวลาพอสำหรับกลุ่มใหญ่
@@ -464,6 +464,31 @@ async function handlePOST(
             },
             { status: 400 }
           );
+        }
+      }
+
+      // กฎข้อ 10: เลขสมาชิกต้องมีจริงและตรงกับชื่อในระบบ ตรวจที่เซิร์ฟเวอร์ด้วย เพราะหน้าเว็บล็อกชื่อไว้แต่คำขอส่งตรงได้
+      if (!getAdminSessionFromRequest(request)) {
+        for (let i = 0; i < attendees.length; i++) {
+          const att = attendees[i];
+          const attMemberNo = String(att?.memberNo ?? '').trim();
+          if (!attMemberNo) continue;
+          const found = await prisma.member.findFirst({
+            where: memberNoWhere(attMemberNo),
+            select: { fullNameTh: true, fullNameEn: true },
+          });
+          if (!found) {
+            return NextResponse.json(
+              { success: false, error: `ไม่พบเลขสมาชิก ${attMemberNo} ในระบบ (ผู้ลงทะเบียนคนที่ ${i + 1})`, applicantIndex: i },
+              { status: 400 }
+            );
+          }
+          if (!memberNameMatches({ nameTh: att?.nameTh, nameEn: att?.nameEn }, found)) {
+            return NextResponse.json(
+              { success: false, error: `เลขสมาชิก ${attMemberNo} ไม่ตรงกับชื่อในระบบ (ผู้ลงทะเบียนคนที่ ${i + 1})`, applicantIndex: i },
+              { status: 400 }
+            );
+          }
         }
       }
 
