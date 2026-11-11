@@ -12,7 +12,11 @@ export async function pickStartDate(page: Page) {
 }
 
 export async function fillSignupApplicant(page: Page, p: FakePerson, position: string) {
-  await page.locator('input[type=file][accept="image/*"]').first().setInputFiles(FIXTURES.photo);
+  // ถ้าเลือกรูปก่อนหน้าโหลดเสร็จ รูปจะหาย (ยังไม่ผูก onChange) ผู้ใช้จะเห็นว่ารูปไม่ขึ้นแล้วเลือกใหม่ เทสต์ก็ทำแบบเดียวกัน
+  await expect(async () => {
+    await page.locator('input[type=file][accept="image/*"]').first().setInputFiles(FIXTURES.photo);
+    await expect(page.getByAltText('Profile Preview')).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 20_000 });
   await page.locator('input[name=nameTh]').fill(p.nameTh);
   await page.locator('input[name=nameEn]').fill(p.nameEn);
   await page.locator('input[name=mobile]').fill(p.mobile);

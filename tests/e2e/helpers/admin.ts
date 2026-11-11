@@ -24,12 +24,13 @@ export async function loginAsAdmin(page: Page) {
     await expect(passBox).toHaveValue(password, { timeout: 500 });
   }).toPass({ timeout: 15_000 });
   await page.getByRole('button', { name: 'เข้าสู่ระบบจัดการ' }).click();
-  await expect(page.getByRole('button', { name: 'ออกจากระบบ', exact: true })).toBeVisible({ timeout: 30_000 });
+  // จอมือถือซ่อนเมนูข้างไว้หลังปุ่ม จึงรอหัวข้อหน้าแรกแทนปุ่มออกจากระบบ
+  await expect(page.getByRole('heading', { name: 'กล่องเครื่องมือ', level: 1 })).toBeVisible({ timeout: 30_000 });
 }
 
 /** แอดมินค้นหาใบสมัครสมาชิกในหน้าตรวจสอบการชำระเงินแล้วกดอนุมัติ คืนเลขสมาชิกจากข้อความแจ้ง */
 export async function approveMembershipApplication(page: Page, nameTh: string): Promise<string> {
-  await page.getByRole('button', { name: 'ตรวจสอบการชำระเงิน' }).click();
+  await page.getByRole('button', { name: /^ตรวจสลิปที่รออนุมัติ/ }).click();
   await page.getByPlaceholder(/ค้นหาชื่อ, เลขสมาชิก/).fill(nameTh);
   const card = page.locator('div', { has: page.getByRole('heading', { name: nameTh }) })
     .filter({ has: page.getByRole('button', { name: 'อนุมัติ', exact: true }) }).last();

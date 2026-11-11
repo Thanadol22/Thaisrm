@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { fakePerson } from './helpers/data';
 import { attachProblems, dismissCookieBannerWhenShown, watchProblems } from './helpers/browser';
 import { closeDb, db, findMembershipSlipsFor } from './helpers/db';
-import { loginAsAdmin } from './helpers/admin';
+import { approveMembershipApplication, loginAsAdmin } from './helpers/admin';
 import {
   acceptConsentAndContinue,
   attachSlipAndConfirm,
@@ -33,25 +33,17 @@ test('1. สมัครสมาชิกตำแหน่ง Embryologist', a
   await expectNoPageProblems(problems);
 });
 
-test('2. แอดมินค้นหาใบสมัครแล้วกดอนุมัติ ระบบออกเลขสมาชิก', async ({ page }, testInfo) => {
+test('2. แอดมินค้นหาใบสมัครแล้วกดอนุมัติ ระบบออกเลขสมาชิก', async ({ page, isMobile }, testInfo) => {
   const problems = watchProblems(page);
   await loginAsAdmin(page);
-  // หลังล็อกอิน ตัวนับสลิปรอตรวจสอบบนเมนูต้องตรงกับฐานข้อมูล (เคยค้างเป็น 0 เพราะโหลดก่อนล็อกอิน)
-  const pendingInDb = await db().payment_slips.count({ where: { status: 'pending' } });
-  await expect(page.getByText('สลิปรอตรวจสอบ:').locator('..')).toContainText(`${pendingInDb} รายการ`, { timeout: 20_000 });
-  await page.getByRole('button', { name: 'ตรวจสอบการชำระเงิน' }).click();
-  await page.getByPlaceholder(/ค้นหาชื่อ, เลขสมาชิก/).fill(person.nameTh);
-
-  const card = page.locator('div', { has: page.getByRole('heading', { name: person.nameTh }) })
-    .filter({ has: page.getByRole('button', { name: 'อนุมัติ', exact: true }) }).last();
-  await expect(card.getByText('คำขอสมัครสมาชิกใหม่')).toBeVisible({ timeout: 20_000 });
-  await card.getByRole('button', { name: 'อนุมัติ', exact: true }).click();
-
-  const toast = page.getByRole('status').filter({ hasText: /อนุมัติสิทธิ์และสร้างบัญชีสมาชิกเรียบร้อยแล้ว/ });
-  await expect(toast).toBeVisible({ timeout: 30_000 });
+  if (!isMobile) {
+    // หลังล็อกอิน ตัวนับสลิปรอตรวจสอบบนเมนูต้องตรงกับฐานข้อมูล (เคยค้างเป็น 0 เพราะโหลดก่อนล็อกอิน)
+    const pendingInDb = await db().payment_slips.count({ where: { status: 'pending' } });
+    await expect(page.getByText('สลิปรอตรวจสอบ:').locator('..')).toContainText(`${pendingInDb} รายการ`, { timeout: 20_000 });
+  }
+  memberNo = await approveMembershipApplication(page, person.nameTh);
   // ข้อความแจ้งต้องขึ้นจุดเดียว ไม่ซ้อนกันสองกล่อง
   await expect(page.getByText(/อนุมัติสิทธิ์และสร้างบัญชีสมาชิกเรียบร้อยแล้ว/)).toHaveCount(1);
-  memberNo = (await toast.textContent())?.match(/รหัสสมาชิก:\s*([0-9A-Za-z-]+)/)?.[1] ?? '';
   await page.screenshot({ path: testInfo.outputPath('approved.png') });
 
   const member = await db().member.findFirst({ where: { email: { equals: person.email, mode: 'insensitive' } } });

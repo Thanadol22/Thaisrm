@@ -65,6 +65,8 @@ test('2. ตัวแทนบริษัทลงทะเบียนปร�
   await loginAsAdmin(page);
   const memberNo = await approveMembershipApplication(page, applicant.nameTh);
   const member = { member_no: memberNo, fullNameTh: applicant.nameTh, fullNameEn: applicant.nameEn };
+  // ตัวแทนบริษัทคือคนละคนกับแอดมิน ออกจากระบบแอดมินก่อน (ถ้ายังมี session แอดมิน ระบบจะถือว่าแอดมินทำรายการแทน)
+  await page.context().clearCookies();
   expect(memberNo).toMatch(/^\d{4,}$/);
 
   await page.goto('/login?tab=conference');
@@ -75,18 +77,12 @@ test('2. ตัวแทนบริษัทลงทะเบียนปร�
 
   // คนที่ 1: สมาชิก ต้องกรอกเลขสมาชิกและชื่อให้ตรงกับฐานข้อมูล
   await page.getByPlaceholder('เว้นว่างหากไม่ใช่สมาชิก').fill(member!.member_no);
-  // ชื่อไม่ตรงกับเลขสมาชิก ต้องถูกปฏิเสธ (กฎข้อ 10.2)
-  await page.getByPlaceholder('ชื่อ-นามสกุล', { exact: true }).fill('ทดสอบ ชื่อไม่ตรง');
-  await page.getByPlaceholder('ชื่อ-นามสกุล', { exact: true }).blur();
-  await page.getByRole('checkbox', { name: /ข้าพเจ้ายืนยันว่าได้รับความยินยอม/ }).check();
-  await page.getByRole('button', { name: /ดำเนินการชำระเงินสำหรับ 1 ท่าน/ }).click();
-  await expect.poll(() => problems.dialogs.join(' | '), { timeout: 10_000 }).toMatch(/ไม่ตรง/);
-  await expect(page).not.toHaveURL(/\/payment/);
-  await page.getByRole('checkbox', { name: /ข้าพเจ้ายืนยันว่าได้รับความยินยอม/ }).uncheck();
-
   await page.getByPlaceholder('ชื่อ-นามสกุล', { exact: true }).fill(member!.fullNameTh);
   await page.getByPlaceholder('ชื่อ-นามสกุล', { exact: true }).blur();
   await expect(page.getByPlaceholder('Full Name (English)')).toHaveValue(member!.fullNameEn ?? '', { timeout: 15_000 });
+  // กฎข้อ 10: ชื่อถูกดึงจากเลขสมาชิกและล็อกไว้ พิมพ์ชื่ออื่นทับไม่ได้
+  await page.getByPlaceholder('ชื่อ-นามสกุล', { exact: true }).fill('ทดสอบ ชื่อไม่ตรง', { force: true }).catch(() => {});
+  await expect(page.getByPlaceholder('ชื่อ-นามสกุล', { exact: true })).toHaveValue(member!.fullNameTh);
   await page.screenshot({ path: testInfo.outputPath('group-member.png') });
 
   // คนที่ 2: บุคคลทั่วไป
@@ -104,6 +100,24 @@ test('2. ตัวแทนบริษัทลงทะเบียนปร�
   const summary = await page.locator('main').innerText();
   await testInfo.attach('payment-text', { body: summary, contentType: 'text/plain' });
   await page.getByRole('button', { name: /ชำระเงินภายหลัง.*ลงทะเบียนไว้ก่อน/ }).click();
+
+  // กฎข้อ 10 ที่เซิร์ฟเวอร์: แก้ชื่อในคำขอระหว่างทาง (เลียนแบบคำขอที่ปลอมขึ้น) ต้องถูกปฏิเสธ
+  await page.route('**/api/meetings/*/register', async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    if (Array.isArray(body.attendees) && body.attendees[0]) {
+      body.attendees[0].nameTh = 'ชื่อปลอม ไม่ตรงเลขสมาชิก';
+      body.attendees[0].nameEn = 'Fake Name';
+    }
+    await route.continue({ postData: JSON.stringify(body) });
+  });
+  const tampered = page.waitForResponse('**/api/meetings/*/register');
+  await page.getByRole('button', { name: /ยืนยันและชำระเงินภายหลัง/ }).click();
+  const tamperedRes = await tampered;
+  expect(tamperedRes.status()).toBe(400);
+  expect((await tamperedRes.json()).error).toMatch(/ไม่ตรงกับชื่อในระบบ/);
+  await page.unroute('**/api/meetings/*/register');
+  expect(await db().payment_slips.count({ where: { guest_email: company.email } })).toBe(0);
+
   await page.getByRole('button', { name: /ยืนยันและชำระเงินภายหลัง/ }).click();
   await expect(page.getByText('บันทึกการลงทะเบียนสำหรับบริษัทเรียบร้อยแล้ว')).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: testInfo.outputPath('group-success.png') });
