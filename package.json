@@ -9,7 +9,14 @@
     "lint": "eslint",
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
-    "db:push": "prisma db push"
+    "db:push": "prisma db push",
+    "test": "vitest run --project unit",
+    "test:api": "vitest run --project api",
+    "test:e2e": "playwright test",
+    "test:preflight": "node tests/setup/preflight.mjs",
+    "test:types": "tsc --noEmit -p tests/tsconfig.json",
+    "test:server:start": "powershell -NoProfile -ExecutionPolicy Bypass -File tests/setup/start-test-server.ps1",
+    "test:server:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File tests/setup/stop-test-server.ps1"
   },
   "dependencies": {
     "@prisma/client": "6.4.1",
@@ -37,6 +44,7 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
+    "@playwright/test": "^1.64.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.1",
@@ -47,6 +55,7 @@
     "eslint-config-next": "16.4.3",
     "prisma": "6.4.1",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.12"
   }
 }
