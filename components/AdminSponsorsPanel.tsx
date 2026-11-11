@@ -292,7 +292,8 @@ export default function AdminSponsorsPanel({
         setMeetings(mapped);
         const latestMId = mapped[0]?.meeting_id || '';
         setSelectedCouponMeeting(latestMId || 'all');
-        setNewSponsorForm((prev) => ({ ...prev, meetingId: latestMId }));
+        // ไม่ทับงานที่แอดมินเลือกไว้แล้ว (เปิดฟอร์มจากกล่องเครื่องมือได้ก่อนรายการงานโหลดเสร็จ เคยทำให้บริษัทผูกผิดงาน)
+        setNewSponsorForm((prev) => (prev.meetingId ? prev : { ...prev, meetingId: latestMId }));
       } else {
         setSelectedCouponMeeting('all');
       }
