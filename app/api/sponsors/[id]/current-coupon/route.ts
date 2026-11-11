@@ -23,7 +23,7 @@ export async function GET(
       return NextResponse.json({ success: false, message: 'ไม่พบบริษัทหรือบริษัทถูกปิดใช้งาน' }, { status: 404 });
     }
 
-    const { coupon, remainingQuota, totalQuota, meetingName } = await ensureActiveSponsorCoupon(sponsor);
+    const { coupon, remainingQuota, totalQuota, meetingName } = await ensureActiveSponsorCoupon(sponsor, req.nextUrl.searchParams.get('meetingId'));
 
     return NextResponse.json({
       success: true,

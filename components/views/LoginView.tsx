@@ -1116,7 +1116,7 @@ export function LoginView({
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`/api/sponsors/${sponsorId}/current-coupon`, { cache: 'no-store' });
+        const res = await fetch(`/api/sponsors/${sponsorId}/current-coupon?meetingId=${encodeURIComponent(activeMeeting?.meeting_id || '')}`, { cache: 'no-store' });
         const data = await res.json();
         if (cancelled || !data.success) return;
         setAdminCouponQuota({ remaining: data.remainingQuota || 0, total: data.totalQuota || 0 });
@@ -3200,6 +3200,7 @@ export function LoginView({
         isOpen={sponsorAuthModalOpen}
         onClose={() => setSponsorAuthModalOpen(false)}
         systemType="registration"
+        meetingId={activeMeeting?.meeting_id}
         onSuccess={(sessionData) => {
           lastSponsorActivityRef.current = Date.now();
           setSponsorSecondsRemaining(300);

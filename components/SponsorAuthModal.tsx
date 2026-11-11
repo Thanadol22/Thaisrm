@@ -41,6 +41,8 @@ interface SponsorAuthModalProps {
   onClose: () => void;
   onSuccess: (sessionData: SponsorSessionData) => void;
   systemType?: 'membership' | 'registration';
+  /** รอบประชุมที่กำลังลงทะเบียน ใช้เลือกโควต้าและคูปองของรอบนั้น (โควต้าผูกกับรอบประชุม) */
+  meetingId?: string;
 }
 
 export function SponsorAuthModal({
@@ -48,6 +50,7 @@ export function SponsorAuthModal({
   onClose,
   onSuccess,
   systemType = 'registration',
+  meetingId,
 }: SponsorAuthModalProps) {
   const [mounted, setMounted] = useState(false);
   const [step, setStep] = useState<'email' | 'otp'>('email');
@@ -89,7 +92,7 @@ export function SponsorAuthModal({
       const res = await fetch('/api/sponsors/auth/request-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, systemType }),
+        body: JSON.stringify({ email, systemType, meetingId }),
       });
 
       const data = await res.json();
@@ -122,7 +125,7 @@ export function SponsorAuthModal({
       const res = await fetch('/api/sponsors/auth/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, otp }),
+        body: JSON.stringify({ email, otp, meetingId }),
       });
 
       const data = await res.json();

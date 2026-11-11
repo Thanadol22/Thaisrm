@@ -49,8 +49,8 @@ export async function POST(req: NextRequest) {
     const plainOtp = await issueOtp(email);
 
     // 2. ดึงคูปองปัจจุบันของบริษัท (1 คูปอง / 1 ครั้ง: รหัสที่ถูกใช้แล้วจะถูกปิดและออกรหัสใหม่ตามสิทธิ์คงเหลือ)
-    const couponInfo = await ensureActiveSponsorCoupon({ id: sponsor.id, name: sponsor.name });
-    const meetingName = couponInfo.meetingName || '34th TSRM2026 V.2';
+    const couponInfo = await ensureActiveSponsorCoupon({ id: sponsor.id, name: sponsor.name }, typeof body?.meetingId === 'string' ? body.meetingId : null);
+    const meetingName = couponInfo.meetingName || 'งานประชุมวิชาการ TSRM';
     const remainingQuota = couponInfo.remainingQuota;
     const totalQuota = couponInfo.totalQuota;
     const activeRotatedCouponCode: string | undefined = couponInfo.coupon?.code || undefined;

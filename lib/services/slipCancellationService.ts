@@ -228,7 +228,7 @@ export async function cancelSlip(slipId: string, reviewer: string, reason?: stri
   // ไม่มีคูปองที่เปิดใช้อยู่แต่มีสิทธิ์คงเหลือแล้ว: ออกรหัสใหม่ให้บริษัท
   if (sponsorForCoupon && returnedCouponRights > 0) {
     try {
-      await ensureActiveSponsorCoupon(sponsorForCoupon);
+      await ensureActiveSponsorCoupon(sponsorForCoupon, slip.meeting_id);
     } catch (err) {
       console.error('[CancelSlip] Failed to ensure active sponsor coupon:', err);
     }

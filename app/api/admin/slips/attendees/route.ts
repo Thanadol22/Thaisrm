@@ -839,20 +839,21 @@ async function handlePOST(req: NextRequest) {
           couponRightsRemaining: couponResult.remainingRights,
           seatsReturned,
           newCouponForSponsorId: couponResult.needsNewCoupon ? ctx.sponsorId : null,
+          couponMeetingId: ctx.meetingId,
         };
       },
       { timeout: 30000 }
     );
 
     // บริษัทไม่มีคูปองที่เปิดใช้อยู่ (สิทธิ์เคยหมด) แต่ได้สิทธิ์คืน: ออกรหัสคูปองใหม่ตามสิทธิ์คงเหลือ
-    const { newCouponForSponsorId, ...data } = result;
+    const { newCouponForSponsorId, couponMeetingId, ...data } = result;
     if (newCouponForSponsorId) {
       try {
         const sponsor = await prisma.sponsors.findUnique({
           where: { id: newCouponForSponsorId },
           select: { id: true, name: true },
         });
-        if (sponsor) await ensureActiveSponsorCoupon(sponsor);
+        if (sponsor) await ensureActiveSponsorCoupon(sponsor, couponMeetingId);
       } catch (couponErr) {
         console.error('[AdminGroupAttendee] Failed to issue sponsor coupon for returned rights:', couponErr);
       }

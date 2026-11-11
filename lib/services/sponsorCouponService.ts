@@ -93,88 +93,95 @@ function buildCouponPrefix(companyName: string): string {
   return 'SPN';
 }
 
-async function generateUniqueCouponCode(companyName: string): Promise<string> {
+/** คำนำหน้ารหัสตามรอบประชุม เช่น TSRM35 → T35 (ไม่มีเลขรอบใช้ TSRM) */
+function meetingCodePrefix(meetingId: string): string {
+  const num = meetingId.match(/(\d{2})(?!.*\d)/)?.[1];
+  return num ? `T${num}` : 'TSRM';
+}
+
+async function generateUniqueCouponCode(companyName: string, meetingId: string): Promise<string> {
   const prefix = buildCouponPrefix(companyName);
+  const meetingPrefix = meetingCodePrefix(meetingId);
   for (let attempt = 0; attempt < 10; attempt++) {
     let token = '';
     for (let i = 0; i < 6; i++) {
       token += CODE_CHARS.charAt(Math.floor(Math.random() * CODE_CHARS.length));
     }
-    const code = `T34-${prefix}-${token}`;
+    const code = `${meetingPrefix}-${prefix}-${token}`;
     const dup = await prisma.coupons.findUnique({ where: { code } });
     if (!dup) return code;
   }
-  return `T34-${prefix}-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+  return `${meetingPrefix}-${prefix}-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+}
+
+/** รอบประชุมที่ใช้คูปอง: ที่ระบุมา หรือรอบล่าสุดที่เปิดรับลงทะเบียน */
+async function resolveCouponMeetingId(meetingId?: string | null): Promise<string | null> {
+  const given = (meetingId || '').trim();
+  if (given) return given;
+  const { getLatestActiveMeeting } = await import('@/lib/services/meetingService');
+  const latest = await getLatestActiveMeeting();
+  return latest?.meeting_id || null;
 }
 
 /**
- * คืนคูปองที่ใช้งานได้ปัจจุบันของบริษัท (ระบบ 1 คูปอง / 1 ครั้ง)
- * - คูปองล่าสุดยังไม่เคยถูกใช้ -> ใช้รหัสเดิม
- * - คูปองล่าสุดถูกใช้แล้ว หรือถูกปิดหลังใช้งาน -> ปิดรหัสเดิม (เก็บประวัติไว้) แล้วออกรหัสใหม่ตามสิทธิ์คงเหลือ
- * - สิทธิ์คงเหลือหมด -> ไม่มีคูปอง
+ * คืนคูปองที่ใช้งานได้ของบริษัทสำหรับรอบประชุมหนึ่ง (ระบบ 1 คูปอง / 1 ครั้ง)
+ * โควต้าผูกกับรอบประชุม: ใช้เฉพาะโควต้าของรอบนี้ ไม่นำสิทธิ์คงเหลือจากรอบอื่นมาใช้ (ผู้ใช้กำหนด 11 พ.ย. 2026)
+ * - ไม่ระบุรอบ = รอบล่าสุดที่เปิดรับลงทะเบียน
+ * - บริษัทไม่มีโควต้าในรอบนี้ หรือสิทธิ์หมด -> ไม่มีคูปอง
+ * - คูปองของรอบนี้ยังไม่เคยถูกใช้ -> ใช้รหัสเดิม
+ * - ถูกใช้แล้ว/ถูกปิด หรือยังไม่มีคูปองของรอบนี้ -> ปิดรหัสเดิมของรอบนี้แล้วออกรหัสใหม่ตามสิทธิ์คงเหลือ
  */
-export async function ensureActiveSponsorCoupon(sponsor: SponsorRef): Promise<SponsorCouponResult> {
+export async function ensureActiveSponsorCoupon(
+  sponsor: SponsorRef,
+  meetingIdInput?: string | null
+): Promise<SponsorCouponResult> {
+  const meetingId = await resolveCouponMeetingId(meetingIdInput);
+  if (!meetingId) return { coupon: null, remainingQuota: 0, totalQuota: 0, meetingName: null };
+
+  const meeting = await prisma.meetings.findUnique({ where: { meeting_id: meetingId }, select: { meeting_name: true } });
+  const meetingName = meeting?.meeting_name || null;
+  const companyWhere = { company_name: { equals: sponsor.name, mode: 'insensitive' as const } };
+
+  const quota = await prisma.sponsor_quotas.findFirst({ where: { sponsor_id: sponsor.id, meeting_id: meetingId } });
+  if (!quota) return { coupon: null, remainingQuota: 0, totalQuota: 0, meetingName };
+
+  const totalQuota = quota.quota_seats || 0;
+  const remainingQuota = Math.max(0, totalQuota - (quota.used_seats || 0));
+
   const activeCoupon = await prisma.coupons.findFirst({
-    where: { company_name: { equals: sponsor.name, mode: 'insensitive' }, is_active: true },
+    where: { ...companyWhere, meeting_id: meetingId, is_active: true },
     include: { meetings: { select: { meeting_name: true } } },
     orderBy: { created_at: 'desc' },
   });
 
-  // ไม่มีรหัสที่เปิดอยู่ ใช้รหัสล่าสุด (ที่ถูกปิดหลังใช้งาน) เป็นต้นแบบในการออกรหัสใหม่
+  if (remainingQuota <= 0) return { coupon: null, remainingQuota: 0, totalQuota, meetingName };
+  if (activeCoupon && activeCoupon.used_count === 0) return { coupon: activeCoupon, remainingQuota, totalQuota, meetingName };
+
+  // ต้นแบบชนิดส่วนลดและขอบเขต: คูปองล่าสุดของรอบนี้ ถ้าไม่มีใช้ของรอบก่อน (คัดลอกเฉพาะเงื่อนไข ไม่คัดลอกสิทธิ์)
   const template =
     activeCoupon ||
-    (await prisma.coupons.findFirst({
-      where: { company_name: { equals: sponsor.name, mode: 'insensitive' } },
-      include: { meetings: { select: { meeting_name: true } } },
-      orderBy: { created_at: 'desc' },
-    }));
+    (await prisma.coupons.findFirst({ where: { ...companyWhere, meeting_id: meetingId }, orderBy: { created_at: 'desc' } })) ||
+    (await prisma.coupons.findFirst({ where: companyWhere, orderBy: { created_at: 'desc' } }));
+  // บริษัทที่ไม่เคยมีคูปองเลย แอดมินยังไม่ได้สร้างให้ ไม่ออกเอง (เหมือนเดิม)
+  if (!template) return { coupon: null, remainingQuota, totalQuota, meetingName };
 
-  if (!template) {
-    return { coupon: null, remainingQuota: 0, totalQuota: 0, meetingName: null };
-  }
-
-  const quota =
-    (await prisma.sponsor_quotas.findFirst({
-      where: { sponsor_id: sponsor.id, meeting_id: template.meeting_id },
-    })) ||
-    (await prisma.sponsor_quotas.findFirst({
-      where: { sponsor_id: sponsor.id },
-      orderBy: { created_at: 'desc' },
-    }));
-
-  const totalQuota = quota?.quota_seats || template.max_uses || 0;
-  const usedSeats = quota ? quota.used_seats : template.used_count || 0;
-  const remainingQuota = Math.max(0, totalQuota - usedSeats);
-  const meetingName = template.meetings?.meeting_name || null;
-
-  if (remainingQuota <= 0) {
-    return { coupon: null, remainingQuota: 0, totalQuota, meetingName };
-  }
-
-  if (activeCoupon && activeCoupon.used_count === 0) {
-    return { coupon: activeCoupon, remainingQuota, totalQuota, meetingName };
-  }
-
-  const newCode = await generateUniqueCouponCode(sponsor.name);
+  const newCode = await generateUniqueCouponCode(sponsor.name, meetingId);
   const newCoupon = await prisma.$transaction(async (tx) => {
     if (activeCoupon) {
       // ปิดรหัสเดิม โดยคง max_uses / used_count ไว้เป็นประวัติการใช้สิทธิ์
-      await tx.coupons.update({
-        where: { id: activeCoupon.id },
-        data: { is_active: false },
-      });
+      await tx.coupons.update({ where: { id: activeCoupon.id }, data: { is_active: false } });
     }
     return tx.coupons.create({
       data: {
         code: newCode,
         company_name: sponsor.name,
-        meeting_id: template.meeting_id,
+        meeting_id: meetingId,
         discount_type: template.discount_type || 'free',
         discount_value: template.discount_value || 0,
         applicable_type: template.applicable_type || 'all',
         max_uses: remainingQuota,
         used_count: 0,
-        expire_date: template.expire_date,
+        expire_date: template.meeting_id === meetingId ? template.expire_date : null,
         is_active: true,
         remarks: template.remarks,
       },
@@ -217,5 +224,5 @@ export async function retireUsedSponsorCoupon(
   if (coupon.is_active) {
     await prisma.coupons.update({ where: { id: coupon.id }, data: { is_active: false } });
   }
-  await ensureActiveSponsorCoupon(sponsor);
+  await ensureActiveSponsorCoupon(sponsor, options.meetingId || coupon.meeting_id);
 }

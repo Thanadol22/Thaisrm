@@ -121,7 +121,8 @@ export async function POST(req: NextRequest) {
     // คูปองปัจจุบันของบริษัท (รหัสเดียวกับที่ส่งในอีเมล) เพื่อกรอกในฟอร์มให้อัตโนมัติ
     let couponCode: string | undefined;
     try {
-      const couponInfo = await ensureActiveSponsorCoupon({ id: sponsor.id, name: sponsor.name });
+      // โควต้าผูกกับรอบประชุม: ใช้รอบที่ฟอร์มกำลังลงทะเบียน (ไม่ส่งมา = รอบล่าสุดที่เปิดรับ)
+      const couponInfo = await ensureActiveSponsorCoupon({ id: sponsor.id, name: sponsor.name }, typeof body?.meetingId === 'string' ? body.meetingId : null);
       couponCode = couponInfo.coupon?.code || undefined;
     } catch (couponErr) {
       console.error('[VerifyOTP] Failed to load sponsor coupon:', couponErr);
