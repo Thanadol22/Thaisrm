@@ -21,7 +21,7 @@ export function ToastNotification({ message, type = 'success' }: ToastProps) {
   return createPortal(
     <div className="fixed bottom-6 left-0 right-0 z-[10000] flex justify-center pointer-events-none px-4">
       <div
-        className={`px-5 py-3 rounded-2xl shadow-2xl border flex items-center gap-3 animate-fade-in pointer-events-auto max-w-md ${
+        className={`px-5 py-3 rounded-2xl shadow-2xl border flex items-center gap-3 animate-fade-in pointer-events-none max-w-md ${
           type === 'error'
             ? 'bg-rose-700 text-white border-rose-400/40'
             : 'bg-brand-600 text-white border-blue-400/40'

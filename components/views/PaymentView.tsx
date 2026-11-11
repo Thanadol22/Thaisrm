@@ -412,7 +412,7 @@ export function PaymentView({
                     <span className="text-amber-700 text-xs mt-0.5">📌</span>
                     <p className="text-[10px] sm:text-[11px] text-amber-900 leading-relaxed font-semibold">
                       {lang === 'th'
-                        ? 'การจัดสรรส่วนลดและการใช้สิทธิ์คูปองจะถูกคำนวณตามลำดับการกรอกข้อมูลผู้ลงทะเบียน (First-Come, First-Served)'
+                        ? 'การจัดสรรส่วนลดและการใช้สิทธิ์คูปองคำนวณตามลำดับการกรอกข้อมูลผู้ลงทะเบียน ผู้ที่กรอกก่อนได้สิทธิ์ก่อน'
                         : 'Discounts and coupon allocations are calculated chronologically according to attendee registration order (First-Come, First-Served).'}
                     </p>
                   </div>
