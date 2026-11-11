@@ -75,6 +75,15 @@ test('2. ตัวแทนบริษัทลงทะเบียนปร�
 
   // คนที่ 1: สมาชิก ต้องกรอกเลขสมาชิกและชื่อให้ตรงกับฐานข้อมูล
   await page.getByPlaceholder('เว้นว่างหากไม่ใช่สมาชิก').fill(member!.member_no);
+  // ชื่อไม่ตรงกับเลขสมาชิก ต้องถูกปฏิเสธ (กฎข้อ 10.2)
+  await page.getByPlaceholder('ชื่อ-นามสกุล', { exact: true }).fill('ทดสอบ ชื่อไม่ตรง');
+  await page.getByPlaceholder('ชื่อ-นามสกุล', { exact: true }).blur();
+  await page.getByRole('checkbox', { name: /ข้าพเจ้ายืนยันว่าได้รับความยินยอม/ }).check();
+  await page.getByRole('button', { name: /ดำเนินการชำระเงินสำหรับ 1 ท่าน/ }).click();
+  await expect.poll(() => problems.dialogs.join(' | '), { timeout: 10_000 }).toMatch(/ไม่ตรง/);
+  await expect(page).not.toHaveURL(/\/payment/);
+  await page.getByRole('checkbox', { name: /ข้าพเจ้ายืนยันว่าได้รับความยินยอม/ }).uncheck();
+
   await page.getByPlaceholder('ชื่อ-นามสกุล', { exact: true }).fill(member!.fullNameTh);
   await page.getByPlaceholder('ชื่อ-นามสกุล', { exact: true }).blur();
   await expect(page.getByPlaceholder('Full Name (English)')).toHaveValue(member!.fullNameEn ?? '', { timeout: 15_000 });

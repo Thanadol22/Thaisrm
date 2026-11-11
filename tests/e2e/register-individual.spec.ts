@@ -94,4 +94,34 @@ test.describe('ลงทะเบียนประชุมรายบุค�
   });
 });
 
+test.describe('ลงทะเบียนประชุมรายบุคคล กรณีเพิ่มรอบ 2', () => {
+  test('เลขสมาชิกที่ไม่มีในระบบ แจ้งให้ตรวจสอบและไปต่อไม่ได้', async ({ page }) => {
+    const problems = watchProblems(page);
+    await openConferenceForm(page);
+    await page.getByPlaceholder('เว้นว่างหากไม่ใช่สมาชิก').fill('99999');
+    await page.getByPlaceholder('เว้นว่างหากไม่ใช่สมาชิก').blur();
+    await expect(page.getByText(/ไม่พบเลขสมาชิก "99999" ในระบบ/).first()).toBeVisible({ timeout: 15_000 });
+    await fillGuest(page, fakePerson('reg'));
+    await acceptAndContinue(page);
+    await page.waitForTimeout(1500);
+    await expect(page).not.toHaveURL(/\/payment/);
+    expect(problems.dialogs.join(' | ')).toMatch(/99999/);
+  });
+
+  test('สลับเป็นภาษาอังกฤษ ฟอร์มเป็นอังกฤษทั้งหมดและส่งต่อได้', async ({ page }, testInfo) => {
+    const problems = watchProblems(page);
+    await page.goto('/login?tab=conference');
+    await page.getByRole('button', { name: 'เปลี่ยนเป็นภาษาอังกฤษ' }).click();
+    await page.getByRole('button', { name: /^Individual/ }).first().click();
+    await expect(page.getByRole('button', { name: /Proceed to Payment/ })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('en-form.png'), fullPage: true });
+    const formText = await page.locator('form').first().innerText();
+    // ชื่อหลักสูตรและข้อมูลงานมาจากฐานข้อมูล ไม่นับ เหลือดูป้ายของฟอร์ม
+    const thaiLabels = formText.split(/\r?\n/).filter((l) => /[฀-๿]/.test(l) && !/TSRM|main|precongress|Do not include a title/i.test(l));
+    await testInfo.attach('thai-lines-in-en', { body: thaiLabels.join(' | '), contentType: 'text/plain' });
+    expect(thaiLabels).toEqual([]);
+    await attachProblems(problems, testInfo);
+  });
+});
+
 test.afterAll(closeDb);
