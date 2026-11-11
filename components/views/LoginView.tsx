@@ -44,7 +44,8 @@ import {
 } from 'lucide-react';
 import { formatLabel } from '@/lib/services/attendanceFormatService';
 import { changeFormatFee, configuredProgramFormat, effectiveProgramFormat, isMainProgram, programFormatOf, programPrice } from '@/lib/registrationRules';
-import { isActiveMembershipStatus, sameMemberNo } from '@/lib/memberRules';
+import { isActiveMembershipStatus, MEMBER_NO_MAX_LENGTH, sameMemberNo } from '@/lib/memberRules';
+import { localizedDateText, thaiDateTextToEnglish } from '@/lib/thaiDateText';
 import { usePublicSettings } from '@/lib/usePublicSettings';
 import { TsrmLogo } from '@/components/TsrmLogo';
 import { contactEmailOf, contactWebsiteOf } from '@/lib/systemSettingsDefaults';
@@ -713,7 +714,7 @@ export function LoginView({
       } else if (field === 'nameEn') {
         sanitized = value.replace(/[^a-zA-Z\s\.\-']/g, '');
       } else if (field === 'memberNo') {
-        sanitized = value.replace(/\D/g, '').slice(0, 4);
+        sanitized = value.replace(/\D/g, '').slice(0, MEMBER_NO_MAX_LENGTH);
         if (!sanitized) {
           return {
             ...att,
@@ -2691,7 +2692,7 @@ export function LoginView({
                                     {act.date && (
                                       <span className="text-[13px] text-slate-500 flex items-center gap-1">
                                         <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
-                                        <span>{act.date}</span>
+                                        <span>{localizedDateText(act.date, lang)}</span>
                                       </span>
                                     )}
 
@@ -2826,7 +2827,7 @@ export function LoginView({
                                 } มีค่าธรรมเนียม ${feeAmount.toLocaleString()} บาท`;
                               } else {
                                 noticeText = `Changing attendance format later${
-                                  conditionDate ? ' after ' + conditionDate : ''
+                                  conditionDate ? ' after ' + thaiDateTextToEnglish(conditionDate) : ''
                                 } fee is ${feeAmount.toLocaleString()} THB`;
                               }
 
