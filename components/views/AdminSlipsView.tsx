@@ -55,6 +55,7 @@ import { getAttendeePricingReason, getPricingTone, PRICING_KIND_LABEL_TH, PRICIN
 import type { ReceiptRequest } from '@/lib/receiptRequest';
 import { isMainProgram } from '@/lib/registrationRules';
 import { isCorporateSlip, isGroupConferenceSlip, isGroupMembershipSlip } from '@/lib/slipKind';
+import { bankDisplayLabel } from '@/lib/revenueStatus';
 import { companyKey, useSystemCompanies } from '@/components/admin/useSystemCompanies';
 
 export interface SlipActivityItem {
@@ -1369,17 +1370,6 @@ export function AdminSlipsView({
 
   return (
     <div className="space-y-6 animate-fade-in pb-12">
-      {/* Toast Notification */}
-      {mounted &&
-        toastMessage &&
-        createPortal(
-          <div className="fixed bottom-6 right-6 z-[10000] bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-2xl border border-blossom-300/40 flex items-center gap-2 animate-slide-up text-xs font-bold">
-            <CheckCircle2 className="w-4 h-4 text-blossom-300" />
-            <span>{toastMessage}</span>
-          </div>,
-          document.body
-        )}
-
       <AdminPageHeader
         tab="verify-slip"
         title={lang === 'th' ? 'ตรวจสอบการชำระเงิน' : 'Payment Verification'}
@@ -1821,7 +1811,7 @@ export function AdminSlipsView({
                     )}
                     <span className="flex items-center gap-1 font-medium">
                       <CreditCard className="w-3.5 h-3.5 text-slate-400" />
-                      {slip.bank}
+                      {bankDisplayLabel(slip.bank)}
                     </span>
                     {slip.meetingName && (
                       <>
@@ -2277,7 +2267,7 @@ export function AdminSlipsView({
                       <p className="text-xl font-black text-white mt-0.5">
                         ฿{selectedSlip.amount.toLocaleString()} THB
                       </p>
-                      <p className="text-[11px] text-slate-300">{selectedSlip.bank}</p>
+                      <p className="text-[11px] text-slate-300">{bankDisplayLabel(selectedSlip.bank)}</p>
                     </div>
                   </div>
                 )}
@@ -4051,11 +4041,11 @@ export function AdminSlipsView({
           document.body
         )}
 
-      {/* Toast Notification (Portal at z-[10000]) */}
+      {/* Toast Notification (Portal at z-[10000]) จุดเดียวของหน้านี้ */}
       {mounted &&
         toastMessage &&
         createPortal(
-          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[10000] max-w-lg w-[92%] sm:w-auto bg-slate-900/95 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-white/10 flex items-center gap-3 animate-fade-in backdrop-blur-md">
+          <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[10000] max-w-lg w-[92%] sm:w-auto bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-white/10 flex items-center gap-3 animate-fade-in">
             <div className="w-2.5 h-2.5 rounded-full bg-blossom-300 animate-pulse shrink-0" />
             <span className="text-xs sm:text-sm font-bold flex-1 leading-snug">{toastMessage}</span>
           </div>,

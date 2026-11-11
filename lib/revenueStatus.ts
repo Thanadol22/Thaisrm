@@ -21,6 +21,11 @@ import { isGroupConferenceSlip, isGroupMembershipSlip } from '@/lib/slipKind';
 import { PRICING_KIND_LABEL_TH } from '@/lib/attendeePricingReason';
 
 /** slip_url ที่เป็นตัวแทน ไม่ใช่สลิปโอนจริง */
+/** ชื่อธนาคารที่แสดงผล รายการเก่าเคยบันทึก "ชำระเงินภายหลัง (Pay Later)" ซึ่งผิดกฎห้ามวงเล็บอังกฤษ */
+export function bankDisplayLabel(bank: string | null | undefined): string {
+  return (bank || '').replace(/\s*\(Pay Later\)\s*$/i, '').trim();
+}
+
 export const NO_SLIP_URLS = new Set(['PAY_LATER', 'pay_later_pending', '/placeholder-slip.png', 'GROUP_REGISTRATION', 'GROUP_MEMBERSHIP']);
 
 /** ข้อมูลบิลที่ใช้จำแนก รองรับทั้งแถวฐานข้อมูล (slip_url) และข้อมูลหน้าแอดมิน (slipUrl) */

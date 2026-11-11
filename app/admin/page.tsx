@@ -486,12 +486,14 @@ export default function AdminPage() {
   }, []);
 
   // รายชื่อผู้เข้าร่วมไม่โหลดที่นี่: แผงที่เปิดและตัวนับบนเมนูขอเฉพาะรอบที่ใช้ (requestAttendees)
+  // โหลดหลังยืนยันตัวตนแล้วเท่านั้น ถ้าโหลดก่อนล็อกอินจะได้ 401 และตัวนับบนเมนูค้างเป็น 0 หลังล็อกอิน
   useEffect(() => {
+    if (!isAuthenticated) return;
     fetchMeetings();
     fetchSlips();
     fetchMembersCount();
     fetchReceiptRequestsCount();
-  }, [fetchMeetings, fetchSlips, fetchMembersCount, fetchReceiptRequestsCount]);
+  }, [isAuthenticated, fetchMeetings, fetchSlips, fetchMembersCount, fetchReceiptRequestsCount]);
 
   // Sync data when switching tabs (e.g. between slip verification and attendee checkin)
   const prevTabRef = useRef<AdminTab>(activeTab);
