@@ -205,7 +205,7 @@ export function changeFormatFee(meeting: (MeetingPricing & { change_format_fee?:
 /** โควตาคูปองที่เหลือระหว่างคิดยอดผู้ลงทะเบียนทีละคนตามลำดับ */
 export interface CouponPool {
   kind: 'free' | 'fixed' | null;
-  /** จำนวนสิทธิ์ฟรีที่เหลือ (คูปองฟรี) */
+  /** จำนวนสิทธิ์ (คน) ที่เหลือ ใช้ทั้งคูปองฟรีและลดเป็นเงิน — เซิร์ฟเวอร์ตัดสิทธิ์ 1 ต่อผู้ที่ได้ส่วนลด */
   freeLeft: number;
   /** ยอดส่วนลดที่เหลือ (คูปองลดเป็นจำนวนเงิน ใช้ร่วมกันทั้งกลุ่ม) */
   fixedLeft: number;
@@ -216,11 +216,10 @@ export function createCouponPool(
   options: { freeSeats?: number | null; fixedValue?: number | null }
 ): CouponPool {
   const type = String(discountType ?? '').toLowerCase();
-  if (type === 'free') {
-    const seats = num(options.freeSeats);
-    return { kind: 'free', freeLeft: seats === null ? Number.POSITIVE_INFINITY : Math.max(0, seats), fixedLeft: 0 };
-  }
-  if (type === 'fixed') return { kind: 'fixed', freeLeft: 0, fixedLeft: Math.max(0, num(options.fixedValue) ?? 0) };
+  const seats = num(options.freeSeats);
+  const usesLeft = seats === null ? Number.POSITIVE_INFINITY : Math.max(0, seats);
+  if (type === 'free') return { kind: 'free', freeLeft: usesLeft, fixedLeft: 0 };
+  if (type === 'fixed') return { kind: 'fixed', freeLeft: usesLeft, fixedLeft: Math.max(0, num(options.fixedValue) ?? 0) };
   return { kind: null, freeLeft: 0, fixedLeft: 0 };
 }
 
@@ -253,6 +252,8 @@ export function applyCouponToAttendee(
   // คูปองลดเป็นเงินผูกกับการประชุมหลักเหมือนคูปองฟรี (ผู้ใช้กำหนด 12 พ.ย. 2026)
   // ลงเฉพาะเวิร์กช็อปไม่ได้ส่วนลด เพราะเซิร์ฟเวอร์นับการใช้สิทธิ์เฉพาะผู้ที่ลงหลักสูตรที่คูปองครอบคลุม
   if (pool.fixedLeft <= 0) return none('none');
+  // ยอดส่วนลดยังเหลือแต่สิทธิ์ (คน) หมด: ไม่ให้ส่วนลด ไม่อย่างนั้นเซิร์ฟเวอร์จะปฏิเสธทั้งรายการเพราะใช้เกินสิทธิ์
+  if (pool.freeLeft <= 0) return none('quota_exceeded');
   let left = Math.min(pool.fixedLeft, items.reduce((s, i) => s + (i.main ? i.price : 0), 0));
   pool.fixedLeft -= left;
   const discount = left;
@@ -262,5 +263,6 @@ export function applyCouponToAttendee(
     left -= d;
     return d;
   });
+  if (discount > 0) pool.freeLeft -= 1;
   return { discount, itemDiscounts, result: discount > 0 ? 'fixed' : 'none' };
 }

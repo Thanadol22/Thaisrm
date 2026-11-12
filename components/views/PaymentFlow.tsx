@@ -284,8 +284,8 @@ export function PaymentFlow({
             : `✅ Coupon Discount: -${attendeeDiscount.toLocaleString()} THB`;
         } else if (coupon.result === 'quota_exceeded') {
           discountNotice = lang === 'th'
-            ? '⚠️ เกินโควตาสิทธิ์ฟรีของคูปอง คิดราคาสมาชิกตามปกติ'
-            : '⚠️ Exceeded free pass quota: member rate';
+            ? '⚠️ เกินจำนวนสิทธิ์ของคูปอง คิดราคาสมาชิกตามปกติ'
+            : '⚠️ Coupon uses exceeded: member rate';
         }
         if (addOnUsesCoupon) {
           const addOnLabel = lang === 'th'

@@ -46,5 +46,10 @@ describe('คูปองลดเป็นจำนวนเงิน', () => {
     const pool = createCouponPool('fixed', { fixedValue: 1000 });
     expect(applyCouponToAttendee(pool, [{ main: true, price: 5000 }], { isActiveMember: false }).result).toBe('not_eligible');
   });
+  it('ยอดส่วนลดเหลือแต่สิทธิ์หมด: คนถัดไปไม่ได้ส่วนลด', () => {
+    const pool = createCouponPool('fixed', { fixedValue: 5000, freeSeats: 1 });
+    expect(applyCouponToAttendee(pool, [{ main: true, price: 4000 }], member).discount).toBe(4000);
+    expect(applyCouponToAttendee(pool, [{ main: true, price: 4000 }], member)).toMatchObject({ discount: 0, result: 'quota_exceeded' });
+  });
   it('ไม่มีชนิดเปอร์เซ็นต์', () => expect(createCouponPool('percentage', { fixedValue: 10 }).kind).toBeNull());
 });
