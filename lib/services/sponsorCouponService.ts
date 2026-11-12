@@ -131,7 +131,24 @@ async function resolveCouponMeetingId(meetingId?: string | null): Promise<string
  * - คูปองของรอบนี้ยังไม่เคยถูกใช้ -> ใช้รหัสเดิม
  * - ถูกใช้แล้ว/ถูกปิด หรือยังไม่มีคูปองของรอบนี้ -> ปิดรหัสเดิมของรอบนี้แล้วออกรหัสใหม่ตามสิทธิ์คงเหลือ
  */
+/** คูปองหมดอายุแล้วหรือไม่ (ใช้ได้ถึงสิ้นวันที่ตั้งไว้ เกณฑ์เดียวกับหน้าตรวจคูปอง) */
+export function isCouponExpired(coupon: { expire_date?: Date | string | null }, now = new Date()): boolean {
+  if (!coupon.expire_date) return false;
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  return new Date(coupon.expire_date) < today;
+}
+
 export async function ensureActiveSponsorCoupon(
+  sponsor: SponsorRef,
+  meetingIdInput?: string | null
+): Promise<SponsorCouponResult> {
+  const result = await resolveActiveSponsorCoupon(sponsor, meetingIdInput);
+  // คูปองหมดอายุไม่เติมให้บริษัท (ตัวแทนไม่ได้พิมพ์เอง ถ้าเติมไว้จะต้องลบเองก่อนจึงลงทะเบียนได้)
+  return result.coupon && isCouponExpired(result.coupon) ? { ...result, coupon: null } : result;
+}
+
+async function resolveActiveSponsorCoupon(
   sponsor: SponsorRef,
   meetingIdInput?: string | null
 ): Promise<SponsorCouponResult> {
