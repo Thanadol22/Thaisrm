@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MEMBER_NO_MAX_LENGTH, memberNameMatches } from '@/lib/memberRules';
 import { thaiDateTextToEnglish } from '@/lib/thaiDateText';
 import { bankDisplayLabel } from '@/lib/revenueStatus';
+import { applyCouponToAttendee, createCouponPool } from '@/lib/registrationRules';
 
 describe('memberNameMatches (กฎข้อ 10)', () => {
   const member = { fullNameTh: 'สมชาย  ใจดี', fullNameEn: 'Somchai Jaidee' };
@@ -20,4 +21,30 @@ describe('thaiDateTextToEnglish', () => {
 describe('อื่น ๆ', () => {
   it('ตัด (Pay Later) จากรายการเก่า', () => expect(bankDisplayLabel('ชำระเงินภายหลัง (Pay Later)')).toBe('ชำระเงินภายหลัง'));
   it('เลขสมาชิกรองรับเกิน 4 หลัก', () => expect(MEMBER_NO_MAX_LENGTH).toBeGreaterThanOrEqual(5));
+});
+
+describe('คูปองลดเป็นจำนวนเงิน', () => {
+  const member = { isActiveMember: true };
+  it('หักเฉพาะค่าการประชุมหลัก ไม่หักค่าเวิร์กช็อป', () => {
+    const pool = createCouponPool('fixed', { fixedValue: 5000 });
+    const r = applyCouponToAttendee(pool, [{ main: true, price: 4000 }, { main: false, price: 3500 }], member);
+    expect(r.itemDiscounts).toEqual([4000, 0]);
+    expect(pool.fixedLeft).toBe(1000);
+  });
+  it('ลงเฉพาะเวิร์กช็อปไม่ได้ส่วนลด และไม่ใช้ยอดส่วนลดของกลุ่ม', () => {
+    const pool = createCouponPool('fixed', { fixedValue: 1000 });
+    const r = applyCouponToAttendee(pool, [{ main: false, price: 3500 }], member);
+    expect(r).toMatchObject({ discount: 0, result: 'none' });
+    expect(pool.fixedLeft).toBe(1000);
+  });
+  it('ยอดส่วนลดใช้ร่วมกันทั้งกลุ่มตามลำดับ', () => {
+    const pool = createCouponPool('fixed', { fixedValue: 1000 });
+    expect(applyCouponToAttendee(pool, [{ main: true, price: 4000 }], member).discount).toBe(1000);
+    expect(applyCouponToAttendee(pool, [{ main: true, price: 4000 }], member).discount).toBe(0);
+  });
+  it('บุคคลทั่วไปไม่ได้ส่วนลด', () => {
+    const pool = createCouponPool('fixed', { fixedValue: 1000 });
+    expect(applyCouponToAttendee(pool, [{ main: true, price: 5000 }], { isActiveMember: false }).result).toBe('not_eligible');
+  });
+  it('ไม่มีชนิดเปอร์เซ็นต์', () => expect(createCouponPool('percentage', { fixedValue: 10 }).kind).toBeNull());
 });

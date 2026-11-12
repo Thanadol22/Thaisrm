@@ -230,7 +230,7 @@ export type CouponResult = 'free' | 'fixed' | 'quota_exceeded' | 'not_eligible' 
  * ส่วนลดคูปองของผู้ลงทะเบียนหนึ่งคน (ปรับโควตาใน pool)
  * - เฉพาะสมาชิกสถานะปกติ ผู้ลงเพิ่มใช้สิทธิ์ได้เฉพาะเมื่อลงการประชุมหลักเพิ่ม
  * - คูปองฟรี: ฟรีเฉพาะค่าการประชุมหลัก 1 สิทธิ์ต่อคน
- * - คูปองลดเป็นเงิน: หักจากยอดรวมกลุ่มตามลำดับผู้ลงทะเบียนและลำดับรายการ
+ * - คูปองลดเป็นเงิน: หักเฉพาะค่าการประชุมหลัก จากยอดส่วนลดรวมของกลุ่มตามลำดับผู้ลงทะเบียน
  */
 export function applyCouponToAttendee(
   pool: CouponPool,
@@ -250,11 +250,14 @@ export function applyCouponToAttendee(
     return { discount: itemDiscounts.reduce((s, d) => s + d, 0), itemDiscounts, result: 'free' };
   }
 
+  // คูปองลดเป็นเงินผูกกับการประชุมหลักเหมือนคูปองฟรี (ผู้ใช้กำหนด 12 พ.ย. 2026)
+  // ลงเฉพาะเวิร์กช็อปไม่ได้ส่วนลด เพราะเซิร์ฟเวอร์นับการใช้สิทธิ์เฉพาะผู้ที่ลงหลักสูตรที่คูปองครอบคลุม
   if (pool.fixedLeft <= 0) return none('none');
-  let left = Math.min(pool.fixedLeft, items.reduce((s, i) => s + i.price, 0));
+  let left = Math.min(pool.fixedLeft, items.reduce((s, i) => s + (i.main ? i.price : 0), 0));
   pool.fixedLeft -= left;
   const discount = left;
   const itemDiscounts = items.map((i) => {
+    if (!i.main) return 0;
     const d = Math.min(i.price, left);
     left -= d;
     return d;
