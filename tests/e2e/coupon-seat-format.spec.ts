@@ -445,6 +445,173 @@ test('8. แจ้งเปลี่ยนรูปแบบ: บุคคลท
   await expectNoPageProblems(problems);
 });
 
+// ───────────────────────── รอบ 3: กรณีเพิ่ม ─────────────────────────
+
+test('9. คูปองลดเป็นเงินเหลือ 1 สิทธิ์ ตัวแทนบริษัทสองเครื่องกดยืนยันพร้อมกัน: ได้ส่วนลดรายการเดียว สิทธิ์ไม่เกิน', async ({ page, browser }, testInfo) => {
+  const problems = watchProblems(page);
+  const race = {
+    name: `บริษัท ทดสอบคูปองพร้อมกัน ${runId} จำกัด`,
+    email: `tsrmtest.sponsor.race.${runId}@example.test`,
+    contact: 'คุณทดสอบ พร้อมกัน',
+  };
+  await createSponsorWithoutQuota(race);
+  const code = `T35RC${runId.toUpperCase()}`.slice(0, 20);
+  await db().coupons.create({ data: { code, company_name: race.name, meeting_id: MEETING, discount_type: 'fixed', discount_value: 1000, max_uses: 1 } });
+  const [m1, m2] = [await seedMember('rc1'), await seedMember('rc2')];
+  const pageB = await newGuestPage(browser);
+  try {
+    for (const [pg, m] of [[page, m1], [pageB, m2]] as const) {
+      await verifyAsSponsor(pg, race.email);
+      await expect(pg.getByPlaceholder('กรอกคูปองบริษัท').first()).toHaveValue(code, { timeout: 20_000 });
+      await fillGroupRow(pg, m);
+      await pg.getByRole('checkbox', { name: /ข้าพเจ้ายืนยันว่าได้รับความยินยอม/ }).check();
+      await pg.getByRole('button', { name: /ดำเนินการชำระเงินสำหรับ 1 ท่าน/ }).click();
+      await pg.waitForURL(/\/payment/, { timeout: 15_000 });
+      await pg.getByRole('button', { name: /ชำระเงินภายหลัง.*ลงทะเบียนไว้ก่อน/ }).click();
+    }
+    const [ra, rb] = await Promise.all([
+      page.waitForResponse('**/api/meetings/*/register'),
+      pageB.waitForResponse('**/api/meetings/*/register'),
+      page.getByRole('button', { name: /ยืนยันและชำระเงินภายหลัง/ }).click(),
+      pageB.getByRole('button', { name: /ยืนยันและชำระเงินภายหลัง/ }).click(),
+    ]);
+    await testInfo.attach('race', { body: JSON.stringify([ra.status(), await ra.json(), rb.status(), await rb.json()], null, 2), contentType: 'application/json' });
+    const slips = await db().payment_slips.findMany({ where: { guest_email: race.email } });
+    const discounted = slips.filter((x) => x.amount < 4000);
+    expect(discounted).toHaveLength(1);
+    const all = await db().coupons.findMany({ where: { company_name: race.name } });
+    expect(all.reduce((sum, c) => sum + c.used_count, 0)).toBe(1);
+    expect(all.every((c) => c.used_count <= c.max_uses)).toBe(true);
+  } finally {
+    await pageB.context().close();
+  }
+  await attachProblems(problems, testInfo);
+  await expectNoPageProblems(problems);
+});
+
+test('10. แอดมินปฏิเสธสลิปรายบุคคลที่ลงเวิร์กช็อป: ที่นั่งคืนให้คนถัดไปลงได้', async ({ page, browser }, testInfo) => {
+  const problems = watchProblems(page);
+  await setWorkshopSeatsLeft(page, 1);
+  const a = fakePerson('rejA');
+  await guestToPaymentWithWorkshop(page, a);
+  await page.getByRole('button', { name: /ยืนยันการชำระเงิน/ }).click();
+  await expect(page.getByRole('heading', { name: 'ลงทะเบียนสำเร็จ' })).toBeVisible({ timeout: 30_000 });
+  const slipA = await db().payment_slips.findFirst({ where: { guest_email: { equals: a.email, mode: 'insensitive' } } });
+
+  await loginAsAdmin(page);
+  const rej = await page.request.post('/api/admin/slips', { data: { slipId: slipA!.slip_id, action: 'reject', notes: 'สลิปไม่ชัด (ทดสอบ)', rejectType: 'slip' } });
+  expect(rej.ok()).toBeTruthy();
+  await page.context().clearCookies();
+  await expect.poll(async () => (await workshopSeatsFromForm(page))?.remainingSeats, { timeout: 60_000, intervals: [3000] }).toBe(1);
+
+  const pageB = await newGuestPage(browser);
+  try {
+    const b = fakePerson('rejB');
+    await guestToPaymentWithWorkshop(pageB, b);
+    await pageB.getByRole('button', { name: /ยืนยันการชำระเงิน/ }).click();
+    await expect(pageB.getByRole('heading', { name: 'ลงทะเบียนสำเร็จ' })).toBeVisible({ timeout: 30_000 });
+    expect(await workshopSlipsOf(b.email)).toBe(1);
+  } finally {
+    await pageB.context().close();
+  }
+  await attachProblems(problems, testInfo);
+  await expectNoPageProblems(problems);
+});
+
+test('11. สมาชิกลงออนไลน์แล้วขอเปลี่ยนเป็นที่งาน แอดมินปฏิเสธคำขอ: ยังเป็นออนไลน์ และส่งคำขอใหม่ได้', async ({ page }, testInfo) => {
+  const problems = watchProblems(page);
+  const m = await seedMember('chg11');
+  await openConferenceForm(page);
+  await page.getByPlaceholder('เว้นว่างหากไม่ใช่สมาชิก').fill(m.memberNo);
+  await page.getByPlaceholder('เว้นว่างหากไม่ใช่สมาชิก').blur();
+  await expect(page.getByText(/พบข้อมูลสมาชิก/).first()).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: /เข้าร่วมออนไลน์/ }).first().click();
+  await acceptConsentAndContinue(page);
+  await attachSlipAndConfirm(page);
+  await expect(page.getByRole('heading', { name: 'ลงทะเบียนสำเร็จ' })).toBeVisible({ timeout: 30_000 });
+  await loginAsAdmin(page);
+  expect(await approveAllPendingFor(page, m.nameTh)).toBe(1);
+  await page.context().clearCookies();
+
+  await openChangeFormat(page, m.memberNo);
+  await expect(page.getByText(m.nameTh).first()).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: /เปลี่ยนเป็น ที่งาน/ }).click();
+  await page.locator('#change-format-upload-input').setInputFiles(FIXTURES.slip);
+  await page.getByRole('button', { name: /ยืนยันส่งคำขอเปลี่ยนเป็น/ }).click();
+  await expect(page.getByText(/ส่งคำขอ.*สำเร็จ|ได้รับคำขอ/).first()).toBeVisible({ timeout: 30_000 });
+  const change = await db().payment_slips.findFirst({ where: { member_no: m.memberNo, status: 'pending' }, orderBy: { created_at: 'desc' } });
+  expect((change!.selected_activities as any).targetFormat).toBe('onsite');
+
+  await loginAsAdmin(page);
+  const rej = await page.request.post('/api/admin/slips', { data: { slipId: change!.slip_id, action: 'reject', notes: 'สลิปไม่ถูกต้อง (ทดสอบ)', rejectType: 'slip' } });
+  expect(rej.ok()).toBeTruthy();
+  expect(await mainFormatsOf(m.memberNo)).toEqual([{ attendanceType: 'online', main: 'online' }]);
+  await page.context().clearCookies();
+
+  // คำขอเดิมถูกปฏิเสธแล้ว ต้องส่งคำขอใหม่ได้
+  await openChangeFormat(page, m.memberNo);
+  await expect(page.getByText(m.nameTh).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/อยู่ระหว่างรอการตรวจสอบ/)).toHaveCount(0);
+  await attachProblems(problems, testInfo);
+  await expectNoPageProblems(problems);
+});
+
+// ───────────────────────── รอบ 5: กรณีเพิ่ม ─────────────────────────
+
+async function sponsorWithCoupon(tag: string, coupon: { discount_value: number; max_uses: number; expire_date?: Date }) {
+  const c = {
+    name: `บริษัท ทดสอบ${tag} ${runId} จำกัด`,
+    email: `tsrmtest.sponsor.${tag}.${runId}@example.test`,
+    contact: `คุณทดสอบ ${tag}`,
+  };
+  await createSponsorWithoutQuota(c);
+  const code = `T35${tag.toUpperCase()}${runId.toUpperCase()}`.slice(0, 20);
+  await db().coupons.create({ data: { code, company_name: c.name, meeting_id: MEETING, discount_type: 'fixed', ...coupon } });
+  return { ...c, code };
+}
+
+test('12. คูปองลดเป็นเงินหมดอายุแล้ว: แจ้งว่าใช้ไม่ได้ ลงทะเบียนได้ราคาเต็ม และคูปองไม่ถูกใช้', async ({ page }, testInfo) => {
+  const problems = watchProblems(page);
+  const yesterday = new Date(Date.now() - 2 * 86_400_000);
+  const c = await sponsorWithCoupon('exp', { discount_value: 1000, max_uses: 2, expire_date: yesterday });
+  const m = await seedMember('exp');
+  await verifyAsSponsor(page, c.email);
+  await expect(page.getByText(c.name).first()).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(2000);
+  await page.screenshot({ path: testInfo.outputPath('expired-coupon.png'), fullPage: true });
+  await expect(page.getByText(/ส่วนลด 1,000 บาท/)).toHaveCount(0);
+
+  await fillGroupRow(page, m);
+  await submitGroupPayLater(page, 1);
+  const slip = await latestGroupSlip(c.email);
+  expect(slip?.amount).toBe(4000);
+  expect((await db().coupons.findUnique({ where: { code: c.code } }))?.used_count).toBe(0);
+  await attachProblems(problems, testInfo);
+  await expectNoPageProblems(problems);
+});
+
+test('13. คูปองลด 5,000 บาท 1 สิทธิ์ กลุ่มสมาชิก 2 คน: ลงทะเบียนสำเร็จ ส่วนลดได้คนเดียวตามสิทธิ์', async ({ page }, testInfo) => {
+  const problems = watchProblems(page);
+  const c = await sponsorWithCoupon('big', { discount_value: 5000, max_uses: 1 });
+  const [m1, m2] = [await seedMember('big1'), await seedMember('big2')];
+  await verifyAsSponsor(page, c.email);
+  await expect(page.getByPlaceholder('กรอกคูปองบริษัท').first()).toHaveValue(c.code, { timeout: 20_000 });
+  await fillGroupRow(page, m1);
+  await page.getByRole('button', { name: 'เพิ่มผู้ลงทะเบียน' }).click();
+  await fillGroupRow(page, m2);
+  const paymentText = await submitGroupPayLater(page, 2);
+  await testInfo.attach('payment-text', { body: paymentText, contentType: 'text/plain' });
+
+  const slip = await latestGroupSlip(c.email);
+  // คนแรกได้ฟรีการประชุมหลัก (ลด 4,000) คนที่สองไม่มีสิทธิ์เหลือ จ่ายเต็ม
+  expect(slip?.amount).toBe(4000);
+  const coupon = await db().coupons.findUnique({ where: { code: c.code } });
+  expect(coupon?.used_count).toBe(1);
+  expect(await db().coupon_usages.count({ where: { slip_id: slip!.slip_id } })).toBe(1);
+  await attachProblems(problems, testInfo);
+  await expectNoPageProblems(problems);
+});
+
 test.afterAll(async () => {
   await restoreWorkshopSeats();
   await closeDb();
