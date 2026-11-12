@@ -523,7 +523,7 @@ export function ChangeFormatModal({
                   {/* Step 4: Upload Slip */}
                   <div className="space-y-1.5 sm:space-y-2">
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                      {lang === 'th' ? '3. แนบสลิปการโอนเงิน (ยอด 1,000 บาท)' : '3. Attach Transfer Slip (1,000 THB)'}
+                      {lang === 'th' ? `3. แนบสลิปการโอนเงิน ยอด ${feeAmount.toLocaleString()} บาท` : `3. Attach Transfer Slip: ${feeAmount.toLocaleString()} THB`}
                     </label>
 
                     <input
