@@ -34,3 +34,35 @@ export async function findMembershipSlipsFor(email: string) {
        OR selected_activities::text ILIKE ${'%' + email + '%'}
     ORDER BY created_at DESC`;
 }
+
+/**
+ * สร้างสมาชิกสถานะปกติในฐาน Local โดยตรง (ข้อมูลสมมติ) สำหรับเทสต์ที่ไม่ได้ทดสอบการสมัครสมาชิก
+ * เส้นทางสมัคร → อนุมัติ ทดสอบแล้วใน signup/member-journey จึงไม่ต้องกดซ้ำทุกเทสต์
+ */
+export async function createActiveMember(p: { nameTh: string; nameEn: string; email: string; mobile: string; workplace: string }) {
+  // เลขถัดไปตามกฎเดียวกับระบบ (getNextMemberCodes: ค่าสูงสุด + 1) เพราะ sequence ในฐานอาจตามไม่ทัน
+  const [{ max_no }] = await db().$queryRaw<Array<{ max_no: number | null }>>`
+    SELECT MAX(CAST(member_no AS INTEGER))::int AS max_no FROM members WHERE member_no ~ '^[0-9]+$'`;
+  const m = await db().member.create({
+    data: {
+      member_no: String((max_no ?? 0) + 1).padStart(4, '0'),
+      fullNameTh: p.nameTh,
+      fullNameEn: p.nameEn,
+      email: p.email,
+      mobile: p.mobile,
+      workplace: p.workplace,
+      position: '3 Embryologist',
+      membership_status: 'Active',
+    },
+    select: { member_no: true },
+  });
+  return m.member_no;
+}
+
+/** สร้างบริษัทในฐาน Local โดยไม่มีโควต้าและไม่มีคูปองเลย */
+export async function createSponsorWithoutQuota(c: { name: string; email: string; contact: string }) {
+  return db().sponsors.create({
+    data: { name: c.name, contact_email: c.email, contact_name: c.contact, tier: 'Silver' },
+    select: { id: true },
+  });
+}
