@@ -796,20 +796,13 @@ async function handlePOST(
         if (couponCode && couponCoveredAttendees.length > 0) {
           const couponRec = await tx.coupons.findFirst({ where: { code: couponCode } });
           if (couponRec) {
-            // คูปองฟรี: ตัดสิทธิ์แบบมีเงื่อนไขในคำสั่งเดียว กันหลายรายการส่งพร้อมกันแล้วใช้เกินจำนวนสิทธิ์
-            const isFreeCoupon = String(couponRec.discount_type).toLowerCase() === 'free';
-            const updated = isFreeCoupon
-              ? await tx.$executeRaw`
-                  UPDATE coupons
-                  SET used_count = used_count + ${couponCoveredAttendees.length}, updated_at = NOW()
-                  WHERE id = ${couponRec.id} AND is_active = true
-                    AND used_count + ${couponCoveredAttendees.length} <= max_uses
-                `
-              : await tx.$executeRaw`
-                  UPDATE coupons
-                  SET used_count = used_count + ${couponCoveredAttendees.length}, updated_at = NOW()
-                  WHERE id = ${couponRec.id}
-                `;
+            // ตัดสิทธิ์แบบมีเงื่อนไขในคำสั่งเดียวทั้งคูปองฟรีและลดเป็นเงิน กันหลายรายการส่งพร้อมกันแล้วใช้เกินจำนวนสิทธิ์
+            const updated = await tx.$executeRaw`
+              UPDATE coupons
+              SET used_count = used_count + ${couponCoveredAttendees.length}, updated_at = NOW()
+              WHERE id = ${couponRec.id} AND is_active = true
+                AND used_count + ${couponCoveredAttendees.length} <= max_uses
+            `;
             if (updated === 0) throw new CouponQuotaExceededError();
             for (const att of couponCoveredAttendees) {
               await tx.$executeRaw`
