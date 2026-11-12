@@ -227,8 +227,40 @@ export async function retireUsedSponsorCoupon(
     });
   }
 
+  const meetingId = options.meetingId || coupon.meeting_id;
+  const quota = await prisma.sponsor_quotas.findFirst({ where: { sponsor_id: sponsor.id, meeting_id: meetingId } });
+
+  // บริษัทที่ไม่มีโควต้าของรอบนี้ (แอดมินออกคูปองให้โดยไม่ตั้งระดับ): สิทธิ์อยู่ที่คูปองเอง
+  // ออกรหัสใหม่ด้วยสิทธิ์ที่เหลือของคูปองที่เพิ่งใช้ ไม่อย่างนั้นสิทธิ์ที่เหลือจะหายเมื่อปิดรหัสเดิม
+  if (!quota) {
+    // รหัสที่ปิดไปแล้ว = หมุนรหัสไปแล้ว ไม่ออกซ้ำ
+    if (!coupon.is_active) return;
+    const left = Math.max(0, (coupon.max_uses || 0) - (coupon.used_count || 0));
+    const newCode = left > 0 ? await generateUniqueCouponCode(sponsor.name, meetingId) : null;
+    await prisma.$transaction(async (tx) => {
+      await tx.coupons.update({ where: { id: coupon.id }, data: { is_active: false } });
+      if (!newCode) return;
+      await tx.coupons.create({
+        data: {
+          code: newCode,
+          company_name: coupon.company_name,
+          meeting_id: coupon.meeting_id,
+          discount_type: coupon.discount_type,
+          discount_value: coupon.discount_value,
+          applicable_type: coupon.applicable_type,
+          max_uses: left,
+          used_count: 0,
+          expire_date: coupon.expire_date,
+          is_active: true,
+          remarks: coupon.remarks,
+        },
+      });
+    });
+    return;
+  }
+
   if (coupon.is_active) {
     await prisma.coupons.update({ where: { id: coupon.id }, data: { is_active: false } });
   }
-  await ensureActiveSponsorCoupon(sponsor, options.meetingId || coupon.meeting_id);
+  await ensureActiveSponsorCoupon(sponsor, meetingId);
 }
