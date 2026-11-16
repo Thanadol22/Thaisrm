@@ -130,11 +130,14 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
   const [isSuccess, setIsSuccess] = useState(false);
 
   useEffect(() => {
+    // คำตอบของรอบที่ถูกยกเลิก (เช่น React รันซ้ำในโหมด dev หรือโทเค็นเปลี่ยน) ต้องไม่ทับข้อมูลที่ผู้ใช้กำลังแก้
+    let cancelled = false;
     async function fetchSlipDetails() {
       try {
         setLoading(true);
         const res = await fetch(`/api/payment/resubmit?token=${encodeURIComponent(token)}`);
         const json = await res.json();
+        if (cancelled) return;
         if (json.success && json.data) {
           const d = json.data;
           setSlipData(d);
@@ -333,15 +336,18 @@ export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
           setError(json.error || 'ไม่พบข้อมูลหรือลิงก์หมดอายุแล้ว');
         }
       } catch (err: any) {
-        setError(err.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูล');
+        if (!cancelled) setError(err.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูล');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     if (token) {
       fetchSlipDetails();
     }
+    return () => {
+      cancelled = true;
+    };
   }, [token]);
 
   const handleMembershipChange = <K extends keyof MembershipFormData>(
