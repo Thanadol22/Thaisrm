@@ -51,6 +51,12 @@ async function setupPassword(page: Page, email: string, password: string) {
 
   const fields = page.locator('input[type="password"]');
   await expect(fields).toHaveCount(2);
+  // รหัสสั้นเกินต้องขึ้นข้อความไทยของระบบ ไม่ใช่ตัวเตือนของเบราว์เซอร์
+  await fields.nth(0).fill('abc12');
+  await fields.nth(1).fill('abc12');
+  await page.getByRole('button', { name: 'บันทึกรหัสผ่านและเข้าสู่ระบบ' }).click();
+  await expect(page.getByText('รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร')).toBeVisible();
+
   await fields.nth(0).fill(password);
   await fields.nth(1).fill(`${password}x`);
   await page.getByRole('button', { name: 'บันทึกรหัสผ่านและเข้าสู่ระบบ' }).click();
@@ -77,6 +83,10 @@ test('สมาชิกตั้งรหัสผ่านครั้งแ�
   await expect(page.getByText(`เลขสมาชิก ${memberNo}`).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
+  // อีเมลผิดรูปแบบ: ข้อความไทยของระบบ
+  await loginWithPassword(page, 'tsrmtest-no-at-sign', 'WrongPass#999');
+  await expect(page.getByText('รูปแบบอีเมลไม่ถูกต้อง')).toBeVisible();
+
   await loginWithPassword(page, person.email, 'WrongPass#999');
   await expect(page.getByText('อีเมลหรือรหัสผ่านไม่ถูกต้อง')).toBeVisible();
 

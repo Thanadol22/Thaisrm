@@ -24,6 +24,12 @@ test.beforeAll(async ({ browser }) => {
   mainPrice = { member: Number(tiers?.participant?.onsiteMember) || 0, fellow: Number(tiers?.fellow?.onsiteMember) || 0 };
   expect(mainPrice.fellow, 'การประชุมต้องตั้งราคา Fellow สมาชิกแบบที่งานไว้').toBeGreaterThan(0);
   expect(mainPrice.fellow).not.toBe(mainPrice.member);
+  const latest = await db().meetings.findFirst({
+    where: { status: { in: ['upcoming', 'ongoing'] } },
+    orderBy: { meeting_date: 'desc' },
+    select: { meeting_id: true },
+  });
+  expect(latest?.meeting_id, 'รอบล่าสุดในฐาน Local ต้องเป็น TSRM35').toBe(MEETING);
 
   adminContext = await browser.newContext();
   admin = await adminContext.newPage();
@@ -48,17 +54,17 @@ async function createFellowMember(tag: string): Promise<{ person: FakePerson; me
   return { person, memberNo };
 }
 
-/** เปิดหน้าลงทะเบียนของแอดมิน เลือกรอบ TSRM35 ในช่องรอบการประชุมของแบบฟอร์ม (ค่าเริ่มต้นเป็นรอบแรกในรายการ) แล้วกรอกเลขสมาชิก */
+/**
+ * เปิดหน้าลงทะเบียนของแอดมิน แล้วกรอกเลขสมาชิก
+ * แบบฟอร์มต้องเริ่มที่รอบล่าสุด (รอบที่ยังไม่จบ วันประชุมใหม่สุด = TSRM35) โดยแอดมินไม่ต้องเลือกเอง
+ */
 async function openAdminRegistration(memberNo: string) {
   await admin.goto('/admin?tab=verify-attendees');
   await admin.getByRole('button', { name: 'ลงทะเบียนผู้เข้าร่วม' }).first().click();
   await expect(admin.getByRole('heading', { name: 'ลงทะเบียนผู้เข้าร่วม' })).toBeVisible();
   const meetingSelect = admin.locator('form select').first();
-  const meetingOption = meetingSelect.locator('option', { hasText: MEETING_NAME }).first();
-  await expect(meetingOption).toBeAttached({ timeout: 20_000 });
-  const value = (await meetingOption.getAttribute('value'))!;
-  await meetingSelect.selectOption(value);
-  await expect(meetingSelect).toHaveValue(value);
+  await expect(meetingSelect).toHaveValue(MEETING, { timeout: 20_000 });
+  await expect(meetingSelect.locator('option:checked')).toContainText(MEETING_NAME);
   await admin.getByPlaceholder('กรอกเลขสมาชิก เว้นว่างหากไม่ใช่สมาชิก').fill(memberNo);
 }
 

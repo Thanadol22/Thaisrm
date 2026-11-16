@@ -77,6 +77,15 @@ test('สลิปไม่ถูกต้อง: แอดมินปฏิเ
   expect(rejected?.resubmit_token).toBeTruthy();
 
   const link = await resubmitLinkFromMail(person.email, rejected!.resubmit_token!);
+
+  // ปลอมคำขอด้วยลิงก์สลิปจากที่อื่น: ต้องถูกปฏิเสธ รายการยังเป็นถูกปฏิเสธ
+  const forged = await page.request.post('/api/payment/resubmit', {
+    data: { token: rejected!.resubmit_token, slipUrl: 'https://tsrmtest.example.invalid/slip.png', nameTh: person.nameTh, email: person.email },
+  });
+  expect(forged.status()).toBe(400);
+  expect((await forged.json()).error).toContain('ไฟล์สลิปไม่ถูกต้อง');
+  expect((await db().payment_slips.findUnique({ where: { slip_id: slip.slip_id } }))?.status).toBe('rejected');
+
   await page.goto(link);
   await expect(page.getByRole('heading', { level: 1, name: 'แบบฟอร์มแนบหลักฐานสลิปการโอนเงินใหม่' })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('สลิปไม่ชัด (ทดสอบ)')).toBeVisible();
@@ -118,7 +127,11 @@ test('ข้อมูลไม่ถูกต้อง: ผู้ใช้แก
   await expect(page.getByRole('heading', { level: 1, name: 'ตรวจสอบและแก้ไขข้อมูลการลงทะเบียน' })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('ชื่อสะกดผิด (ทดสอบ)')).toBeVisible();
   const fixedName = `${person.nameTh}แก้`;
-  await page.getByPlaceholder('ระบุชื่อ-นามสกุล ภาษาไทย').fill(fixedName);
+  // รอให้แบบฟอร์มเติมข้อมูลเดิมเสร็จก่อน ไม่อย่างนั้นข้อมูลที่โหลดตามมาจะทับชื่อที่พิมพ์
+  const nameBox = page.getByPlaceholder('ระบุชื่อ-นามสกุล ภาษาไทย');
+  await expect(nameBox).toHaveValue(person.nameTh, { timeout: 15_000 });
+  await nameBox.fill(fixedName);
+  await expect(nameBox).toHaveValue(fixedName);
   await page.getByRole('button', { name: 'ยืนยันบันทึกข้อมูลที่แก้ไขและส่งตรวจสอบใหม่' }).click();
   await expect(page.getByText(/ส่งเข้าสู่คิวรอตรวจสอบของเจ้าหน้าที่แล้ว/)).toBeVisible({ timeout: 30_000 });
 
