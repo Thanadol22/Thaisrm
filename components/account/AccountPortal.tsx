@@ -79,10 +79,18 @@ function writeSharedActivity(at: number) {
   } catch {}
 }
 
-function broadcast(message: 'login' | 'logout') {
+/**
+ * รหัสของแท็บนี้: BroadcastChannel ส่งข้อความถึงทุกตัวรับที่ชื่อช่องเดียวกัน รวมตัวรับในแท็บที่ส่งเอง
+ * ถ้าไม่กรองออก แท็บที่ออกเพราะไม่ใช้งานจะรับข้อความของตัวเองแล้วล้างข้อความแจ้งทิ้ง
+ */
+const TAB_ID = Math.random().toString(36).slice(2);
+
+type SyncMessage = { type: 'login' | 'logout'; from: string };
+
+function broadcast(type: SyncMessage['type']) {
   try {
     const channel = new BroadcastChannel(SYNC_CHANNEL);
-    channel.postMessage(message);
+    channel.postMessage({ type, from: TAB_ID } satisfies SyncMessage);
     channel.close();
   } catch {}
 }
@@ -152,11 +160,12 @@ export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') return;
     const channel = new BroadcastChannel(SYNC_CHANNEL);
-    channel.onmessage = (e) => {
-      if (e.data === 'logout') {
+    channel.onmessage = (e: MessageEvent<SyncMessage>) => {
+      if (e.data?.from === TAB_ID) return;
+      if (e.data?.type === 'logout') {
         setTab('');
         toLogin();
-      } else if (e.data === 'login') {
+      } else if (e.data?.type === 'login') {
         loadMe();
       }
     };
