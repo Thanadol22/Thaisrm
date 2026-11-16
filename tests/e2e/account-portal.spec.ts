@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fakePerson } from './helpers/data';
 import { attachProblems, dismissCookieBannerWhenShown, watchProblems } from './helpers/browser';
-import { closeDb, createActiveMember, createSponsorWithoutQuota } from './helpers/db';
+import { closeDb, createActiveMember, createSponsorWithoutQuota, db } from './helpers/db';
 import { latestOtpFor } from '../helpers/mailbox';
 import { expectNoPageProblems } from './helpers/flows';
 
@@ -15,8 +15,12 @@ const NEW_PASSWORD = 'TsrmE2e#2026b';
 
 let runId = '';
 let company = { name: '', email: '', contact: '' };
+// เพดานขอ OTP นับต่อ IP (5 ครั้งต่อนาที) ในเครื่อง IP มาจาก x-real-ip จึงให้แต่ละรอบใช้ IP สมมติของตัวเอง
+// รันจอคอมกับมือถือหรือรันซ้ำติดกันจะได้ไม่ชนเพดานของรอบก่อน
+let clientIp = '';
 test.beforeAll(async ({}, testInfo) => {
   runId = `${Date.now().toString(36)}${testInfo.project.name.charAt(0)}`;
+  clientIp = `10.88.${Math.floor(Date.now() / 1000) % 250}.${testInfo.project.name === 'desktop' ? 1 : 2}`;
   company = {
     name: `บริษัท ทดสอบบัญชี ${runId} จำกัด`,
     email: `tsrmtest.sponsor.account.${runId}@example.test`,
@@ -29,7 +33,8 @@ test.afterAll(async () => {
   await closeDb();
 });
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, context }) => {
+  await context.setExtraHTTPHeaders({ 'x-real-ip': clientIp });
   await dismissCookieBannerWhenShown(page);
 });
 
@@ -89,7 +94,7 @@ test('บริษัทตั้งรหัสผ่าน เปลี่ย�
   await expect(page.getByText(company.name).first()).toBeVisible();
 
   // เครื่องที่สองเข้าสู่ระบบไว้ก่อนเปลี่ยนรหัสผ่าน
-  const other = await browser.newContext();
+  const other = await browser.newContext({ extraHTTPHeaders: { 'x-real-ip': clientIp } });
   const otherLogin = await other.request.post('/api/account/login', { data: { email: company.email, password: PASSWORD } });
   expect(otherLogin.status()).toBe(200);
   expect((await other.request.get('/api/account/me')).status()).toBe(200);
@@ -123,6 +128,70 @@ test('บริษัทไม่ใช้งานเกิน 5 นาที �
   await page.clock.fastForward('05:20');
   await expect(page.getByText(IDLE_MESSAGE)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true })).toBeVisible();
+
+  await attachProblems(problems, testInfo);
+  await expectNoPageProblems(problems);
+});
+
+test('กฎ OTP: อีเมลไม่มีในระบบ, ใช้ซ้ำไม่ได้, หมดอายุแล้วใช้ไม่ได้, ผิดครบ 5 ครั้งถูกล็อก', async ({ page }) => {
+  // ข้อนี้ขอ OTP 4 ครั้ง รวมกับข้อก่อนหน้าจะเกินเพดาน 5 ครั้งต่อนาทีของ IP เดียวกัน จึงใช้ IP แยก
+  await page.context().setExtraHTTPHeaders({ 'x-real-ip': `${clientIp}0` });
+  const api = page.request;
+  const requestOtp = async (email: string) => {
+    const since = Date.now();
+    const res = await api.post('/api/account/request-otp', { data: { email } });
+    let otp: string | null = null;
+    if (res.ok()) await expect.poll(() => (otp = latestOtpFor(email, since)), { timeout: 20_000 }).not.toBeNull();
+    return { status: res.status(), otp: otp as string | null };
+  };
+  const verify = (otp: string) => api.post('/api/account/verify-otp', { data: { email: company.email, otp } });
+
+  expect((await requestOtp(`tsrmtest.nobody.${runId}@example.test`)).status).toBe(404);
+
+  // ใช้แล้วใช้ซ้ำไม่ได้
+  const first = await requestOtp(company.email);
+  expect(first.status).toBe(200);
+  expect((await verify(first.otp!)).status()).toBe(200);
+  expect((await verify(first.otp!)).status()).toBe(401);
+
+  // หมดอายุ: เลื่อนเวลาหมดอายุในฐาน Local ให้ผ่านไปแล้ว (นับเป็นการกรอกผิด 1 ครั้ง)
+  const second = await requestOtp(company.email);
+  await db().sponsor_otp_codes.updateMany({
+    where: { email: company.email, is_used: false },
+    data: { expires_at: new Date(Date.now() - 1000) },
+  });
+  expect((await verify(second.otp!)).status()).toBe(401);
+
+  // นับผิดแล้ว 2 ครั้ง (ใช้ซ้ำ + หมดอายุ) ผิดอีก 2 ครั้งยังเป็น 401 ครั้งที่ 5 ถูกล็อก และขอรหัสใหม่ภายใน 10 นาทีก็ยังใช้ไม่ได้
+  const wrong = String((Number(second.otp) + 1) % 1_000_000).padStart(6, '0');
+  for (let i = 0; i < 2; i++) expect((await verify(wrong)).status()).toBe(401);
+  const locked = await verify(wrong);
+  expect(locked.status()).toBe(429);
+  expect((await locked.json()).message).toContain('กรอกรหัสผ่านชั่วคราวผิดหลายครั้ง');
+  const third = await requestOtp(company.email);
+  expect((await verify(third.otp!)).status()).toBe(429);
+});
+
+test('หลายแท็บ: ออกที่แท็บหนึ่ง อีกแท็บออกตามโดยไม่มีข้อความไม่ใช้งาน เข้าที่แท็บหนึ่ง อีกแท็บเข้าตาม', async ({ page }, testInfo) => {
+  const problems = watchProblems(page);
+  await loginWithPassword(page, company.email, NEW_PASSWORD);
+  await expect(page.getByText(company.name).first()).toBeVisible({ timeout: 15_000 });
+
+  const second = await page.context().newPage();
+  await second.goto('/account');
+  await expect(second.getByText(company.name).first()).toBeVisible({ timeout: 15_000 });
+
+  await second.getByRole('button', { name: 'ออกจากระบบ' }).click();
+  await expect(second.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(IDLE_MESSAGE)).toHaveCount(0);
+
+  await second.getByPlaceholder('เช่น doctor@hospital.com').fill(company.email);
+  await second.locator('input[type="password"]').fill(NEW_PASSWORD);
+  await second.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
+  await expect(second.getByText(company.name).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(company.name).first()).toBeVisible({ timeout: 15_000 });
+  await second.close();
 
   await attachProblems(problems, testInfo);
   await expectNoPageProblems(problems);
