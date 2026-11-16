@@ -18,6 +18,7 @@ import {
   buildListPlaces,
   defaultMeetingOf,
   fetchPrintBatches,
+  latestMeetingOf,
   parseListKey,
   paymentGroupLabel,
   paymentGroupOf,
@@ -179,7 +180,8 @@ export function VerifyAttendeesPanel({
     phone: '',
     email: '',
     workplace: '',
-    meetingId: meetings[0]?.id || '',
+    // แบบฟอร์มลงทะเบียนเริ่มที่รอบล่าสุดเสมอ (แอดมินเปลี่ยนเองได้)
+    meetingId: latestMeetingOf(meetings)?.id || '',
     memberType: ADMIN_REG_MEMBER_TYPES[0],
     position: '',
     positionOther: '',
@@ -200,7 +202,15 @@ export function VerifyAttendeesPanel({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const slipInputRef = useRef<HTMLInputElement>(null);
 
-  const adminRegMeeting = meetings.find((m) => m.id === adminRegData.meetingId) || meetings[0];
+  const adminRegMeeting = meetings.find((m) => m.id === adminRegData.meetingId) || latestMeetingOf(meetings);
+
+  // รายการรอบโหลดเสร็จหลังเปิดหน้า หรือรอบที่เลือกไว้ถูกลบ: ตั้งเป็นรอบล่าสุด ให้ช่องเลือกตรงกับรอบที่ใช้คิดราคา
+  const latestMeetingId = latestMeetingOf(meetings)?.id || '';
+  useEffect(() => {
+    setAdminRegData((prev) =>
+      prev.meetingId && meetings.some((m) => m.id === prev.meetingId) ? prev : { ...prev, meetingId: latestMeetingId }
+    );
+  }, [meetings, latestMeetingId]);
 
   // ค้นหาสมาชิกจากเลขสมาชิกแล้วเติมข้อมูลอัตโนมัติ
   const [linkedMember, setLinkedMember] = useState<{ memberNo: string; nameTh: string; status: string; isActive: boolean } | null>(null);

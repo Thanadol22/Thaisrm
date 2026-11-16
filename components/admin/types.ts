@@ -58,6 +58,8 @@ export interface MeetingItem {
   titleTh: string;
   titleEn: string;
   date: string;
+  /** วันประชุม (ISO) ใช้เรียงหารอบล่าสุด */
+  meetingDate?: string;
   time: string;
   location: string;
   type: 'hybrid' | 'onsite' | 'online';

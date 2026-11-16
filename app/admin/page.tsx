@@ -339,6 +339,7 @@ export default function AdminPage() {
           id: m.meeting_id as string,
           titleTh: m.meeting_name as string,
           titleEn: m.meeting_name as string,
+          meetingDate: (m.meeting_date as string) || undefined,
           date: (m.pricing_tiers as any)?.dateRange?.formatted
             || formatRangeFromDates((m.start_date || m.meeting_date) as string, m.end_date as string)
             || (m.meeting_date ? new Date(m.meeting_date as string).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) : ''),

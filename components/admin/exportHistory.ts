@@ -238,6 +238,15 @@ export const paymentGroupLabel = (g: PaymentGroup) =>
 export const defaultMeetingOf = (meetings: MeetingItem[]) =>
   meetings.find((m) => m.status === 'ongoing') || meetings.find((m) => m.status === 'upcoming') || meetings[0];
 
+/**
+ * รอบล่าสุด: รอบที่ยังไม่จบ (กำลังจัดหรือใกล้ถึง) ที่วันประชุมใหม่สุด ถ้าจบหมดแล้วใช้รอบที่วันประชุมใหม่สุด
+ * ตรงกับรอบที่หน้าลงทะเบียนสาธารณะเปิดรับ (getLatestActiveMeeting ใน lib/services/meetingService.ts)
+ */
+export const latestMeetingOf = (meetings: MeetingItem[]) => {
+  const open = meetings.filter((m) => m.status !== 'completed');
+  return [...(open.length > 0 ? open : meetings)].sort((a, b) => (b.meetingDate || '').localeCompare(a.meetingDate || ''))[0];
+};
+
 /* ─── ลำดับรายชื่อของแต่ละรายการ (หน้าตรวจสอบ ไฟล์ส่งออก และประวัติการส่งออกใช้ชุดเดียวกัน) ─── */
 
 /** รูปแบบการเข้าร่วมเป็นของการประชุมหลัก — โปรแกรมที่เปิดรูปแบบเดียวใช้รูปแบบของโปรแกรมนั้น */
