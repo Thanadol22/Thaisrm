@@ -140,3 +140,37 @@ test('สมาชิกที่อยู่ในรายชื่อ Fellow 
   await attachProblems(problems, testInfo);
   await expectNoPageProblems(problems);
 });
+
+test('Fellow ที่แอดมินปิดสิทธิ์แล้ว: ระบบไม่เลือก Fellow และคิดราคาปกติ', async ({}, testInfo) => {
+  const problems = watchProblems(admin);
+  const { person, memberNo } = await createFellowMember('fellowoff');
+  await db().fellows.updateMany({ where: { member_no: memberNo }, data: { is_active: false } });
+  await openAdminRegistration(memberNo);
+
+  await expect(admin.getByPlaceholder('ชื่อ-นามสกุล', { exact: true })).toHaveValue(person.nameTh, { timeout: 15_000 });
+  await expect(admin.getByText('อยู่ในรายชื่อ Fellow')).toHaveCount(0);
+  await expect(admin.getByRole('checkbox', { name: /ลงทะเบียนเป็น Fellow/ })).not.toBeChecked();
+  await expect(totalText()).toContainText(baht(mainPrice.member));
+
+  await attachProblems(problems, testInfo);
+  await expectNoPageProblems(problems);
+});
+
+test('แอดมินเอาติ๊ก Fellow ออกเอง: บันทึกเป็นราคาปกติ ไม่ใช่ราคา Fellow', async ({}, testInfo) => {
+  const problems = watchProblems(admin);
+  const { memberNo } = await createFellowMember('fellowuntick');
+  await openAdminRegistration(memberNo);
+
+  const fellowBox = admin.getByRole('checkbox', { name: /ลงทะเบียนเป็น Fellow/ });
+  await expect(fellowBox).toBeChecked({ timeout: 15_000 });
+  await fellowBox.uncheck();
+  await expect(totalText()).toContainText(baht(mainPrice.member));
+
+  await submitPayLater();
+  const slip = await adminSlipOf(memberNo);
+  expect(slip.amount).toBe(mainPrice.member);
+  expect((slip.selected_activities as { isFellow?: boolean } | null)?.isFellow ?? false).toBe(false);
+
+  await attachProblems(problems, testInfo);
+  await expectNoPageProblems(problems);
+});
