@@ -30,12 +30,17 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. ตรวจสอบสถานะการเปิดใช้งาน
+    // 2. ตรวจสอบสถานะการเปิดใช้งาน (ระบบปิดรหัสเองเมื่อใช้ครบ จึงแจ้งว่าใช้ครบก่อน ไม่บอกว่าปิดชั่วคราว)
+    const maxUses = coupon.max_uses || 1;
+    const usedCount = coupon.used_count || 0;
     if (!coupon.is_active) {
       return NextResponse.json({
         success: false,
         valid: false,
-        message: `รหัสคูปอง "${code}" ถูกปิดการใช้งานชั่วคราว`,
+        message:
+          usedCount >= maxUses
+            ? `รหัสคูปอง "${code}" ถูกใช้งานครบโควต้าแล้ว (${usedCount}/${maxUses})`
+            : `รหัสคูปอง "${code}" ใช้งานไม่ได้แล้ว กรุณาใช้รหัสคูปองล่าสุดของบริษัท`,
       });
     }
 
@@ -54,8 +59,6 @@ export async function POST(req: NextRequest) {
     }
 
     // 4. ตรวจสอบโควต้าการใช้งานคูปอง
-    const maxUses = coupon.max_uses || 1;
-    const usedCount = coupon.used_count || 0;
     if (usedCount >= maxUses) {
       return NextResponse.json({
         success: false,
