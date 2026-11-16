@@ -17,6 +17,7 @@ export function ChangePasswordForm() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!currentPassword) return setError('กรุณากรอกรหัสผ่านปัจจุบัน');
     if (password.length < PASSWORD_MIN_LENGTH) return setError(`รหัสผ่านใหม่ต้องมีอย่างน้อย ${PASSWORD_MIN_LENGTH} ตัวอักษร`);
     if (password !== confirmPassword) return setError('รหัสผ่านใหม่และยืนยันรหัสผ่านไม่ตรงกัน');
     setSaving(true);
@@ -36,7 +37,7 @@ export function ChangePasswordForm() {
 
   return (
     <Card title="เปลี่ยนรหัสผ่าน" icon={KeyRound} className="max-w-lg">
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} noValidate className="space-y-4">
         {error && <Alert type="error">{error}</Alert>}
         <label className="block space-y-1.5">
           <span className="text-sm font-bold text-slate-700">รหัสผ่านปัจจุบัน</span>

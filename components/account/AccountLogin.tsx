@@ -75,8 +75,14 @@ export function AccountLogin({ onLoggedIn, notice, entry = 'login' }: {
     goTo('setup_email');
   };
 
+  // ฟอร์มปิดตัวตรวจของเบราว์เซอร์ (noValidate) เพราะข้อความของเบราว์เซอร์ขึ้นตามภาษาเครื่อง ระบบตรวจและแจ้งเป็นภาษาไทยเอง
+  const emailProblem = () =>
+    !email.trim() ? 'กรุณากรอกอีเมล' : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? 'รูปแบบอีเมลไม่ถูกต้อง' : '';
+
   const submitLogin = (e: React.FormEvent) => {
     e.preventDefault();
+    const problem = emailProblem() || (!password ? 'กรุณากรอกรหัสผ่าน' : '');
+    if (problem) return setError(problem);
     run(async () => {
       await accountRequest('/api/account/login', { body: { email, password } });
       onLoggedIn();
@@ -93,11 +99,14 @@ export function AccountLogin({ onLoggedIn, notice, entry = 'login' }: {
 
   const submitSetupEmail = (e: React.FormEvent) => {
     e.preventDefault();
+    const problem = emailProblem();
+    if (problem) return setError(problem);
     requestOtp();
   };
 
   const submitOtp = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!/^\d{6}$/.test(otp.trim())) return setError('กรุณากรอกรหัสยืนยันเป็นตัวเลข 6 หลัก');
     run(async () => {
       const data = await accountRequest('/api/account/verify-otp', { body: { email, otp } });
       setSetupToken(data.setupToken);
@@ -199,7 +208,7 @@ export function AccountLogin({ onLoggedIn, notice, entry = 'login' }: {
       {error && <Alert type="error">{error}</Alert>}
 
       {step === 'login' && (
-        <form onSubmit={submitLogin} className="space-y-4">
+        <form onSubmit={submitLogin} noValidate className="space-y-4">
           {emailField}
           <label className="block space-y-1.5">
             <span className="text-sm font-bold text-slate-700">รหัสผ่าน</span>
@@ -231,7 +240,7 @@ export function AccountLogin({ onLoggedIn, notice, entry = 'login' }: {
       )}
 
       {step === 'setup_email' && (
-        <form onSubmit={submitSetupEmail} className="space-y-4">
+        <form onSubmit={submitSetupEmail} noValidate className="space-y-4">
           {emailField}
           <button type="submit" disabled={loading || !email} className={`${primaryButtonClass} w-full`}>
             {loading ? <RotateCw className="w-5 h-5 animate-spin" /> : <Mail className="w-5 h-5" />}
@@ -242,7 +251,7 @@ export function AccountLogin({ onLoggedIn, notice, entry = 'login' }: {
       )}
 
       {step === 'otp' && (
-        <form onSubmit={submitOtp} className="space-y-4">
+        <form onSubmit={submitOtp} noValidate className="space-y-4">
           <label className="block space-y-1.5">
             <span className="text-sm font-bold text-slate-700">รหัสยืนยัน 6 หลัก</span>
             <input
@@ -275,7 +284,7 @@ export function AccountLogin({ onLoggedIn, notice, entry = 'login' }: {
       )}
 
       {step === 'set_password' && (
-        <form onSubmit={submitNewPassword} className="space-y-4">
+        <form onSubmit={submitNewPassword} noValidate className="space-y-4">
           <input type="email" autoComplete="username" value={email} readOnly hidden />
           <label className="block space-y-1.5">
             <span className="text-sm font-bold text-slate-700">รหัสผ่าน</span>
