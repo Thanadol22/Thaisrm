@@ -7,6 +7,7 @@ import { scientistLicenseOf } from '@/lib/memberPosition';
 import { normalizeMemberNo } from '@/lib/memberRules';
 import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
 import { slipTransferView } from '@/lib/slipTransfer';
+import { isUploadedSlipUrl } from '@/lib/services/boothSlipService';
 
 // GET: Retrieve slip & rejection details by token with full registration details
 export async function GET(request: NextRequest) {
@@ -451,8 +452,9 @@ export async function GET(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('Error fetching slip by token:', error);
+    // route สาธารณะ: ไม่ส่งรายละเอียดข้อผิดพลาดภายในกลับไป
     return NextResponse.json(
-      { success: false, error: error.message || 'Internal Server Error' },
+      { success: false, error: 'โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง' },
       { status: 500 }
     );
   }
@@ -509,6 +511,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { success: false, error: 'รายการนี้ดำเนินการเสร็จสิ้นแล้ว ไม่สามารถแก้ไขผ่านลิงก์นี้ได้' },
         { status: 409 }
+      );
+    }
+
+    // สลิปใหม่ต้องเป็นไฟล์ที่อัปโหลดผ่านระบบเท่านั้น (สลิปเดิมที่ส่งกลับมาเหมือนเดิมไม่ต้องตรวจ)
+    if (slipUrl && slipUrl !== slip.slip_url && !isUploadedSlipUrl(slipUrl)) {
+      return NextResponse.json(
+        { success: false, error: 'ไฟล์สลิปไม่ถูกต้อง กรุณาแนบสลิปใหม่อีกครั้ง' },
+        { status: 400 }
       );
     }
 
@@ -803,8 +813,9 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('Error resubmitting slip and details:', error);
+    // route สาธารณะ: ไม่ส่งรายละเอียดข้อผิดพลาดภายในกลับไป
     return NextResponse.json(
-      { success: false, error: error.message || 'Internal Server Error' },
+      { success: false, error: 'บันทึกข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง' },
       { status: 500 }
     );
   }
