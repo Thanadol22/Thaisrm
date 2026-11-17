@@ -65,6 +65,13 @@ export function AdminSettingsPanel({ onShowToast, initialSection }: AdminSetting
 
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    // ช่องค่าสมัครที่ลบจนว่างต้องไม่ถูกบันทึกเป็น 0 บาท
+    const fee: unknown = settings.annual_membership_fee;
+    if (fee === '' || !Number.isFinite(Number(fee)) || Number(fee) < 0) {
+      setSaveSuccess(false);
+      setErrorMessage('กรุณากรอกค่าสมัครสมาชิกเป็นตัวเลขตั้งแต่ 0 ขึ้นไป');
+      return;
+    }
     try {
       setSaving(true);
       setErrorMessage(null);
@@ -232,7 +239,7 @@ export function AdminSettingsPanel({ onShowToast, initialSection }: AdminSetting
                   type="number"
                   min="0"
                   value={settings.annual_membership_fee}
-                  onChange={(e) => handleChange('annual_membership_fee', Number(e.target.value))}
+                  onChange={(e) => handleChange('annual_membership_fee', e.target.value === '' ? '' : Number(e.target.value))}
                   placeholder="1000"
                   className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:bg-white transition"
                 />

@@ -59,8 +59,16 @@ async function handlePOST(req: NextRequest) {
     if (typeof body.bank_account_no === 'string') payload.bank_account_no = body.bank_account_no;
     if (typeof body.bank_account_name === 'string') payload.bank_account_name = body.bank_account_name;
     if (body.annual_membership_fee !== undefined) {
-      const fee = Number(body.annual_membership_fee);
-      if (!isNaN(fee) && fee >= 0) payload.annual_membership_fee = fee;
+      // ช่องว่างห้ามกลายเป็น 0 (Number('') === 0) และค่าผิดต้องแจ้ง ไม่ใช่ข้ามเงียบแล้วตอบว่าบันทึกแล้ว
+      const raw = body.annual_membership_fee;
+      const fee = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN;
+      if (!Number.isFinite(fee) || fee < 0) {
+        return NextResponse.json(
+          { success: false, error: 'ค่าสมัครสมาชิกต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป' },
+          { status: 400 }
+        );
+      }
+      payload.annual_membership_fee = fee;
     }
     if (typeof body.block_membership_renewal === 'boolean') payload.block_membership_renewal = body.block_membership_renewal;
     if (typeof body.slip_rejection_reason === 'string') payload.slip_rejection_reason = body.slip_rejection_reason;
