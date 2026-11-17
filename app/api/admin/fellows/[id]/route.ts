@@ -43,7 +43,9 @@ async function handleDELETE(req: NextRequest, { params }: { params: Promise<{ id
   }
   const id = parseId((await params).id);
   if (!id) return NextResponse.json({ success: false, error: 'ไม่พบรายชื่อ' }, { status: 404 });
-  await prisma.fellows.delete({ where: { id } }).catch(() => null);
+  // ไม่พบรายชื่อ (ถูกลบไปแล้ว) ต้องไม่ตอบว่าสำเร็จ ไม่งั้นบันทึกการใช้งานจะจดการลบที่ไม่ได้เกิดขึ้น
+  const { count } = await prisma.fellows.deleteMany({ where: { id } });
+  if (count === 0) return NextResponse.json({ success: false, error: 'ไม่พบรายชื่อ' }, { status: 404 });
   return NextResponse.json({ success: true });
 }
 

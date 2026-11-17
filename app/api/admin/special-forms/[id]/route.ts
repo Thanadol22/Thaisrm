@@ -84,7 +84,9 @@ async function handleDELETE(req: NextRequest, { params }: Ctx) {
       { status: 400 }
     );
   }
-  await prisma.special_forms.delete({ where: { id } }).catch(() => null);
+  // ไม่พบฟอร์ม (ถูกลบไปแล้ว) ต้องไม่ตอบว่าสำเร็จ ไม่งั้นบันทึกการใช้งานจะจดการลบที่ไม่ได้เกิดขึ้น
+  const { count } = await prisma.special_forms.deleteMany({ where: { id } });
+  if (count === 0) return NextResponse.json({ success: false, error: 'ไม่พบฟอร์มนี้' }, { status: 404 });
   return NextResponse.json({ success: true });
 }
 
