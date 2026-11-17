@@ -16,7 +16,10 @@ import {
 export async function POST(request: NextRequest) {
   try {
     // ธนาคารรับเงินของสมาคมจากหน้าตั้งค่า (ใช้เมื่อหน้าเว็บไม่ได้ส่งชื่อธนาคารมา)
-    const defaultBankName = (await getSystemSettings()).bank_name;
+    const systemSettings = await getSystemSettings();
+    const defaultBankName = systemSettings.bank_name;
+    // ยอดค่าสมัครคิดจากค่าที่ตั้งในหน้าตั้งค่าระบบเสมอ ไม่เชื่อยอดที่หน้าเว็บส่งมา (ค่าสมัครอาจเปลี่ยนในอนาคต)
+    const membershipFee = systemSettings.annual_membership_fee;
     const body = cleanNameFields(await request.json());
     const {
       isGroup,
@@ -24,7 +27,6 @@ export async function POST(request: NextRequest) {
       groupContact,
       applicants,
       memberPayload,
-      amount,
       bank,
       transferDate,
       transferTime,
@@ -201,7 +203,7 @@ export async function POST(request: NextRequest) {
         groupContact: groupContact || null,
         applicants: applicants,
         submittedAt: new Date().toISOString(),
-        amount: Number(amount) || applicants.length * 1000,
+        amount: membershipFee * applicants.length,
       };
 
       let effectiveCompanyEmail = groupContact?.coordinatorEmail?.trim() || null;
@@ -228,7 +230,7 @@ export async function POST(request: NextRequest) {
           guest_workplace: companyName || null,
           is_member: false,
           ticket_code: ticketCode,
-          amount: Number(amount) || applicants.length * 1000,
+          amount: membershipFee * applicants.length,
           bank: isPayLater ? 'ชำระเงินภายหลัง' : (bank || defaultBankName),
           transfer_date: transferDate || null,
           transfer_time: transferTime || null,
@@ -334,7 +336,7 @@ export async function POST(request: NextRequest) {
       memberPayload: memberPayload as CreateMemberInput,
       ...(renewMemberNo ? { renewMemberNo } : {}),
       submittedAt: new Date().toISOString(),
-      amount: Number(amount) || 1000,
+      amount: membershipFee,
     };
 
     const slip = await prisma.payment_slips.create({
@@ -348,7 +350,7 @@ export async function POST(request: NextRequest) {
         guest_workplace: memberPayload.workplace?.trim() || null,
         is_member: false,
         ticket_code: ticketCode,
-        amount: Number(amount) || 1000,
+        amount: membershipFee,
         bank: isPayLater ? 'ชำระเงินภายหลัง' : (bank || defaultBankName),
         transfer_date: transferDate || null,
         transfer_time: transferTime || null,

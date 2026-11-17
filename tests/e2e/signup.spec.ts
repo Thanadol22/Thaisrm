@@ -40,6 +40,32 @@ test.describe('สมัครสมาชิกรายบุคคล', () =>
     });
   }
 
+  test('ปลอมยอดค่าสมัครในคำขอ: เซิร์ฟเวอร์บันทึกตามค่าสมัครในหน้าตั้งค่า', async ({ page }, testInfo) => {
+    const problems = watchProblems(page);
+    const person = fakePerson('signup');
+    const fee = (await (await page.request.get('/api/settings/public')).json()).data.annual_membership_fee as number;
+    // แก้ยอดเป็น 1 บาทก่อนส่งถึงเซิร์ฟเวอร์ เหมือนคนแก้คำขอเอง
+    await page.route('**/api/members/register-slip', async (route) => {
+      const body = route.request().postDataJSON();
+      await route.continue({ postData: JSON.stringify({ ...body, amount: 1 }) });
+    });
+    await page.goto('/signup');
+    await fillSignupApplicant(page, person, '3 Embryologist');
+    await submitSignupForm(page);
+    await attachSlipAndConfirm(page);
+    await expect(page.getByText('ส่งใบสมัครและหลักฐานการชำระเงินเรียบร้อยแล้ว')).toBeVisible({ timeout: 30_000 });
+
+    const slips = await findMembershipSlipsFor(person.email);
+    expect(slips).toHaveLength(1);
+    expect(slips[0].amount).toBe(fee);
+    expect((slips[0].selected_activities as { amount?: number } | null)?.amount).toBe(fee);
+
+    // เซิร์ฟเวอร์ที่ปิด Blob จริง (-NoBlob) ตอบ 503 ที่ /api/upload ตามตัวกัน แล้วหน้าเว็บเก็บไฟล์ในเครื่องแทน ไม่นับเป็นปัญหา
+    problems.serverErrors = problems.serverErrors.filter((e) => !/^503 POST .*\/api\/upload$/.test(e));
+    await attachProblems(problems, testInfo);
+    await expectNoPageProblems(problems);
+  });
+
   test('ส่งฟอร์มเปล่าแล้วแจ้งให้กรอกชื่อ และไม่ไปหน้าชำระเงิน', async ({ page }) => {
     await page.goto('/signup');
     await submitSignupForm(page);
