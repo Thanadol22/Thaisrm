@@ -273,6 +273,21 @@ export async function assertSeatsForReactivatedSlip(slip: {
   });
 }
 
+/**
+ * ตัดค่าที่นั่งที่คำนวณไว้สำหรับแสดงผล (usedSeats / remainingSeats) ออกก่อนบันทึกกิจกรรมลงฐาน
+ * หน้าแก้ไขการประชุมโหลดกิจกรรมที่ผ่าน withSeatUsage แล้วส่งกลับมาทั้งก้อน ถ้าเก็บไว้ ค่าจะค้าง
+ * และเมื่อกิจกรรมเปลี่ยนเป็นไม่จำกัดที่นั่ง จะไม่มีการคำนวณทับ หน้าลงทะเบียนจะเห็นที่นั่งเก่า
+ */
+export function stripSeatUsage<T>(activities: T): T {
+  if (!Array.isArray(activities)) return activities;
+  return activities.map((a) => {
+    if (!a || typeof a !== 'object') return a;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { usedSeats, remainingSeats, ...rest } = a as Record<string, unknown>;
+    return rest;
+  }) as T;
+}
+
 /** เพิ่มข้อมูลที่นั่งคงเหลือให้แต่ละกิจกรรม (usedSeats / remainingSeats) สำหรับแสดงผล */
 export function withSeatUsage<T extends { activities?: unknown }>(meeting: T, usage: ActivitySeatUsage[]): T {
   if (!Array.isArray(meeting.activities) || usage.length === 0) return meeting;

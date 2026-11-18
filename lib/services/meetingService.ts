@@ -2,6 +2,7 @@ import prisma from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { getPaymentSlipSnapshot } from '@/lib/services/paymentSlipSnapshot';
 import { classifyBill } from '@/lib/revenueStatus';
+import { stripSeatUsage } from '@/lib/services/activitySeatService';
 
 /* ─── Types ─────────────────────────────────────────────────────────── */
 
@@ -164,7 +165,7 @@ export async function createMeeting(input: CreateMeetingInput) {
       description: input.description || null,
       base_price: input.base_price ?? 0,
       pricing_tiers: pricingTiersObj as Prisma.InputJsonValue,
-      activities: input.activities ?? Prisma.JsonNull,
+      activities: input.activities ? stripSeatUsage(input.activities) as Prisma.InputJsonValue : Prisma.JsonNull,
       max_seats: input.max_seats ?? 0,
       status: input.status || 'upcoming',
     },
@@ -492,7 +493,7 @@ export async function updateMeeting(meetingId: string, input: UpdateMeetingInput
   if (input.staff_code !== undefined) data.staff_code = input.staff_code;
   if (input.description !== undefined) data.description = input.description;
   if (input.base_price !== undefined) data.base_price = input.base_price;
-  if (input.activities !== undefined) data.activities = input.activities === null ? Prisma.JsonNull : input.activities as Prisma.InputJsonValue;
+  if (input.activities !== undefined) data.activities = input.activities === null ? Prisma.JsonNull : stripSeatUsage(input.activities) as Prisma.InputJsonValue;
   if (input.max_seats !== undefined) data.max_seats = input.max_seats;
   if (input.status !== undefined) data.status = input.status;
 
