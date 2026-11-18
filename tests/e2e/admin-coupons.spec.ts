@@ -7,12 +7,13 @@ import { watchProblems, attachProblems, dismissCookieBannerWhenShown } from './h
 
 test.afterAll(closeDb);
 
-test('บริษัทไม่มีโควต้า หมุนรหัสแล้ว: API และการ์ดสรุปนับสิทธิ์รวมทุกรหัส', async ({ page }, testInfo) => {
+test('บริษัทไม่มีโควต้า หมุนรหัสแล้ว: การ์ดสรุปนับสิทธิ์รวมทุกรหัส (API ตรวจบนจอคอม)', async ({ page }, testInfo) => {
   test.setTimeout(3 * 60_000);
-  test.skip(testInfo.project.name !== 'desktop', 'ตรวจข้อมูลชุดเดียวพอ');
+  // ค่าจาก API ไม่ขึ้นกับขนาดจอ ตรวจบนจอคอมครั้งเดียว ส่วนการ์ดสรุปในหน้าเมนูตรวจทั้งสองจอ
+  const isDesktop = testInfo.project.name === 'desktop';
   await dismissCookieBannerWhenShown(page);
   const problems = watchProblems(page);
-  const tag = Date.now().toString(36);
+  const tag = `${Date.now().toString(36)}${isDesktop ? 'd' : 'm'}`;
   const company = `บริษัท ทดสอบหมุนคูปอง ${tag} จำกัด`;
   const meetingId = 'MOCK-NOW';
   const sponsor = await createSponsorWithoutQuota({ name: company, email: `tsrmtest.coupon.${tag}@example.test`, contact: 'ทดสอบ' });
@@ -23,10 +24,12 @@ test('บริษัทไม่มีโควต้า หมุนรหั�
   try {
     await loginAsAdmin(page);
     const list = (await (await page.request.get(`/api/coupons?meetingId=${meetingId}`)).json()).data as any[];
-    for (const code of [old.code, cur.code]) {
-      const c = list.find((x) => x.code === code);
-      expect(c, code).toBeTruthy();
-      expect([c.used_seats, c.quota_seats], code).toEqual([3, 5]);
+    if (isDesktop) {
+      for (const code of [old.code, cur.code]) {
+        const c = list.find((x) => x.code === code);
+        expect(c, code).toBeTruthy();
+        expect([c.used_seats, c.quota_seats], code).toEqual([3, 5]);
+      }
     }
 
     // การ์ดสรุปของ MOCK-NOW ต้องเท่าผลรวมจาก API ของรหัสล่าสุดแต่ละบริษัท
