@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { getEmailLayoutContext, sendSponsorHistoryEmail } from '@/lib/email';
 import { getSystemSettings } from '@/lib/services/settingsService';
+import { runBulkSend } from '@/lib/services/bulkEmailSender';
 import {
   getSponsorRegistrationRows,
   groupRowsByBill,
@@ -216,21 +217,21 @@ async function handlePOST(req: NextRequest) {
     }
 
     // ส่งจริงถึงอีเมลผู้ติดต่อของแต่ละบริษัท
-    let successCount = 0;
     const errors: string[] = [];
-    for (const job of jobs) {
-      const to = (job.sponsor.contact_email || '').trim();
-      if (!to.includes('@')) {
-        errors.push(`${job.sponsor.name}: ไม่มีอีเมลผู้ติดต่อ`);
-        continue;
-      }
-      try {
-        const result = await sendSponsorHistoryEmail({ ...job.options, to });
-        if (result.success) successCount++;
-        else errors.push(`${job.sponsor.name}: ${result.error || 'ส่งไม่สำเร็จ'}`);
-      } catch (err: any) {
-        errors.push(`${job.sponsor.name}: ${err?.message || 'ส่งไม่สำเร็จ'}`);
-      }
+    const sendable = jobs.filter((job) => {
+      if ((job.sponsor.contact_email || '').trim().includes('@')) return true;
+      errors.push(`${job.sponsor.name}: ไม่มีอีเมลผู้ติดต่อ`);
+      return false;
+    });
+    // ไม่ resumable: เมนูนี้ไม่ได้จำว่าส่งบริษัทไหนไปแล้ว ฉบับที่โดนจำกัดการส่งจึงเก็บเนื้อหาไว้กดส่งซ้ำจากประวัติได้
+    const summary = await runBulkSend(sendable, async (job) => {
+      const result = await sendSponsorHistoryEmail({ ...job.options, to: job.sponsor.contact_email!.trim() });
+      return { ok: result.success, error: result.error, rateLimited: result.rateLimited };
+    });
+    const successCount = summary.sent.length;
+    for (const { item, error } of summary.failed) errors.push(`${item.sponsor.name}: ${error}`);
+    for (const job of summary.deferred) {
+      errors.push(`${job.sponsor.name}: ยังไม่ได้ส่ง ${summary.message || 'เพราะใกล้หมดเวลา'}`);
     }
 
     return NextResponse.json({

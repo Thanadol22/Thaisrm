@@ -22,6 +22,7 @@ import { EmailPreviewModal } from '@/components/EmailPreviewModal';
 import { renderEventPassEmail } from '@/lib/emailTemplates/eventPassTemplate';
 import { renderMeetingReminderEmail } from '@/lib/emailTemplates/meetingReminderTemplate';
 import { eventHeaderFromMeeting } from '@/lib/emailTemplates/components';
+import { emailQuotaWarning } from '@/lib/emailQuotaClient';
 
 interface MeetingOption {
   meeting_id: string;
@@ -181,7 +182,8 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
     const toSend = list.reduce((s, p) => s + p.unsent, 0);
     if (toSend === 0) return;
     const detail = list.filter((p) => p.unsent > 0).map((p) => `• ${p.programName} ${p.unsent} ฉบับ`).join('\n');
-    if (!window.confirm(`ยืนยันส่งบัตรเข้างานของ${list[0].dateLabel} ${toSend} ฉบับ?\n${detail}\n\nบัตรของวันอื่นจะยังไม่ถูกส่ง`)) return;
+    const quota = await emailQuotaWarning(toSend);
+    if (!window.confirm(`ยืนยันส่งบัตรเข้างานของ${list[0].dateLabel} ${toSend} ฉบับ?\n${detail}\n\nบัตรของวันอื่นจะยังไม่ถูกส่ง${quota ? `\n\n${quota}` : ''}`)) return;
     await runSend('pass', date, list[0].dateLabel, toSend);
   };
 
@@ -189,7 +191,8 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
   const handleRemind = async () => {
     const toSend = summary?.reminder.unsent || 0;
     if (toSend === 0) return;
-    if (!window.confirm(`ยืนยันส่งอีเมลแจ้งเตือนการประชุมถึงผู้ลงทะเบียนสำเร็จ ${toSend} คน?\nทั้งผู้เข้าร่วมแบบออนไซต์และออนไลน์ คนละ 1 ฉบับ ผู้ที่ได้รับแล้วจะไม่ได้รับซ้ำ`)) return;
+    const quota = await emailQuotaWarning(toSend);
+    if (!window.confirm(`ยืนยันส่งอีเมลแจ้งเตือนการประชุมถึงผู้ลงทะเบียนสำเร็จ ${toSend} คน?\nทั้งผู้เข้าร่วมแบบออนไซต์และออนไลน์ คนละ 1 ฉบับ ผู้ที่ได้รับแล้วจะไม่ได้รับซ้ำ${quota ? `\n\n${quota}` : ''}`)) return;
     await runSend('reminder', '', '', toSend);
   };
 
@@ -197,6 +200,7 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
     const config = SEND_CONFIG[kind];
     const failed: SendProgress['failed'] = [];
     let sent = 0;
+    let rateLimitMessage = '';
     setProgress({ running: true, kind, date, label, sent: 0, total: toSend, failed: [] });
     try {
       // ส่งทีละชุดจนกว่าจะครบ รายการที่ส่งไม่สำเร็จไม่ลองซ้ำในรอบนี้
@@ -220,9 +224,18 @@ export function EventPassPanel({ meetings, meetingId, onMeetingChange, notify }:
           total: Math.max(toSend, sent + failed.length + json.remaining),
           failed: [...failed],
         });
+        // เซิร์ฟเวอร์อีเมลจำกัดการส่ง หรือถึงเพดานโควตา: หยุดทันที ไม่เรียกรอบถัดไป
+        if (json.stopped) {
+          rateLimitMessage = json.message || 'ระบบหยุดส่งไว้ก่อน กรุณารอสักพักแล้วกดส่งอีกครั้ง';
+          break;
+        }
         if (json.remaining === 0 || json.sent + json.failed.length === 0) break;
       }
-      notify(failed.length > 0 ? `ส่งสำเร็จ ${sent} ฉบับ ไม่สำเร็จ ${failed.length} ฉบับ` : `${config.done} ${sent} ฉบับ`);
+      if (rateLimitMessage) {
+        notify(`ส่งสำเร็จ ${sent} ฉบับ แล้วหยุดไว้ก่อน: ${rateLimitMessage}`);
+      } else {
+        notify(failed.length > 0 ? `ส่งสำเร็จ ${sent} ฉบับ ไม่สำเร็จ ${failed.length} ฉบับ` : `${config.done} ${sent} ฉบับ`);
+      }
     } catch (err: any) {
       notify(`เกิดข้อผิดพลาด: ${err?.message || 'ส่งอีเมลไม่สำเร็จ'} (ส่งสำเร็จไปแล้ว ${sent} ฉบับ กดส่งอีกครั้งเพื่อส่งต่อ)`);
     } finally {

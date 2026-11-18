@@ -957,6 +957,8 @@ export interface PassEmailResult {
   /** SMTP ยังไม่ได้ตั้งค่า: ระบบไม่ได้ส่งจริง จึงไม่บันทึกว่าส่งแล้ว */
   fallback?: boolean;
   error?: string;
+  /** เซิร์ฟเวอร์อีเมลจำกัดการส่ง — ควรหยุดรอบนั้น */
+  rateLimited?: boolean;
 }
 
 /**
@@ -995,7 +997,7 @@ export async function sendPassEmail(input: {
     })),
   });
 
-  if (!result.success) return { passId, ok: false, error: result.error || 'ส่งไม่สำเร็จ' };
+  if (!result.success) return { passId, ok: false, error: result.error || 'ส่งไม่สำเร็จ', rateLimited: result.rateLimited };
   if (result.fallback) return { passId, ok: false, fallback: true, error: 'ยังไม่ได้ตั้งค่า SMTP ระบบจึงไม่ได้ส่งอีเมลจริง' };
   await prisma.meeting_daily_checkins.update({ where: { id: pass.id }, data: { email_sent_at: new Date() } });
   return { passId, ok: true };

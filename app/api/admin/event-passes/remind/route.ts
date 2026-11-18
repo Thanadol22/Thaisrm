@@ -4,12 +4,11 @@ import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { computeEventAttendees, thaiDateLabel } from '@/lib/services/eventPassService';
 import { getReminderLog, markRemindersSent, MEETING_REMINDER_DATE } from '@/lib/services/onlineReminderLog';
 import { formatThaiDateRange } from '@/lib/emailTemplates/components';
+import { BULK_EMAIL_BATCH_SIZE, runBulkSend } from '@/lib/services/bulkEmailSender';
 
 export const dynamic = 'force-dynamic';
+// ฝั่งหน้าจอเรียกซ้ำจนกว่าจะส่งครบ (ครั้งละ BULK_EMAIL_BATCH_SIZE ฉบับ) เพื่อไม่ให้คำขอเดียวใช้เวลานานเกินไป
 export const maxDuration = 300;
-
-// ฝั่งหน้าจอเรียกซ้ำจนกว่าจะส่งครบ เพื่อไม่ให้คำขอเดียวใช้เวลานานเกินไป
-const BATCH_SIZE = 20;
 
 /**
  * POST /api/admin/event-passes/remind
@@ -41,11 +40,9 @@ async function handlePOST(req: NextRequest) {
     const dateLabel = formatThaiDateRange(start, meeting.end_date || start) || thaiDateLabel(start.toISOString().slice(0, 10));
 
     const { sendMeetingReminderEmail } = await import('@/lib/email');
-    const sentIds: string[] = [];
-    const failed: Array<{ attendanceId: string; name: string; email: string; error: string }> = [];
-    for (const a of queue.slice(0, BATCH_SIZE)) {
-      const attendanceId = a.attendanceId.toString();
-      try {
+    const summary = await runBulkSend(
+      queue.slice(0, BULK_EMAIL_BATCH_SIZE),
+      async (a) => {
         const result = await sendMeetingReminderEmail({
           to: a.email,
           recipientName: a.name || 'ผู้เข้าร่วมประชุม',
@@ -55,21 +52,36 @@ async function handlePOST(req: NextRequest) {
           location: meeting.location || undefined,
           programs: a.registeredPrograms.map((p) => ({ name: p.programName, date: thaiDateLabel(p.date), format: p.format })),
         });
-        if (!result.success) throw new Error(result.error || 'ส่งไม่สำเร็จ');
-        if (result.fallback) throw new Error('ยังไม่ได้ตั้งค่า SMTP ระบบจึงไม่ได้ส่งอีเมลจริง');
-        sentIds.push(attendanceId);
-      } catch (err: any) {
-        failed.push({ attendanceId, name: a.name || '-', email: a.email, error: err?.message || 'ส่งไม่สำเร็จ' });
+        if (!result.success) return { ok: false, error: result.error || 'ส่งไม่สำเร็จ', rateLimited: result.rateLimited };
+        if (result.fallback) return { ok: false, fallback: true, error: 'ยังไม่ได้ตั้งค่า SMTP ระบบจึงไม่ได้ส่งอีเมลจริง' };
+        return { ok: true };
+      },
+      {
+        resumable: true,
+        // บันทึกผู้ที่ได้รับแล้วทันทีทีละคน (ต่อกันตามลำดับ เพราะบันทึกเป็นแถวเดียว เขียนพร้อมกันจะทับกัน)
+        // คำขอถูกตัดกลางทางก็ไม่ส่งซ้ำให้คนที่ได้รับแล้ว
+        onSent: (a) => markRemindersSent(meetingId, MEETING_REMINDER_DATE, [a.attendanceId.toString()], 'meeting'),
       }
-    }
-    await markRemindersSent(meetingId, MEETING_REMINDER_DATE, sentIds, 'meeting');
+    );
 
-    console.info(`[MeetingReminder] admin="${session.username}" meeting="${meetingId}" sent=${sentIds.length} failed=${failed.length}`);
+    const failed = summary.failed.map(({ item, error }) => ({
+      attendanceId: item.attendanceId.toString(),
+      name: item.name || '-',
+      email: item.email,
+      error,
+    }));
+
+    console.info(
+      `[MeetingReminder] admin="${session.username}" meeting="${meetingId}" sent=${summary.sent.length} failed=${failed.length} deferred=${summary.deferred.length}` +
+        (summary.stopped ? ' stopped' : '')
+    );
     return NextResponse.json({
       success: true,
-      sent: sentIds.length,
+      sent: summary.sent.length,
       failed,
-      remaining: Math.max(0, queue.length - sentIds.length - failed.length),
+      remaining: Math.max(0, queue.length - summary.sent.length - failed.length),
+      stopped: summary.stopped,
+      message: summary.message,
     });
   } catch (error: any) {
     console.error('POST /api/admin/event-passes/remind error:', error);

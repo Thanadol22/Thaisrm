@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, History, RefreshCw, Search, Send } from 'lucide-react';
+import { emailQuotaWarning } from '@/lib/emailQuotaClient';
 
 type LogStatus = 'sent' | 'failed' | 'fallback';
 
@@ -82,6 +83,11 @@ export function EmailLogPanel({ notify }: { notify: (msg: string) => void }) {
 
   const resend = async (ids: string[], key: string | 'all') => {
     if (ids.length === 0) return;
+    // ส่งซ้ำหลายฉบับ: ยืนยันพร้อมเตือนโควตา (ส่งซ้ำ 1 ฉบับไม่ต้องถาม)
+    if (ids.length > 1) {
+      const quota = await emailQuotaWarning(ids.length);
+      if (!window.confirm(`ยืนยันส่งซ้ำ ${ids.length} ฉบับ?${quota ? `\n\n${quota}` : ''}`)) return;
+    }
     try {
       setResending(key);
       const res = await fetch('/api/email/logs', {
@@ -91,8 +97,11 @@ export function EmailLogPanel({ notify }: { notify: (msg: string) => void }) {
       });
       const json = await res.json();
       if (json.success) {
-        const { sent, failed } = json.data;
-        notify(failed > 0 ? `ส่งซ้ำสำเร็จ ${sent} ฉบับ ไม่สำเร็จ ${failed} ฉบับ` : `ส่งซ้ำสำเร็จ ${sent} ฉบับ`);
+        const { sent, failed, notSent, errors } = json.data;
+        const parts = [`ส่งซ้ำสำเร็จ ${sent} ฉบับ`];
+        if (failed > 0) parts.push(`ไม่สำเร็จ ${failed} ฉบับ`);
+        if (notSent > 0) parts.push(errors?.[errors.length - 1] || `ยังไม่ได้ส่ง ${notSent} ฉบับ`);
+        notify(parts.join(' '));
       } else {
         notify(json.error || 'ส่งซ้ำไม่สำเร็จ');
       }

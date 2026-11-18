@@ -3,6 +3,7 @@ import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { resendLoggedEmail } from '@/lib/email';
 import { listEmailLogs, EmailLogStatus } from '@/lib/services/emailLog';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
+import { BULK_EMAIL_BATCH_SIZE, runBulkSend } from '@/lib/services/bulkEmailSender';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -41,15 +42,20 @@ async function handlePOST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'ไม่ได้เลือกอีเมลที่จะส่งซ้ำ' }, { status: 400 });
     }
 
-    let sent = 0;
-    const errors: string[] = [];
-    for (const id of ids) {
+    // ส่งไม่เกินเพดานโควตา และไม่เกิน 1 ชุดต่อคำขอ ฉบับที่ยังไม่ได้ส่งยังอยู่ในรายการส่งไม่สำเร็จ กดส่งซ้ำต่อได้
+    // ไม่ resumable: ฉบับที่โดนจำกัดอีกครั้งยังเก็บเนื้อหาเดิมไว้ให้ส่งซ้ำได้
+    const unique = [...new Set(ids)];
+    const summary = await runBulkSend(unique.slice(0, BULK_EMAIL_BATCH_SIZE), async (id) => {
       const result = await resendLoggedEmail(id);
-      if (result.success && !result.fallback) sent++;
-      else errors.push(result.error || 'ส่งไม่สำเร็จ');
+      return { ok: result.success && !result.fallback, error: result.error, rateLimited: result.rateLimited };
+    });
+    const errors = summary.failed.map((f) => f.error);
+    const notSent = summary.deferred.length + Math.max(0, unique.length - BULK_EMAIL_BATCH_SIZE);
+    if (notSent > 0) {
+      errors.push(`ยังไม่ได้ส่ง ${notSent} ฉบับ ${summary.message || 'กรุณากดส่งซ้ำอีกครั้งเพื่อส่งต่อ'}`);
     }
 
-    return NextResponse.json({ success: true, data: { sent, failed: errors.length, errors } });
+    return NextResponse.json({ success: true, data: { sent: summary.sent.length, failed: summary.failed.length, notSent, errors } });
   } catch (error: any) {
     console.error('API /api/email/logs POST error:', error);
     return NextResponse.json({ success: false, error: error?.message || 'ส่งซ้ำไม่สำเร็จ' }, { status: 500 });

@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer';
 import QRCode from 'qrcode';
 import prisma from './prisma';
 import { writeEmailLog, serializeAttachments, getEmailLog, markEmailLogResent } from './services/emailLog';
+import { BULK_DEFERRED_LOG_NOTE, isInBulkSend } from './services/bulkSendContext';
 import {
   DEFAULT_ASSOCIATION,
   eventHeaderFromMeeting,
@@ -82,6 +83,10 @@ export interface SmtpConfig {
 const globalForMail = globalThis as unknown as {
   cachedTransporter?: nodemailer.Transporter | null;
   cachedTransporterKey?: string;
+  /** จำนวนฉบับที่กำลังส่งของแต่ละ pool (ส่งพร้อมกันได้หลายฉบับ) */
+  mailInFlight?: Map<nodemailer.Transporter, number>;
+  /** pool ที่ถูกปลดจากแคชแล้ว รอปิดเมื่อฉบับที่ค้างอยู่ส่งจบ */
+  mailRetired?: Set<nodemailer.Transporter>;
 };
 
 /**
@@ -135,6 +140,8 @@ export function getMailTransporter(customConfig?: SmtpConfig) {
   if (globalForMail.cachedTransporter && globalForMail.cachedTransporterKey === key) {
     return globalForMail.cachedTransporter;
   }
+  // ค่าตั้ง SMTP เปลี่ยน: ปิด pool เดิม (รอฉบับที่ค้างอยู่ส่งจบก่อน)
+  if (globalForMail.cachedTransporter) retireTransporter(globalForMail.cachedTransporter);
 
   const transporter = nodemailer.createTransport({
     pool: true,
@@ -158,6 +165,11 @@ export function getMailTransporter(customConfig?: SmtpConfig) {
   globalForMail.cachedTransporter = transporter;
   globalForMail.cachedTransporterKey = key;
   return transporter;
+}
+
+/** บัญชี SMTP ที่ใช้ส่งจริง (ตัวพิมพ์เล็ก) สำหรับนับโควตารายบัญชี */
+export function smtpAccountOf(customConfig?: SmtpConfig): string {
+  return String(customConfig?.user || process.env.SMTP_USER || '').trim().toLowerCase();
 }
 
 export function getDefaultFromAddress(): string {
@@ -293,6 +305,8 @@ export interface EmailSendResult {
   messageId?: string;
   fallback?: boolean;
   error?: string;
+  /** เซิร์ฟเวอร์อีเมลจำกัดการส่ง (ส่งถี่เกิน/เกินโควตา) — ผู้ส่งเป็นชุดควรหยุดรอบนั้น */
+  rateLimited?: boolean;
 }
 
 /**
@@ -325,14 +339,68 @@ function isTransientSmtpError(error: any): boolean {
   return /timeout|closed|reset|socket/i.test(String(error?.message || ''));
 }
 
-function resetCachedTransporter() {
+// เซิร์ฟเวอร์ปฏิเสธเพราะ "บัญชีผู้ส่ง" ส่งถี่เกินหรือเกินโควตา ห้ามลองซ้ำทันที เพราะยิ่งส่งถี่ยิ่งเสี่ยงโดนระงับทั้งบัญชี
+// จับเฉพาะข้อความฝั่งผู้ส่ง ไม่จับปัญหาของผู้รับรายคน (เช่น 552 5.2.2 mailbox exceeded quota)
+// และไม่จับข้อผิดพลาดชั่วคราวทั่วไป (421 4.3.0 / 421 4.4.2 ... try again later) ซึ่งยังลองซ้ำตามปกติ
+const SENDER_RATE_LIMIT_PATTERNS = [
+  /\b5\.4\.5\b/, // Gmail: Daily user sending limit exceeded
+  /\b4\.7\.28\b/, // Gmail: unusual rate of unsolicited mail
+  /\b4\.7\.0\b.*(try again later|too many|rate)/i, // Gmail: 421/454 4.7.0 Try again later / Too many login attempts
+  /daily user sending/i,
+  /sending (limit|quota)/i,
+  /rate limit/i,
+  /too many (messages|emails|connections|login)/i,
+  /max(imum)? (number of )?(emails|messages) per (hour|day)/i, // โฮสต์ (Exim/DirectAdmin)
+];
+
+export function isRateLimitSmtpError(error: { response?: string; message?: string } | null | undefined): boolean {
+  const text = `${error?.response || ''} ${error?.message || ''}`;
+  return SENDER_RATE_LIMIT_PATTERNS.some((re) => re.test(text));
+}
+
+/* ส่งพร้อมกันหลายฉบับผ่าน pool เดียว: นับฉบับที่กำลังส่งแยกราย pool
+   pool ที่ต้องทิ้ง (ส่งล้มเพราะการเชื่อมต่อค้าง / เปลี่ยนค่าตั้ง) จะถูกปลดจากแคชทันทีให้ฉบับใหม่ได้ pool ใหม่
+   แล้วค่อยปิดเมื่อฉบับที่ยังค้างใน pool นั้นจบครบ เพื่อไม่ให้ฉบับอื่นล้มตาม */
+function mailInFlight(): Map<nodemailer.Transporter, number> {
+  return (globalForMail.mailInFlight ||= new Map());
+}
+function mailRetired(): Set<nodemailer.Transporter> {
+  return (globalForMail.mailRetired ||= new Set());
+}
+
+function closeQuietly(transporter: nodemailer.Transporter) {
   try {
-    globalForMail.cachedTransporter?.close();
+    transporter.close();
   } catch {
     // ignore
   }
+}
+
+function acquireTransporter(transporter: nodemailer.Transporter) {
+  mailInFlight().set(transporter, (mailInFlight().get(transporter) || 0) + 1);
+}
+
+function releaseTransporter(transporter: nodemailer.Transporter) {
+  const left = (mailInFlight().get(transporter) || 1) - 1;
+  if (left > 0) {
+    mailInFlight().set(transporter, left);
+    return;
+  }
+  mailInFlight().delete(transporter);
+  if (mailRetired().delete(transporter)) closeQuietly(transporter);
+}
+
+function retireTransporter(transporter: nodemailer.Transporter) {
+  if (mailInFlight().get(transporter)) mailRetired().add(transporter);
+  else closeQuietly(transporter);
+}
+
+/** ทิ้ง pool ที่ส่งล้ม — ถ้าฉบับอื่นเปลี่ยนเป็น pool ใหม่ไปแล้วก็ไม่ต้องทำซ้ำ */
+function resetCachedTransporter(failed: nodemailer.Transporter) {
+  if (globalForMail.cachedTransporter !== failed) return;
   globalForMail.cachedTransporter = null;
   globalForMail.cachedTransporterKey = undefined;
+  retireTransporter(failed);
 }
 
 const MAX_SEND_ATTEMPTS = 3;
@@ -373,13 +441,23 @@ async function dispatchEmail({
   }
 
   const replyTo = process.env.SMTP_REPLY_TO || process.env.SMTP_USER || 'tsrm.support2026@gmail.com';
+  // บัญชีที่ใช้ส่ง สำหรับนับโควตาแยกรายบัญชี (เช่น สลับไปใช้บัญชีสำรอง)
+  const account = smtpAccountOf(customConfig);
   const plainTextContent = text || htmlToPlainText(html) || subject;
   let lastError: any = null;
   let attempts = 0;
+  let rateLimited = false;
 
   for (attempts = 1; attempts <= MAX_SEND_ATTEMPTS; attempts++) {
     const transporter = getMailTransporter(customConfig);
     if (!transporter) break;
+    if (!customConfig) acquireTransporter(transporter);
+    let inFlightReleased = Boolean(customConfig);
+    const releaseInFlight = () => {
+      if (inFlightReleased) return;
+      inFlightReleased = true;
+      releaseTransporter(transporter);
+    };
     try {
       const info = await transporter.sendMail({
         from,
@@ -394,10 +472,11 @@ async function dispatchEmail({
           'X-Auto-Response-Suppress': 'OOF, AutoReply',
         },
       });
+      releaseInFlight();
       if (customConfig) transporter.close();
 
       console.log('📧 [EMAIL DELIVERED] Successfully sent to:', to, 'ID:', info.messageId, attempts > 1 ? `(attempt ${attempts})` : '');
-      await writeEmailLog({ to, subject, status: 'sent', messageId: info.messageId, attempts, at: new Date().toISOString() });
+      await writeEmailLog({ to, subject, status: 'sent', messageId: info.messageId, attempts, at: new Date().toISOString(), account });
       return {
         success: true,
         messageId: info.messageId,
@@ -405,28 +484,39 @@ async function dispatchEmail({
       };
     } catch (error: any) {
       lastError = error;
+      releaseInFlight();
       if (customConfig) transporter.close();
       console.error(`❌ [EMAIL SEND ERROR] Failed to send email to: ${to} (attempt ${attempts}/${MAX_SEND_ATTEMPTS})`, error?.code, error?.responseCode, error?.message);
+      if (isRateLimitSmtpError(error)) {
+        rateLimited = true;
+        break;
+      }
       if (!isTransientSmtpError(error) || attempts >= MAX_SEND_ATTEMPTS) break;
       // การเชื่อมต่อใน pool อาจค้างจากการที่ serverless ถูกพักไว้ — ทิ้งแล้วเปิดใหม่ก่อนลองอีกครั้ง
-      if (!customConfig) resetCachedTransporter();
+      if (!customConfig) resetCachedTransporter(transporter);
       await new Promise((r) => setTimeout(r, 1000 * attempts));
     }
   }
 
   const errorMessage = lastError?.message || 'SMTP Transmission failed';
+  // ส่งเป็นชุดแล้วโดนจำกัดการส่ง: เมนูส่งชุดจะนำรายการนี้กลับมาส่งเองเมื่อกดส่งอีกครั้ง
+  // จึงไม่เก็บเนื้อหาให้กดส่งซ้ำจากประวัติ (กันผู้รับได้ 2 ฉบับ) และไม่นับเป็นรายการที่ต้องแก้
+  const deferred = rateLimited && isInBulkSend();
   await writeEmailLog({
     to,
     subject,
     status: 'failed',
-    error: errorMessage,
+    error: deferred ? `${BULK_DEFERRED_LOG_NOTE} (${errorMessage})` : errorMessage,
     attempts: Math.min(attempts, MAX_SEND_ATTEMPTS),
     at: new Date().toISOString(),
-    payload: { html, text: plainTextContent, attachments: serializeAttachments(attachments) },
+    account,
+    deferred: deferred || undefined,
+    payload: deferred ? undefined : { html, text: plainTextContent, attachments: serializeAttachments(attachments) },
   });
   return {
     success: false,
     error: errorMessage,
+    rateLimited,
   };
 }
 

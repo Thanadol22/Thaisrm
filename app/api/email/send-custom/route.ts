@@ -3,9 +3,10 @@ import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { sendCustomBroadcastEmail } from '@/lib/email';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
+import { BULK_EMAIL_BATCH_SIZE, runBulkSend } from '@/lib/services/bulkEmailSender';
 
 export const dynamic = 'force-dynamic';
-// ส่งอีเมลทีละฉบับต่อกัน — ให้เวลาพอสำหรับรายชื่อยาว
+// ส่งเป็นรอบ ๆ ละไม่เกิน BULK_EMAIL_BATCH_SIZE ฉบับ หน้าจอเรียกซ้ำจนครบ
 export const maxDuration = 300;
 
 async function handlePOST(req: NextRequest) {
@@ -153,51 +154,59 @@ async function handlePOST(req: NextRequest) {
       }, { status: 400 });
     }
 
-    // 3. Batch Send
-    let successCount = 0;
-    let failedCount = 0;
-    const errors: string[] = [];
-
+    const unique = new Map<string, (typeof recipients)[number]>();
     for (const r of recipients) {
-      try {
-        const placeholders = {
+      const key = r.email.trim().toLowerCase();
+      if (!unique.has(key)) unique.set(key, r);
+    }
+
+    // นับจำนวนผู้รับอย่างเดียว (หน้าจอใช้เตือนโควตาก่อนกดยืนยัน)
+    if (body.countOnly) {
+      return NextResponse.json({ success: true, data: { total: unique.size } });
+    }
+
+    // 3. ส่งเป็นรอบ: คำขอละไม่เกิน BULK_EMAIL_BATCH_SIZE ฉบับ ส่งพร้อมกันหลายฉบับ
+    // หน้าจอส่ง doneEmails (อีเมลที่ส่งไปแล้วในรอบก่อน ทั้งสำเร็จและไม่สำเร็จ) กลับมาเพื่อไม่ส่งซ้ำ
+    // ใช้รายชื่อที่ส่งแล้วแทนลำดับ (offset) เพราะฉบับที่โดนจำกัดการส่งอาจอยู่กลางชุด และรายชื่อในฐานเปลี่ยนได้ระหว่างส่ง
+    const seen = new Set<string>(
+      (Array.isArray(body.doneEmails) ? body.doneEmails : []).map((e: unknown) => String(e).trim().toLowerCase())
+    );
+    const queue = [...unique.entries()].filter(([key]) => !seen.has(key));
+
+    const summary = await runBulkSend(queue.slice(0, BULK_EMAIL_BATCH_SIZE), async ([, r]) => {
+      const result = await sendCustomBroadcastEmail({
+        to: r.email,
+        subject,
+        recipientName: r.name,
+        rawHtmlContent: content,
+        placeholders: {
           name: r.name,
           email: r.email,
           member_no: r.memberNo || '',
           meeting_name: r.meetingName || '',
           ticket_code: r.ticketCode || '',
-        };
+        },
+        meetingName: r.meetingName,
+      });
+      return { ok: result.success, error: result.error, rateLimited: result.rateLimited };
+    }, { resumable: true });
 
-        const result = await sendCustomBroadcastEmail({
-          to: r.email,
-          subject,
-          recipientName: r.name,
-          rawHtmlContent: content,
-          placeholders,
-          meetingName: r.meetingName,
-        });
-
-        if (result.success) {
-          successCount++;
-        } else {
-          failedCount++;
-          errors.push(`${r.email}: ${result.error || 'Failed'}`);
-        }
-      } catch (err: any) {
-        failedCount++;
-        errors.push(`${r.email}: ${err?.message || 'Error'}`);
-      }
-    }
+    // รายการที่ยังไม่ได้ส่ง (โดนจำกัด/ถึงเพดานโควตา) ไม่นับเป็นส่งแล้ว กดส่งอีกครั้งจะส่งต่อ
+    const processed = [...summary.sent.map((item) => item[0]), ...summary.failed.map((f) => f.item[0])];
+    const errors = summary.failed.map(({ item, error }) => `${item[1].email}: ${error}`);
 
     return NextResponse.json({
       success: true,
       data: {
-        total: recipients.length,
-        successCount,
-        failedCount,
-        errors: errors.slice(0, 5),
+        total: unique.size,
+        processed,
+        successCount: summary.sent.length,
+        failedCount: errors.length,
+        errors,
+        remaining: Math.max(0, queue.length - processed.length),
+        stopped: summary.stopped,
       },
-      message: `ส่งอีเมลสำเร็จ ${successCount} จากทั้งหมด ${recipients.length} รายการ`,
+      message: summary.message,
     });
   } catch (error: any) {
     console.error('API /api/email/send-custom error:', error);

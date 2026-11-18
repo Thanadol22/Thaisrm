@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AdminPageHeader, HeaderTabs } from '@/components/admin/AdminPageHeader';
 import { Btn } from '@/components/admin/ui';
 import {
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { EmailPreviewModal } from '@/components/EmailPreviewModal';
 import { renderCustomBroadcastEmail } from '@/lib/emailTemplates/customTemplate';
+import { emailQuotaWarning } from '@/lib/emailQuotaClient';
 
 import { EventPassPanel } from '@/components/admin/EventPassPanel';
 import { EmailLogPanel } from '@/components/admin/EmailLogPanel';
@@ -56,6 +57,9 @@ export function AdminEmailCenterPanel({ onShowToast, initialSubTab }: AdminEmail
   const [customEmails, setCustomEmails] = useState('');
   const [testRecipient, setTestRecipient] = useState('');
   const [sendingCustom, setSendingCustom] = useState(false);
+  const [customProgress, setCustomProgress] = useState<{ done: number; total: number } | null>(null);
+  // รายชื่อที่ส่งประกาศไปแล้วของข้อความล่าสุด ใช้ส่งต่อเมื่อการส่งหยุดกลางทาง (ไม่ส่งซ้ำ) — อยู่จนปิดหน้า
+  const broadcastResumeRef = useRef<{ signature: string; doneEmails: string[] } | null>(null);
   const [sendingTest, setSendingTest] = useState(false);
 
   // --- Sub-Tab 4: SMTP State ---
@@ -178,33 +182,77 @@ export function AdminEmailCenterPanel({ onShowToast, initialSubTab }: AdminEmail
       return;
     }
 
-    const confirmMsg = `ยืนยันการส่งอีเมลไปยังกลุ่มเป้าหมาย "${targetType}" หรือไม่?`;
-    if (!window.confirm(confirmMsg)) return;
-
+    const payload = { subject, content, targetType, targetMeetingId, customEmails };
+    // นับผู้รับก่อน เพื่อเตือนโควตาด้วยจำนวนจริงของรอบนี้
+    let total: number | null = null;
     try {
-      setSendingCustom(true);
       const res = await fetch('/api/email/send-custom', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subject,
-          content,
-          targetType,
-          targetMeetingId,
-          customEmails,
-        }),
+        body: JSON.stringify({ ...payload, countOnly: true }),
       });
-
       const json = await res.json();
-      if (json.success) {
-        notify(json.message || 'ส่งอีเมลเรียบร้อยแล้ว');
-      } else {
-        notify(`ข้อผิดพลาด: ${json.error || 'ไม่สามารถส่งอีเมลได้'}`);
+      if (!json.success) {
+        notify(`ข้อผิดพลาด: ${json.error || 'ไม่พบรายชื่อผู้รับ'}`);
+        return;
       }
+      total = json.data.total;
+    } catch {
+      total = null;
+    }
+    // ข้อความและกลุ่มผู้รับเดิมที่ส่งค้างไว้ (หยุดเพราะโควตา/จำกัดการส่ง): ส่งต่อเฉพาะคนที่ยังไม่ได้รับ
+    const signature = JSON.stringify(payload);
+    const resume = broadcastResumeRef.current?.signature === signature ? broadcastResumeRef.current : null;
+    const toSend = total !== null ? Math.max(0, total - (resume?.doneEmails.length || 0)) : null;
+    const quota = await emailQuotaWarning(toSend);
+    const resumeNote = resume ? `\nส่งต่อจากครั้งก่อน: ข้าม ${resume.doneEmails.length} คนที่ส่งไปแล้ว` : '';
+    const confirmMsg = `ยืนยันการส่งอีเมลไปยังกลุ่มเป้าหมาย "${targetType}"${toSend !== null ? ` ${toSend} คน` : ''} หรือไม่?${resumeNote}${quota ? `\n\n${quota}` : ''}`;
+    if (!window.confirm(confirmMsg)) return;
+
+    // ส่งเป็นรอบจนครบ: แต่ละรอบส่งรายชื่อที่ส่งไปแล้วกลับไป เพื่อไม่ให้ส่งซ้ำ
+    const doneEmails: string[] = resume ? resume.doneEmails : [];
+    broadcastResumeRef.current = { signature, doneEmails };
+    let successCount = 0;
+    let failedCount = 0;
+    let remaining = 0;
+    try {
+      setSendingCustom(true);
+      setCustomProgress(null);
+      for (let round = 0; round < 500; round++) {
+        const res = await fetch('/api/email/send-custom', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...payload, doneEmails }),
+        });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error || 'ไม่สามารถส่งอีเมลได้');
+        const data = json.data;
+        doneEmails.push(...data.processed);
+        successCount += data.successCount;
+        failedCount += data.failedCount;
+        remaining = data.remaining;
+        setCustomProgress({ done: doneEmails.length, total: data.total });
+        if (data.stopped) {
+          notify(`ส่งสำเร็จ ${successCount} ฉบับ แล้วหยุดไว้ก่อน ยังไม่ได้ส่ง ${remaining} ฉบับ: ${json.message}`);
+          return;
+        }
+        if (remaining === 0) {
+          broadcastResumeRef.current = null;
+          notify(
+            failedCount > 0
+              ? `ส่งอีเมลสำเร็จ ${successCount} ฉบับ ไม่สำเร็จ ${failedCount} ฉบับ (ดูรายละเอียดและส่งซ้ำได้ที่แท็บประวัติการส่ง)`
+              : `ส่งอีเมลสำเร็จ ${successCount} จากทั้งหมด ${data.total} รายการ`
+          );
+          return;
+        }
+        if (data.processed.length === 0) break; // ไม่คืบหน้า: หยุด ไม่วนค้าง
+      }
+      notify(`ส่งสำเร็จ ${successCount} ฉบับ ยังไม่ได้ส่ง ${remaining} ฉบับ กดส่งอีกครั้งเพื่อส่งต่อ (ข้ามคนที่ได้รับแล้ว ถ้าไม่แก้หัวข้อ เนื้อหา หรือกลุ่มผู้รับ)`);
     } catch (err: any) {
-      notify(`เกิดข้อผิดพลาด: ${err?.message}`);
+      notify(`เกิดข้อผิดพลาด: ${err?.message} (ส่งสำเร็จไปแล้ว ${successCount} ฉบับ)`);
     } finally {
       setSendingCustom(false);
+      setCustomProgress(null);
     }
   };
 
@@ -425,7 +473,7 @@ export function AdminEmailCenterPanel({ onShowToast, initialSubTab }: AdminEmail
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 <Btn variant="primary" icon={Send} loading={sendingCustom} onClick={handleSendCustomBroadcast} className="w-full sm:w-auto">
-                  {sendingCustom ? 'กำลังส่ง...' : 'ส่งอีเมลทันที'}
+                  {sendingCustom ? (customProgress ? `กำลังส่ง ${customProgress.done}/${customProgress.total}` : 'กำลังส่ง...') : 'ส่งอีเมลทันที'}
                 </Btn>
               </div>
             </div>

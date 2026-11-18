@@ -30,6 +30,10 @@ export interface EmailLogEntry {
   at: string;
   resentAt?: string;
   resentBy?: string; // key ของ log ฉบับที่ส่งซ้ำสำเร็จ
+  /** บัญชี SMTP ที่ใช้ส่ง (ตัวพิมพ์เล็ก) สำหรับนับโควตารายบัญชี */
+  account?: string;
+  /** ส่งเป็นชุดแล้วโดนจำกัดการส่ง: เมนูส่งชุดจะส่งต่อเอง ไม่ต้องกดส่งซ้ำจากประวัติ */
+  deferred?: boolean;
   payload?: EmailLogPayload;
 }
 
@@ -73,6 +77,53 @@ export async function writeEmailLog(entry: EmailLogEntry): Promise<string | null
       .catch((err) => console.warn('[EMAIL LOG] prune failed:', err));
   }
   return key;
+}
+
+/**
+ * โควตาการส่งของบัญชีผู้ส่ง: Gmail/โฮสต์นับย้อนหลัง 24 ชม. แบบเลื่อน (ไม่รีเซ็ตเที่ยงคืน)
+ * นับจาก key (เวลา ms 13 หลัก) และ description ที่ writeEmailLog ตั้งไว้ — ไม่ต้องอ่านเนื้อหา log ทุกแถว
+ * ค่าเริ่มต้น 500 ฉบับ (Gmail ส่วนตัว / mail@thaisrm.com) ตั้งเองได้ด้วย EMAIL_DAILY_LIMIT
+ */
+export const EMAIL_QUOTA_WARN_RATIO = 0.9;
+
+export function emailDailyLimit(): number {
+  const n = Number(process.env.EMAIL_DAILY_LIMIT);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 500;
+}
+
+export interface EmailQuotaStatus {
+  /** จำนวนที่บัญชีผู้ส่งปัจจุบันส่งสำเร็จใน 24 ชม. ที่ผ่านมา */
+  sentLast24h: number;
+  limit: number;
+  /** เกณฑ์เตือนและเพดานของการส่งเป็นชุด (เหลือส่วนที่เกินไว้ให้อีเมลรหัสผ่านชั่วคราวและอีเมลอนุมัติ) */
+  warnAt: number;
+  /** ส่งเป็นชุดได้อีกกี่ฉบับก่อนถึง warnAt */
+  bulkRemaining: number;
+}
+
+/**
+ * account = บัญชี SMTP ที่ใช้ส่งอยู่ (นับแยกรายบัญชี เพราะเคยสลับไปใช้บัญชีสำรองเมื่อบัญชีหลักเต็ม)
+ * ประวัติที่บันทึกก่อนมีช่อง account ถือเป็นของบัญชีปัจจุบัน (นับเผื่อไว้ก่อน ปลอดภัยกว่า)
+ */
+export async function getEmailQuotaStatus(account?: string): Promise<EmailQuotaStatus> {
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+  const rows = await prisma.system_settings.findMany({
+    where: {
+      key: { startsWith: EMAIL_LOG_PREFIX, gte: `${EMAIL_LOG_PREFIX}${cutoff}` },
+      description: 'email sent',
+    },
+    select: { value: true },
+  });
+  const who = account?.trim().toLowerCase();
+  const sentLast24h = who
+    ? rows.filter((r) => {
+        const m = r.value.match(/"account":"([^"]*)"/);
+        return !m || m[1] === who;
+      }).length
+    : rows.length;
+  const limit = emailDailyLimit();
+  const warnAt = Math.floor(limit * EMAIL_QUOTA_WARN_RATIO);
+  return { sentLast24h, limit, warnAt, bulkRemaining: Math.max(0, warnAt - sentLast24h) };
 }
 
 function parseEntry(value: string): EmailLogEntry | null {
@@ -119,7 +170,7 @@ export async function listEmailLogs(opts: {
     const entry = parseEntry(r.value);
     if (!entry) continue;
     summary[entry.status] = (summary[entry.status] || 0) + 1;
-    if (entry.status === 'failed' && !entry.resentAt) summary.unresolvedFailed++;
+    if (entry.status === 'failed' && !entry.resentAt && !entry.deferred) summary.unresolvedFailed++;
 
     if (opts.status && opts.status !== 'all' && entry.status !== opts.status) continue;
     if (q && !entry.to.toLowerCase().includes(q) && !entry.subject.toLowerCase().includes(q)) continue;
