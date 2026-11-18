@@ -517,8 +517,9 @@ export default function AdminSponsorsPanel({
   const couponStats = useMemo(() => {
     const total = latestCoupons.length;
     const active = latestCoupons.filter((c) => c.is_active).length;
-    const totalUses = latestCoupons.reduce((sum, c) => sum + (c.used_count || 0), 0);
-    const maxUses = latestCoupons.reduce((sum, c) => sum + (c.max_uses || 0), 0);
+    // สิทธิ์ต่อบริษัทต่อการประชุมจาก API (โควต้า หรือรวมทุกรหัสที่หมุนแล้ว) ไม่ใช่เฉพาะรหัสล่าสุด
+    const totalUses = latestCoupons.reduce((sum, c) => sum + (c.used_seats ?? c.used_count ?? 0), 0);
+    const maxUses = latestCoupons.reduce((sum, c) => sum + (c.quota_seats ?? c.max_uses ?? 0), 0);
     return { total, active, totalUses, maxUses };
   }, [latestCoupons]);
 
@@ -1052,19 +1053,9 @@ export default function AdminSponsorsPanel({
                             {/* Usages */}
                             <td className="py-3.5 px-4 text-center whitespace-nowrap">
                               {(() => {
-                                const matchingQuota = matchingSponsor?.quotas?.find(
-                                  (q) => q.meeting_id === coupon.meeting_id
-                                ) || matchingSponsor?.quotas?.[0];
-                                const effectiveUsed = matchingQuota?.used_seats !== undefined
-                                  ? matchingQuota.used_seats
-                                  : (matchingSponsor?.total_used_seats !== undefined
-                                    ? matchingSponsor.total_used_seats
-                                    : (coupon.used_seats !== undefined ? coupon.used_seats : coupon.used_count));
-                                const effectiveQuota = matchingQuota?.quota_seats !== undefined
-                                  ? matchingQuota.quota_seats
-                                  : (matchingSponsor?.total_allocated_quota !== undefined && matchingSponsor.total_allocated_quota > 0
-                                    ? matchingSponsor.total_allocated_quota
-                                    : (coupon.quota_seats !== undefined ? coupon.quota_seats : coupon.max_uses));
+                                // API คำนวณสิทธิ์ต่อบริษัทต่อการประชุมไว้แล้ว (ไม่ใช้โควต้าของรอบอื่น)
+                                const effectiveUsed = coupon.used_seats ?? coupon.used_count;
+                                const effectiveQuota = coupon.quota_seats ?? coupon.max_uses;
 
                                 return (
                                   <button

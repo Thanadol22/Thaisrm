@@ -70,20 +70,32 @@ export async function GET(request: NextRequest) {
       console.warn('Could not fetch sponsors for coupons quota enrichment:', spErr);
     }
 
+    // สิทธิ์ของบริษัทต่อการประชุม (โควต้าผูกกับรอบประชุม ไม่ใช้โควต้าของรอบอื่น)
+    // บริษัทที่ไม่มีโควต้าของรอบนี้: สิทธิ์อยู่ที่คูปอง ซึ่งถูกหมุนเป็นรหัสใหม่ที่มีเฉพาะสิทธิ์ที่เหลือ
+    // จึงรวมการใช้ของทุกรหัสในสาย ใช้แล้ว = ผลรวม used_count, ทั้งหมด = ใช้ในรหัสเก่า + max_uses ของรหัสล่าสุด
+    const chainKey = (c: any) => `${String(c.company_name || '').trim().toLowerCase()}_${c.meeting_id}`;
+    const chains = new Map<string, any[]>();
+    for (const c of couponsList) {
+      const list = chains.get(chainKey(c)) || [];
+      list.push(c); // couponsList เรียงใหม่สุดก่อน
+      chains.set(chainKey(c), list);
+    }
+
     // Format BigInt and response
     const formatted = couponsList.map((c: any) => {
       const sp = allSponsorsWithQuotas.find(
         (s: any) => s.name && c.company_name && s.name.trim().toLowerCase() === c.company_name.trim().toLowerCase()
       );
-      const quota = sp?.quotas?.find((q: any) => q.meeting_id === c.meeting_id) || sp?.quotas?.[0];
-      const quota_seats = quota?.quota_seats !== undefined ? quota.quota_seats : sp?.total_allocated_quota;
-      const used_seats = quota?.used_seats !== undefined ? quota.used_seats : sp?.total_used_seats;
+      const quota = sp?.quotas?.find((q: any) => q.meeting_id === c.meeting_id);
+      const chain = chains.get(chainKey(c)) || [c];
+      const chainUsed = chain.reduce((sum: number, x: any) => sum + (x.used_count || 0), 0);
+      const chainTotal = chain.slice(1).reduce((sum: number, x: any) => sum + (x.used_count || 0), 0) + (chain[0].max_uses || 0);
 
       return {
         ...c,
         sponsor_id: sp?.id || null,
-        quota_seats: quota_seats !== undefined ? quota_seats : c.max_uses,
-        used_seats: used_seats !== undefined ? used_seats : c.used_count,
+        quota_seats: quota ? quota.quota_seats : chainTotal,
+        used_seats: quota ? quota.used_seats : chainUsed,
         usages: (c.usages || []).map((u: any) => ({
           ...u,
           id: u.id ? u.id.toString() : '',
