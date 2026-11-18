@@ -53,3 +53,22 @@ describe('คูปองลดเป็นจำนวนเงิน', () => {
   });
   it('ไม่มีชนิดเปอร์เซ็นต์', () => expect(createCouponPool('percentage', { fixedValue: 10 }).kind).toBeNull());
 });
+
+describe('stripSeatUsage', () => {
+  it('ตัดค่าที่นั่งที่คำนวณไว้ ไม่ให้ค้างในฐานเมื่อบันทึกการประชุม', async () => {
+    const { stripSeatUsage } = await import('@/lib/services/activitySeatService');
+    const saved = stripSeatUsage([
+      { id: 'main', type: 'main', maxSeats: 0 },
+      { id: 'ws', type: 'workshop', maxSeats: 20, usedSeats: 20, remainingSeats: 0 },
+    ]);
+    expect(saved).toEqual([
+      { id: 'main', type: 'main', maxSeats: 0 },
+      { id: 'ws', type: 'workshop', maxSeats: 20 },
+    ]);
+  });
+  it('ค่าที่ไม่ใช่รายการคืนตามเดิม', async () => {
+    const { stripSeatUsage } = await import('@/lib/services/activitySeatService');
+    expect(stripSeatUsage(null)).toBeNull();
+    expect(stripSeatUsage({ a: 1 })).toEqual({ a: 1 });
+  });
+});
