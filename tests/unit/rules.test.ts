@@ -72,3 +72,19 @@ describe('stripSeatUsage', () => {
     expect(stripSeatUsage({ a: 1 })).toEqual({ a: 1 });
   });
 });
+
+describe('describeGroupPerson: สมัครสมาชิกแบบกลุ่ม', () => {
+  it('ไม่มีราคารายคน แบ่งยอดบิลเท่ากัน เศษไว้ที่คนแรก รวมเท่ายอดบิล', async () => {
+    const { describeGroupPerson } = await import('@/lib/services/sponsorRegistrationService');
+    const people = [{ nameTh: 'ก' }, { nameTh: 'ข' }, { nameTh: 'ค' }];
+    const nets = people.map((att, index) =>
+      describeGroupPerson(att, { meetingActs: [], isMembership: true, couponCode: null, bill: { amount: 3001, count: 3, index } }).netPrice
+    );
+    expect(nets).toEqual([1001, 1000, 1000]);
+  });
+  it('มีราคารายคนอยู่แล้ว ใช้ราคานั้น', async () => {
+    const { describeGroupPerson } = await import('@/lib/services/sponsorRegistrationService');
+    const p = describeGroupPerson({ nameTh: 'ก', price: 500 }, { meetingActs: [], isMembership: true, couponCode: null, bill: { amount: 3000, count: 3, index: 0 } });
+    expect(p.netPrice).toBe(500);
+  });
+});
