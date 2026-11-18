@@ -56,6 +56,7 @@ import type { ReceiptRequest } from '@/lib/receiptRequest';
 import { isMainProgram } from '@/lib/registrationRules';
 import { isCorporateSlip, isGroupConferenceSlip, isGroupMembershipSlip } from '@/lib/slipKind';
 import { bankDisplayLabel } from '@/lib/revenueStatus';
+import { DEFAULT_SYSTEM_SETTINGS } from '@/lib/systemSettingsDefaults';
 import { companyKey, useSystemCompanies } from '@/components/admin/useSystemCompanies';
 
 export interface SlipActivityItem {
@@ -600,6 +601,8 @@ export function AdminSlipsView({
   const [rejectingSlipId, setRejectingSlipId] = useState<string | null>(null);
   const [rejectType, setRejectType] = useState<'info' | 'slip'>('info');
   const [rejectReason, setRejectReason] = useState('ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบและแก้ไขข้อมูลให้ถูกต้อง');
+  // ข้อความปฏิเสธสลิปที่แอดมินตั้งในเมนูตั้งค่าระบบ ใช้เติมทุกครั้งที่เหตุผลเป็น "สลิปไม่ถูกต้อง"
+  const [slipRejectReason, setSlipRejectReason] = useState(DEFAULT_SYSTEM_SETTINGS.slip_rejection_reason);
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingSlipId, setProcessingSlipId] = useState<string | null>(null);
 
@@ -666,9 +669,8 @@ export function AdminSlipsView({
     fetch('/api/admin/settings')
       .then((res) => res.json())
       .then((json) => {
-        if (json.success && json.data?.slip_rejection_reason) {
-          setRejectReason(json.data.slip_rejection_reason);
-        }
+        const reason = json.success ? String(json.data?.slip_rejection_reason ?? '').trim() : '';
+        if (reason) setSlipRejectReason(reason);
       })
       .catch(() => { });
   }, []);
@@ -1075,7 +1077,7 @@ export function AdminSlipsView({
     setRejectType('info');
     if (isPaymentReviewSlip(target)) {
       setRejectType('slip');
-      setRejectReason('ยอดเงินในสลิปไม่ตรงกับยอดที่ต้องชำระ กรุณาแนบสลิปใหม่ที่ยอดเงินถูกต้อง');
+      setRejectReason(slipRejectReason);
     } else if (isMem) {
       setRejectReason('ข้อมูลหรือเอกสารการสมัครสมาชิกไม่ถูกต้อง/ไม่ครบถ้วน กรุณาตรวจสอบและแก้ไขข้อมูล หรือแนบเอกสารรับรองใหม่');
     } else if (isCorp) {
@@ -3777,7 +3779,7 @@ export function AdminSlipsView({
                           type="button"
                           onClick={() => {
                             setRejectType('slip');
-                            setRejectReason('หลักฐานการโอนเงิน (สลิป) ไม่ถูกต้อง หรือไม่ชัดเจน กรุณาแนบสลิปใหม่');
+                            setRejectReason(slipRejectReason);
                           }}
                           className={`p-2.5 rounded-2xl border text-left transition cursor-pointer flex flex-col justify-between ${
                             rejectType === 'slip'
