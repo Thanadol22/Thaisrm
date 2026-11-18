@@ -37,6 +37,13 @@ export interface ProgramImageInput {
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_SORT_ORDER = 999;
 
+/** วันที่รูปแบบ YYYY-MM-DD ที่มีอยู่จริง (เช่น 2026-02-30 ไม่ผ่าน ไม่ปล่อยให้เลื่อนเป็นเดือนถัดไป) */
+function isValidDateStr(dateStr: string): boolean {
+  if (!DATE_RE.test(dateStr)) return false;
+  const d = toDbDate(dateStr);
+  return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === dateStr;
+}
+
 export function toDbDate(dateStr: string): Date {
   return new Date(`${dateStr}T00:00:00.000Z`);
 }
@@ -118,7 +125,7 @@ function isAllowedImageUrl(url: string): boolean {
 /** ตรวจและแปลงข้อมูลจากฟอร์มแอดมิน คืนข้อความผิดพลาดภาษาไทยถ้าไม่ผ่าน */
 export function parseProgramImageInput(body: Record<string, unknown>): { data?: ProgramImageInput; error?: string } {
   const programDate = String(body.programDate ?? '').trim();
-  if (!DATE_RE.test(programDate) || isNaN(toDbDate(programDate).getTime())) {
+  if (!isValidDateStr(programDate)) {
     return { error: 'กรุณาระบุวันที่ของโปรแกรมให้ถูกต้อง' };
   }
 
@@ -126,7 +133,7 @@ export function parseProgramImageInput(body: Record<string, unknown>): { data?: 
   const rawEndDate = String(body.programEndDate ?? '').trim();
   let programEndDate: string | null = null;
   if (rawEndDate && rawEndDate !== programDate) {
-    if (!DATE_RE.test(rawEndDate) || isNaN(toDbDate(rawEndDate).getTime()) || rawEndDate < programDate) {
+    if (!isValidDateStr(rawEndDate) || rawEndDate < programDate) {
       return { error: 'วันสิ้นสุดต้องอยู่หลังวันเริ่มต้น' };
     }
     programEndDate = rawEndDate;
