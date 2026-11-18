@@ -132,10 +132,10 @@ export async function getRevenueLedger(): Promise<RevenueLedgerEntry[]> {
     // รายคนพร้อมเหตุผลของราคา
     let persons: RevenueLedgerPerson[] = [];
     if (isCompany) {
-      persons = groupPeople(obj)
-        .filter((att: any) => att && typeof att === 'object')
-        .map((att: any) => {
-          const p = describeGroupPerson(att, { meetingActs, isMembership, couponCode });
+      const people = groupPeople(obj).filter((att: any) => att && typeof att === 'object');
+      persons = people
+        .map((att: any, index: number) => {
+          const p = describeGroupPerson(att, { meetingActs, isMembership, couponCode, bill: { amount, count: people.length, index } });
           const reason = isMembership
             ? fixedPriceReason(att?.renewMemberNo ? 'renewal' : 'membership')
             : p.netPrice === 0 && p.discount === 0

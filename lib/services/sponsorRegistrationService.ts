@@ -110,9 +110,15 @@ const cleanNo = normalizeMemberNo;
  * ใช้ร่วมกันระหว่างประวัติการลงทะเบียนของบริษัทและสมุดรายได้ ราคาที่บริษัทเห็นจึงตรงกับฝั่งแอดมิน */
 export function describeGroupPerson(
   att: any,
-  opts: { meetingActs: any[]; isMembership: boolean; couponCode: string | null }
+  opts: {
+    meetingActs: any[];
+    isMembership: boolean;
+    couponCode: string | null;
+    /** ยอดบิล จำนวนคน และลำดับคนในบิล ใช้แบ่งค่าสมัครสมาชิกกลุ่มที่ไม่ได้เก็บราคารายคน */
+    bill?: { amount: number; count: number; index: number };
+  }
 ) {
-  const { meetingActs, isMembership, couponCode } = opts;
+  const { meetingActs, isMembership, couponCode, bill } = opts;
   const memberNo: string = att.memberNo || att.member_no || '';
   const email = String(att.email || att.attendee_email || '').trim().toLowerCase();
   const programItems: { name: string; price?: number }[] = isMembership
@@ -126,7 +132,11 @@ export function describeGroupPerson(
         ...attendeeBackdatedCharges(att).map((c) => ({ name: c.label, price: c.amount })),
       ].filter((x) => x.name);
   const discount = Number(att.discountTotal ?? att.discountAmount ?? 0) || 0;
-  const netPrice = Number(att.price ?? att.netPrice ?? 0) || 0;
+  const hasOwnPrice = att.price != null || att.netPrice != null;
+  // สมัครสมาชิกแบบกลุ่มเก็บยอดไว้ที่บิลอย่างเดียว ค่าสมัครทุกคนเท่ากัน จึงแบ่งยอดบิลเท่ากัน (เศษไว้ที่คนแรก) ให้ยอดรายคนรวมเท่ายอดบิล
+  const netPrice = isMembership && !hasOwnPrice && bill && bill.count > 0
+    ? Math.floor(bill.amount / bill.count) + (bill.index === 0 ? bill.amount - Math.floor(bill.amount / bill.count) * bill.count : 0)
+    : Number(att.price ?? att.netPrice ?? 0) || 0;
   const originalPrice = Number(att.originalTotal ?? att.subtotal) || netPrice + discount;
   // ราคาแยกหลักสูตรต้องรวมได้เท่ายอดก่อนหักส่วนลด ไม่เช่นนั้นไม่แสดงราคาแยก (ข้อมูลเก่าที่คำนวณต่างกัน)
   const sumPrograms = programItems.reduce((sum, x) => sum + (x.price ?? NaN), 0);
@@ -217,7 +227,12 @@ export async function getSponsorRegistrationRows(): Promise<SponsorRegistrationR
 
     people.forEach((att: any, idx: number) => {
       if (!att || typeof att !== 'object') return;
-      const person = describeGroupPerson(att, { meetingActs, isMembership, couponCode: payload.couponCode || payload.couponData?.code || null });
+      const person = describeGroupPerson(att, {
+        meetingActs,
+        isMembership,
+        couponCode: payload.couponCode || payload.couponData?.code || null,
+        bill: { amount: Number(s.amount) || 0, count: people.length, index: idx },
+      });
       const { memberNo, email, programItems, programs, format, discount, originalPrice, netPrice, couponCode, pricing } = person;
       const no = cleanNo(memberNo);
       if (no) coveredPeople.add(`${s.meeting_id}|m:${no}`);
