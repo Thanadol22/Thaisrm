@@ -88,3 +88,16 @@ describe('describeGroupPerson: สมัครสมาชิกแบบกล�
     expect(p.netPrice).toBe(500);
   });
 });
+
+describe('parseProgramImageInput: วันที่', () => {
+  const base = { kind: 'main', imageUrl: 'https://example.test/tsrmtest-photo.png' };
+  it('วันที่ไม่มีจริงถูกปฏิเสธ ไม่เลื่อนไปเดือนถัดไป', async () => {
+    const { parseProgramImageInput } = await import('@/lib/services/programImageService');
+    expect(parseProgramImageInput({ ...base, programDate: '2026-02-30' }).error).toBeTruthy();
+    expect(parseProgramImageInput({ ...base, programDate: '2026-03-01', programEndDate: '2026-04-31' }).error).toBeTruthy();
+  });
+  it('วันที่ถูกต้องผ่าน', async () => {
+    const { parseProgramImageInput } = await import('@/lib/services/programImageService');
+    expect(parseProgramImageInput({ ...base, programDate: '2028-02-29', programEndDate: '2028-03-01' }).data?.programEndDate).toBe('2028-03-01');
+  });
+});
