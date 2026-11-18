@@ -6,6 +6,7 @@ import { ContextBar } from './ui';
 import { AdminTab } from '@/components/AdminNavbar';
 import { MeetingItem, SlipItem, AttendeeItem } from './types';
 import { DashboardShortcuts } from './DashboardShortcuts';
+import { classifyBill, revenueBucketOf } from '@/lib/revenueStatus';
 import {
   CalendarDays,
   Users,
@@ -89,11 +90,14 @@ export function DashboardOverviewPanel({
   }, [slips, activeMeetingId]);
 
   const pendingSlips = useMemo(() => displayedSlips.filter((s) => s.status === 'pending'), [displayedSlips]);
-  const approvedSlips = useMemo(
-    () => displayedSlips.filter((s) => s.status === 'approved' && !s.isAdminLedger),
+  // ยอดชำระเงินรวม = บิลที่รับเงินแล้วจริง (เกณฑ์เดียวกับการ์ดการประชุมและสมุดรายได้) ไม่รวมบิลชำระภายหลังที่อนุมัติแต่ยังไม่จ่าย
+  const totalRevenue = useMemo(
+    () =>
+      displayedSlips
+        .filter((s) => !s.isAdminLedger && revenueBucketOf(classifyBill({ status: s.status, amount: s.amount, slipUrl: s.slipUrl, bank: s.bank })) === 'received')
+        .reduce((sum, s) => sum + (Number(s.amount) || 0), 0),
     [displayedSlips]
   );
-  const totalRevenue = useMemo(() => approvedSlips.reduce((sum, s) => sum + s.amount, 0), [approvedSlips]);
   const totalRegistered = displayedAttendees.length;
   const checkedInAttendees = useMemo(
     () => displayedAttendees.filter((a) => a.checkInStatus === 'checked_in'),
