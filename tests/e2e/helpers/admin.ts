@@ -1,5 +1,5 @@
 // ล็อกอินแอดมินผ่านหน้าเว็บ อ่านรหัสจาก .env ตอนรัน ไม่เขียนรหัสลงไฟล์เทสต์
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
 function envValue(key: string): string {
@@ -11,7 +11,28 @@ export function adminCredentials() {
   return { username: envValue('ADMIN_USERNAME'), password: envValue('ADMIN_PASSWORD') };
 }
 
+// คุกกี้ session แอดมินที่ได้จากการล็อกอินครั้งก่อน ใช้ซ้ำข้ามกรณีทดสอบ
+// เพราะ /api/admin/auth/login จำกัด 5 ครั้งต่อนาที และบล็อก 15 นาทีเมื่อเกินซ้ำ
+const ADMIN_STATE_FILE = 'tests/.tmp/admin-session-cookies.json';
+const homeHeading = (page: Page) => page.getByRole('heading', { name: 'กล่องเครื่องมือ', level: 1 });
+
+async function resumeSavedSession(page: Page): Promise<boolean> {
+  if (!existsSync(ADMIN_STATE_FILE)) return false;
+  try {
+    await page.context().addCookies(JSON.parse(readFileSync(ADMIN_STATE_FILE, 'utf8')));
+    const me = await page.request.get('/api/admin/settings');
+    if (!me.ok()) return false;
+    await page.goto('/admin', { waitUntil: 'networkidle' });
+    await expect(homeHeading(page)).toBeVisible({ timeout: 30_000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function loginAsAdmin(page: Page) {
+  if (await resumeSavedSession(page)) return;
+  await page.context().clearCookies();
   const { username, password } = adminCredentials();
   await page.goto('/admin', { waitUntil: 'networkidle' });
   const userBox = page.getByPlaceholder('ระบุชื่อผู้ใช้หรืออีเมล');
@@ -25,7 +46,8 @@ export async function loginAsAdmin(page: Page) {
   }).toPass({ timeout: 15_000 });
   await page.getByRole('button', { name: 'เข้าสู่ระบบจัดการ' }).click();
   // จอมือถือซ่อนเมนูข้างไว้หลังปุ่ม จึงรอหัวข้อหน้าแรกแทนปุ่มออกจากระบบ
-  await expect(page.getByRole('heading', { name: 'กล่องเครื่องมือ', level: 1 })).toBeVisible({ timeout: 30_000 });
+  await expect(homeHeading(page)).toBeVisible({ timeout: 30_000 });
+  writeFileSync(ADMIN_STATE_FILE, JSON.stringify(await page.context().cookies()));
 }
 
 /** แอดมินค้นหาใบสมัครสมาชิกในหน้าตรวจสอบการชำระเงินแล้วกดอนุมัติ คืนเลขสมาชิกจากข้อความแจ้ง */
