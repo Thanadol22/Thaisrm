@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { cleanNameFields } from '@/lib/personName';
-import { createMember, getMembers } from '@/lib/services/memberService';
+import { createMember, DuplicateMemberEmailError, getMembers } from '@/lib/services/memberService';
 import { validateCreateMember } from '@/lib/validators/memberValidator';
 import { CreateMemberInput, ApiResponse } from '@/types/member';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
@@ -109,6 +109,9 @@ async function handlePOST(req: NextRequest) {
 
     return NextResponse.json(response, { status: 201 });
   } catch (err: unknown) {
+    if (err instanceof DuplicateMemberEmailError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: 409 });
+    }
     console.error('API /api/members POST error:', err);
     return NextResponse.json(
       {

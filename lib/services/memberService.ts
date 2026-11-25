@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import QRCode from 'qrcode';
 import { recordManualStatusOverride } from '@/lib/services/membershipStatusService';
@@ -91,38 +92,32 @@ export function toMemberDto(member: any): Member {
 }
 
 /**
- * ดึงเลขรหัสสมาชิก (member_no) ถัดไปจากค่าสูงสุดที่มีอยู่ในปัจจุบัน (Hybrid Auto-Sync Sequence)
- * ช่วยให้รันเลขต่อจากข้อมูลล่าสุดเสมอ แม้ว่าจะมีการลบข้อมูลออกไป
+ * เลขสมาชิกถัดไปจากค่าสูงสุดที่มีอยู่ ต้องเรียกใน transaction เดียวกับที่สร้างสมาชิก
+ * ล็อกไว้จนจบ transaction เพื่อไม่ให้แอดมินสองคนที่เพิ่มหรืออนุมัติพร้อมกันได้เลขเดียวกัน
  */
-export async function getNextMemberCodes(): Promise<{ member_no: string }> {
+async function nextMemberNo(tx: Prisma.TransactionClient): Promise<string> {
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('member-no'))`;
+  const rows = await tx.$queryRaw<Array<{ max_no: number | bigint | string | null }>>`
+    SELECT COALESCE(MAX(CAST(member_no AS INTEGER)), 0) AS max_no
+    FROM members
+    WHERE member_no ~ '^[0-9]+$'
+  `;
+  return String((Number(rows?.[0]?.max_no) || 0) + 1).padStart(4, '0');
+}
+
+/** ให้ sequence ตามเลขล่าสุด (ค่าเริ่มต้นของคอลัมน์ member_no) ไม่มี sequence ก็ไม่เป็นไร */
+async function syncMemberNoSequence(memberNo: string) {
   try {
-    const rawResult = await prisma.$queryRaw<Array<{ max_no: number | bigint | string | null }>>`
-      SELECT COALESCE(MAX(CAST(member_no AS INTEGER)), 0) AS max_no 
-      FROM members 
-      WHERE member_no ~ '^[0-9]+$'
-    `;
+    await prisma.$executeRaw`SELECT setval('member_no_seq', GREATEST(${Number(memberNo)}, (SELECT last_value FROM member_no_seq)), true)`;
+  } catch {
+    // ไม่มี sequence
+  }
+}
 
-    const maxNo = Number(rawResult?.[0]?.max_no) || 0;
-    const nextVal = maxNo + 1;
-    const nextMemberNo = String(nextVal).padStart(4, '0');
-
-    // Sync PostgreSQL sequence member_no_seq ให้สอดคล้องกับค่าล่าสุด
-    try {
-      if (maxNo > 0) {
-        await prisma.$executeRaw`SELECT setval('member_no_seq', ${maxNo}, true)`;
-      } else {
-        await prisma.$executeRaw`SELECT setval('member_no_seq', 1, false)`;
-      }
-    } catch {
-      // หากยังไม่มี sequence หรือ error ให้ข้ามการ sync sequence
-    }
-
-    return { member_no: nextMemberNo };
-  } catch (error) {
-    console.warn('Query max member_no failed, falling back to count:', error);
-    const count = await prisma.member.count();
-    const nextNum = (count + 1).toString().padStart(4, '0');
-    return { member_no: nextNum };
+/** อีเมลถูกใช้ไปแล้วโดยคำขอที่เข้ามาพร้อมกัน (ตรวจซ้ำก่อนหน้านี้ไม่ทัน) */
+export class DuplicateMemberEmailError extends Error {
+  constructor() {
+    super('อีเมลนี้มีสมาชิกท่านอื่นใช้งานแล้ว');
   }
 }
 
@@ -228,19 +223,8 @@ export async function getMemberStats(): Promise<MemberStats> {
 export async function createMember(rawInput: CreateMemberInput): Promise<Member> {
   const input = sanitizeMemberInput(rawInput);
 
-  // ดึงรหัสสมาชิกอัตโนมัติ (เช่น 1283)
-  const { member_no } = await getNextMemberCodes();
-
   // Parse start_date if provided
   const parsedStartDate = input.start_date ? new Date(input.start_date) : null;
-
-  // Generate QR Code data URL
-  let qrCodeUrl: string | null = null;
-  try {
-    qrCodeUrl = await generateQrCode(member_no);
-  } catch (qrErr) {
-    console.warn('Failed to generate QR Code:', qrErr);
-  }
 
   // Calculate default 1-year expire date for Regular membership
   const defaultExpireDate = new Date();
@@ -251,54 +235,62 @@ export async function createMember(rawInput: CreateMemberInput): Promise<Member>
     (edu) => (edu.degree && edu.degree.trim() !== '') || (edu.institution && edu.institution.trim() !== '')
   );
 
-  const newMember = await prisma.member.create({
-    data: {
-      member_no,
-      fullNameTh: input.full_name_th,
-      fullNameEn: input.full_name_en || null,
-      idLast4: input.id_last4 || null,
-      mobile: input.mobile || null,
-      email: input.email || null,
-      lineId: input.line_id || null,
-      address: input.address || null,
-      workplace: input.workplace || null,
-      work_phone: input.work_phone || null,
-      work_start_date: parsedStartDate,
-      position: input.position || null,
-      job_category: input.job_category || (input.member_type !== undefined && input.member_type !== null ? (MEMBER_TYPE_LABELS[input.member_type as MemberType] || String(input.member_type)) : null),
-      job_category_other: input.member_type_other || null,
-      scientist_license_no: input.scientist_reg_no || null,
-      username: input.email || member_no,
-      password_hash: null,
-      referees: input.referees || null,
-      photo_url: input.photo_path || null,
-      id_card_doc: null,
-      degree_cert_doc: input.degree_cert_doc || null,
-      work_cert_doc: input.work_cert_doc || null,
-      fellow_proof_doc: input.fellow_proof_doc || null,
-      medical_proof_doc: input.medical_proof_doc || null,
-      membership_status: input.membership_status || 'Active',
-      membership_type: input.membership_type || 'Regular',
-      applied_at: new Date(),
-      expire_date: defaultExpireDate,
-      special_expire_date: null,
-      qr_code_data: { member_no },
-      qr_code_image_url: null,
-      member_educations: validEducations.length > 0
-        ? {
-            create: validEducations.map((edu) => ({
-              degree: edu.degree || '',
-              institution: edu.institution || '',
-              graduation_year: edu.graduation_year ? String(edu.graduation_year) : null,
-            })),
-          }
-        : undefined,
-    },
-    include: {
-      member_educations: true,
-    },
+  const newMember = await prisma.$transaction(async (tx) => {
+    const member_no = await nextMemberNo(tx);
+    return tx.member.create({
+      data: {
+        member_no,
+        fullNameTh: input.full_name_th,
+        fullNameEn: input.full_name_en || null,
+        idLast4: input.id_last4 || null,
+        mobile: input.mobile || null,
+        email: input.email || null,
+        lineId: input.line_id || null,
+        address: input.address || null,
+        workplace: input.workplace || null,
+        work_phone: input.work_phone || null,
+        work_start_date: parsedStartDate,
+        position: input.position || null,
+        job_category: input.job_category || (input.member_type !== undefined && input.member_type !== null ? (MEMBER_TYPE_LABELS[input.member_type as MemberType] || String(input.member_type)) : null),
+        job_category_other: input.member_type_other || null,
+        scientist_license_no: input.scientist_reg_no || null,
+        username: input.email || member_no,
+        password_hash: null,
+        referees: input.referees || null,
+        photo_url: input.photo_path || null,
+        id_card_doc: null,
+        degree_cert_doc: input.degree_cert_doc || null,
+        work_cert_doc: input.work_cert_doc || null,
+        fellow_proof_doc: input.fellow_proof_doc || null,
+        medical_proof_doc: input.medical_proof_doc || null,
+        membership_status: input.membership_status || 'Active',
+        membership_type: input.membership_type || 'Regular',
+        applied_at: new Date(),
+        expire_date: defaultExpireDate,
+        special_expire_date: null,
+        qr_code_data: { member_no },
+        qr_code_image_url: null,
+        member_educations: validEducations.length > 0
+          ? {
+              create: validEducations.map((edu) => ({
+                degree: edu.degree || '',
+                institution: edu.institution || '',
+                graduation_year: edu.graduation_year ? String(edu.graduation_year) : null,
+              })),
+            }
+          : undefined,
+      },
+      include: {
+        member_educations: true,
+      },
+    });
+  }).catch((err: unknown) => {
+    const e = err as { code?: string; meta?: { target?: unknown } };
+    if (e?.code === 'P2002' && /email|username/.test(String(e.meta?.target ?? ''))) throw new DuplicateMemberEmailError();
+    throw err;
   });
 
+  await syncMemberNoSequence(newMember.member_no);
   invalidateMemberStatsCache();
   return toMemberDto(newMember);
 }
