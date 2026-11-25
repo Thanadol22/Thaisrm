@@ -79,7 +79,7 @@ async function handlePOST(
 
     const {
       isGroup,
-      companyName,
+      companyName: rawCompanyName,
       groupContact,
       attendees,
       isMember,
@@ -108,6 +108,8 @@ async function handlePOST(
       );
     }
 
+    let companyName = rawCompanyName;
+    let groupSponsor: { name: string } | null = null;
     const isPayLaterMode = Boolean(isPayLater);
     const numericAmount = Math.max(0, Number(amount) || 0);
     const isFreeRegistration = numericAmount === 0;
@@ -195,6 +197,19 @@ async function handlePOST(
           { success: false, error: 'กรุณาระบุรายชื่อผู้ลงทะเบียนอย่างน้อย 1 ท่าน' },
           { status: 400 }
         );
+      }
+
+      // กฎข้อ 10: ลงทะเบียนกลุ่มได้เฉพาะตัวแทนบริษัทที่ยืนยันรหัสผ่านชั่วคราวแล้ว และลงในนามบริษัทนั้นเท่านั้น
+      // (แอดมินทำรายการแทนได้ ส่วนฟอร์มเฉพาะตรวจสิทธิ์ของฟอร์มเองด้านล่าง)
+      if (!isAdminRequest && !body.specialFormId) {
+        const access = resolveSponsorAccess(request, body.sponsorId);
+        groupSponsor = access.ok
+          ? await prisma.sponsors.findFirst({ where: { id: String(body.sponsorId), is_active: true }, select: { name: true } })
+          : null;
+        if (!groupSponsor) {
+          return NextResponse.json({ success: false, error: SPONSOR_SESSION_EXPIRED_MESSAGE, code: 'SPONSOR_SESSION_EXPIRED' }, { status: 401 });
+        }
+        companyName = groupSponsor.name;
       }
 
       // ห้ามใช้อีเมลองค์กรสำหรับผู้ลงทะเบียนที่ไม่ใช่สมาชิก (สมาชิกใช้อีเมลจากฐานข้อมูล)
@@ -318,18 +333,9 @@ async function handlePOST(
         }
       }
 
-      // คูปองใช้ได้เฉพาะตัวแทนบริษัทที่ยืนยันตัวตนแล้ว และต้องเป็นคูปองของบริษัทนั้น (ฟอร์มเฉพาะตรวจเองด้านล่าง)
-      if (groupCoupon && !isAdminRequest && !body.specialFormId) {
-        const access = resolveSponsorAccess(request, body.sponsorId);
-        const couponSponsor = access.ok
-          ? await prisma.sponsors.findFirst({ where: { id: String(body.sponsorId), is_active: true }, select: { name: true } })
-          : null;
-        if (!couponSponsor) {
-          return NextResponse.json({ success: false, error: SPONSOR_SESSION_EXPIRED_MESSAGE, code: 'SPONSOR_SESSION_EXPIRED' }, { status: 401 });
-        }
-        if (!(await couponBelongsToSponsor(groupCoupon.company_name, couponSponsor.name))) {
-          return NextResponse.json({ success: false, error: 'รหัสคูปองนี้เป็นของบริษัทอื่น กรุณาใช้คูปองของบริษัทท่าน', code: 'COUPON_NOT_OWNED' }, { status: 403 });
-        }
+      // คูปองต้องเป็นของบริษัทที่ยืนยันตัวตนแล้ว (ฟอร์มเฉพาะตรวจเองด้านล่าง)
+      if (groupCoupon && groupSponsor && !(await couponBelongsToSponsor(groupCoupon.company_name, groupSponsor.name))) {
+        return NextResponse.json({ success: false, error: 'รหัสคูปองนี้เป็นของบริษัทอื่น กรุณาใช้คูปองของบริษัทท่าน', code: 'COUPON_NOT_OWNED' }, { status: 403 });
       }
 
       // คูปองบริษัทใช้ได้เฉพาะสมาชิกสถานะปกติ: ผู้ที่ไม่ใช่สมาชิกลงทะเบียนได้ แต่ห้ามได้รับส่วนลด

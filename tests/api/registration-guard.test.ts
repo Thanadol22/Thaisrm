@@ -142,6 +142,18 @@ describe('คูปองแบบกลุ่ม (B48)', () => {
     expect(await couponUsed(c.coupon)).toBe(0);
   });
 
+  it('ไม่มีคูปองก็ต้องยืนยันตัวตน และชื่อบริษัทใช้ของบริษัทที่ยืนยันแล้ว (B54)', async () => {
+    const c = await company('z');
+    const m = await member();
+    const bill = { amount: MAIN_PRICE, isPayLater: true, slipUrl: 'PAY_LATER' };
+    expect((await group({ ...c, token: '' }, [attendee(m)], bill)).status).toBe(401);
+    expect((await group({ ...c, id: 'someone-else' }, [attendee(m)], bill)).status).toBe(401);
+    const ok = await group(c, [attendee(m)], { ...bill, companyName: 'บริษัท อื่น จำกัด' });
+    expect(ok.status, JSON.stringify(ok.json)).toBe(200);
+    const slip = await prisma.payment_slips.findFirst({ where: { slip_id: ok.json.data.slipId } });
+    expect((slip!.selected_activities as any).companyName).toBe(c.name);
+  });
+
   it('บริษัทอื่นใช้คูปองไม่ได้', async () => {
     const owner = await company('b', { max: 2 });
     const other = await company('c');
