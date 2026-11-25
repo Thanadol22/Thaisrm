@@ -39,6 +39,7 @@ export function CheckInEditModal({
 }) {
   const [mounted, setMounted] = useState(false);
   const [passes, setPasses] = useState<PassDay[] | null>(null);
+  const [override, setOverride] = useState<{ label: string } | null>(null);
   const [today, setToday] = useState('');
   const [times, setTimes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -49,8 +50,9 @@ export function CheckInEditModal({
     setMounted(true);
   }, []);
 
-  const applyData = useCallback((data: { today: string; passes: PassDay[] }) => {
+  const applyData = useCallback((data: { today: string; passes: PassDay[]; override: { label: string } | null }) => {
     setToday(data.today);
+    setOverride(data.override);
     setPasses(data.passes);
     // เวลาเริ่มต้น: วันนี้ = เวลาปัจจุบัน, วันก่อน = 08:00
     setTimes((prev) => {
@@ -77,17 +79,26 @@ export function CheckInEditModal({
     };
   }, [attendee, applyData]);
 
-  const submit = async (pass: PassDay, action: 'checkin' | 'undo') => {
-    if (!attendee) return;
+  const submit = (pass: PassDay, action: 'checkin' | 'undo') => {
     if (action === 'undo' && !window.confirm(`ยืนยันยกเลิกการเช็คอิน ${pass.programName} วันที่ ${pass.dateLabel}`)) return;
-    setBusyId(pass.passId);
+    return save(pass.passId, { passId: pass.passId, action, time: times[pass.passId] });
+  };
+
+  const undoOverride = () => {
+    if (!window.confirm('ยืนยันยกเลิกการเช็คอินแบบเด็ดขาด')) return;
+    return save('override', { action: 'undo_override' });
+  };
+
+  const save = async (busyKey: string, payload: Record<string, unknown>) => {
+    if (!attendee) return;
+    setBusyId(busyKey);
     setError('');
     setNotice('');
     try {
       const res = await fetch('/api/admin/attendees/checkins', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ attendanceId: attendee.id, passId: pass.passId, action, time: times[pass.passId] }),
+        body: JSON.stringify({ attendanceId: attendee.id, ...payload }),
       });
       const json = await res.json();
       if (!json.success) {
@@ -135,6 +146,18 @@ export function CheckInEditModal({
         {error && <div className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">{error}</div>}
         {notice && (
           <div className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">{notice}</div>
+        )}
+
+        {override && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-bold text-slate-900">เช็คอินแบบเด็ดขาด</div>
+              <div className="text-xs text-amber-700">บันทึกโดยไม่ใช้บัตร วันที่ {override.label}</div>
+            </div>
+            <Btn size="sm" variant="danger" icon={RotateCcw} loading={busyId === 'override'} disabled={!!busyId} onClick={undoOverride}>
+              ยกเลิกการเช็คอิน
+            </Btn>
+          </div>
         )}
 
         {passes === null && !error ? (

@@ -851,6 +851,36 @@ export async function listAttendancePassDays(attendanceId: bigint): Promise<Admi
   });
 }
 
+/**
+ * การเช็คอินแบบเด็ดขาดของรายการนี้ (มีเวลาเข้างานแต่ไม่มีบัตรใบใดเช็คอิน) ให้หน้าต่างแก้ไขยกเลิกได้
+ * เฉพาะงานที่ใช้บัตรเข้างาน งานเก่าก่อนมีระบบบัตรไม่นับ เพราะเป็นประวัติการเข้าร่วมที่นำเข้ามา
+ */
+export async function getOverrideCheckin(attendanceId: bigint): Promise<{ label: string } | null> {
+  const att = await prisma.meeting_attendances.findUnique({
+    where: { attendance_id: attendanceId },
+    select: { meeting_id: true, checkin_time: true },
+  });
+  if (!att?.checkin_time || !att.meeting_id) return null;
+  const [attended, meetingPasses] = await Promise.all([
+    prisma.meeting_daily_checkins.count({ where: { attendance_id: attendanceId, checkin_status: PASS_STATUS.attended } }),
+    prisma.meeting_daily_checkins.count({ where: { meeting_id: att.meeting_id } }),
+  ]);
+  if (attended > 0 || meetingPasses === 0) return null;
+  return { label: `${thaiDateLabel(formatBangkokDate(att.checkin_time), 'short')} เวลา ${formatCheckinTime(att.checkin_time)}` };
+}
+
+/** ยกเลิกการเช็คอินแบบเด็ดขาดที่กดผิด */
+export async function adminUndoOverrideCheckin(attendanceId: bigint): Promise<AdminPassEditOutcome> {
+  const override = await getOverrideCheckin(attendanceId);
+  const att = override
+    ? await prisma.meeting_attendances.findUnique({ where: { attendance_id: attendanceId }, select: { meeting_id: true } })
+    : null;
+  if (!att?.meeting_id) return { status: 'refused', message: 'รายการนี้ไม่ได้เช็คอินแบบเด็ดขาด' };
+  const undo = await adminUndoCheckInAttendance(attendanceId, att.meeting_id);
+  if (undo.status === 'refused') return undo;
+  return { status: 'ok', message: 'ยกเลิกการเช็คอินแบบเด็ดขาดแล้ว' };
+}
+
 export type AdminPassEditOutcome = { status: 'ok'; message: string } | { status: 'refused'; message: string };
 
 /**
