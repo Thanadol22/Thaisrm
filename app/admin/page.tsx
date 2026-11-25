@@ -813,14 +813,23 @@ export default function AdminPage() {
   };
 
   const handleDeleteMeeting = async (meetingId: string) => {
-    // Optimistic update
-    setMeetings((prev) => prev.filter((m) => m.id !== meetingId));
-    // Sync to API
+    const notify = (message: string) => {
+      setGlobalToastMessage(message);
+      setTimeout(() => setGlobalToastMessage(null), 6000);
+    };
     try {
-      await fetch(`/api/meetings/${meetingId}`, { method: 'DELETE' });
+      const res = await fetch(`/api/meetings/${meetingId}`, { method: 'DELETE' });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        notify(json.error || 'ลบการประชุมไม่สำเร็จ');
+        return;
+      }
+      setMeetings((prev) => prev.filter((m) => m.id !== meetingId));
+      notify(json.message || 'ลบการประชุมแล้ว');
       fetchMeetings();
     } catch (err) {
       console.error('Failed to delete meeting:', err);
+      notify('ลบการประชุมไม่สำเร็จ กรุณาลองใหม่');
     }
   };
 

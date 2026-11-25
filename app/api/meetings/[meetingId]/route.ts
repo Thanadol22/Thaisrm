@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { DeleteBlockedError } from '@/lib/services/deleteGuard';
 import { withAdminAudit } from '@/lib/services/adminAuditService';
 import {
   getMeetingById,
@@ -123,6 +124,9 @@ async function handleDELETE(
       { status: 200 }
     );
   } catch (err: unknown) {
+    if (err instanceof DeleteBlockedError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: 409 });
+    }
     console.error('API /api/meetings/[id] DELETE error:', err);
     return NextResponse.json(
       {

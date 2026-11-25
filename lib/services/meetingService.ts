@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { assertMeetingDeletable } from '@/lib/services/deleteGuard';
 import { Prisma } from '@prisma/client';
 import { getPaymentSlipSnapshot } from '@/lib/services/paymentSlipSnapshot';
 import { classifyBill } from '@/lib/revenueStatus';
@@ -613,13 +614,9 @@ export async function updateMeeting(meetingId: string, input: UpdateMeetingInput
 /* ─── DELETE ────────────────────────────────────────────────────────── */
 
 export async function deleteMeeting(meetingId: string) {
-  // Delete associated attendances first, then meeting
-  await prisma.meeting_attendances.deleteMany({
-    where: { meeting_id: meetingId },
-  });
-
-  const meeting = await prisma.meetings.delete({
-    where: { meeting_id: meetingId },
+  const meeting = await prisma.$transaction(async (tx) => {
+    await assertMeetingDeletable(tx, meetingId);
+    return tx.meetings.delete({ where: { meeting_id: meetingId } });
   });
 
   invalidateLatestMeetingCache();

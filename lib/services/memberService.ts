@@ -13,6 +13,7 @@ import {
   MEMBER_TYPE_LABELS,
   MemberStats,
 } from '@/types/member';
+import { assertMemberDeletable } from '@/lib/services/deleteGuard';
 import { memberNoWhere } from '@/lib/memberRules';
 import { memberPositionOf, positionTypeOf } from '@/lib/memberPosition';
 
@@ -431,12 +432,12 @@ export async function getMembers(params: MemberQueryParams = {}) {
 }
 
 /**
- * 3. ดึงข้อมูลสมาชิกระบุ ID หรือ member_no
+ * 3. ดึงข้อมูลสมาชิกด้วย member_no เท่านั้น (ห้ามถอยไปใช้ id เพราะเป็นเลขคนละชุด จะได้ข้อมูลผิดคน)
  */
 export async function getMemberById(id: string | number | bigint): Promise<Member | null> {
   const strId = String(id).trim();
 
-  let member = await prisma.member.findFirst({
+  const member = await prisma.member.findFirst({
     where: {
       OR: memberNoWhere(strId).OR,
     },
@@ -444,19 +445,6 @@ export async function getMemberById(id: string | number | bigint): Promise<Membe
       member_educations: true,
     },
   });
-
-  if (!member && /^\d+$/.test(strId)) {
-    try {
-      member = await prisma.member.findFirst({
-        where: { id: BigInt(strId) },
-        include: {
-          member_educations: true,
-        },
-      });
-    } catch {
-      // ignore
-    }
-  }
 
   if (!member) return null;
   return toMemberDto(member);
@@ -490,21 +478,11 @@ export async function updateMember(id: string | number | bigint, rawInput: Updat
   const input = sanitizeMemberInput(rawInput);
 
   // ตรวจสอบว่ามีสมาชิกนี้อยู่หรือไม่
-  let existing = await prisma.member.findFirst({
+  const existing = await prisma.member.findFirst({
     where: {
       OR: memberNoWhere(strId).OR,
     },
   });
-
-  if (!existing && /^\d+$/.test(strId)) {
-    try {
-      existing = await prisma.member.findFirst({
-        where: { id: BigInt(strId) },
-      });
-    } catch {
-      // ignore
-    }
-  }
 
   if (!existing) return null;
 
@@ -609,37 +587,21 @@ export async function updateMember(id: string | number | bigint, rawInput: Updat
 }
 
 /**
- * 6. ลบสมาชิก (Delete Member)
+ * 6. ลบสมาชิกด้วย member_no เท่านั้น คืน false เมื่อไม่พบ และ throw DeleteBlockedError เมื่อมีบิลหรือประวัติแล้ว
  */
 export async function deleteMember(id: string | number | bigint): Promise<boolean> {
   const strId = String(id).trim();
 
-  try {
-    let member_no = strId;
-    const existing = await prisma.member.findFirst({
-      where: {
-        OR: memberNoWhere(strId).OR,
-      },
+  const deleted = await prisma.$transaction(async (tx) => {
+    const existing = await tx.member.findFirst({
+      where: { OR: memberNoWhere(strId).OR },
       select: { member_no: true },
     });
-
-    if (existing) {
-      member_no = existing.member_no;
-    } else if (/^\d+$/.test(strId)) {
-      const byId = await prisma.member.findFirst({
-        where: { id: BigInt(strId) },
-        select: { member_no: true },
-      });
-      if (byId) member_no = byId.member_no;
-    }
-
-    await prisma.member.delete({
-      where: { member_no },
-    });
-    invalidateMemberStatsCache();
-    return true;
-  } catch (error) {
-    console.error('Delete member error:', error);
-    return false;
-  }
+    if (!existing) return false;
+    await assertMemberDeletable(tx, existing.member_no);
+    const result = await tx.member.deleteMany({ where: { member_no: existing.member_no } });
+    return result.count > 0;
+  });
+  if (deleted) invalidateMemberStatsCache();
+  return deleted;
 }

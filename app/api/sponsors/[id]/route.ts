@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { assertSponsorDeletable, DeleteBlockedError } from '@/lib/services/deleteGuard';
 import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
@@ -106,7 +107,7 @@ export async function GET(
   } catch (error: any) {
     console.error('[GetSponsorById] Error:', error);
     return NextResponse.json(
-      { success: false, message: error?.message || 'ไม่สามารถดึงข้อมูลบริษัทได้' },
+      { success: false, message: 'ไม่สามารถดึงข้อมูลบริษัทได้' },
       { status: 500 }
     );
   }
@@ -260,7 +261,7 @@ async function handlePUT(
   } catch (error: any) {
     console.error('[UpdateSponsor] Error:', error);
     return NextResponse.json(
-      { success: false, message: error?.message || 'เกิดข้อผิดพลาดในการแก้ไขข้อมูลบริษัท' },
+      { success: false, message: 'เกิดข้อผิดพลาดในการแก้ไขข้อมูลบริษัท' },
       { status: 500 }
     );
   }
@@ -276,30 +277,20 @@ async function handleDELETE(
   }
   try {
     const { id } = await params;
-    const prismaAny = prisma as any;
 
-    // ตรวจสอบจำนวนสมาชิกที่เคยลงทะเบียนภายใต้บริษัทนี้
-    let memberCount = 0;
-    if (prismaAny.sponsor_group_members) {
-      memberCount = await prismaAny.sponsor_group_members.count({
-        where: { sponsor_id: id },
-      });
-    } else {
-      const countRows: any[] = await prisma.$queryRaw`
-        SELECT COUNT(*)::int as count FROM sponsor_group_members WHERE sponsor_id = ${id}
-      `;
-      memberCount = countRows[0]?.count || 0;
-    }
-
-    // ลบข้อมูลที่เกี่ยวข้อง
-    if (prismaAny.sponsors) {
-      await prismaAny.sponsor_group_members.deleteMany({ where: { sponsor_id: id } });
-      await prismaAny.sponsor_quotas.deleteMany({ where: { sponsor_id: id } });
-      await prismaAny.sponsors.delete({ where: { id } });
-    } else {
-      await prisma.$executeRaw`DELETE FROM sponsor_group_members WHERE sponsor_id = ${id}`;
-      await prisma.$executeRaw`DELETE FROM sponsor_quotas WHERE sponsor_id = ${id}`;
-      await prisma.$executeRaw`DELETE FROM sponsors WHERE id = ${id}`;
+    // ลบทั้งชุดใน transaction เดียว ถ้าลบบริษัทไม่สำเร็จ รายชื่อและโควตาต้องไม่หาย
+    const memberCount = await prisma.$transaction(async (tx) => {
+      const sponsor = await tx.sponsors.findUnique({ where: { id }, select: { id: true } });
+      if (!sponsor) return null;
+      await assertSponsorDeletable(tx, id);
+      const count = await tx.sponsor_group_members.count({ where: { sponsor_id: id } });
+      await tx.sponsor_group_members.deleteMany({ where: { sponsor_id: id } });
+      await tx.sponsor_quotas.deleteMany({ where: { sponsor_id: id } });
+      await tx.sponsors.delete({ where: { id } });
+      return count;
+    });
+    if (memberCount === null) {
+      return NextResponse.json({ success: false, message: 'ไม่พบบริษัทนี้ อาจถูกลบไปแล้ว' }, { status: 404 });
     }
 
     return NextResponse.json({
@@ -308,9 +299,12 @@ async function handleDELETE(
       deletedRegisteredMembersCount: memberCount,
     });
   } catch (error: any) {
+    if (error instanceof DeleteBlockedError) {
+      return NextResponse.json({ success: false, message: error.message }, { status: 409 });
+    }
     console.error('[DeleteSponsor] Error:', error);
     return NextResponse.json(
-      { success: false, message: error?.message || 'เกิดข้อผิดพลาดในการลบข้อมูลบริษัท' },
+      { success: false, message: 'เกิดข้อผิดพลาดในการลบข้อมูลบริษัท' },
       { status: 500 }
     );
   }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { getMemberById, updateMember, deleteMember } from '@/lib/services/memberService';
+import { DeleteBlockedError } from '@/lib/services/deleteGuard';
 import { validateUpdateMember } from '@/lib/validators/memberValidator';
 import { UpdateMemberInput, ApiResponse } from '@/types/member';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
@@ -151,7 +152,7 @@ async function handleDELETE(
 
     if (!success) {
       return NextResponse.json(
-        { success: false, error: 'ไม่สามารถลบข้อมูลสมาชิกได้ หรือไม่พบ ID นี้' },
+        { success: false, error: 'ไม่พบสมาชิกเลขนี้ อาจถูกลบไปแล้ว' },
         { status: 404 }
       );
     }
@@ -163,6 +164,9 @@ async function handleDELETE(
 
     return NextResponse.json(response, { status: 200 });
   } catch (err: unknown) {
+    if (err instanceof DeleteBlockedError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: 409 });
+    }
     console.error('API /api/members/[id] DELETE error:', err);
     return NextResponse.json(
       {
