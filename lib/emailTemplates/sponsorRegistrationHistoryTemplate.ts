@@ -162,8 +162,8 @@ export function renderSponsorHistoryEmail(options: SponsorHistoryEmailOptions): 
       <div style="font-size:17px;font-weight:700;color:${color};padding-top:2px;white-space:nowrap;">${value}</div>
     </td>`;
 
-  const loginUrl = `${(options.layout?.assetBaseUrl || '').replace(/\/$/, '')}/login`;
-  const howToPay = 'กดปุ่ม <strong>อัปเดตข้อมูล</strong> ที่หน้าเข้าสู่ระบบ แล้วยืนยันตัวตนด้วยอีเมลบริษัท จากนั้นแนบสลิปในรายการที่รอชำระ';
+  const loginUrl = `${(options.layout?.assetBaseUrl || '').replace(/\/$/, '')}/account`;
+  const howToPay = 'กดปุ่ม <strong>เข้าสู่ระบบ</strong> ที่หน้าลงทะเบียน แล้วเข้าด้วยอีเมลบริษัท ครั้งแรกกด <strong>ลืมรหัสผ่าน</strong> เพื่อตั้งรหัสผ่าน จากนั้นแนบสลิปในรายการที่รอชำระ';
 
   const content = `
     ${isOverdue

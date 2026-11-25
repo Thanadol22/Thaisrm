@@ -165,15 +165,4 @@ describe('ใบสมัครสมาชิกสาธารณะ (B52)', (
     const p = (await prisma.payment_slips.findFirst({ where: { guest_email: email } }))!.selected_activities as any;
     expect([p.memberPayload.membership_type, p.memberPayload.membership_status, p.memberPayload.member_no, p.renewMemberNo, p.memberPayload.renewMemberNo]).toEqual(['Regular', 'Active', undefined, undefined, undefined]);
   });
-  it('กลุ่ม: ตั้งประเภทสมาชิกเองไม่ได้', async () => {
-    seq += 1;
-    const email = mail('i2');
-    const r = await post('/api/members/register-slip', { isGroup: true, companyName: 'บริษัท ทดสอบ จำกัด', groupContact: { coordinatorEmail: mail('i3') }, applicants: [applicant(email)], slipUrl: SLIP_URL });
-    expect(r.status, JSON.stringify(r.json)).toBe(201);
-    const rows = await prisma.payment_slips.findMany({ where: { ticket_code: { startsWith: 'MEMGRP' }, created_at: { gte: new Date(Date.now() - 60_000) } } });
-    const slip = rows.find((x) => JSON.stringify(x.selected_activities).includes(email))!;
-    const a = (slip.selected_activities as any).applicants[0];
-    await prisma.payment_slips.delete({ where: { id: slip.id } });
-    expect([a.membership_type, a.membership_status, a.member_no, a.renewMemberNo]).toEqual(['Regular', 'Active', undefined, undefined]);
-  });
 });

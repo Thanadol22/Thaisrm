@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { isUploadedSlipUrl, SLIP_URL_INVALID_MESSAGE } from '@/lib/slipUrl';
 import { extractOtpSessionFromRequest } from '@/lib/security/otpSessionAuth';
+import { buildSponsorPortalData } from '@/lib/services/sponsorPortalService';
 import { attachSlipToBill, CANCELLED_BILL_MESSAGE, findSponsorBill, notifySlipReceived } from '@/lib/services/sponsorSlipAttachService';
 
 export async function POST(req: NextRequest) {
@@ -10,18 +11,10 @@ export async function POST(req: NextRequest) {
     const {
       sponsorId,
       contactEmail,
-      meetingId,
       slip_url,
       targetSlipId,
       targetTicketCode,
       sessionToken,
-      // legacy fields (ไม่บังคับใช้แล้ว แต่รับไว้เผื่อ fallback สร้างรายการใหม่)
-      sponsorName,
-      amount,
-      bank,
-      transfer_date,
-      transfer_time,
-      ref_no,
     } = body;
 
     if (!sponsorId || !contactEmail || !slip_url) {
@@ -61,66 +54,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const prismaAny = prisma as any;
-    let targetRecord: any = null;
-
-    // 1. ค้นหารายการเดิมตาม targetSlipId หรือ targetTicketCode เฉพาะรายการของบริษัทนี้
-    //    (เกณฑ์เดียวกับรายการที่แสดงในพอร์ทัลบริษัท)
-    if (targetSlipId || targetTicketCode) {
-      targetRecord = await findSponsorBill(ownSponsor, session.email, { slipId: targetSlipId, ticketCode: targetTicketCode });
-      if (!targetRecord) {
-        return NextResponse.json(
-          { success: false, message: 'ไม่พบรายการชำระเงินนี้ในบัญชีของบริษัท' },
-          { status: 404 }
-        );
-      }
+    // แนบได้เฉพาะบิลของบริษัทนี้ที่ยังต้องแนบสลิป (เกณฑ์เดียวกับหน้า /account) ไม่สร้างบิลใหม่
+    if (!targetSlipId && !targetTicketCode) {
+      return NextResponse.json({ success: false, message: 'กรุณาเลือกรายการที่ต้องการแนบสลิป' }, { status: 400 });
     }
-
+    const targetRecord = await findSponsorBill(ownSponsor, session.email, { slipId: targetSlipId, ticketCode: targetTicketCode });
+    if (!targetRecord) {
+      return NextResponse.json({ success: false, message: 'ไม่พบรายการชำระเงินนี้ในบัญชีของบริษัท' }, { status: 404 });
+    }
     // รายการที่แอดมินยกเลิกและคืนสิทธิ์แล้ว ส่งสลิปเพิ่มไม่ได้ (ต้องลงทะเบียนใหม่)
-    if (targetRecord?.status === 'cancelled') {
+    if (targetRecord.status === 'cancelled') {
       return NextResponse.json({ success: false, message: CANCELLED_BILL_MESSAGE }, { status: 409 });
     }
-
-    let updatedOrCreatedSlip: any = null;
-
-    if (targetRecord) {
-      // เก็บแค่สลิปใหม่ คงยอดเงินและข้อมูลอื่นของบิลไว้ตามเดิม
-      updatedOrCreatedSlip = await attachSlipToBill(targetRecord, slip_url);
-    } else {
-      // fallback: สร้างรายการสลิปใหม่ (กรณีไม่พบรายการเดิมใน DB)
-      const newSlipId = `SLIP-SPON-${Date.now().toString(36).toUpperCase()}`;
-      if (prismaAny.payment_slips) {
-        updatedOrCreatedSlip = await prismaAny.payment_slips.create({
-          data: {
-            slip_id: newSlipId,
-            meeting_id: meetingId || 'TSRM34',
-            guest_name: sponsorName || 'ตัวแทนบริษัทสปอนเซอร์',
-            guest_email: contactEmail,
-            is_member: false,
-            amount: Number(amount) || 0,
-            bank: bank || null,
-            transfer_date: transfer_date || null,
-            transfer_time: transfer_time || null,
-            ref_no: ref_no || null,
-            slip_url: slip_url,
-            status: 'pending',
-          },
-        });
-      } else {
-        const inserted: any[] = await prisma.$queryRaw`
-          INSERT INTO payment_slips (
-            slip_id, meeting_id, guest_name, guest_email, is_member,
-            amount, bank, transfer_date, transfer_time, ref_no, slip_url, status, created_at, updated_at
-          )
-          VALUES (
-            ${newSlipId}, ${meetingId || 'TSRM34'}, ${sponsorName || 'ตัวแทนบริษัทสปอนเซอร์'}, ${contactEmail}, false,
-            ${Number(amount) || 0}, ${bank || null}, ${transfer_date || null}, ${transfer_time || null}, ${ref_no || null}, ${slip_url}, 'pending', NOW(), NOW()
-          )
-          RETURNING *
-        `;
-        updatedOrCreatedSlip = inserted[0] || null;
-      }
+    const portal = await buildSponsorPortalData(session.email);
+    if (!portal?.slips.find((s) => s.slip_id === targetRecord.slip_id)?.requiresSlipUpload) {
+      return NextResponse.json({ success: false, message: 'รายการนี้ส่งสลิปแล้ว หรือไม่ต้องชำระเงินเพิ่ม' }, { status: 409 });
     }
+
+    // เก็บแค่สลิปใหม่ คงยอดเงินและข้อมูลอื่นของบิลไว้ตามเดิม
+    const updatedOrCreatedSlip = await attachSlipToBill(targetRecord, slip_url);
 
     // แปลง BigInt → string ก่อน serialize เพื่อป้องกัน "Do not know how to serialize a BigInt"
     const safeSlip = updatedOrCreatedSlip
@@ -135,7 +87,7 @@ export async function POST(req: NextRequest) {
 
     // แจ้งรับสลิปกลับไปยังอีเมลบริษัทที่ยืนยันตัวตนด้วย OTP
     if (updatedOrCreatedSlip) {
-      notifySlipReceived({ to: session.email, sponsorId, bill: updatedOrCreatedSlip, fallbackCompanyName: sponsorName });
+      notifySlipReceived({ to: session.email, sponsorId, bill: updatedOrCreatedSlip, fallbackCompanyName: ownSponsor.name });
     }
 
     return NextResponse.json({

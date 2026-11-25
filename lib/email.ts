@@ -584,7 +584,7 @@ export async function sendMembershipApprovedEmail(params: SendMembershipApproved
     memberNo: params.memberNo,
     amountPaid: params.amountPaid,
     qrCodeUrl,
-    loginUrl: `${layout.assetBaseUrl}/login`,
+    loginUrl: `${layout.assetBaseUrl}/account`,
     appliedAt: member?.applied_at,
     layout,
   });

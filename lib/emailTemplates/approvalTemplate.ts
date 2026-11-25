@@ -35,7 +35,7 @@ export interface MembershipApprovalEmailOptions {
 }
 
 export function renderMembershipApprovedEmail(options: MembershipApprovalEmailOptions): string {
-  const loginUrl = options.loginUrl || `${options.layout?.assetBaseUrl || ''}/login`;
+  const loginUrl = options.loginUrl || `${options.layout?.assetBaseUrl || ''}/account`;
   const content = `
     ${intro({ chip: '✓ อนุมัติใบสมัครแล้ว', title: 'ยินดีต้อนรับสมาชิกใหม่', lead: 'สมาคมได้ตรวจสอบและอนุมัติการสมัครสมาชิกของท่านเรียบร้อยแล้ว ท่านลงทะเบียนเข้าร่วมกิจกรรมวิชาการในอัตราสมาชิกได้ทันที' })}
     ${greet(options.recipientName)}
@@ -267,7 +267,7 @@ function renderGroupRegistrationApprovedEmail(options: MeetingApprovalEmailOptio
     ]))}
     ${rows.length ? card(`รายชื่อผู้เข้าร่วม ${attendees.length} ท่าน`, `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows.join('')}</table>`, { pad: false }) : ''}
     ${totalBar(options.amountPaid > 0 ? 'ยอดที่ชำระ' : 'ยอดชำระ', options.amountPaid > 0 ? money(options.amountPaid) : '0 บาท', options.amountPaid > 0 ? 'info' : 'success', options.amountPaid > 0 ? undefined : 'ได้รับสิทธิ์ฟรี')}
-    ${notice('info', 'ผู้เข้าร่วมแต่ละท่าน', 'ได้รับอีเมลยืนยันการลงทะเบียนรายบุคคล และจะได้รับบัตรเข้างานหรือลิงก์ห้องประชุมของตนเองก่อนวันงาน ดูรายชื่อทั้งหมดได้โดยกดปุ่ม <strong>อัปเดตข้อมูล</strong> ที่หน้าเข้าสู่ระบบ แล้วยืนยันตัวตนด้วยอีเมลบริษัท')}
+    ${notice('info', 'ผู้เข้าร่วมแต่ละท่าน', 'ได้รับอีเมลยืนยันการลงทะเบียนรายบุคคล และจะได้รับบัตรเข้างานหรือลิงก์ห้องประชุมของตนเองก่อนวันงาน ดูรายชื่อทั้งหมดได้โดยกดปุ่ม <strong>เข้าสู่ระบบ</strong> ที่หน้าลงทะเบียน แล้วเข้าด้วยอีเมลบริษัท ครั้งแรกกด <strong>ลืมรหัสผ่าน</strong> เพื่อตั้งรหัสผ่าน')}
   `;
 
   return renderBaseEmailLayout({

@@ -1043,6 +1043,7 @@ export function SignupView({
           isGroup: true,
           companyName: sponsorSession?.sponsorName || processedApplicants[0]?.workplace || 'Corporate Membership',
           sponsorId: sponsorSession?.sponsorId || undefined,
+          sponsorSession: sponsorSession || undefined,
           groupContact: sponsorSession ? {
             sponsorId: sponsorSession.sponsorId,
             coordinatorName: sponsorSession.contactName || sponsorSession.sponsorName,

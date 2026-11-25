@@ -658,9 +658,13 @@ export function PaymentFlow({
         const isGroupMembership = Boolean(membershipRegData.isGroup);
         const res = await fetch('/api/members/register-slip', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(isGroupMembership && membershipRegData.sponsorSession?.sessionToken ? { 'x-session-token': membershipRegData.sponsorSession.sessionToken } : {}),
+          },
           body: JSON.stringify({
             isGroup: isGroupMembership,
+            sponsorId: isGroupMembership ? membershipRegData.sponsorId : undefined,
             isPayLater: Boolean(isPayLater),
             companyName: membershipRegData.companyName,
             groupContact: membershipRegData.groupContact,

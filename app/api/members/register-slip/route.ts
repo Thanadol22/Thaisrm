@@ -8,7 +8,13 @@ import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/
 import { CreateMemberInput } from '@/types/member';
 import { missingFieldsMessage, missingMemberProfileFields, profileFieldsFromCreateInput } from '@/lib/validators/memberProfileRequired';
 import { generateUniqueTicketCode, newSlipId } from '@/lib/services/ticketCodeService';
-import { hasPendingMembershipRequest, pendingMembershipRequestMessage } from '@/lib/services/pendingMembershipRequestService';
+import {
+  claimMembershipRequest,
+  hasPendingMembershipRequest,
+  PendingMembershipRequestError,
+  pendingMembershipRequestMessage,
+} from '@/lib/services/pendingMembershipRequestService';
+import { resolveSponsorAccess, SPONSOR_SESSION_EXPIRED_MESSAGE } from '@/lib/security/sponsorAccess';
 import {
   checkMemberRenewal,
   renewalBlockedCode,
@@ -25,8 +31,8 @@ export async function POST(request: NextRequest) {
     const body = cleanNameFields(await request.json());
     const {
       isGroup,
-      companyName,
-      groupContact,
+      companyName: rawCompanyName,
+      groupContact: rawGroupContact,
       applicants: rawApplicants,
       memberPayload: rawMemberPayload,
       bank,
@@ -88,8 +94,26 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      // กฎข้อ 10: สมัครแบบกลุ่มได้เฉพาะตัวแทนบริษัทที่ยืนยันรหัสผ่านชั่วคราวแล้ว ชื่อและอีเมลบริษัทใช้จากทะเบียน (แอดมินทำแทนได้)
+      const access = resolveSponsorAccess(request, body.sponsorId);
+      const sponsor =
+        access.ok && body.sponsorId
+          ? await prisma.sponsors.findFirst({
+              where: { id: String(body.sponsorId), is_active: true },
+              select: { id: true, name: true, contact_email: true, contact_name: true },
+            })
+          : null;
+      if (!access.ok || (!access.isAdmin && !sponsor)) {
+        return NextResponse.json({ success: false, error: SPONSOR_SESSION_EXPIRED_MESSAGE, code: 'SPONSOR_SESSION_EXPIRED' }, { status: 401 });
+      }
+      const companyName: string = sponsor?.name || rawCompanyName;
+      const groupContact = sponsor
+        ? { ...(rawGroupContact || {}), sponsorId: sponsor.id, coordinatorEmail: sponsor.contact_email, coordinatorName: sponsor.contact_name || sponsor.name }
+        : rawGroupContact;
+
       // Check duplicates and sponsor company email conflict for each applicant
       const renewedInGroup = new Set<string>();
+      const emailsInGroup = new Set<string>();
       for (let i = 0; i < applicants.length; i++) {
         const app = applicants[i];
         // ทุกช่องต้องมีข้อมูล (เลข ว.บังคับเฉพาะตำแหน่ง 1 และ 2)
@@ -106,7 +130,19 @@ export async function POST(request: NextRequest) {
           );
         }
         const appEmail = app.email?.trim()?.toLowerCase();
+        if (appEmail && emailsInGroup.has(appEmail)) {
+          return NextResponse.json(
+            {
+              success: false,
+              applicantIndex: i,
+              error: `ผู้สมัครลำดับที่ ${i + 1} (${app.full_name_th || 'ผู้สมัคร'}): อีเมล ${appEmail} ซ้ำกับผู้สมัครท่านอื่นในรายการนี้`,
+              code: 'DUPLICATE_APPLICANT_IN_GROUP',
+            },
+            { status: 400 }
+          );
+        }
         if (appEmail) {
+          emailsInGroup.add(appEmail);
           // 0. ห้ามใช้อีเมลองค์กร อนุญาตเฉพาะอีเมลส่วนตัว
           if (!isPersonalEmail(appEmail)) {
             return NextResponse.json(
@@ -229,26 +265,29 @@ export async function POST(request: NextRequest) {
         } catch {}
       }
 
-      const slip = await prisma.payment_slips.create({
-        data: {
-          slip_id: slipId,
-          meeting_id: safeMeetingId,
-          member_no: null,
-          guest_name: `${companyName || 'Corporate Group'} (${applicants.length} ท่าน)`,
-          guest_email: effectiveCompanyEmail || groupContact?.coordinatorEmail || null,
-          guest_phone: groupContact?.coordinatorPhone || null,
-          guest_workplace: companyName || null,
-          is_member: false,
-          ticket_code: ticketCode,
-          amount: membershipFee * applicants.length,
-          bank: isPayLater ? 'ชำระเงินภายหลัง' : (bank || defaultBankName),
-          transfer_date: transferDate || null,
-          transfer_time: transferTime || null,
-          ref_no: refNo || null,
-          slip_url: isPayLater ? 'PAY_LATER' : (slipUrl || 'GROUP_MEMBERSHIP'),
-          status: 'pending',
-          selected_activities: groupPayload as any,
-        },
+      const slip = await prisma.$transaction(async (tx) => {
+        await claimMembershipRequest(tx, [...emailsInGroup]);
+        return tx.payment_slips.create({
+          data: {
+            slip_id: slipId,
+            meeting_id: safeMeetingId,
+            member_no: null,
+            guest_name: `${companyName || 'Corporate Group'} (${applicants.length} ท่าน)`,
+            guest_email: effectiveCompanyEmail || groupContact?.coordinatorEmail || null,
+            guest_phone: groupContact?.coordinatorPhone || null,
+            guest_workplace: companyName || null,
+            is_member: false,
+            ticket_code: ticketCode,
+            amount: membershipFee * applicants.length,
+            bank: isPayLater ? 'ชำระเงินภายหลัง' : (bank || defaultBankName),
+            transfer_date: transferDate || null,
+            transfer_time: transferTime || null,
+            ref_no: refNo || null,
+            slip_url: isPayLater ? 'PAY_LATER' : (slipUrl || 'GROUP_MEMBERSHIP'),
+            status: 'pending',
+            selected_activities: groupPayload as any,
+          },
+        });
       });
 
       return NextResponse.json({
@@ -349,26 +388,29 @@ export async function POST(request: NextRequest) {
       amount: membershipFee,
     };
 
-    const slip = await prisma.payment_slips.create({
-      data: {
-        slip_id: slipId,
-        meeting_id: safeMeetingId,
-        member_no: null,
-        guest_name: memberPayload.full_name_th.trim(),
-        guest_email: email || null,
-        guest_phone: memberPayload.mobile?.trim() || null,
-        guest_workplace: memberPayload.workplace?.trim() || null,
-        is_member: false,
-        ticket_code: ticketCode,
-        amount: membershipFee,
-        bank: isPayLater ? 'ชำระเงินภายหลัง' : (bank || defaultBankName),
-        transfer_date: transferDate || null,
-        transfer_time: transferTime || null,
-        ref_no: refNo || null,
-        slip_url: isPayLater ? 'PAY_LATER' : slipUrl,
-        status: 'pending',
-        selected_activities: activitiesPayload as any,
-      },
+    const slip = await prisma.$transaction(async (tx) => {
+      await claimMembershipRequest(tx, [email]);
+      return tx.payment_slips.create({
+        data: {
+          slip_id: slipId,
+          meeting_id: safeMeetingId,
+          member_no: null,
+          guest_name: memberPayload.full_name_th.trim(),
+          guest_email: email || null,
+          guest_phone: memberPayload.mobile?.trim() || null,
+          guest_workplace: memberPayload.workplace?.trim() || null,
+          is_member: false,
+          ticket_code: ticketCode,
+          amount: membershipFee,
+          bank: isPayLater ? 'ชำระเงินภายหลัง' : (bank || defaultBankName),
+          transfer_date: transferDate || null,
+          transfer_time: transferTime || null,
+          ref_no: refNo || null,
+          slip_url: isPayLater ? 'PAY_LATER' : slipUrl,
+          status: 'pending',
+          selected_activities: activitiesPayload as any,
+        },
+      });
     });
 
     return NextResponse.json({
@@ -381,6 +423,9 @@ export async function POST(request: NextRequest) {
       },
     }, { status: 201 });
   } catch (error: any) {
+    if (error instanceof PendingMembershipRequestError) {
+      return NextResponse.json({ success: false, error: error.message, code: 'PENDING_REGISTRATION_EXISTS' }, { status: 400 });
+    }
     console.error('API /api/members/register-slip POST error:', error);
     return NextResponse.json(
       {

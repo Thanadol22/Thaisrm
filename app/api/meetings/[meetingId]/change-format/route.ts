@@ -71,6 +71,30 @@ function changeFormatPolicy(meeting: any) {
   return { changeFee, changeDeadline, changePolicy, isDeadlinePassed };
 }
 
+/** มีคำขอเปลี่ยนรูปแบบที่รอตรวจอยู่แล้ว (ดูทุกรายการที่รอตรวจ ไม่ใช่เฉพาะรายการแรก) */
+async function hasPendingFormatChange(
+  db: Pick<typeof prisma, 'payment_slips'>,
+  meetingId: string,
+  memberNo: string,
+  ticketCode?: string | null
+): Promise<boolean> {
+  const pendingSlips = await db.payment_slips.findMany({
+    where: {
+      meeting_id: meetingId,
+      status: 'pending',
+      OR: [{ member_no: memberNo }, ...(ticketCode ? [{ ticket_code: ticketCode }] : [])],
+    },
+    select: { selected_activities: true },
+  });
+  return pendingSlips.some((s) => {
+    let act: any = s.selected_activities;
+    if (typeof act === 'string') {
+      try { act = JSON.parse(act); } catch {}
+    }
+    return Boolean(act?.isFormatChange);
+  });
+}
+
 /**
  * GET /api/meetings/[meetingId]/change-format?query=...
  * Search for an existing registration to request attendance format change.
@@ -454,35 +478,6 @@ export async function POST(
       );
     }
 
-    // 2. Check for duplicate pending requests (ดูทุกรายการที่รอตรวจ ไม่ใช่เฉพาะรายการแรก)
-    const pendingSlips = await prisma.payment_slips.findMany({
-      where: {
-        meeting_id: meetingId,
-        status: 'pending',
-        OR: [
-          { member_no: registeredMember.member_no },
-          ...(ticketCode ? [{ ticket_code: ticketCode }] : []),
-        ],
-      },
-      select: { selected_activities: true },
-    });
-    const hasPendingChange = pendingSlips.some((s) => {
-      let act: any = s.selected_activities;
-      if (typeof act === 'string') {
-        try { act = JSON.parse(act); } catch {}
-      }
-      return Boolean(act?.isFormatChange);
-    });
-    if (hasPendingChange) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'ท่านมีรายการแจ้งขอเปลี่ยนรูปแบบที่กำลังรอแอดมินตรวจสอบอยู่แล้ว ไม่สามารถส่งซ้ำได้',
-        },
-        { status: 400 }
-      );
-    }
-
     // 3. Generate unique Slip ID for this change request
     const changeSlipId = `SLIP-CHG-${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     const feeAmount = policy.changeFee;
@@ -500,31 +495,45 @@ export async function POST(
       requestedAt: new Date().toISOString(),
     };
 
-    // 4. Create new payment_slips record for the change request
-    const newSlip = await prisma.payment_slips.create({
-      data: {
-        slip_id: changeSlipId,
-        meeting_id: meetingId,
-        // ผู้ขอเป็นสมาชิกที่ตรวจแล้วเสมอ: ข้อมูลติดต่อดูจากทะเบียนสมาชิก ไม่บันทึกค่าที่ส่งมาจากหน้าเว็บ
-        member_no: registeredMember.member_no,
-        guest_name: null,
-        guest_email: null,
-        guest_phone: null,
-        guest_workplace: null,
-        is_member: true,
-        ticket_code: ticketCode || null,
-        amount: feeAmount,
-        bank: bank || (await getSystemSettings()).bank_name,
-        transfer_date: transferDate || new Date().toISOString().slice(0, 10),
-        transfer_time: transferTime || null,
-        ref_no: refNo || `CHG:${currentFormat}->${targetFormat}`,
-        slip_url: slipUrl,
-        status: 'pending',
-        selected_activities: changePayload as any,
-        created_at: new Date(),
-        updated_at: new Date(),
-      },
+    // 4. บันทึกคำขอ: ล็อกต่อคนแล้วตรวจซ้ำ กันกดส่งซ้อนหรือเปิดสองแท็บแล้วได้หลายคำขอ
+    const defaultBank = (await getSystemSettings()).bank_name;
+    const newSlip = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${`format-change:${meetingId}:${registeredMember.member_no}`}))`;
+      if (await hasPendingFormatChange(tx, meetingId, registeredMember.member_no, ticketCode)) return null;
+      return tx.payment_slips.create({
+        data: {
+          slip_id: changeSlipId,
+          meeting_id: meetingId,
+          // ผู้ขอเป็นสมาชิกที่ตรวจแล้วเสมอ: ข้อมูลติดต่อดูจากทะเบียนสมาชิก ไม่บันทึกค่าที่ส่งมาจากหน้าเว็บ
+          member_no: registeredMember.member_no,
+          guest_name: null,
+          guest_email: null,
+          guest_phone: null,
+          guest_workplace: null,
+          is_member: true,
+          ticket_code: ticketCode || null,
+          amount: feeAmount,
+          bank: bank || defaultBank,
+          transfer_date: transferDate || new Date().toISOString().slice(0, 10),
+          transfer_time: transferTime || null,
+          ref_no: refNo || `CHG:${currentFormat}->${targetFormat}`,
+          slip_url: slipUrl,
+          status: 'pending',
+          selected_activities: changePayload as any,
+          created_at: new Date(),
+          updated_at: new Date(),
+        },
+      });
     });
+    if (!newSlip) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'ท่านมีรายการแจ้งขอเปลี่ยนรูปแบบที่กำลังรอแอดมินตรวจสอบอยู่แล้ว ไม่สามารถส่งซ้ำได้',
+        },
+        { status: 400 }
+      );
+    }
 
     // แจ้งรับคำขอกลับไปยังผู้ขอ — endpoint นี้ไม่มีการยืนยันตัวตน จึงส่งเฉพาะเมื่อพบการลงทะเบียนเดิมของงานนี้
     // และใช้อีเมล/ชื่อ/รหัสจากฐานข้อมูลเท่านั้น (ไม่ใช้ค่าจากคำขอ กันการใช้ระบบส่งอีเมลไปหาผู้อื่น)
