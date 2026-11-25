@@ -332,6 +332,15 @@ export async function reviewSlip(body: any, ctx: SlipReviewContext): Promise<Nex
       );
     }
 
+    // อนุมัติไปแล้ว (แอดมินอีกคนกดก่อน หรือหน้าจอค้าง): ไม่ทำซ้ำ เพื่อไม่ส่งอีเมลซ้ำและไม่เขียนทับผู้ตรวจ
+    // ยกเว้นมีสลิปที่แนบไว้รออนุมัติการชำระเงิน
+    if (action === 'approve' && slip.status === 'approved' && !getAdminAttachedSlipUrl(slip.slip_url)) {
+      return NextResponse.json(
+        { success: false, error: `รายการนี้อนุมัติแล้ว${slip.reviewed_by ? ` โดย ${slip.reviewed_by}` : ''} กรุณากดรีเฟรชเพื่อดูสถานะล่าสุด` },
+        { status: 409 }
+      );
+    }
+
     // แอดมินยกเลิกทั้งบิล: คืนที่นั่ง สิทธิ์คูปอง โควต้า สิทธิ์เข้าร่วม และยกเลิกบัตรที่ยังไม่เช็คอิน
     if (action === 'cancel') {
       try {
