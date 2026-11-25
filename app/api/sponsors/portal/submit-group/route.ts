@@ -95,7 +95,7 @@ async function handlePOST(req: NextRequest) {
 
     // พอร์ทัลนี้ใช้บันทึกรายชื่อกรณีพิเศษที่ชำระเงิน/ตรวจสอบสิทธิ์มาจากภายนอกแล้ว
     // - แอดมินกำหนดจำนวนที่นั่งไว้ (มากกว่า 0): ส่งได้ไม่เกินที่นั่งคงเหลือ
-    // - ไม่ได้กำหนดจำนวนที่นั่ง: บันทึกรายชื่อได้ตามจริง ไม่จำกัดจำนวน
+    // - ไม่ได้กำหนดจำนวนที่นั่ง: ต้องมีคูปองฟรีของรอบนี้ที่เหลือพอ (แอดมินทำรายการแทนได้ไม่จำกัด)
     if (quota && quota.quota_seats > 0) {
       const remainingQuota = Math.max(0, quota.quota_seats - quota.used_seats);
       if (remainingQuota >= requestedCount) {
@@ -155,6 +155,18 @@ async function handlePOST(req: NextRequest) {
         (!isAdmin && (isCouponExpired(couponRecord) || couponLeft(couponRecord) < requestedCount)));
     if (couponNotApplicable) {
       couponRecord = null;
+    }
+
+    // ช่องทางนี้ไม่มีบิล: บริษัทที่ไม่มีที่นั่งของรอบนี้และไม่มีคูปองฟรีเหลือ ส่งไม่ได้ (ผู้ใช้กำหนด 25 พ.ย. 2026)
+    if (!isAdmin && !isUsingQuota && couponRecord?.discount_type !== 'free') {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'บริษัทของท่านไม่มีที่นั่งหรือคูปองคงเหลือสำหรับงานนี้ กรุณาลงทะเบียนผ่านหน้าลงทะเบียนกลุ่มบริษัท หรือติดต่อเจ้าหน้าที่สมาคมฯ',
+          code: 'NO_QUOTA',
+        },
+        { status: 400 }
+      );
     }
 
     const effectiveCouponCode =

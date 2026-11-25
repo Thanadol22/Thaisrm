@@ -244,4 +244,26 @@ describe('พอร์ทัลลงทะเบียนสมาชิกข�
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     expect((await prisma.sponsor_quotas.findFirst({ where: { sponsor_id: c.id } }))!.used_seats).toBe(2);
   });
+
+  it('ไม่มีที่นั่งและไม่มีคูปองฟรีของรอบนี้ ส่งไม่ได้ (Q8)', async () => {
+    const none = await company('l');
+    const m = await member();
+    expect((await portal(none, [row(m)])).json.code).toBe('NO_QUOTA');
+    await quota(none, 0);
+    expect((await portal(none, [row(m)])).json.code).toBe('NO_QUOTA');
+    const fixed = await company('m', { max: 5 });
+    await prisma.coupons.update({ where: { code: fixed.coupon }, data: { discount_type: 'fixed', discount_value: 100 } });
+    expect((await portal(fixed, [row(m)], fixed.coupon)).json.code).toBe('NO_QUOTA');
+    const small = await company('n', { max: 1 });
+    expect((await portal(small, [row(m), row(await member())])).json.code).toBe('NO_QUOTA');
+    expect(await prisma.meeting_attendances.count({ where: { meeting_id: MEETING, member_no: m.no } })).toBe(0);
+    expect((await prisma.sponsor_quotas.findFirst({ where: { sponsor_id: none.id } }))!.used_seats).toBe(0);
+    expect(await couponUsed(small.coupon)).toBe(0);
+  });
+
+  it('ไม่มีที่นั่งแต่มีคูปองฟรีเหลือพอ ส่งได้และตัดสิทธิ์คูปอง', async () => {
+    const c = await company('o', { max: 2 });
+    expect((await portal(c, [row(await member())])).status).toBe(200);
+    expect(await couponUsed(c.coupon)).toBe(1);
+  });
 });

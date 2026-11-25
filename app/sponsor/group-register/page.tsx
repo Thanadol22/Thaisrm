@@ -1081,10 +1081,10 @@ export default function SponsorGroupRegisterPage() {
                       </span>
                     </div>
                   ) : (
-                    // ไม่ได้กำหนดจำนวนที่นั่ง: บันทึกรายชื่อได้ตามจริง
+                    // ไม่มีที่นั่งของรอบนี้: ต้องใช้คูปองฟรีที่เหลือ (เซิร์ฟเวอร์ตรวจ)
                     <div className="mt-3">
-                      <span className="text-xl font-black text-white">ไม่ได้กำหนดจำนวนที่นั่ง</span>
-                      <p className="text-xs text-slate-400 font-semibold mt-1">บันทึกรายชื่อได้ตามจำนวนจริง</p>
+                      <span className="text-xl font-black text-white">ไม่มีที่นั่งสำหรับงานนี้</span>
+                      <p className="text-xs text-slate-400 font-semibold mt-1">ส่งรายชื่อได้ตามสิทธิ์คูปองฟรีที่เหลือ</p>
                     </div>
                   )}
                   <div className="w-full bg-slate-800 rounded-full h-2 mt-3 overflow-hidden">
@@ -1103,7 +1103,7 @@ export default function SponsorGroupRegisterPage() {
                     />
                   </div>
                   <p className="text-[11px] text-slate-400 mt-2">
-                    ใช้ไปแล้ว {selectedMeeting ? selectedMeeting.used_seats : 0} ที่นั่ง (สิทธิ์เฉพาะสมาชิกสถานะ Active เท่านั้น)
+                    ใช้ไปแล้ว {selectedMeeting ? selectedMeeting.used_seats : 0} ที่นั่ง (เฉพาะสมาชิกสถานะปกติ)
                   </p>
                 </div>
 
