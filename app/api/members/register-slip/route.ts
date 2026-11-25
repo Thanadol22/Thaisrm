@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSystemSettings } from '@/lib/services/settingsService';
 import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
+import { isAcceptableSubmittedSlip, SLIP_URL_INVALID_MESSAGE } from '@/lib/slipUrl';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
 import { CreateMemberInput } from '@/types/member';
 import { missingFieldsMessage, missingMemberProfileFields, profileFieldsFromCreateInput } from '@/lib/validators/memberProfileRequired';
@@ -41,6 +42,10 @@ export async function POST(request: NextRequest) {
         { success: false, error: 'กรุณาแนบรูปภาพสลิปหลักฐานการโอนเงิน (ยกเว้นกรณีเลือกชำระเงินภายหลัง)' },
         { status: 400 }
       );
+    }
+
+    if (!isAcceptableSubmittedSlip(slipUrl, { isPayLater })) {
+      return NextResponse.json({ success: false, error: SLIP_URL_INVALID_MESSAGE, code: 'SLIP_URL_INVALID' }, { status: 400 });
     }
 
     // การสมัครสมาชิกสมาคม (Membership Application) เป็นของสมาคมโดยตรง ไม่ได้ผูกกับรอบการประชุมใดๆ

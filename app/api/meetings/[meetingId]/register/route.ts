@@ -49,6 +49,7 @@ import {
 import { computeMinimumRegistrationTotal, computeRegistrationPrices } from '@/lib/services/registrationPricingService';
 import { findDuplicateAttendee, guardGroupAttendee, guardIndividualPayload, UnknownActivityError } from '@/lib/services/registrationActivityGuard';
 import { resolveSponsorAccess, SPONSOR_SESSION_EXPIRED_MESSAGE } from '@/lib/security/sponsorAccess';
+import { isAcceptableSubmittedSlip, SLIP_URL_INVALID_MESSAGE } from '@/lib/slipUrl';
 import { couponBelongsToSponsor } from '@/lib/services/sponsorCouponService';
 import { generateUniqueTicketCode, newSlipId } from '@/lib/services/ticketCodeService';
 import { receiptRequestError, sanitizeReceiptRequest } from '@/lib/receiptRequest';
@@ -117,6 +118,10 @@ async function handlePOST(
         { success: false, error: 'กรุณาแนบรูปภาพสลิปหลักฐานการโอนเงิน (ยกเว้นกรณีเลือกชำระเงินภายหลัง)' },
         { status: 400 }
       );
+    }
+
+    if (!getAdminSessionFromRequest(request) && !isAcceptableSubmittedSlip(slipUrl, { isPayLater: isPayLaterMode, isFree: isFreeRegistration })) {
+      return NextResponse.json({ success: false, error: SLIP_URL_INVALID_MESSAGE, code: 'SLIP_URL_INVALID' }, { status: 400 });
     }
 
     // Verify meeting exists

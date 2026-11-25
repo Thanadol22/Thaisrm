@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import crypto from 'crypto';
 import prisma from '@/lib/prisma';
+import { isUploadedSlipUrl, SLIP_URL_INVALID_MESSAGE } from '@/lib/slipUrl';
 import { sendFormatChangeReceivedEmail } from '@/lib/email';
 import { getSystemSettings } from '@/lib/services/settingsService';
 import {
@@ -377,6 +378,10 @@ export async function POST(
         { success: false, error: 'ข้อมูลไม่ครบถ้วน กรุณาแนบสลิปและเลือกรูปแบบที่ต้องการเปลี่ยน' },
         { status: 400 }
       );
+    }
+
+    if (!isUploadedSlipUrl(slipUrl)) {
+      return NextResponse.json({ success: false, error: SLIP_URL_INVALID_MESSAGE, code: 'SLIP_URL_INVALID' }, { status: 400 });
     }
 
     if (targetFormat !== 'onsite' && targetFormat !== 'online') {

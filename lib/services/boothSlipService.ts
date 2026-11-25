@@ -2,23 +2,12 @@ import prisma from '@/lib/prisma';
 import { BOOTH_SLIP_STATUS_LABEL, type BoothSlipStatus } from '@/lib/statusLabels';
 
 export { BOOTH_SLIP_STATUS_LABEL, type BoothSlipStatus };
+export { isUploadedSlipUrl } from '@/lib/slipUrl';
 
 /**
  * สลิปค่าบูธของบริษัท (ตาราง sponsor_booth_slips)
  * ผูกกับการประชุมที่เปิดอยู่ล่าสุดโดยอัตโนมัติ แอดมินตรวจแล้วอนุมัติหรือตีกลับพร้อมเหตุผล
  */
-
-/** รับเฉพาะไฟล์ที่อัปโหลดผ่านระบบ: Vercel Blob (เว็บจริง) หรือโฟลเดอร์ในเครื่อง (dev) */
-export function isUploadedSlipUrl(raw: unknown): boolean {
-  const value = String(raw ?? '').trim();
-  if (/^\/uploads\/slips\/[\w.-]+$/.test(value)) return true;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && url.hostname.endsWith('.blob.vercel-storage.com') && url.pathname.startsWith('/slips/');
-  } catch {
-    return false;
-  }
-}
 
 /** การประชุมที่รับสลิปค่าบูธ: การประชุมที่ยังไม่จบล่าสุด หากไม่มีใช้การประชุมล่าสุด */
 export async function currentBoothMeeting() {

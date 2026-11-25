@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { isUploadedSlipUrl, SLIP_URL_INVALID_MESSAGE } from '@/lib/slipUrl';
 import { extractOtpSessionFromRequest } from '@/lib/security/otpSessionAuth';
 import { attachSlipToBill, CANCELLED_BILL_MESSAGE, findSponsorBill, notifySlipReceived } from '@/lib/services/sponsorSlipAttachService';
 
@@ -28,6 +29,10 @@ export async function POST(req: NextRequest) {
         { success: false, message: 'ข้อมูลไม่ครบถ้วน (กรุณาระบุหลักฐานสลิปโอนเงิน)' },
         { status: 400 }
       );
+    }
+
+    if (!isUploadedSlipUrl(slip_url)) {
+      return NextResponse.json({ success: false, message: SLIP_URL_INVALID_MESSAGE, code: 'SLIP_URL_INVALID' }, { status: 400 });
     }
 
     // ตรวจสอบความถูกต้องของสิทธิ์การเข้าใช้งาน

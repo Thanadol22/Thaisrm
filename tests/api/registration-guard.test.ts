@@ -179,6 +179,20 @@ describe('คนเดียวกันซ้ำในกลุ่ม (B46)', (
   });
 });
 
+describe('ไฟล์สลิป (B50)', () => {
+  it.each(['https://evil.example/slip.png', 'javascript:alert(1)', 'TEMP_ADMIN_ATTACHED:/x.png', 'PAY_LATER', 'SPONSORED:x', '/uploads/../x'])(
+    'ลงทะเบียนมีค่าใช้จ่ายด้วยสลิป %s ถูกปฏิเสธ',
+    async (slipUrl) => {
+      const r = await guest(`tsrmtest.guard.${run}.slip@gmail.com`, [MAIN], 5000, { slipUrl });
+      expect([r.status, r.json.code]).toEqual([400, 'SLIP_URL_INVALID']);
+    }
+  );
+  it('สมัครสมาชิกและเปลี่ยนรูปแบบด้วยลิงก์ภายนอกถูกปฏิเสธ', async () => {
+    expect((await post('/api/members/register-slip', { slipUrl: 'https://evil.example/a.png', memberPayload: {} })).json.code).toBe('SLIP_URL_INVALID');
+    expect((await post(`/api/meetings/${MEETING}/change-format`, { originalFormat: 'onsite', targetFormat: 'online', slipUrl: 'https://evil.example/a.png' })).json.code).toBe('SLIP_URL_INVALID');
+  });
+});
+
 describe('พอร์ทัลลงทะเบียนสมาชิกของบริษัท (B47)', () => {
   const portal = (c: Company, members: unknown[], couponCode?: string) =>
     post('/api/sponsors/portal/submit-group', { sponsorId: c.id, meetingId: MEETING, members, couponCode, submittedByEmail: c.email }, c.token);
