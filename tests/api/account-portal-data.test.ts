@@ -215,6 +215,17 @@ describe('พอร์ทัลสมาชิก', () => {
     expect(JSON.stringify(after.json.meetings)).toContain(`TSRM-PT-${run}${no}`.slice(0, 40));
   });
 
+  it('ค่ารหัสผ่านจากระบบเก่าเข้าระบบไม่ได้ และแจ้งให้ตั้งรหัสผ่าน (B69)', async () => {
+    const email = mail(other);
+    const login = (password: string) => call('POST', '/api/account/login', '', { email, password });
+    for (const legacy of ['12345', 'kaew1.0', 'x'.repeat(60)]) {
+      await prisma.member.update({ where: { member_no: other }, data: { password_hash: legacy } });
+      const r = await login(legacy);
+      expect([r.status, r.json.needsSetup, r.cookie], legacy).toEqual([401, true, '']);
+    }
+    await prisma.member.update({ where: { member_no: other }, data: { password_hash: null } });
+  });
+
   it('เปลี่ยนอีเมลไปใช้อีเมลสมาชิกอื่นหรือบริษัทไม่ได้ และยืนยันโดยไม่มีรหัสไม่ได้', async () => {
     const email = (body: unknown) => call('POST', '/api/account/member/email', memberCookie, body);
     expect((await email({ action: 'request', newEmail: mail(other) })).status).toBe(409);

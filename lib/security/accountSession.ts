@@ -92,6 +92,12 @@ export interface AccountRecord {
   passwordHash: string | null;
 }
 
+/**
+ * รหัสผ่านที่ตั้งในระบบนี้ (bcrypt) เท่านั้น ค่าจากระบบเก่าในคอลัมน์เดียวกันใช้เข้าระบบไม่ได้
+ * จึงถือว่ายังไม่ได้ตั้งรหัสผ่าน ให้สมาชิกเห็นคำแนะนำตั้งรหัสแทน "รหัสผ่านไม่ถูกต้อง"
+ */
+const usableHash = (hash: string | null) => (hash && /^\$2[aby]\$\d{2}\$.{53}$/.test(hash) ? hash : null);
+
 /** อีเมลหนึ่งเป็นได้ประเภทเดียว (อีเมลผู้ติดต่อบริษัทห้ามซ้ำอีเมลสมาชิก) จึงหาสมาชิกก่อนแล้วจึงหาบริษัท */
 export async function findAccountByEmail(rawEmail: unknown): Promise<AccountRecord | null> {
   const email = normalizeEmail(rawEmail);
@@ -106,7 +112,7 @@ export async function findAccountByEmail(rawEmail: unknown): Promise<AccountReco
       id: member.member_no,
       email: normalizeEmail(member.email),
       displayName: member.fullNameTh || member.fullNameEn || '',
-      passwordHash: member.password_hash,
+      passwordHash: usableHash(member.password_hash),
     };
   }
   const sponsor = await prisma.sponsors.findFirst({
@@ -119,7 +125,7 @@ export async function findAccountByEmail(rawEmail: unknown): Promise<AccountReco
       id: sponsor.id,
       email: normalizeEmail(sponsor.contact_email),
       displayName: sponsor.name,
-      passwordHash: sponsor.password_hash,
+      passwordHash: usableHash(sponsor.password_hash),
     };
   }
   return null;
@@ -132,14 +138,14 @@ async function findAccountById(type: AccountType, id: string): Promise<AccountRe
       select: { member_no: true, email: true, fullNameTh: true, fullNameEn: true, password_hash: true },
     });
     return m
-      ? { type, id: m.member_no, email: normalizeEmail(m.email), displayName: m.fullNameTh || m.fullNameEn || '', passwordHash: m.password_hash }
+      ? { type, id: m.member_no, email: normalizeEmail(m.email), displayName: m.fullNameTh || m.fullNameEn || '', passwordHash: usableHash(m.password_hash) }
       : null;
   }
   const s = await prisma.sponsors.findFirst({
     where: { id, is_active: true },
     select: { id: true, contact_email: true, name: true, password_hash: true },
   });
-  return s ? { type, id: s.id, email: normalizeEmail(s.contact_email), displayName: s.name, passwordHash: s.password_hash } : null;
+  return s ? { type, id: s.id, email: normalizeEmail(s.contact_email), displayName: s.name, passwordHash: usableHash(s.password_hash) } : null;
 }
 
 export async function savePassword(type: AccountType, id: string, password: string): Promise<string> {
