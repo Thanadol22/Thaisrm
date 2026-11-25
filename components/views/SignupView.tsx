@@ -46,6 +46,7 @@ import { SponsorAuthModal, SponsorSessionData } from '@/components/SponsorAuthMo
 import { ThaiDatePicker } from '@/components/ThaiDatePicker';
 import { useLanguage } from '@/context/LanguageContext';
 import { uploadImageToStorage } from '@/lib/blobUpload';
+import { usePublicSettings } from '@/lib/usePublicSettings';
 import { CreateMemberInput } from '@/types/member';
 import NamePrefixHint from '@/components/NamePrefixHint';
 import { missingFieldsMessage, missingMemberProfileFields, requiresFellowProof, requiresMedicalProof, requiresScientistLicense } from '@/lib/validators/memberProfileRequired';
@@ -260,6 +261,8 @@ export function SignupView({
     };
   }, [sponsorSession, lang, isAdminMode]);
 
+  // ค่าสมัครสมาชิกจากหน้าตั้งค่าระบบ
+  const membershipFee = usePublicSettings().annual_membership_fee;
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -1050,7 +1053,7 @@ export function SignupView({
             coordinatorEmail: sponsorSession.contactEmail,
           } : undefined,
           applicants: processedApplicants,
-          totalAmount: 1000 * processedApplicants.length,
+          totalAmount: membershipFee * processedApplicants.length,
           submittedAt: new Date().toISOString(),
         };
 
@@ -1883,7 +1886,7 @@ export function SignupView({
                   <>
                     <span className="tracking-wide whitespace-nowrap">
                       {regMode === 'group'
-                        ? (lang === 'th' ? `ส่งใบสมัครสมาชิก (${applicants.length} ท่าน - รวม ${(1000 * applicants.length).toLocaleString()} บาท)` : `Submit Applications (${applicants.length} Applicants - ${(1000 * applicants.length).toLocaleString()} THB)`)
+                        ? (lang === 'th' ? `ส่งใบสมัครสมาชิก (${applicants.length} ท่าน - รวม ${(membershipFee * applicants.length).toLocaleString()} บาท)` : `Submit Applications (${applicants.length} Applicants - ${(membershipFee * applicants.length).toLocaleString()} THB)`)
                         : t.signup.submitButton}
                     </span>
                     <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg sm:rounded-xl bg-emerald-950/15 flex items-center justify-center group-hover:scale-110 transition-transform shrink-0">

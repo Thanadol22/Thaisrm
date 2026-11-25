@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fakePerson } from './helpers/data';
 import { dismissCookieBannerWhenShown, watchProblems } from './helpers/browser';
 import { closeDb, createActiveMember, createSponsorWithoutQuota, db } from './helpers/db';
-import { expectNoPageProblems } from './helpers/flows';
+import { attachSlipAndConfirm, expectNoPageProblems, fillSignupApplicant, submitSignupForm } from './helpers/flows';
 import { latestOtpFor } from '../helpers/mailbox';
 
 const runId = `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
@@ -130,4 +130,30 @@ test('ฟอร์มพิเศษ: ไม่มีสิทธิ์ รา�
   } finally {
     await db().special_forms.delete({ where: { id: form.id } });
   }
+});
+
+test('สมัครสมาชิกแบบกลุ่ม: บริษัทยืนยัน OTP แล้วส่งสำเร็จ ใช้ชื่อและอีเมลบริษัทจากทะเบียน (B67)', async ({ page, context }) => {
+  const problems = watchProblems(page);
+  const company = await newCompany('d');
+  const person = fakePerson('signup');
+  await page.goto('/signup');
+  await page.getByRole('button', { name: 'สมัครแบบกลุ่มสำหรับบริษัท' }).click();
+  const since = Date.now();
+  await page.getByPlaceholder('youremail@example.com').fill(company.email);
+  await page.getByPlaceholder('youremail@example.com').press('Enter');
+  await expect(page.getByPlaceholder('XXXXXX')).toBeVisible({ timeout: 20_000 });
+  await page.getByPlaceholder('XXXXXX').fill(await otpFor(company.email, since));
+  await page.getByPlaceholder('XXXXXX').press('Enter');
+  await expect(page.getByText('สมัครสมาชิกในนาม:')).toBeVisible({ timeout: 20_000 });
+
+  await fillSignupApplicant(page, person, '3 Embryologist');
+  await submitSignupForm(page);
+  await attachSlipAndConfirm(page);
+  await expect(page.getByText('ส่งใบสมัครและหลักฐานการชำระเงินเรียบร้อยแล้ว')).toBeVisible({ timeout: 30_000 });
+
+  expect((await context.cookies()).some((c) => c.name === 'tsrm_admin_session')).toBe(false);
+  const slip = await db().payment_slips.findFirst({ where: { guest_email: company.email, ticket_code: { startsWith: 'MEMGRP' } } });
+  const payload = slip!.selected_activities as any;
+  expect([slip!.guest_workplace, payload.groupContact.coordinatorEmail, payload.applicants.length, payload.applicants[0].email]).toEqual([company.name, company.email, 1, person.email]);
+  expect(problems.pageErrors).toEqual([]);
 });
