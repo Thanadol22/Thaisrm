@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSystemSettings } from '@/lib/services/settingsService';
 import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
+import { publicApplicant } from '@/lib/services/resubmitGuard';
 import { isAcceptableSubmittedSlip, SLIP_URL_INVALID_MESSAGE } from '@/lib/slipUrl';
 import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/emailPolicy';
 import { CreateMemberInput } from '@/types/member';
@@ -26,8 +27,8 @@ export async function POST(request: NextRequest) {
       isGroup,
       companyName,
       groupContact,
-      applicants,
-      memberPayload,
+      applicants: rawApplicants,
+      memberPayload: rawMemberPayload,
       bank,
       transferDate,
       transferTime,
@@ -35,6 +36,10 @@ export async function POST(request: NextRequest) {
       slipUrl,
       isPayLater: isPayLaterInput,
     } = body;
+
+    // ประเภท สถานะ และเลขสมาชิก ระบบเป็นผู้กำหนด ไม่รับจากหน้าสมัคร
+    const applicants = Array.isArray(rawApplicants) ? rawApplicants.map(publicApplicant) : rawApplicants;
+    const memberPayload: any = rawMemberPayload ? publicApplicant(rawMemberPayload) : rawMemberPayload;
 
     const isPayLater = Boolean(isPayLaterInput || body.isPayLater);
     if (!slipUrl && !isPayLater) {

@@ -8,6 +8,9 @@ import { normalizeMemberNo } from '@/lib/memberRules';
 import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
 import { slipTransferView } from '@/lib/slipTransfer';
 import { isUploadedSlipUrl } from '@/lib/services/boothSlipService';
+import { memberNoWhere } from '@/lib/memberRules';
+import { collectOtherActiveRegistrants } from '@/lib/services/registrationAddOnService';
+import { mergeGroupResubmit, publicApplicant, ResubmitScopeError, resubmitTouchesAttendance, storedBillKind } from '@/lib/services/resubmitGuard';
 
 // GET: Retrieve slip & rejection details by token with full registration details
 export async function GET(request: NextRequest) {
@@ -482,8 +485,8 @@ export async function POST(request: NextRequest) {
     } = body;
     const cleanScientistNo = scientistLicenseOf(body.scientistNo);
 
-    const customMemberPayload = body.customMemberPayload || body.memberPayload || null;
-    const customGroupPayload = body.customGroupPayload || body.groupPayload || null;
+    const rawMemberPayload = body.customMemberPayload || body.memberPayload || null;
+    const rawGroupPayload = body.customGroupPayload || body.groupPayload || null;
 
     if (!token) {
       return NextResponse.json(
@@ -543,16 +546,37 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // ชนิดบิลดูจากฐานข้อมูล และรับเฉพาะช่องที่แก้ได้ (lib/services/resubmitGuard.ts)
+    const billKind = storedBillKind(slip, updatedActivities);
+    const touchesAttendance = resubmitTouchesAttendance(billKind, updatedActivities);
+    const baseGroup: any = updatedActivities && typeof updatedActivities === 'object' && !Array.isArray(updatedActivities) ? updatedActivities : {};
+    if (rawMemberPayload && billKind !== 'membership') {
+      throw new ResubmitScopeError('ข้อมูลที่ส่งมาไม่ตรงกับชนิดของรายการนี้ กรุณาเปิดลิงก์แล้วลองใหม่อีกครั้ง', 'BILL_TYPE_MISMATCH');
+    }
+    const customMemberPayload = rawMemberPayload ? publicApplicant({ ...(baseGroup.memberPayload || {}), ...rawMemberPayload }) : null;
+    const customGroupPayload: any = rawGroupPayload
+      ? {
+          companyName: String(rawGroupPayload.companyName || '').trim() || undefined,
+          groupContact: rawGroupPayload.groupContact
+            ? {
+                ...(baseGroup.groupContact || {}),
+                coordinatorName: rawGroupPayload.groupContact.coordinatorName,
+                coordinatorEmail: rawGroupPayload.groupContact.coordinatorEmail,
+                coordinatorPhone: rawGroupPayload.groupContact.coordinatorPhone,
+              }
+            : undefined,
+          ...(await mergeGroupResubmit(billKind, baseGroup, rawGroupPayload)),
+        }
+      : null;
+
     if (customGroupPayload) {
       const baseAct = typeof updatedActivities === 'object' && !Array.isArray(updatedActivities) ? updatedActivities : {};
-      const isMemGroup =
-        customGroupPayload.type === 'membership_group_registration' ||
-        isGroupMembershipTicket(slip.ticket_code) ||
-        (Array.isArray(customGroupPayload.applicants) && customGroupPayload.applicants.length > 0);
+      const isMemGroup = billKind === 'membership_group';
 
       updatedActivities = {
         ...baseAct,
-        ...customGroupPayload,
+        ...(customGroupPayload.attendees ? { attendees: customGroupPayload.attendees } : {}),
+        ...(customGroupPayload.applicants ? { applicants: customGroupPayload.applicants } : {}),
         isGroup: true,
         type: isMemGroup ? 'membership_group_registration' : 'conference_group_registration',
         companyName: customGroupPayload.companyName || baseAct.companyName || cleanWorkplace,
@@ -561,28 +585,11 @@ export async function POST(request: NextRequest) {
           coordinatorEmail: cleanEmail,
           coordinatorPhone: cleanPhone,
         },
-        couponCode: customGroupPayload.couponCode || baseAct.couponCode || null,
-        couponData: customGroupPayload.couponData || baseAct.couponData || null,
-        discountAmount: customGroupPayload.discountAmount || baseAct.discountAmount || 0,
-        originalAmount: customGroupPayload.originalAmount || baseAct.originalAmount || 0,
         rejectType: undefined,
       };
 
-      if (isMemGroup) {
-        const rawApplicants = customGroupPayload.applicants || baseAct.applicants || [];
-        updatedActivities.applicants = rawApplicants.map((app: any, idx: number) => {
-          const origApp = baseAct.applicants?.[idx] || {};
-          return { ...origApp, ...app };
-        });
-        delete updatedActivities.attendees;
-      } else {
-        const rawAttendees = customGroupPayload.attendees || baseAct.attendees || [];
-        updatedActivities.attendees = rawAttendees.map((att: any, idx: number) => {
-          const origAtt = baseAct.attendees?.[idx] || {};
-          return { ...origAtt, ...att };
-        });
-        delete updatedActivities.applicants;
-      }
+      if (isMemGroup) delete updatedActivities.attendees;
+      else delete updatedActivities.applicants;
     } else if (customMemberPayload) {
       const baseAct = typeof updatedActivities === 'object' && !Array.isArray(updatedActivities) ? updatedActivities : {};
       updatedActivities = {
@@ -723,62 +730,40 @@ export async function POST(request: NextRequest) {
     );
 
     // Synchronize meeting_attendances back to pending and update details
-    if (isGroupResubmit && customGroupPayload?.attendees && Array.isArray(customGroupPayload.attendees)) {
-      // Synchronize all group conference attendees into meeting_attendances
-      for (const att of customGroupPayload.attendees) {
-        const attName = att.nameTh || att.nameEn || 'Attendee';
-        const attEmail = att.email?.trim()?.toLowerCase() || '';
-        const attWorkplace = att.workplace || groupCompany;
-        let attMemberNo = att.memberNo?.trim() || null;
+    if (!touchesAttendance) {
+      // ใบสมัครสมาชิก คำขอเปลี่ยนรูปแบบ และรายการลงเพิ่ม: ไม่แตะสิทธิ์ประชุมที่มีอยู่
+    } else if (isGroupResubmit && customGroupPayload?.attendees && Array.isArray(customGroupPayload.attendees)) {
+      // จับคู่สิทธิ์ด้วยเลขสมาชิกและอีเมลเดิมในบิลเท่านั้น ไม่ใช้ค่าที่เพิ่งส่งมา และข้ามผู้ที่มีสิทธิ์จากรายการอื่น
+      const others = await collectOtherActiveRegistrants(slip.meeting_id, slip.slip_id);
+      for (let i = 0; i < customGroupPayload.attendees.length; i++) {
+        const before = baseGroup.attendees?.[i] || {};
+        const att = customGroupPayload.attendees[i];
+        const oldMemberNo = String(before.memberNo || before.member_no || '').trim();
+        const oldEmail = String(before.email || '').trim().toLowerCase();
+        if (others.has({ memberNo: oldMemberNo, email: oldMemberNo ? '' : oldEmail })) continue;
         const attPhone = att.phone?.trim() || null;
+        const attWorkplace = att.workplace || groupCompany;
 
-        if (!attMemberNo && attEmail) {
-          const foundMem = await prisma.member.findFirst({
-            where: { email: { equals: attEmail, mode: 'insensitive' } },
-            select: { member_no: true },
-          });
-          if (foundMem?.member_no) {
-            attMemberNo = foundMem.member_no.trim();
-          }
-        }
-
-        if (attMemberNo) {
-          await prisma.$executeRaw`
-            UPDATE meeting_attendances
-            SET attendance_status = 'Pending_Payment',
-                workplace = COALESCE(${attWorkplace}, workplace),
-                attendee_phone = COALESCE(${attPhone}, attendee_phone)
-            WHERE meeting_id = ${slip.meeting_id} AND member_no = ${attMemberNo}
-          `;
-
-          // Clean up any orphaned non-member record
-          if (attEmail) {
-            await prisma.$executeRaw`
-              DELETE FROM meeting_attendances
-              WHERE meeting_id = ${slip.meeting_id}
-                AND member_no IS NULL
-                AND LOWER(attendee_email) = ${attEmail}
-            `.catch(() => {});
-          }
-        } else if (attEmail) {
-          const existingAtt = await prisma.meeting_attendances.findFirst({
-            where: {
-              meeting_id: slip.meeting_id,
-              member_no: null,
-              attendee_email: { equals: attEmail, mode: 'insensitive' },
+        if (oldMemberNo) {
+          await prisma.meeting_attendances.updateMany({
+            where: { meeting_id: slip.meeting_id, OR: memberNoWhere(oldMemberNo).OR },
+            data: {
+              attendance_status: 'Pending_Payment',
+              ...(attWorkplace ? { workplace: attWorkplace } : {}),
+              ...(attPhone ? { attendee_phone: attPhone } : {}),
             },
           });
-          if (existingAtt) {
-            await prisma.meeting_attendances.update({
-              where: { attendance_id: existingAtt.attendance_id },
-              data: {
-                attendance_status: 'Non-Member-Pending',
-                attendee_name: attName,
-                attendee_phone: attPhone,
-                workplace: attWorkplace,
-              },
-            });
-          }
+        } else if (oldEmail) {
+          await prisma.meeting_attendances.updateMany({
+            where: { meeting_id: slip.meeting_id, member_no: null, attendee_email: { equals: oldEmail, mode: 'insensitive' } },
+            data: {
+              attendance_status: 'Non-Member-Pending',
+              attendee_name: att.nameTh || att.nameEn || 'Attendee',
+              attendee_email: String(att.email || oldEmail).trim().toLowerCase(),
+              attendee_phone: attPhone,
+              workplace: attWorkplace,
+            },
+          });
         }
       }
     } else if (slip.member_no) {
@@ -790,8 +775,8 @@ export async function POST(request: NextRequest) {
       // ไม่แก้ทะเบียนสมาชิกจากหน้าส่งสลิปใหม่: ข้อมูลในรายการลงทะเบียน (เช่น หน่วยงาน) แยกจากทะเบียนสมาชิก
       // สมาชิกแก้ข้อมูลส่วนตัวได้ที่หน้าแก้ไขข้อมูล (ยืนยันตัวตนด้วยรหัสผ่านชั่วคราว)
       // (เดิมเรียก prisma.members ซึ่งไม่มีอยู่ จึงไม่เคยแก้ข้อมูลได้จริง)
-    } else if (slip.guest_email || cleanEmail) {
-      const targetOldEmail = slip.guest_email ? slip.guest_email.trim().toLowerCase() : cleanEmail;
+    } else if (slip.guest_email) {
+      const targetOldEmail = slip.guest_email.trim().toLowerCase();
       await prisma.$executeRaw`
         UPDATE meeting_attendances
         SET 
@@ -812,6 +797,9 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error: any) {
+    if (error instanceof ResubmitScopeError) {
+      return NextResponse.json({ success: false, error: error.message, code: error.code }, { status: 400 });
+    }
     console.error('Error resubmitting slip and details:', error);
     // route สาธารณะ: ไม่ส่งรายละเอียดข้อผิดพลาดภายในกลับไป
     return NextResponse.json(
