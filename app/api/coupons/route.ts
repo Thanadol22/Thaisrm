@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAdminAudit } from '@/lib/services/adminAuditService';
+import { couponDiscountError } from '@/lib/validators/couponDiscount';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 
@@ -168,6 +169,16 @@ async function handlePOST(request: NextRequest) {
       );
     }
 
+    const discountError = couponDiscountError({ discountType: discount_type, discountValue: discount_value, maxUses: max_uses });
+    if (discountError) {
+      return NextResponse.json({ success: false, error: discountError }, { status: 400 });
+    }
+
+    const meetingExists = await prisma.meetings.findUnique({ where: { meeting_id }, select: { meeting_id: true } });
+    if (!meetingExists) {
+      return NextResponse.json({ success: false, error: 'ไม่พบรอบการประชุมที่เลือก' }, { status: 400 });
+    }
+
     const cleanCode = code.trim().toUpperCase();
 
     // Check if code already exists
@@ -188,7 +199,7 @@ async function handlePOST(request: NextRequest) {
         company_name: company_name.trim(),
         meeting_id,
         discount_type,
-        discount_value: Number(discount_value) || 0,
+        discount_value: discount_type === 'fixed' ? Number(discount_value) : 0,
         applicable_type,
         max_uses: Math.max(1, Number(max_uses) || 1),
         used_count: 0,

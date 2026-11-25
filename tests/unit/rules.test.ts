@@ -3,6 +3,7 @@ import { MEMBER_NO_MAX_LENGTH, memberNameMatches } from '@/lib/memberRules';
 import { thaiDateTextToEnglish } from '@/lib/thaiDateText';
 import { bankDisplayLabel } from '@/lib/revenueStatus';
 import { applyCouponToAttendee, createCouponPool } from '@/lib/registrationRules';
+import { couponDiscountError } from '@/lib/validators/couponDiscount';
 
 describe('memberNameMatches (กฎข้อ 10)', () => {
   const member = { fullNameTh: 'สมชาย  ใจดี', fullNameEn: 'Somchai Jaidee' };
@@ -100,4 +101,15 @@ describe('parseProgramImageInput: วันที่', () => {
     const { parseProgramImageInput } = await import('@/lib/services/programImageService');
     expect(parseProgramImageInput({ ...base, programDate: '2028-02-29', programEndDate: '2028-03-01' }).data?.programEndDate).toBe('2028-03-01');
   });
+});
+
+describe('couponDiscountError (B45)', () => {
+  it.each([0, -500, 'abc', '', null, undefined, 10.5])('ลดเป็นเงินค่า %s ถูกปฏิเสธ', (value) =>
+    expect(couponDiscountError({ discountType: 'fixed', discountValue: value })).toBeTruthy());
+  it('ลดเป็นเงินมากกว่า 0 และแบบฟรีผ่าน', () => {
+    expect(couponDiscountError({ discountType: 'fixed', discountValue: 1000, maxUses: 2 })).toBeNull();
+    expect(couponDiscountError({ discountType: 'free', discountValue: 0 })).toBeNull();
+  });
+  it.each([0, -1, 'x', 1.5])('จำนวนสิทธิ์ %s ถูกปฏิเสธ', (uses) =>
+    expect(couponDiscountError({ discountType: 'free', discountValue: 0, maxUses: uses })).toBeTruthy());
 });

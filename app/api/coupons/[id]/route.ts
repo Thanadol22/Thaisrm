@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withAdminAudit } from '@/lib/services/adminAuditService';
+import { couponDiscountError } from '@/lib/validators/couponDiscount';
 import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 
@@ -241,13 +242,20 @@ async function handlePUT(
       );
     }
 
+    const nextType = discount_type || existing.discount_type;
+    const nextValue = discount_value !== undefined ? discount_value : existing.discount_value;
+    const discountError = couponDiscountError({ discountType: nextType, discountValue: nextValue, maxUses: max_uses });
+    if (discountError) {
+      return NextResponse.json({ success: false, error: discountError }, { status: 400 });
+    }
+
     const updated = await (prisma as any).coupons.update({
       where: { id },
       data: {
         company_name: company_name !== undefined ? company_name.trim() : existing.company_name,
         meeting_id: meeting_id || existing.meeting_id,
-        discount_type: discount_type || existing.discount_type,
-        discount_value: discount_value !== undefined ? Number(discount_value) : existing.discount_value,
+        discount_type: nextType,
+        discount_value: nextType === 'fixed' ? Number(nextValue) : 0,
         applicable_type: applicable_type || existing.applicable_type,
         max_uses: max_uses !== undefined ? Math.max(existing.used_count, Number(max_uses)) : existing.max_uses,
         expire_date: expire_date !== undefined ? (expire_date ? new Date(expire_date) : null) : existing.expire_date,
