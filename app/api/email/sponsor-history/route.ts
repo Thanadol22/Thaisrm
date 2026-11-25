@@ -4,7 +4,7 @@ import prisma from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { getEmailLayoutContext, sendSponsorHistoryEmail } from '@/lib/email';
 import { getSystemSettings } from '@/lib/services/settingsService';
-import { runBulkSend } from '@/lib/services/bulkEmailSender';
+import { runBulkSend, toBulkItemResult } from '@/lib/services/bulkEmailSender';
 import {
   getSponsorRegistrationRows,
   groupRowsByBill,
@@ -208,11 +208,11 @@ async function handlePOST(req: NextRequest) {
       if (!to.includes('@')) {
         return NextResponse.json({ success: false, error: 'กรุณาระบุอีเมลสำหรับรับข้อความทดสอบที่ถูกต้อง' }, { status: 400 });
       }
-      const result = await sendSponsorHistoryEmail({ ...jobs[0].options, to, subjectPrefix: '[ทดสอบ] ' });
+      const result = toBulkItemResult(await sendSponsorHistoryEmail({ ...jobs[0].options, to, subjectPrefix: '[ทดสอบ] ' }));
       return NextResponse.json({
-        success: result.success,
-        message: result.success ? `ส่งอีเมลทดสอบไปยัง ${to} สำเร็จ` : undefined,
-        error: result.success ? undefined : result.error || 'ส่งอีเมลทดสอบไม่สำเร็จ',
+        success: result.ok,
+        message: result.ok ? `ส่งอีเมลทดสอบไปยัง ${to} สำเร็จ` : undefined,
+        error: result.ok ? undefined : result.error || 'ส่งอีเมลทดสอบไม่สำเร็จ',
       });
     }
 
@@ -226,7 +226,7 @@ async function handlePOST(req: NextRequest) {
     // ไม่ resumable: เมนูนี้ไม่ได้จำว่าส่งบริษัทไหนไปแล้ว ฉบับที่โดนจำกัดการส่งจึงเก็บเนื้อหาไว้กดส่งซ้ำจากประวัติได้
     const summary = await runBulkSend(sendable, async (job) => {
       const result = await sendSponsorHistoryEmail({ ...job.options, to: job.sponsor.contact_email!.trim() });
-      return { ok: result.success, error: result.error, rateLimited: result.rateLimited };
+      return toBulkItemResult(result);
     });
     const successCount = summary.sent.length;
     for (const { item, error } of summary.failed) errors.push(`${item.sponsor.name}: ${error}`);

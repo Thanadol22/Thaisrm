@@ -14,6 +14,19 @@ export interface BulkItemResult {
   rateLimited?: boolean;
 }
 
+/** แปลงผลจาก lib/email เป็นผลของรายการส่งชุด: ไม่ได้ตั้งค่า SMTP ไม่นับว่าส่งสำเร็จ */
+export function toBulkItemResult(result: {
+  success: boolean;
+  error?: string;
+  fallback?: boolean;
+  rateLimited?: boolean;
+}): BulkItemResult {
+  if (result.success && result.fallback) {
+    return { ok: false, fallback: true, error: 'ยังไม่ได้ตั้งค่า SMTP ระบบจึงไม่ได้ส่งอีเมลจริง' };
+  }
+  return { ok: result.success, error: result.error, rateLimited: result.rateLimited };
+}
+
 export interface ParallelOutcome<T> {
   /** รายการที่เริ่มส่งแล้ว ตามลำดับเดิม */
   results: Array<{ item: T; result: BulkItemResult }>;

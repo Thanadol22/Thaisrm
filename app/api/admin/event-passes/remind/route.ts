@@ -4,7 +4,7 @@ import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { computeEventAttendees, thaiDateLabel } from '@/lib/services/eventPassService';
 import { getReminderLog, markRemindersSent, MEETING_REMINDER_DATE } from '@/lib/services/onlineReminderLog';
 import { formatThaiDateRange } from '@/lib/emailTemplates/components';
-import { BULK_EMAIL_BATCH_SIZE, runBulkSend } from '@/lib/services/bulkEmailSender';
+import { BULK_EMAIL_BATCH_SIZE, runBulkSend, toBulkItemResult } from '@/lib/services/bulkEmailSender';
 
 export const dynamic = 'force-dynamic';
 // ฝั่งหน้าจอเรียกซ้ำจนกว่าจะส่งครบ (ครั้งละ BULK_EMAIL_BATCH_SIZE ฉบับ) เพื่อไม่ให้คำขอเดียวใช้เวลานานเกินไป
@@ -52,9 +52,7 @@ async function handlePOST(req: NextRequest) {
           location: meeting.location || undefined,
           programs: a.registeredPrograms.map((p) => ({ name: p.programName, date: thaiDateLabel(p.date), format: p.format })),
         });
-        if (!result.success) return { ok: false, error: result.error || 'ส่งไม่สำเร็จ', rateLimited: result.rateLimited };
-        if (result.fallback) return { ok: false, fallback: true, error: 'ยังไม่ได้ตั้งค่า SMTP ระบบจึงไม่ได้ส่งอีเมลจริง' };
-        return { ok: true };
+        return toBulkItemResult(result);
       },
       {
         resumable: true,

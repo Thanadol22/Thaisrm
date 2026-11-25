@@ -3,7 +3,8 @@ import { withAdminAudit } from '@/lib/services/adminAuditService';
 import prisma from '@/lib/prisma';
 import { sendCustomBroadcastEmail } from '@/lib/email';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
-import { BULK_EMAIL_BATCH_SIZE, runBulkSend } from '@/lib/services/bulkEmailSender';
+import { computeEventAttendees } from '@/lib/services/eventPassService';
+import { BULK_EMAIL_BATCH_SIZE, runBulkSend, toBulkItemResult } from '@/lib/services/bulkEmailSender';
 
 export const dynamic = 'force-dynamic';
 // ส่งเป็นรอบ ๆ ละไม่เกิน BULK_EMAIL_BATCH_SIZE ฉบับ หน้าจอเรียกซ้ำจนครบ
@@ -53,17 +54,17 @@ async function handlePOST(req: NextRequest) {
         ticket_code: 'TSRM-2026-TEST',
       };
 
-      const result = await sendCustomBroadcastEmail({
+      const result = toBulkItemResult(await sendCustomBroadcastEmail({
         to: email,
         subject: `[ทดสอบ] ${subject}`,
-        recipientName: 'ผู้รับทดสอบ (Admin)',
+        recipientName: 'ผู้รับทดสอบ',
         rawHtmlContent: content,
         placeholders: samplePlaceholders,
-      });
+      }));
 
       return NextResponse.json({
-        success: result.success,
-        message: result.success ? `ส่งอีเมลทดสอบไปยัง ${email} สำเร็จ` : (result.error || 'ส่งเมลทดสอบล้มเหลว'),
+        success: result.ok,
+        message: result.ok ? `ส่งอีเมลทดสอบไปยัง ${email} สำเร็จ` : (result.error || 'ส่งเมลทดสอบล้มเหลว'),
       });
     }
 
@@ -132,6 +133,18 @@ async function handlePOST(req: NextRequest) {
         },
       });
 
+      // รหัสการลงทะเบียนจริงจากฟังก์ชันกลางเดียวกับบัตรเข้างาน (เฉพาะผู้ที่อนุมัติแล้ว) ดึงเฉพาะเมื่อข้อความใช้ตัวแปรนี้
+      const codeByAttendance = new Map<bigint, string>();
+      const codeByEmail = new Map<string, string>();
+      if (meeting && !body.countOnly && /{{\s*ticket_code\s*}}/i.test(`${subject} ${content}`)) {
+        const computed = await computeEventAttendees(targetMeetingId);
+        for (const p of computed.attendees) {
+          if (!p.ticketCode) continue;
+          codeByAttendance.set(p.attendanceId, p.ticketCode);
+          if (p.email) codeByEmail.set(p.email.toLowerCase(), p.ticketCode);
+        }
+      }
+
       recipients = attendees
         .map((a) => {
           const name = a.members?.fullNameTh || a.attendee_name || 'ผู้เข้าร่วมประชุม';
@@ -141,7 +154,7 @@ async function handlePOST(req: NextRequest) {
             email,
             memberNo: a.member_no || undefined,
             meetingName: meeting?.meeting_name,
-            ticketCode: a.member_no ? `TSRM-${a.member_no}` : undefined,
+            ticketCode: codeByAttendance.get(a.attendance_id) || codeByEmail.get(email.trim().toLowerCase()),
           };
         })
         .filter((r) => r.email && r.email.includes('@'));
@@ -188,7 +201,7 @@ async function handlePOST(req: NextRequest) {
         },
         meetingName: r.meetingName,
       });
-      return { ok: result.success, error: result.error, rateLimited: result.rateLimited };
+      return toBulkItemResult(result);
     }, { resumable: true });
 
     // รายการที่ยังไม่ได้ส่ง (โดนจำกัด/ถึงเพดานโควตา) ไม่นับเป็นส่งแล้ว กดส่งอีกครั้งจะส่งต่อ
@@ -217,4 +230,5 @@ async function handlePOST(req: NextRequest) {
   }
 }
 
-export const POST = withAdminAudit(handlePOST, { target: 'email', action: 'send' });
+// countOnly แค่นับผู้รับ ไม่ได้ส่งอะไร จึงไม่บันทึก
+export const POST = withAdminAudit(handlePOST, { target: 'email', action: 'send', skip: (b) => b?.countOnly === true });

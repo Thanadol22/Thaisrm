@@ -2,12 +2,22 @@
 // ใช้ SMTP ปลอมในไฟล์นี้ (127.0.0.1 พอร์ตแยก) ไม่มีอีเมลออกนอกเครื่อง ผู้รับเป็นโดเมน .invalid
 import net from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { runBulkSend, sendInParallel, emailSendConcurrency, type BulkItemResult } from '@/lib/services/bulkEmailSender';
+import { runBulkSend, sendInParallel, toBulkItemResult, emailSendConcurrency, type BulkItemResult } from '@/lib/services/bulkEmailSender';
 import { isRateLimitSmtpError, sendCustomBroadcastEmail } from '@/lib/email';
 import { EMAIL_LOG_PREFIX, getEmailQuotaStatus } from '@/lib/services/emailLog';
 import prisma from '@/lib/prisma';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+describe('toBulkItemResult', () => {
+  it('ไม่ได้ตั้งค่า SMTP ไม่นับว่าส่งสำเร็จ', () => {
+    expect(toBulkItemResult({ success: true, fallback: true })).toMatchObject({ ok: false, fallback: true });
+  });
+  it('ส่งจริงสำเร็จ และส่งต่อสาเหตุเมื่อไม่สำเร็จ', () => {
+    expect(toBulkItemResult({ success: true, fallback: false }).ok).toBe(true);
+    expect(toBulkItemResult({ success: false, error: 'x', rateLimited: true })).toEqual({ ok: false, error: 'x', rateLimited: true });
+  });
+});
 
 describe('sendInParallel', () => {
   it('ส่งพร้อมกันไม่เกินจำนวนที่กำหนด และคืนผลตามลำดับเดิม', async () => {
