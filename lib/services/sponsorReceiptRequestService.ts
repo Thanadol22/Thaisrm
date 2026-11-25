@@ -257,19 +257,27 @@ export async function createSponsorReceiptRequest(
     label,
     amount,
   }));
-  const row = await prisma.sponsor_receipt_requests.create({
-    data: {
-      sponsor_id: sponsor.id,
-      items: stored as object[],
-      total_amount: stored.reduce((s, i) => s + (i.amount || 0), 0),
-      payer_name: payer.payerName,
-      branch_name: payer.branchName || null,
-      payer_address: payer.payerAddress,
-      payer_tax_id: payer.payerTaxId,
-      payer_phone: payer.payerPhone || null,
-      note: payer.note || null,
-    },
+  // กันกดส่งซ้อน: ล็อกต่อบริษัทแล้วตรวจคำขอที่มีผลอยู่ซ้ำ คำขอที่สองจะเห็นคำขอแรก
+  const row = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`receipt-request:${sponsor.id}`}))`;
+    const active = await tx.sponsor_receipt_requests.findMany({ where: { sponsor_id: sponsor.id, status: { in: ACTIVE_STATUSES } }, select: { items: true } });
+    const requested = activeItemKeys(active);
+    if (stored.some((i) => requested.has(itemKey(i)))) return null;
+    return tx.sponsor_receipt_requests.create({
+      data: {
+        sponsor_id: sponsor.id,
+        items: stored as object[],
+        total_amount: stored.reduce((s, i) => s + (i.amount || 0), 0),
+        payer_name: payer.payerName,
+        branch_name: payer.branchName || null,
+        payer_address: payer.payerAddress,
+        payer_tax_id: payer.payerTaxId,
+        payer_phone: payer.payerPhone || null,
+        note: payer.note || null,
+      },
+    });
   });
+  if (!row) return { ok: false, message: 'รายการที่เลือกส่งคำขอใบเสร็จไปแล้ว กรุณาโหลดหน้าใหม่' };
   return { ok: true, request: serializeSponsorReceiptRequest(row) };
 }
 

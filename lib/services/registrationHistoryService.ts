@@ -194,7 +194,17 @@ export async function searchPeople(rawQuery: string): Promise<HistoryPerson[]> {
 
 /* ─── ประวัติรายบุคคล ───────────────────────────────────────────────── */
 
-type PersonRef = { memberNo: string | null; name: string; email: string; phone: string };
+type PersonRef = {
+  memberNo: string | null;
+  name: string;
+  email: string;
+  phone: string;
+  /**
+   * หน้าที่เจ้าตัวเปิดเอง: ชื่อและเบอร์ในทะเบียนแก้เองได้ จึงใช้จับคู่ไม่ได้ (จะเห็นรายการของคนชื่อเดียวกัน)
+   * ใช้ชื่อที่บันทึกไว้ในสิทธิ์เข้าร่วมของรอบนั้นแทน
+   */
+  selfService?: boolean;
+};
 
 export async function resolvePerson(params: { memberNo?: string | null; name?: string | null; email?: string | null }) {
   if (params.memberNo) {
@@ -278,7 +288,8 @@ const fmtDateTime = (d: Date | null | undefined) =>
       }) + ' น.'
     : '';
 
-export async function getRegistrationHistory(ref: PersonRef): Promise<HistoryMeeting[]> {
+export async function getRegistrationHistory(person: PersonRef): Promise<HistoryMeeting[]> {
+  const ref: PersonRef = person.selfService ? { ...person, name: '', phone: '' } : person;
   const no = ref.memberNo ? String(ref.memberNo).trim() : null;
   const noVariants = memberNoVariants(no);
 
@@ -296,11 +307,14 @@ export async function getRegistrationHistory(ref: PersonRef): Promise<HistoryMee
     include: { members: { select: { email: true, mobile: true } } },
   });
 
+  const recordedNames = new Map(person.selfService ? attendances.map((a) => [a.meeting_id, normalizeName(a.attendee_name)]) : []);
+
   // 2. รายการลงทะเบียน: ค้นแบบหยาบจากคอลัมน์และข้อความใน selected_activities แล้วตรวจซ้ำทีละรายการ
   const needles = [
     ...noVariants.map((v) => `%"${v}"%`),
     ...(ref.email ? [`%${ref.email}%`] : []),
     ...(ref.name ? [`%${ref.name}%`] : []),
+    ...[...recordedNames.values()].filter(Boolean).map((n) => `%${n}%`),
   ];
   const candidateIds = needles.length
     ? await prisma.$queryRaw<Array<{ id: bigint }>>`
@@ -308,7 +322,8 @@ export async function getRegistrationHistory(ref: PersonRef): Promise<HistoryMee
         WHERE selected_activities::text ILIKE ANY (${needles}::text[])
            OR member_no = ANY (${noVariants}::text[])
            OR (${ref.email} <> '' AND lower(guest_email) = lower(${ref.email}))
-           OR (${ref.name} <> '' AND guest_name = ${ref.name})`
+           OR (${ref.name} <> '' AND guest_name = ${ref.name})
+           OR guest_name = ANY (${[...recordedNames.values()].filter(Boolean)}::text[])`
     : [];
   const candidates = candidateIds.length
     ? await prisma.payment_slips.findMany({
@@ -332,7 +347,7 @@ export async function getRegistrationHistory(ref: PersonRef): Promise<HistoryMee
     : [];
   const slips = candidates.filter((s) => {
     const payload = parseActivities(s.selected_activities);
-    return !NON_MEETING_TYPES.has(payload?.type) && slipBelongsTo(s, ref);
+    return !NON_MEETING_TYPES.has(payload?.type) && slipBelongsTo(s, { ...ref, name: ref.name || recordedNames.get(s.meeting_id) || '' });
   });
 
   // 3. ชื่อที่บริษัทส่งมา

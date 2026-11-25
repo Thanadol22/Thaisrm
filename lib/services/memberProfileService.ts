@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma';
 import { cleanNameFields } from '@/lib/personName';
+import { hasInvalidMemberDoc, MEMBER_DOC_INVALID_MESSAGE } from '@/lib/slipUrl';
 import { missingFieldsMessage, missingMemberProfileFields, type MemberProfileFields } from '@/lib/validators/memberProfileRequired';
 
 /**
@@ -104,8 +105,12 @@ export async function updateMemberProfile(
   const rawEducations: EducationInput[] | null = Array.isArray(body.educations)
     ? body.educations.filter((e): e is EducationInput => Boolean(e) && typeof e === 'object')
     : null;
-  const current = await prisma.member.findUnique({ where: { member_no: memberNo }, select: { email: true } });
+  const current = await prisma.member.findUnique({
+    where: { member_no: memberNo },
+    select: { email: true, photo_url: true, degree_cert_doc: true, work_cert_doc: true, fellow_proof_doc: true, medical_proof_doc: true },
+  });
   if (!current) return { ok: false, status: 404, message: 'ไม่พบข้อมูลสมาชิกในระบบ' };
+  if (hasInvalidMemberDoc(body, current)) return { ok: false, status: 400, message: MEMBER_DOC_INVALID_MESSAGE };
 
   // ตัวตรวจช่องว่างรับค่าชนิดใดก็ได้ (ตรวจด้วย isBlankValue)
   const missing = missingMemberProfileFields({

@@ -13,15 +13,16 @@ export async function GET(req: NextRequest) {
 
     const m = await prisma.member.findUnique({
       where: { member_no: account.id },
-      select: { member_no: true, fullNameTh: true, email: true, mobile: true },
+      select: { member_no: true, email: true },
     });
     if (!m) return unauthorized();
 
     const meetings = await getRegistrationHistory({
       memberNo: m.member_no,
-      name: m.fullNameTh.trim().replace(/\s+/g, ' '),
+      name: '',
       email: m.email || '',
-      phone: m.mobile || '',
+      phone: '',
+      selfService: true,
     });
 
     return accountJson(account, { success: true, meetings });

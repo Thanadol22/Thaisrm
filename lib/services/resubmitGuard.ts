@@ -2,6 +2,7 @@ import prisma from '@/lib/prisma';
 import { memberNameMatches, memberNoWhere } from '@/lib/memberRules';
 import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind';
 import { carriesPriorEntitlement } from '@/lib/services/registrationAddOnService';
+import { isMemberDocUrl, MEMBER_DOC_FIELDS } from '@/lib/slipUrl';
 
 /**
  * ขอบเขตการแก้ข้อมูลจากหน้าสาธารณะ (ลิงก์ส่งสลิปใหม่ และใบสมัครสมาชิก)
@@ -28,6 +29,7 @@ export function publicApplicant(raw: unknown): Dict {
   const source = raw && typeof raw === 'object' ? (raw as Dict) : {};
   const out: Dict = {};
   for (const key of APPLICANT_FIELDS) if (source[key] !== undefined) out[key] = source[key];
+  for (const key of MEMBER_DOC_FIELDS) if (out[key] && !isMemberDocUrl(out[key])) out[key] = '';
   out.membership_type = 'Regular';
   out.membership_status = 'Active';
   return out;

@@ -81,7 +81,8 @@ export async function POST(request: NextRequest) {
     }
 
     const timestamp = Date.now();
-    const safeName = sanitizeFileName(file.name);
+    // นามสกุลตามเนื้อไฟล์จริงเสมอ: ชื่อ .html/.svg ที่ขึ้นต้นด้วยหัวไฟล์รูปจะถูกเปิดเป็นหน้าเว็บบนโดเมนนี้ไม่ได้
+    const safeName = `${sanitizeFileName(file.name).replace(/(\.[a-zA-Z0-9]*)+$/, '') || 'file'}.${validation.extension}`;
     const filename = `${timestamp}_${safeName}`;
 
     // Target directory: public/uploads/<folder>

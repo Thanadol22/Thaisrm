@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import { getClientIp, checkRateLimitAsync } from '@/lib/security/rateLimiter';
 import { extractOtpSessionFromRequest } from '@/lib/security/otpSessionAuth';
 import { missingFieldsMessage, missingMemberProfileFields } from '@/lib/validators/memberProfileRequired';
+import { hasInvalidMemberDoc, MEMBER_DOC_INVALID_MESSAGE } from '@/lib/slipUrl';
 import { memberEmailConflict } from '@/lib/validators/accountEmail';
 
 export const dynamic = 'force-dynamic';
@@ -84,7 +85,7 @@ export async function POST(req: NextRequest) {
       where: {
         member_no: verifiedMemberNo,
       },
-      select: { member_no: true, email: true },
+      select: { member_no: true, email: true, photo_url: true, degree_cert_doc: true, work_cert_doc: true },
     });
 
     if (!memberCheck) {
@@ -92,6 +93,10 @@ export async function POST(req: NextRequest) {
         { success: false, message: 'ไม่พบข้อมูลสมาชิกในระบบ' },
         { status: 404 }
       );
+    }
+
+    if (hasInvalidMemberDoc(body, memberCheck)) {
+      return NextResponse.json({ success: false, message: MEMBER_DOC_INVALID_MESSAGE }, { status: 400 });
     }
 
     // ─── Step 3: ตรวจสอบและอัปเดตอีเมล (กรณีเปลี่ยนอีเมลใหม่) ───────────────────
