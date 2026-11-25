@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withAdminAudit } from '@/lib/services/adminAuditService';
 import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
-import { isCouponApplicableToActivities, retireUsedSponsorCoupon } from '@/lib/services/sponsorCouponService';
+import { couponBelongsToSponsor, isCouponApplicableToActivities, isCouponExpired, retireUsedSponsorCoupon } from '@/lib/services/sponsorCouponService';
 import crypto from 'crypto';
 import { resolveSponsorAccess, SPONSOR_SESSION_EXPIRED_MESSAGE } from '@/lib/security/sponsorAccess';
 import { sendAttendeeTicketEmail, sendAttendeeSponsoredRegistrationEmail, sendRegistrationApprovedEmail } from '@/lib/email';
-import { isActiveMembershipStatus } from '@/lib/memberRules';
+import { isActiveMembershipStatus, memberNameMatches } from '@/lib/memberRules';
 import { isCompletePosition, MEDICAL_LICENSE_REQUIRED_MESSAGE, memberPositionOf, missingScientistLicense, registrationPositionOf } from '@/lib/memberPosition';
 import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
 
@@ -28,6 +28,7 @@ interface MemberEntry {
 }
 
 async function handlePOST(req: NextRequest) {
+  let releaseUnused: (() => Promise<void>) | null = null;
   try {
     const body = cleanNameFields(await req.json());
     const {
@@ -122,6 +123,19 @@ async function handlePOST(req: NextRequest) {
         },
       });
     }
+    const isAdmin = access.ok && access.isAdmin;
+    const couponLeft = (c: any) => Math.max(0, (c?.max_uses || 0) - (c?.used_count || 0));
+    if (couponCode && !isAdmin) {
+      let couponError = '';
+      if (!couponRecord) couponError = 'ไม่พบรหัสคูปองนี้ หรือถูกปิดใช้งานแล้ว';
+      else if (!(await couponBelongsToSponsor(couponRecord.company_name, sponsor.name))) couponError = 'รหัสคูปองนี้เป็นของบริษัทอื่น กรุณาใช้คูปองของบริษัทท่าน';
+      else if (couponRecord.meeting_id && couponRecord.meeting_id !== meetingId) couponError = 'รหัสคูปองนี้ไม่ตรงกับรอบการประชุมที่เลือก';
+      else if (isCouponExpired(couponRecord)) couponError = 'รหัสคูปองนี้หมดอายุแล้ว';
+      else if (couponLeft(couponRecord) < requestedCount) couponError = `รหัสคูปองนี้เหลือ ${couponLeft(couponRecord)} สิทธิ์ แต่ส่งรายชื่อมา ${requestedCount} ท่าน`;
+      if (couponError) {
+        return NextResponse.json({ success: false, message: couponError, code: 'COUPON_INVALID' }, { status: 400 });
+      }
+    }
     if (!couponRecord) {
       couponRecord = await (prisma as any).coupons.findFirst({
         where: {
@@ -134,7 +148,11 @@ async function handlePOST(req: NextRequest) {
     }
 
     // ช่องทางนี้ลงทะเบียนเฉพาะการประชุมหลัก: คูปองที่ไม่ครอบคลุมการประชุมหลักจะไม่ถูกนับการใช้สิทธิ์
-    const couponNotApplicable = Boolean(couponRecord) && !isCouponApplicableToActivities(couponRecord, []);
+    // คูปองที่ระบบเติมให้เองแต่หมดอายุหรือสิทธิ์ไม่พอ ไม่นับเป็นการใช้คูปอง
+    const couponNotApplicable =
+      Boolean(couponRecord) &&
+      (!isCouponApplicableToActivities(couponRecord, []) ||
+        (!isAdmin && (isCouponExpired(couponRecord) || couponLeft(couponRecord) < requestedCount)));
     if (couponNotApplicable) {
       couponRecord = null;
     }
@@ -145,6 +163,51 @@ async function handlePOST(req: NextRequest) {
     // 5. ดำเนินการตรวจสอบและบันทึกข้อมูลสมาชิกแต่ละคน
     const results: any[] = [];
     const errors: string[] = [];
+
+    // จองที่นั่งและสิทธิ์คูปองก่อนบันทึกด้วยเงื่อนไขในคำสั่งเดียว กันส่งพร้อมกันแล้วใช้เกิน
+    // คืนส่วนที่ไม่ได้ใช้ (รายชื่อที่ไม่ผ่าน หรือบันทึกไม่สำเร็จ) ใน finally
+    const limitSeats = Boolean(quota && quota.quota_seats > 0 && !isAdmin);
+    if (quota) {
+      const reserved = limitSeats
+        ? await prisma.$executeRaw`
+            UPDATE sponsor_quotas SET used_seats = used_seats + ${requestedCount}, updated_at = NOW()
+            WHERE id = ${quota.id} AND used_seats + ${requestedCount} <= quota_seats`
+        : await prisma.$executeRaw`
+            UPDATE sponsor_quotas SET used_seats = used_seats + ${requestedCount}, updated_at = NOW() WHERE id = ${quota.id}`;
+      if (reserved === 0) {
+        return NextResponse.json(
+          { success: false, message: 'ที่นั่งของบริษัทเพิ่งถูกใช้ไปโดยรายการอื่น กรุณาโหลดหน้าใหม่แล้วตรวจสอบที่นั่งคงเหลือ', code: 'QUOTA_EXCEEDED' },
+          { status: 409 }
+        );
+      }
+    }
+    if (couponRecord) {
+      const reserved = isAdmin
+        ? await prisma.$executeRaw`
+            UPDATE coupons SET used_count = used_count + ${requestedCount}, updated_at = NOW() WHERE id = ${couponRecord.id}`
+        : await prisma.$executeRaw`
+            UPDATE coupons SET used_count = used_count + ${requestedCount}, updated_at = NOW()
+            WHERE id = ${couponRecord.id} AND is_active = true AND used_count + ${requestedCount} <= max_uses`;
+      if (reserved === 0) {
+        if (quota) {
+          await prisma.$executeRaw`UPDATE sponsor_quotas SET used_seats = GREATEST(0, used_seats - ${requestedCount}) WHERE id = ${quota.id}`;
+        }
+        return NextResponse.json(
+          { success: false, message: 'สิทธิ์คูปองเพิ่งถูกใช้ไปโดยรายการอื่น กรุณาตรวจสอบคูปองอีกครั้ง', code: 'COUPON_QUOTA_EXCEEDED' },
+          { status: 409 }
+        );
+      }
+    }
+    releaseUnused = async () => {
+      const unused = requestedCount - results.length;
+      if (unused <= 0) return;
+      if (quota) {
+        await prisma.$executeRaw`UPDATE sponsor_quotas SET used_seats = GREATEST(0, used_seats - ${unused}) WHERE id = ${quota.id}`;
+      }
+      if (couponRecord) {
+        await prisma.$executeRaw`UPDATE coupons SET used_count = GREATEST(0, used_count - ${unused}) WHERE id = ${couponRecord.id}`;
+      }
+    };
 
     for (let i = 0; i < members.length; i++) {
       const entry: MemberEntry = members[i];
@@ -162,6 +225,12 @@ async function handlePOST(req: NextRequest) {
 
       if (!dbMember) {
         errors.push(`ลำดับที่ ${i + 1}: ไม่พบสมาชิกหมายเลข ${entry.memberNo} ในระบบ`);
+        continue;
+      }
+
+      // กฎข้อ 10: ชื่อที่ส่งมาต้องตรงกับเลขสมาชิก (หน้าเว็บตรวจแล้ว แต่คำขอส่งตรงได้)
+      if (!isAdmin && !memberNameMatches({ nameTh: entry.fullName, nameEn: entry.fullName }, dbMember)) {
+        errors.push(`ลำดับที่ ${i + 1}: เลขสมาชิก ${entry.memberNo} ไม่ตรงกับชื่อในระบบ`);
         continue;
       }
 
@@ -436,29 +505,12 @@ async function handlePOST(req: NextRequest) {
       }
     }
 
-    // 6. อัปเดตโควต้าที่ใช้ไปใน sponsor_quotas
-    if (quota) {
-      await (prisma as any).sponsor_quotas.update({
-        where: { id: quota.id },
-        data: {
-          used_seats: {
-            increment: results.length,
-          },
-        },
-      });
-    }
+    // 6. คืนที่นั่งและสิทธิ์คูปองของรายชื่อที่ไม่ผ่าน (จองไว้ก่อนบันทึกแล้ว)
+    await releaseUnused();
+    releaseUnused = null;
 
-    // 7. อัปเดต used_count ในคูปอง (ถ้ามีการใช้คูปองแยก)
+    // 7. ปิดรหัสคูปองที่ใช้แล้ว
     if (couponRecord) {
-      await (prisma as any).coupons.update({
-        where: { id: couponRecord.id },
-        data: {
-          used_count: {
-            increment: results.length,
-          },
-        },
-      });
-
       // คูปองบริษัทใช้ได้ 1 ครั้ง: ปิดรหัสที่ใช้แล้วและออกรหัสใหม่สำหรับสิทธิ์คงเหลือ
       if (results.length > 0) {
         try {
@@ -481,6 +533,10 @@ async function handlePOST(req: NextRequest) {
       { success: false, message: 'เกิดข้อผิดพลาดในการลงทะเบียนกลุ่ม กรุณาลองใหม่อีกครั้ง' },
       { status: 500 }
     );
+  } finally {
+    if (releaseUnused) {
+      await releaseUnused().catch((err) => console.error('[SubmitGroupRegistration] Failed to release reserved seats:', err));
+    }
   }
 }
 

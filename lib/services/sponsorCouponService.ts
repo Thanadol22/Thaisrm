@@ -139,6 +139,20 @@ export function isCouponExpired(coupon: { expire_date?: Date | string | null }, 
   return new Date(coupon.expire_date) < today;
 }
 
+/**
+ * คูปองนี้เป็นของบริษัทหรือไม่ (เทียบชื่อบริษัท)
+ * ชื่อในคูปองที่ไม่ตรงกับบริษัทใดเลย (แอดมินพิมพ์เอง) ให้บริษัทที่ยืนยันตัวตนแล้วใช้ได้
+ */
+export async function couponBelongsToSponsor(couponCompany: string, sponsorName: string): Promise<boolean> {
+  const key = (v: string) => v.trim().replace(/\s+/g, ' ').toLowerCase();
+  if (key(couponCompany) === key(sponsorName)) return true;
+  const owner = await prisma.sponsors.findFirst({
+    where: { name: { equals: couponCompany.trim(), mode: 'insensitive' } },
+    select: { id: true },
+  });
+  return !owner;
+}
+
 export async function ensureActiveSponsorCoupon(
   sponsor: SponsorRef,
   meetingIdInput?: string | null

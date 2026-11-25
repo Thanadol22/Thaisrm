@@ -46,8 +46,10 @@ import {
   ONLINE_MEMBERS_ONLY_MESSAGE,
   wantsOnlineMain,
 } from '@/lib/services/onlineEligibilityService';
-import { computeMinimumRegistrationTotal } from '@/lib/services/registrationPricingService';
-import { resolveSponsorAccess } from '@/lib/security/sponsorAccess';
+import { computeMinimumRegistrationTotal, computeRegistrationPrices } from '@/lib/services/registrationPricingService';
+import { findDuplicateAttendee, guardGroupAttendee, guardIndividualPayload, UnknownActivityError } from '@/lib/services/registrationActivityGuard';
+import { resolveSponsorAccess, SPONSOR_SESSION_EXPIRED_MESSAGE } from '@/lib/security/sponsorAccess';
+import { couponBelongsToSponsor } from '@/lib/services/sponsorCouponService';
 import { generateUniqueTicketCode, newSlipId } from '@/lib/services/ticketCodeService';
 import { receiptRequestError, sanitizeReceiptRequest } from '@/lib/receiptRequest';
 import { memberNameMatches, memberNoWhere } from '@/lib/memberRules';
@@ -91,7 +93,7 @@ async function handlePOST(
       transferTime,
       refNo,
       slipUrl,
-      selectedActivities,
+      selectedActivities: rawSelectedActivities,
       couponCode,
       originalAmount,
       isPayLater,
@@ -127,6 +129,15 @@ async function handlePOST(
         { success: false, error: 'Meeting not found' },
         { status: 404 }
       );
+    }
+
+    // กิจกรรมต้องมีในงานนี้ และใช้ชื่อ ชนิด วันที่จากฐานข้อมูลเท่านั้น (กันปลอมกิจกรรมราคา 0 แล้วได้บัตรหลักสูตรอื่น)
+    // ฟอร์มเฉพาะตรวจรายการของฟอร์มเองด้านล่าง ส่วนแอดมินทำรายการแทนได้ตามเดิม
+    const isAdminRequest = Boolean(getAdminSessionFromRequest(request));
+    const guardOptions = { rejectUnknown: !isAdminRequest && !body.specialFormId };
+    const selectedActivities: any = isGroup ? rawSelectedActivities : guardIndividualPayload(rawSelectedActivities, meeting, guardOptions);
+    if (isGroup && Array.isArray(attendees)) {
+      for (const att of attendees) if (att && typeof att === 'object') guardGroupAttendee(att, meeting, guardOptions);
     }
 
     // บังคับตำแหน่ง และเลข ว. ของตำแหน่ง 1 RM / 2 Fellow RM (หน้าเว็บบังคับแล้ว ตรวจซ้ำฝั่งเซิร์ฟเวอร์)
@@ -198,24 +209,16 @@ async function handlePOST(
       }
 
       // ห้ามใส่ผู้ลงทะเบียนคนเดียวกันซ้ำในรายการเดียว (เทียบเลขสมาชิก หรืออีเมลของบุคคลทั่วไป)
-      const seenAttendeeKeys = new Map<string, number>();
-      for (let i = 0; i < attendees.length; i++) {
-        const att = attendees[i];
-        const attMemberNo = att?.memberNo ? String(att.memberNo).trim().replace(/^0+/, '') : '';
-        const attEmail = att?.email ? String(att.email).trim().toLowerCase() : '';
-        const key = attMemberNo ? `m:${attMemberNo}` : attEmail ? `e:${attEmail}` : '';
-        if (!key) continue;
-        if (seenAttendeeKeys.has(key)) {
-          return NextResponse.json(
-            {
-              success: false,
-              error: `ผู้ลงทะเบียนลำดับที่ ${i + 1} ซ้ำกับลำดับที่ ${seenAttendeeKeys.get(key)! + 1} กรุณาตรวจสอบรายชื่ออีกครั้ง`,
-              code: 'DUPLICATE_REGISTRATION',
-            },
-            { status: 400 }
-          );
-        }
-        seenAttendeeKeys.set(key, i);
+      const duplicate = findDuplicateAttendee(attendees);
+      if (duplicate) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `ผู้ลงทะเบียนลำดับที่ ${duplicate.index + 1} ซ้ำกับลำดับที่ ${duplicate.firstIndex + 1} กรุณาตรวจสอบรายชื่ออีกครั้ง`,
+            code: 'DUPLICATE_REGISTRATION',
+          },
+          { status: 400 }
+        );
       }
 
       // ผู้ที่ลงทะเบียนงานนี้แล้ว (จากบริษัทใดหรือช่องทางใดก็ได้): ลงได้เฉพาะกิจกรรมเพิ่มเติม (isAddOn)
@@ -307,6 +310,20 @@ async function handlePOST(
           if (couponError) {
             return NextResponse.json({ success: false, error: couponError }, { status: 400 });
           }
+        }
+      }
+
+      // คูปองใช้ได้เฉพาะตัวแทนบริษัทที่ยืนยันตัวตนแล้ว และต้องเป็นคูปองของบริษัทนั้น (ฟอร์มเฉพาะตรวจเองด้านล่าง)
+      if (groupCoupon && !isAdminRequest && !body.specialFormId) {
+        const access = resolveSponsorAccess(request, body.sponsorId);
+        const couponSponsor = access.ok
+          ? await prisma.sponsors.findFirst({ where: { id: String(body.sponsorId), is_active: true }, select: { name: true } })
+          : null;
+        if (!couponSponsor) {
+          return NextResponse.json({ success: false, error: SPONSOR_SESSION_EXPIRED_MESSAGE, code: 'SPONSOR_SESSION_EXPIRED' }, { status: 401 });
+        }
+        if (!(await couponBelongsToSponsor(groupCoupon.company_name, couponSponsor.name))) {
+          return NextResponse.json({ success: false, error: 'รหัสคูปองนี้เป็นของบริษัทอื่น กรุณาใช้คูปองของบริษัทท่าน', code: 'COUPON_NOT_OWNED' }, { status: 403 });
         }
       }
 
@@ -444,8 +461,9 @@ async function handlePOST(
       }
 
       // ยอดชำระต้องไม่ต่ำกว่ายอดที่คำนวณจากเซิร์ฟเวอร์ (ฟอร์มเฉพาะคำนวณแล้วด้านบน / แอดมินทำรายการแทนได้ตามเดิม)
+      let groupPrices: Awaited<ReturnType<typeof computeRegistrationPrices>> | null = null;
       if (!specialFormMeta && !getAdminSessionFromRequest(request)) {
-        const minimumTotal = await computeMinimumRegistrationTotal({
+        groupPrices = await computeRegistrationPrices({
           meeting,
           coupon: groupCoupon,
           attendees: attendees.map((att: any) => ({
@@ -455,6 +473,7 @@ async function handlePOST(
             isAddOn: Boolean(att?.isAddOn),
           })),
         });
+        const minimumTotal = groupPrices.reduce((sum, p) => sum + p.net, 0);
         if (numericAmount < minimumTotal) {
           console.warn(`[register] group amount ${numericAmount} below server total ${minimumTotal} meeting="${meetingId}"`);
           return NextResponse.json(
@@ -466,6 +485,21 @@ async function handlePOST(
             { status: 400 }
           );
         }
+      }
+
+      // ส่วนลดรายคนใช้ค่าที่เซิร์ฟเวอร์คำนวณ: การตัดสิทธิ์คูปองนับจากค่านี้ ถ้าเชื่อหน้าเว็บ คำขอที่ส่งส่วนลดเป็น 0
+      // จะได้ราคาหลังหักคูปองโดยไม่เสียสิทธิ์ (จ่ายเต็มราคาแล้วไม่นับว่าใช้คูปอง)
+      if (groupPrices && numericAmount < groupPrices.reduce((sum, p) => sum + p.original, 0)) {
+        groupPrices.forEach((p, i) => {
+          const att = attendees[i];
+          if (Number(att.discountTotal || att.discountAmount || 0) === p.discount) return;
+          att.discountTotal = p.discount;
+          att.discountAmount = p.discount;
+          att.originalTotal = p.original;
+          att.subtotal = p.original;
+          att.netPrice = p.net;
+          att.price = p.net;
+        });
       }
 
       // กฎข้อ 10: เลขสมาชิกต้องมีจริงและตรงกับชื่อในระบบ ตรวจที่เซิร์ฟเวอร์ด้วย เพราะหน้าเว็บล็อกชื่อไว้แต่คำขอส่งตรงได้
@@ -1608,6 +1642,9 @@ async function handlePOST(
         { success: false, error: error.message, code: 'SEATS_UNAVAILABLE', shortages: error.shortages },
         { status: 409 }
       );
+    }
+    if (error instanceof UnknownActivityError) {
+      return NextResponse.json({ success: false, error: error.message, code: 'UNKNOWN_ACTIVITY' }, { status: 400 });
     }
     if (error instanceof CouponQuotaExceededError) {
       return NextResponse.json(

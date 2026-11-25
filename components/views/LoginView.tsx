@@ -45,6 +45,7 @@ import {
 import { formatLabel } from '@/lib/services/attendanceFormatService';
 import { changeFormatFee, configuredProgramFormat, effectiveProgramFormat, isMainProgram, programFormatOf, programPrice } from '@/lib/registrationRules';
 import { isActiveMembershipStatus, MEMBER_NO_MAX_LENGTH, sameMemberNo } from '@/lib/memberRules';
+import { findDuplicateAttendee } from '@/lib/services/registrationActivityGuard';
 import { localizedDateText, thaiDateTextToEnglish } from '@/lib/thaiDateText';
 import { usePublicSettings } from '@/lib/usePublicSettings';
 import { TsrmLogo } from '@/components/TsrmLogo';
@@ -1443,6 +1444,18 @@ export function LoginView({
         setActiveAttendeeIdx(i);
         return;
       }
+    }
+
+    // คนเดียวกันซ้ำในกลุ่ม: เตือนก่อนถึงหน้าชำระเงิน (เซิร์ฟเวอร์ปฏิเสธด้วยกฎเดียวกัน)
+    const duplicate = regMode === 'group' ? findDuplicateAttendee(attendeesToSubmit) : null;
+    if (duplicate) {
+      alert(
+        lang === 'th'
+          ? `ผู้ลงทะเบียนคนที่ ${duplicate.index + 1} ซ้ำกับคนที่ ${duplicate.firstIndex + 1} กรุณาตรวจสอบเลขสมาชิกหรืออีเมลอีกครั้ง`
+          : `Attendee #${duplicate.index + 1} is the same person as #${duplicate.firstIndex + 1}. Please check the member ID or email.`
+      );
+      setActiveAttendeeIdx(duplicate.index);
+      return;
     }
 
     const receiptError = receiptRequestError(receiptRequest, lang, { isGroup: regMode === 'group' });

@@ -53,12 +53,12 @@ function resolveMeetingActivities(requested: any[], meeting: any): any[] {
   });
 }
 
-/** ยอดขั้นต่ำที่ต้องชำระของผู้ลงทะเบียนทุกคนรวมกัน */
-export async function computeMinimumRegistrationTotal(params: {
+/** ราคาเต็มและส่วนลดคูปองของผู้ลงทะเบียนแต่ละคน คำนวณฝั่งเซิร์ฟเวอร์ */
+export async function computeRegistrationPrices(params: {
   meeting: any;
   attendees: PricingAttendee[];
   coupon?: PricingCoupon;
-}): Promise<number> {
+}): Promise<Array<{ original: number; discount: number; net: number }>> {
   const { meeting, attendees } = params;
   const coupon = params.coupon || null;
   const pool = createCouponPool(coupon?.discount_type, {
@@ -67,7 +67,7 @@ export async function computeMinimumRegistrationTotal(params: {
   });
   const memberCache = new Map<string, boolean>();
 
-  let total = 0;
+  const prices: Array<{ original: number; discount: number; net: number }> = [];
   for (const att of attendees) {
     const isMem = await isActiveMember(att.memberNo, memberCache);
     const acts = resolveMeetingActivities(att.activities, meeting).filter((a) => a.type !== 'unknown');
@@ -79,7 +79,17 @@ export async function computeMinimumRegistrationTotal(params: {
     }));
     const original = items.reduce((sum, i) => sum + i.price, 0);
     const { discount } = applyCouponToAttendee(pool, items, { isActiveMember: isMem, isAddOn: att.isAddOn });
-    total += Math.max(0, original - discount);
+    prices.push({ original, discount, net: Math.max(0, original - discount) });
   }
-  return total;
+  return prices;
+}
+
+/** ยอดขั้นต่ำที่ต้องชำระของผู้ลงทะเบียนทุกคนรวมกัน */
+export async function computeMinimumRegistrationTotal(params: {
+  meeting: any;
+  attendees: PricingAttendee[];
+  coupon?: PricingCoupon;
+}): Promise<number> {
+  const prices = await computeRegistrationPrices(params);
+  return prices.reduce((sum, p) => sum + p.net, 0);
 }
