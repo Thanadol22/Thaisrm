@@ -37,7 +37,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { meetingTypeOf } from '@/lib/registrationRules';
-import { getEventDayChoices } from '@/lib/eventDays';
+import { eventActivitiesError, formatSelectedDays, getEventDayChoices, withCurrentDates } from '@/lib/eventDays';
 
 export interface AddMeetingPanelProps {
   /** การประชุมที่มีอยู่ (ใหม่สุดก่อน) ใช้คัดลอกราคาเป็นจุดตั้งต้น */
@@ -153,7 +153,8 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
         const individualChoices = dayChoices.filter((c) => c.id !== 'all');
         const individualIds = individualChoices.map((c) => c.id);
 
-        let currentSelected = act.selectedDays || [];
+        // วันที่อยู่นอกช่วงปัจจุบัน (แอดมินเปลี่ยนช่วงวันแล้ว) ตัดออก ไม่อย่างนั้นจะเอาออกเองไม่ได้
+        let currentSelected = (act.selectedDays || []).filter((id) => individualIds.includes(id));
         if (currentSelected.length === 0 && act.date) {
           const matchSingle = individualChoices.find((c) => c.value === act.date);
           if (matchSingle) {
@@ -188,27 +189,10 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
         });
 
         // Compute summary date text
-        let formattedDate = '';
-        if (nextSelected.length === 0) {
-          formattedDate = '';
-        } else if (individualIds.length > 0 && nextSelected.length === individualIds.length) {
-          formattedDate = formData.date;
-        } else {
-          const selectedChoices = individualChoices.filter((c) => nextSelected.includes(c.id));
-          const dayNums = selectedChoices.map((c) => c.dayNum).filter((n): n is number => typeof n === 'number');
-          const monthYears = Array.from(new Set(selectedChoices.map((c) => c.monthYear).filter(Boolean)));
-
-          if (dayNums.length === selectedChoices.length && monthYears.length === 1 && monthYears[0]) {
-            formattedDate = `วันที่ ${dayNums.join(', ')} ${monthYears[0]}`;
-          } else {
-            formattedDate = selectedChoices.map((c) => c.value).join(', ');
-          }
-        }
-
         return {
           ...act,
           selectedDays: nextSelected,
-          date: formattedDate,
+          date: formatSelectedDays(nextSelected, formData.date),
         };
       })
     );
@@ -326,6 +310,12 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
       return;
     }
 
+    const activitiesError = eventActivitiesError(activities, formData.date);
+    if (activitiesError) {
+      alert(activitiesError);
+      return;
+    }
+
     // ราคาการประชุมหลักเป็นแหล่งเดียวของราคาทุกหน้า (ไม่มีราคาสำรองในโค้ด) — เตือนเมื่อยังไม่ได้ตั้ง
     if (
       Number(pricing.participant.onsiteMember || 0) <= 0 &&
@@ -370,7 +360,7 @@ export function AddMeetingPanel({ meetings, onMeetingCreated, onNavigateTab }: A
           change_format_fee: pricing.changeFee?.onsiteMember ?? 0,
           change_format_policy: pricing.changeFee?.policyText || null,
           pricing_tiers: pricing,
-          activities: activities,
+          activities: withCurrentDates(activities, formData.date),
           max_seats: wsSeats || 500,
           status: 'upcoming',
         }),

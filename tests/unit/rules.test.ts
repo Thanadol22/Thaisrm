@@ -4,7 +4,7 @@ import { thaiDateTextToEnglish } from '@/lib/thaiDateText';
 import { bankDisplayLabel } from '@/lib/revenueStatus';
 import { applyCouponToAttendee, createCouponPool } from '@/lib/registrationRules';
 import { couponDiscountError } from '@/lib/validators/couponDiscount';
-import { dateOfDayKey, getEventDayChoices } from '@/lib/eventDays';
+import { dateOfDayKey, eventActivitiesError, formatSelectedDays, getEventDayChoices, withCurrentDates } from '@/lib/eventDays';
 import { getMeetingProgramsAndDates } from '@/lib/services/dailyCheckinService';
 
 describe('memberNameMatches (กฎข้อ 10)', () => {
@@ -140,5 +140,20 @@ describe('วันของงานประชุม (B55)', () => {
       activities: [{ id: 'm', name: 'main', type: 'main', selectedDays: ['d-30', 'd-31', 'd-1', 'd-2'] }],
     }).map((p) => p.date);
     expect(days).toEqual(['2027-03-30', '2027-03-31', '2027-04-01', '2027-04-02']);
+  });
+  it('หลักสูตรไม่มีชื่อ ไม่มีวัน หรือวันอยู่นอกช่วง บันทึกไม่ได้ (B56)', () => {
+    const range = '29 พฤศจิกายน - 2 ธันวาคม 2569';
+    expect(eventActivitiesError([{ name: ' ', date: '', selectedDays: ['d-29'] }], range)).toContain('ชื่อหลักสูตร');
+    expect(eventActivitiesError([{ name: 'Main', date: '', selectedDays: [] }], range)).toContain('เลือกวันที่จัด');
+    expect(eventActivitiesError([{ name: 'Main', date: 'x', selectedDays: ['d-15'] }], range)).toContain('ไม่อยู่ในช่วง');
+    expect(eventActivitiesError([{ name: 'Main', date: 'x', selectedDays: ['d-30', 'd-1'] }], range)).toBeNull();
+    expect(eventActivitiesError([{ name: 'งานเก่า', date: '15 ตุลาคม 2568', selectedDays: [] }], '')).toBeNull();
+  });
+  it('ข้อความวันจัดตามช่วงวันล่าสุด', () => {
+    expect(formatSelectedDays(['d-24', 'd-25'], '23 - 26 มีนาคม 2570')).toBe('วันที่ 24, 25 มีนาคม 2570');
+    expect(formatSelectedDays(['d-30', 'd-1'], '29 พฤศจิกายน - 2 ธันวาคม 2569')).toBe('30 พฤศจิกายน 2569, 1 ธันวาคม 2569');
+    expect(formatSelectedDays(['d-23', 'd-24', 'd-25', 'd-26'], '23 - 26 มีนาคม 2570')).toBe('23 - 26 มีนาคม 2570');
+    expect(withCurrentDates([{ date: 'วันที่ 24 มีนาคม 2570', selectedDays: ['d-24'] }], '23 - 26 เมษายน 2570')[0].date).toBe('วันที่ 24 เมษายน 2570');
+    expect(withCurrentDates([{ date: '15 ตุลาคม 2568', selectedDays: [] }], '')[0].date).toBe('15 ตุลาคม 2568');
   });
 });

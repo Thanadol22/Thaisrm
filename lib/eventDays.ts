@@ -99,3 +99,40 @@ export function getEventDayChoices(dateRange: string): EventDayChoice[] {
   }
   return [{ id: 'custom', label: trimmed, value: trimmed }];
 }
+
+/** หลักสูตรที่บันทึกไม่ได้ (null = ผ่าน): ต้องมีชื่อและวันจัด และวันที่เลือกต้องอยู่ในช่วงวันของงาน */
+export function eventActivitiesError(
+  activities: Array<{ name?: string; date?: string; selectedDays?: string[] }>,
+  dateRange: string
+): string | null {
+  const allowed = new Set(getEventDayChoices(dateRange).map((c) => c.id));
+  for (const [i, act] of activities.entries()) {
+    const label = String(act.name || '').trim() || `รายการที่ ${i + 1}`;
+    if (!String(act.name || '').trim()) return `กรุณากรอกชื่อหลักสูตร รายการที่ ${i + 1}`;
+    const days = (act.selectedDays || []).filter(Boolean);
+    if (days.length === 0 && !String(act.date || '').trim()) return `กรุณาเลือกวันที่จัดของ ${label}`;
+    if (days.some((d) => /^d-\d{1,2}$/.test(d) && !allowed.has(d))) return `วันที่จัดของ ${label} ไม่อยู่ในช่วงวันของงาน กรุณาเลือกวันใหม่`;
+  }
+  return null;
+}
+
+/** ข้อความวันจัดของหลักสูตรจากวันที่เลือก (ทุกวัน = ช่วงวันของงาน) */
+export function formatSelectedDays(selectedDays: string[], dateRange: string): string {
+  const choices = getEventDayChoices(dateRange).filter((c) => c.id !== 'all');
+  const selected = choices.filter((c) => selectedDays.includes(c.id));
+  if (selected.length === 0) return '';
+  if (selected.length === choices.length) return dateRange;
+  const dayNums = selected.map((c) => c.dayNum).filter((n): n is number => typeof n === 'number');
+  const monthYears = Array.from(new Set(selected.map((c) => c.monthYear).filter(Boolean)));
+  return dayNums.length === selected.length && monthYears.length === 1
+    ? `วันที่ ${dayNums.join(', ')} ${monthYears[0]}`
+    : selected.map((c) => c.value).join(', ');
+}
+
+/** ข้อความวันจัดตามช่วงวันล่าสุดของงาน (แอดมินเลื่อนเดือนหลังเลือกวันแล้ว ข้อความเดิมจะค้าง) */
+export function withCurrentDates<T extends { date?: string; selectedDays?: string[] }>(activities: T[], dateRange: string): T[] {
+  return activities.map((act) => {
+    const date = act.selectedDays?.length ? formatSelectedDays(act.selectedDays, dateRange) : '';
+    return date ? { ...act, date } : act;
+  });
+}

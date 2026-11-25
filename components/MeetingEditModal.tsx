@@ -32,7 +32,7 @@ import { ThaiTimeRangePicker } from '@/components/ThaiTimeRangePicker';
 import { MeetingPricingTiers, DEFAULT_PRICING_TIERS } from '@/app/admin/page';
 import { configuredProgramFormat, meetingTypeOf, type PriceTier } from '@/lib/registrationRules';
 import { ProgramPricingTable, workshopTiersOf, withWorkshopTier } from '@/components/admin/ProgramPricingTable';
-import { getEventDayChoices } from '@/lib/eventDays';
+import { eventActivitiesError, formatSelectedDays, getEventDayChoices, withCurrentDates } from '@/lib/eventDays';
 
 export interface MeetingItem {
   id: string;
@@ -212,7 +212,8 @@ export function MeetingEditModal({
         const individualChoices = dayChoices.filter((c) => c.id !== 'all');
         const individualIds = individualChoices.map((c) => c.id);
 
-        let currentSelected = act.selectedDays || [];
+        // วันที่อยู่นอกช่วงปัจจุบัน (แอดมินเปลี่ยนช่วงวันแล้ว) ตัดออก ไม่อย่างนั้นจะเอาออกเองไม่ได้
+        let currentSelected = (act.selectedDays || []).filter((id) => individualIds.includes(id));
         if (currentSelected.length === 0 && act.date) {
           const matchSingle = individualChoices.find((c) => c.value === act.date);
           if (matchSingle) {
@@ -245,27 +246,10 @@ export function MeetingEditModal({
           return idxA - idxB;
         });
 
-        let formattedDate = '';
-        if (nextSelected.length === 0) {
-          formattedDate = '';
-        } else if (individualIds.length > 0 && nextSelected.length === individualIds.length) {
-          formattedDate = formData.date;
-        } else {
-          const selectedChoices = individualChoices.filter((c) => nextSelected.includes(c.id));
-          const dayNums = selectedChoices.map((c) => c.dayNum).filter((n): n is number => typeof n === 'number');
-          const monthYears = Array.from(new Set(selectedChoices.map((c) => c.monthYear).filter(Boolean)));
-
-          if (dayNums.length === selectedChoices.length && monthYears.length === 1 && monthYears[0]) {
-            formattedDate = `วันที่ ${dayNums.join(', ')} ${monthYears[0]}`;
-          } else {
-            formattedDate = selectedChoices.map((c) => c.value).join(', ');
-          }
-        }
-
         return {
           ...act,
           selectedDays: nextSelected,
-          date: formattedDate,
+          date: formatSelectedDays(nextSelected, formData.date),
         };
       })
     );
@@ -287,6 +271,12 @@ export function MeetingEditModal({
 
     if (formData.staffCode && formData.staffCode.trim().length !== 6) {
       alert('รหัส Staff PIN ต้องเป็นตัวเลข 6 หลัก (เช่น 810773) หรือลบให้ว่างหากยังไม่ต้องการตั้ง');
+      return;
+    }
+
+    const activitiesError = eventActivitiesError(activities, formData.date.trim());
+    if (activitiesError) {
+      alert(activitiesError);
       return;
     }
 
@@ -318,7 +308,7 @@ export function MeetingEditModal({
         change_format_fee: pricing.changeFee?.onsiteMember ?? 0,
         change_format_policy: pricing.changeFee?.policyText || null,
         pricing_tiers: pricing,
-        activities: activities,
+        activities: withCurrentDates(activities, formData.date.trim()),
         max_seats: wsSeats > 0 ? wsSeats : formData.maxSeats || 500,
         status: formData.status,
       };
@@ -348,7 +338,7 @@ export function MeetingEditModal({
         staffCode: formData.staffCode.trim(),
         basePrice: pricing.participant.onsiteMember || formData.basePrice || 0,
         pricingTiers: pricing,
-        activities: activities,
+        activities: withCurrentDates(activities, formData.date.trim()),
         maxSeats: wsSeats > 0 ? wsSeats : formData.maxSeats || 500,
         status: formData.status,
         description: formData.description.trim(),
@@ -456,7 +446,7 @@ export function MeetingEditModal({
                   <div className="flex items-center gap-2 px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-700">
                     <Tag className="w-4 h-4 text-slate-400" />
                     <span>{meeting.id}</span>
-                    <span className="text-[11px] text-slate-400 font-normal ml-auto">(Primary Key)</span>
+                    <span className="text-[11px] text-slate-400 font-normal ml-auto">แก้ไขไม่ได้</span>
                   </div>
                 </div>
 
