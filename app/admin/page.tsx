@@ -120,6 +120,8 @@ export default function AdminPage() {
     if (!VALID_ADMIN_TABS.includes(tab)) return;
     setActiveTab(tab);
     setActiveTool(null);
+    // ทุกเมนูเริ่มที่หัวหน้า (instant เพราะ html ตั้ง scroll-behavior: smooth ไว้ ซึ่งหยุดกลางทางเมื่อเนื้อหาเปลี่ยน)
+    window.scrollTo({ top: 0, behavior: 'instant' });
     if (meetingId) {
       if (tab === 'verify-attendees') {
         setSelectedAttendeeMeetingId(meetingId);
@@ -156,7 +158,6 @@ export default function AdminPage() {
     handleTabChange(tool.tab);
     setActiveTool(tool);
     setShowToolHint(Boolean(tool.hint));
-    window.scrollTo({ top: 0 });
   };
 
   // Restore tab on mount & handle browser Back/Forward (popstate)
