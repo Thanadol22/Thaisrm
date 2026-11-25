@@ -53,3 +53,12 @@ export async function attachProblems(problems: PageProblems, testInfo: TestInfo)
     contentType: 'application/json',
   });
 }
+
+/**
+ * ไฟล์ต้องขึ้น Blob จริง ยกเว้นเซิร์ฟเวอร์ที่เปิดด้วย -NoBlob (ตอบ 503) ไฟล์อยู่ในเครื่อง และไม่นับ 503 นั้นเป็นปัญหา
+ */
+export async function uploadedUrlPattern(page: Page, problems: PageProblems): Promise<RegExp> {
+  if ((await page.request.post('/api/upload', { data: {} })).status() !== 503) return /blob\.vercel-storage\.com/;
+  problems.serverErrors = problems.serverErrors.filter((e) => !/^503 POST .*\/api\/upload$/.test(e));
+  return /^\/uploads\//;
+}

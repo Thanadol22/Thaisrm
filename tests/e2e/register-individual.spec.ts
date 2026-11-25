@@ -1,7 +1,7 @@
 // ลงทะเบียนเข้าร่วมประชุมรายบุคคลผ่านหน้าเว็บ กดทุกขั้นเหมือนผู้ใช้จริง
 import { expect, test, type Page } from '@playwright/test';
 import { FIXTURES, fakePerson, type FakePerson } from './helpers/data';
-import { attachProblems, dismissCookieBannerWhenShown, watchProblems } from './helpers/browser';
+import { attachProblems, dismissCookieBannerWhenShown, watchProblems, uploadedUrlPattern } from './helpers/browser';
 import { closeDb, db } from './helpers/db';
 
 async function openConferenceForm(page: Page) {
@@ -63,7 +63,7 @@ test.describe('ลงทะเบียนประชุมรายบุค�
     expect(slips).toHaveLength(1);
     expect(slips[0].status).toBe('pending');
     expect(slips[0].is_member).toBe(false);
-    expect(slips[0].slip_url).toMatch(/blob\.vercel-storage\.com/);
+    expect(slips[0].slip_url).toMatch(await uploadedUrlPattern(page, problems));
     await testInfo.attach('slip', { body: JSON.stringify(slips[0], (_, v) => (typeof v === 'bigint' ? String(v) : v), 2), contentType: 'application/json' });
 
     await attachProblems(problems, testInfo);
