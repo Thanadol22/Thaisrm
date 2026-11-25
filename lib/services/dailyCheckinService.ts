@@ -1,3 +1,5 @@
+import { dateOfDayKey } from '@/lib/eventDays';
+
 export interface DailyProgramInfo {
   id?: string;
   activityId?: string;
@@ -148,11 +150,8 @@ export function getMeetingProgramsAndDates(meeting: {
   for (const act of parsedActivities) {
     if (Array.isArray(act.selectedDays) && act.selectedDays.length > 0) {
       for (const dayKey of act.selectedDays) {
-        const dayMatch = String(dayKey).match(/d-(\d+)/);
-        if (dayMatch) {
-          const dayNum = parseInt(dayMatch[1], 10);
-          const [yearStr, monthStr] = mainStartDate.split('-');
-          const actIso = `${yearStr}-${monthStr}-${String(dayNum).padStart(2, '0')}`;
+        const actIso = dateOfDayKey(dayKey, mainStartDate, mainEndDate);
+        if (actIso) {
           programs.push({
             id: act.id ? `${act.id}-${dayKey}` : undefined,
             activityId: act.id ? String(act.id) : undefined,

@@ -4,6 +4,8 @@ import { thaiDateTextToEnglish } from '@/lib/thaiDateText';
 import { bankDisplayLabel } from '@/lib/revenueStatus';
 import { applyCouponToAttendee, createCouponPool } from '@/lib/registrationRules';
 import { couponDiscountError } from '@/lib/validators/couponDiscount';
+import { dateOfDayKey, getEventDayChoices } from '@/lib/eventDays';
+import { getMeetingProgramsAndDates } from '@/lib/services/dailyCheckinService';
 
 describe('memberNameMatches (กฎข้อ 10)', () => {
   const member = { fullNameTh: 'สมชาย  ใจดี', fullNameEn: 'Somchai Jaidee' };
@@ -112,4 +114,31 @@ describe('couponDiscountError (B45)', () => {
   });
   it.each([0, -1, 'x', 1.5])('จำนวนสิทธิ์ %s ถูกปฏิเสธ', (uses) =>
     expect(couponDiscountError({ discountType: 'free', discountValue: 0, maxUses: uses })).toBeTruthy());
+});
+
+describe('วันของงานประชุม (B55)', () => {
+  it('งานเดือนเดียวได้รหัสและวันที่เหมือนเดิม', () => {
+    expect(getEventDayChoices('23 - 26 มีนาคม 2570').map((c) => c.id)).toEqual(['all', 'd-23', 'd-24', 'd-25', 'd-26']);
+    expect(getEventDayChoices('25-28 ก.ย. 2569')[1]).toMatchObject({ value: '25 ก.ย. 2569', dayNum: 25, monthYear: 'ก.ย. 2569' });
+    expect(dateOfDayKey('d-24', '2027-03-23', '2027-03-26')).toBe('2027-03-24');
+    expect(getEventDayChoices('25 ก.ย. 2569')).toEqual([{ id: 'd-25', label: 'วันที่ 25', value: '25 ก.ย. 2569', dayNum: 25, monthYear: 'ก.ย. 2569' }]);
+  });
+  it('งานคร่อมเดือนเลือกได้ทุกวัน และรหัสเป็นเลขวันที่จริง', () => {
+    const choices = getEventDayChoices('30 มี.ค. - 2 เม.ย. 2570');
+    expect(choices.map((c) => c.id)).toEqual(['all', 'd-30', 'd-31', 'd-1', 'd-2']);
+    expect(choices[3].value).toBe('1 เมษายน 2570');
+    expect(dateOfDayKey('d-1', '2027-03-30', '2027-04-02')).toBe('2027-04-01');
+    expect(dateOfDayKey('d-31', '2027-03-30', '2027-04-02')).toBe('2027-03-31');
+  });
+  it('งานคร่อมปี', () => {
+    expect(getEventDayChoices('30 ธันวาคม 2569 - 1 มกราคม 2570').map((c) => c.value).slice(1)).toEqual(['30 ธันวาคม 2569', '31 ธันวาคม 2569', '1 มกราคม 2570']);
+    expect(getEventDayChoices('30 ธ.ค. - 1 ม.ค. 2570').map((c) => c.id)).toEqual(['all', 'd-30', 'd-31', 'd-1']);
+  });
+  it('บัตรของงานคร่อมเดือนออกตรงวัน และไม่มีวันเกินมา', () => {
+    const days = getMeetingProgramsAndDates({
+      meeting_id: 'x', meeting_name: 'x', meeting_date: '2027-03-30T00:00:00Z', start_date: '2027-03-30T00:00:00Z', end_date: '2027-04-02T00:00:00Z',
+      activities: [{ id: 'm', name: 'main', type: 'main', selectedDays: ['d-30', 'd-31', 'd-1', 'd-2'] }],
+    }).map((p) => p.date);
+    expect(days).toEqual(['2027-03-30', '2027-03-31', '2027-04-01', '2027-04-02']);
+  });
 });

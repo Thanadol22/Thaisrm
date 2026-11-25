@@ -32,6 +32,7 @@ import { ThaiTimeRangePicker } from '@/components/ThaiTimeRangePicker';
 import { MeetingPricingTiers, DEFAULT_PRICING_TIERS } from '@/app/admin/page';
 import { configuredProgramFormat, meetingTypeOf, type PriceTier } from '@/lib/registrationRules';
 import { ProgramPricingTable, workshopTiersOf, withWorkshopTier } from '@/components/admin/ProgramPricingTable';
+import { getEventDayChoices } from '@/lib/eventDays';
 
 export interface MeetingItem {
   id: string;
@@ -72,85 +73,6 @@ interface MeetingEditModalProps {
   onClose: () => void;
   meeting: MeetingItem | null;
   onSave: (updatedMeeting: MeetingItem) => void;
-}
-
-interface DayChoiceItem {
-  id: string;
-  label: string;
-  value: string;
-  dayNum?: number;
-  monthYear?: string;
-}
-
-// Helper to extract day choices dynamically based on the event date range
-function getEventDayChoices(dateRangeStr: string): DayChoiceItem[] {
-  if (!dateRangeStr || !dateRangeStr.trim()) return [];
-  const trimmed = dateRangeStr.replace(/^วันที่\s*/, '').trim();
-
-  // Pattern 1: Same month range e.g. "15 - 17 กันยายน 2569" or "20 - 23 ตุลาคม พ.ศ. 2569"
-  const sameMonthMatch = trimmed.match(/^(\d{1,2})\s*[-–—]\s*(\d{1,2})\s+(.+)$/);
-  if (sameMonthMatch) {
-    const start = parseInt(sameMonthMatch[1], 10);
-    const end = parseInt(sameMonthMatch[2], 10);
-    const monthYear = sameMonthMatch[3].trim();
-
-    if (start > 0 && end >= start && end - start <= 15) {
-      const choices: DayChoiceItem[] = [
-        { id: 'all', label: `ทุกวัน (${start}-${end} ${monthYear})`, value: trimmed },
-      ];
-      for (let d = start; d <= end; d++) {
-        choices.push({
-          id: `d-${d}`,
-          label: `วันที่ ${d}`,
-          value: monthYear ? `${d} ${monthYear}` : `วันที่ ${d}`,
-          dayNum: d,
-          monthYear: monthYear,
-        });
-      }
-      return choices;
-    }
-  }
-
-  // Pattern 2: Cross month range e.g. "28 ก.ย. - 2 ต.ค. 2569"
-  const crossMonthMatch = trimmed.match(/^(\d{1,2})\s+([^\d-]+?)(?:\s+(\d{4}))?\s*[-–—]\s*(\d{1,2})\s+([^\d-]+?)\s+(\d{4})$/);
-  if (crossMonthMatch) {
-    const d1 = parseInt(crossMonthMatch[1], 10);
-    const m1 = crossMonthMatch[2].trim();
-    const y1 = crossMonthMatch[3]?.trim() || crossMonthMatch[6].trim();
-    const d2 = parseInt(crossMonthMatch[4], 10);
-    const m2 = crossMonthMatch[5].trim();
-    const y2 = crossMonthMatch[6].trim();
-
-    return [
-      { id: 'all', label: `ทุกวัน (${d1} ${m1} - ${d2} ${m2})`, value: trimmed },
-      { id: 'd-1', label: `${d1} ${m1}`, value: `${d1} ${m1} ${y1}`, dayNum: d1, monthYear: `${m1} ${y1}` },
-      { id: 'd-2', label: `${d2} ${m2}`, value: `${d2} ${m2} ${y2}`, dayNum: d2, monthYear: `${m2} ${y2}` },
-    ];
-  }
-
-  // Pattern 3: Single date e.g. "15 กันยายน 2569"
-  const singleMatch = trimmed.match(/^(\d{1,2})\s*(.*)$/);
-  if (singleMatch) {
-    const d = parseInt(singleMatch[1], 10);
-    const my = singleMatch[2]?.trim() || '';
-    return [
-      {
-        id: `d-${d}`,
-        label: `วันที่ ${d}`,
-        value: trimmed,
-        dayNum: d,
-        monthYear: my,
-      },
-    ];
-  }
-
-  return [
-    {
-      id: 'custom',
-      label: trimmed,
-      value: trimmed,
-    },
-  ];
 }
 
 export function MeetingEditModal({
