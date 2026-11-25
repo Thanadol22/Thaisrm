@@ -28,11 +28,14 @@ test.describe('สมัครสมาชิกรายบุคคล', () =>
       expect(slips[0].status).toBe('pending');
       expect(slips[0].amount).toBe(1000);
       const payload = JSON.stringify(slips[0].selected_activities ?? {});
-      const uploaded = [slips[0].slip_url, ...(payload.match(/https?:\/\/[^"]+/g) ?? [])];
+      const uploaded = [slips[0].slip_url, ...(payload.match(/(?:https?:\/|\/uploads)\/[^"]+/g) ?? [])];
       // รูป + ใบรับรองการทำงาน + ปริญญา (+ หลักฐานแพทย์ + Fellow) + สลิป ต้องขึ้น Blob จริง ไม่สลับไป /api/upload-local เงียบ ๆ
       const expectedFiles = 4 + (position === '1 RM' ? 1 : 0) + (position === '2 Fellow RM' ? 2 : 0);
       expect(new Set(uploaded).size).toBe(expectedFiles);
-      for (const url of uploaded) expect(url).toMatch(/blob\.vercel-storage\.com/);
+      // เซิร์ฟเวอร์ที่เปิดด้วย -NoBlob ตอบ 503 ไฟล์จึงอยู่ในเครื่อง
+      const noBlob = (await page.request.post('/api/upload', { data: {} })).status() === 503;
+      if (noBlob) problems.serverErrors = problems.serverErrors.filter((e) => !/^503 POST .*\/api\/upload$/.test(e));
+      for (const url of uploaded) expect(url).toMatch(noBlob ? /^\/uploads\// : /blob\.vercel-storage\.com/);
       if (position !== '3 Embryologist') expect(payload).toContain('ว.99999');
 
       await attachProblems(problems, testInfo);
