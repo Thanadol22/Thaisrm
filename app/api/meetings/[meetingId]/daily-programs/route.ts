@@ -71,7 +71,7 @@ export async function GET(
   } catch (error: any) {
     console.error('Error fetching meeting daily programs:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Internal error' },
+      { success: false, error: 'เกิดข้อผิดพลาดภายในระบบ กรุณาลองใหม่อีกครั้ง' },
       { status: 500 }
     );
   }

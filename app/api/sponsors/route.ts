@@ -163,7 +163,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error('[GetSponsors] Error:', error);
     return NextResponse.json(
-      { success: false, message: error?.message || 'ไม่สามารถดึงข้อมูลบริษัทสปอนเซอร์ได้', details: String(error) },
+      { success: false, message: 'ไม่สามารถดึงข้อมูลบริษัทสปอนเซอร์ได้' },
       { status: 500 }
     );
   }

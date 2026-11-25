@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error('API /api/members/check-duplicate error:', err);
     return NextResponse.json(
-      { success: false, error: err?.message || 'Error checking duplicates' },
+      { success: false, error: 'เกิดข้อผิดพลาดในการตรวจสอบข้อมูลซ้ำ กรุณาลองใหม่อีกครั้ง' },
       { status: 500 }
     );
   }

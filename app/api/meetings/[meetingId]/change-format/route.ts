@@ -339,7 +339,7 @@ export async function GET(
   } catch (err: any) {
     console.error('Error in change-format GET API:', err);
     return NextResponse.json(
-      { success: false, error: err.message || 'Internal server error' },
+      { success: false, error: 'เกิดข้อผิดพลาดภายในระบบ กรุณาลองใหม่อีกครั้ง' },
       { status: 500 }
     );
   }
@@ -550,7 +550,7 @@ export async function POST(
   } catch (err: any) {
     console.error('Error in change-format POST API:', err);
     return NextResponse.json(
-      { success: false, error: err.message || 'Internal server error' },
+      { success: false, error: 'เกิดข้อผิดพลาดภายในระบบ กรุณาลองใหม่อีกครั้ง' },
       { status: 500 }
     );
   }
