@@ -1,4 +1,4 @@
-// ส่งซ้อนในจังหวะเดียวกัน และ route แนบสลิปเดิมของบริษัท ข้อมูลสมมติในฐาน Local ไม่ใช้บัญชีแอดมิน
+// ส่งซ้อนในจังหวะเดียวกัน และ route เดิมที่ลบแล้ว ข้อมูลสมมติในฐาน Local ไม่ใช้บัญชีแอดมิน
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import prisma from '@/lib/prisma';
 import { latestOtpFor } from '../helpers/mailbox';
@@ -77,28 +77,10 @@ describe('ส่งซ้อน 5 ครั้งพร้อมกัน', () =
   });
 });
 
-describe('route แนบสลิปเดิมของบริษัท (B66)', () => {
-  const upload = (body: Record<string, unknown>) =>
-    post('/api/sponsors/portal/upload-slip', { sponsorId: company.id, contactEmail: company.email, sessionToken: company.token, slip_url: SLIP, ...body });
-  const bill = (tag: string, data: Record<string, unknown>) =>
-    prisma.payment_slips.create({
-      data: {
-        slip_id: `SLIP-DBL-${run}-${tag}`, meeting_id: MEETING, ticket_code: `GRP-DBL-${run}${tag}`, amount: 4000, slip_url: '/uploads/slips/paid.png', status: 'approved', guest_name: 'x', guest_email: company.email, guest_workplace: company.name,
-        selected_activities: { isGroup: true, companyName: company.name, sponsorId: company.id, attendees: [{ nameTh: 'ทดสอบ ก', email: mail(tag), selectedActivities: [MAIN], price: 4000 }] },
-        ...data,
-      } as never,
-    });
-
-  it('บิลที่ชำระและอนุมัติแล้วถูกดึงกลับเป็นรอตรวจไม่ได้ และสร้างบิลใหม่เองไม่ได้', async () => {
-    await bill('paid', {});
-    expect((await upload({ targetSlipId: `SLIP-DBL-${run}-paid` })).status).toBe(409);
-    expect((await prisma.payment_slips.findUniqueOrThrow({ where: { slip_id: `SLIP-DBL-${run}-paid` } })).status).toBe('approved');
-    expect((await upload({ meetingId: MEETING, sponsorName: 'ปลอม', amount: 1 })).status).toBe(400);
-    expect(await prisma.payment_slips.count({ where: { meeting_id: MEETING, guest_email: company.email } })).toBe(1);
-  });
-  it('บิลชำระภายหลังยังแนบสลิปได้', async () => {
-    await bill('later', { slip_url: 'PAY_LATER', status: 'pending' });
-    expect((await upload({ targetSlipId: `SLIP-DBL-${run}-later` })).status).toBe(200);
+describe('route เดิมที่ลบแล้ว (B66)', () => {
+  it.each(['/api/sponsors/portal/upload-slip', '/api/sponsors/portal/overview', '/api/auth/unified-request-otp', '/api/auth/unified-verify-otp', '/api/members/profile-update'])('%s ไม่รับคำขอแล้ว', async (path) => {
+    const res = await fetch(`${BASE}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    expect([404, 405, 400]).toContain(res.status);
   });
 });
 

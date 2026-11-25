@@ -204,6 +204,8 @@ describe('ส่งผ่าน SMTP จริงของระบบ (เซ�
   beforeAll(() => {
     server = startFakeSmtp();
     process.env.SMTP_PORT = String(FAKE_PORT);
+    // เมลทดสอบวันเดียวกันในฐาน Local นับรวมโควตา 500 ฉบับ ถ้าไม่ยกเพดาน ชุดนี้จะไม่ส่งจริง
+    process.env.EMAIL_DAILY_LIMIT = '1000000';
   });
   afterAll(async () => {
     process.env.SMTP_PORT = envBefore;
