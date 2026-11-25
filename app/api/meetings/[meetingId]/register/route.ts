@@ -435,6 +435,11 @@ async function handlePOST(
           att.discountTotal = p.discountTotal;
           att.attendanceType = p.attendanceType;
           att.priceTier = form.form_type;
+          // ชื่อรายการที่แอดมินตั้งในฟอร์ม (อ่านจากฐานข้อมูล ไม่ใช้ชื่อจากหน้าเว็บ)
+          for (const act of Array.isArray(att.selectedActivities) ? att.selectedActivities : []) {
+            const label = items.find((item) => item.activityId === String(act?.id))?.label;
+            if (label) act.name = label;
+          }
         });
         body.sponsorId = formSponsor.id;
         body.originalAmount = priced.reduce((sum, p) => sum + p.originalTotal, 0);
