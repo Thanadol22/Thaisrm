@@ -253,7 +253,7 @@ export function SponsorReceiptRequests({ onChanged, onNavigate }: { onChanged: (
             {items.length === 0 ? (
               <EmptyNote>ยังไม่มีบิลหรือสลิปค่าบูธที่ขอใบเสร็จได้</EmptyNote>
             ) : visibleItems.length === 0 ? (
-              <EmptyNote>ไม่พบรายการตามตัวกรอง</EmptyNote>
+              <EmptyNote>{items.length >= SHOW_FILTERS_FROM && itemsFiltered ? 'ไม่พบรายการตามตัวกรอง' : 'ไม่มีรายการที่ขอใบเสร็จได้ในขณะนี้'}</EmptyNote>
             ) : (
               <div ref={itemListRef} className="scroll-mt-24">
                 <ul className="space-y-2">

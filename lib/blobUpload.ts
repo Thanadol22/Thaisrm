@@ -9,6 +9,10 @@ export interface UploadImageResult {
   isBlob: boolean;
 }
 
+const UPLOAD_FAILED_MESSAGE = 'อัปโหลดไฟล์ไม่สำเร็จ กรุณาตรวจสอบว่าเป็นไฟล์ JPG, PNG หรือ PDF ขนาดไม่เกิน 10 MB แล้วลองใหม่อีกครั้ง';
+
+class UploadError extends Error {}
+
 /**
  * Upload an image file to Vercel Blob with automatic client-side compression
  * @param file The image File to upload
@@ -69,13 +73,9 @@ export async function uploadImageToStorage(
         body: formData,
       });
 
-      if (!res.ok) {
-        throw new Error(`Local upload API returned status ${res.status}`);
-      }
-
-      const data = await res.json();
-      if (!data.success || !data.url) {
-        throw new Error(data.error || 'Failed to get local upload URL');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.url) {
+        throw new UploadError(data.error || UPLOAD_FAILED_MESSAGE);
       }
 
       return {
@@ -87,7 +87,8 @@ export async function uploadImageToStorage(
       };
     } catch (localErr: any) {
       console.error('Local fallback upload failed:', localErr);
-      throw new Error(`Upload failed: ${localErr?.message || 'Unable to store file'}`);
+      // หน้าเว็บแสดงข้อความนี้กับผู้ใช้โดยตรง จึงไม่ส่งรายละเอียดทางเทคนิคออกไป
+      throw localErr instanceof UploadError ? localErr : new UploadError(UPLOAD_FAILED_MESSAGE);
     }
   }
 }
