@@ -5,7 +5,7 @@ import { missingFieldsMessage, missingMemberProfileFields, type MemberProfileFie
 
 /**
  * ข้อมูลส่วนตัวที่สมาชิกแก้เองได้ (ช่องเดียวกับฟอร์มสมัครสมาชิก)
- * ใช้ร่วมกันระหว่างหน้า /account และหน้าต่างแก้ไขข้อมูลเดิม (/api/members/profile-update)
+ * ใช้ในหน้า /account
  */
 
 export interface MemberProfileEducation {
