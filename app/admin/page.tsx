@@ -32,6 +32,7 @@ import { RevenueLedgerPanel } from '@/components/admin/RevenueLedgerPanel';
 import { ReceiptRequestsPanel } from '@/components/admin/ReceiptRequestsPanel';
 import { AddMeetingPanel } from '@/components/admin/AddMeetingPanel';
 import { MeetingHistoryPanel } from '@/components/admin/MeetingHistoryPanel';
+import { compareMeetings } from '@/components/admin/MeetingsExportDialog';
 import { VerifyAttendeesPanel } from '@/components/admin/VerifyAttendeesPanel';
 import { AdminCheckInResultModal, type AdminCheckInPopup } from '@/components/admin/AdminCheckInResultModal';
 import { ExportHistoryPanel } from '@/components/admin/ExportHistoryPanel';
@@ -358,17 +359,8 @@ export default function AdminPage() {
           revenue: (m.approved_revenue as number) || 0,
           status: ((m.status as string) || 'upcoming') as 'upcoming' | 'ongoing' | 'completed',
         }));
-        // Sort by status priority (ongoing -> upcoming -> completed) then newest sequence
-        const STATUS_PRIORITY: Record<string, number> = { ongoing: 1, upcoming: 2, completed: 3 };
-        mapped.sort((a, b) => {
-          const pA = STATUS_PRIORITY[a.status] || 99;
-          const pB = STATUS_PRIORITY[b.status] || 99;
-          if (pA !== pB) return pA - pB;
-          const numA = parseInt((a.id.match(/\d+/) || ['0'])[0], 10);
-          const numB = parseInt((b.id.match(/\d+/) || ['0'])[0], 10);
-          if (numA !== numB) return numB - numA;
-          return b.id.localeCompare(a.id);
-        });
+        // เรียงด้วยฟังก์ชันกลาง: สถานะ แล้ววันจัดงานล่าสุดก่อน
+        mapped.sort(compareMeetings);
         setMeetings(mapped);
       }
     } catch (err) {

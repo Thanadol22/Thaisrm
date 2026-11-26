@@ -4,7 +4,7 @@ import React from 'react';
 import { ExportDialog, type ExportColumn, type ExportFilter } from './ExportDialog';
 import type { ExportTone } from '@/lib/export/tableExport';
 import { MeetingItem } from './types';
-import { sortAmountDesc, sortCountDesc, sortCustom, sortNameAsc, sortNewest, sortOldest } from '@/lib/listSort';
+import { sortAmountDesc, sortCountDesc, sortCustom, sortNameAsc, sortNewest, sortOldest, timeOf } from '@/lib/listSort';
 
 /* ─── ส่งออกรายการการประชุม (หน้าประวัติการประชุม) ───────────────────────────── */
 
@@ -13,26 +13,33 @@ const STATUS_TONE: Record<MeetingItem['status'], ExportTone> = { ongoing: 'green
 const TYPE_TEXT: Record<MeetingItem['type'], string> = { onsite: 'ออนไซต์', online: 'ออนไลน์', hybrid: 'ออนไลน์และออนไซต์' };
 const TYPE_TONE: Record<MeetingItem['type'], ExportTone> = { onsite: 'blue', online: 'violet', hybrid: 'teal' };
 
-/** เรียงรอบการประชุมแบบเดียวกับหน้าจอ: กำลังจัด → รอเริ่ม → เสร็จสิ้น แล้วรอบล่าสุดก่อน */
+/**
+ * วันจัดงานของรอบประชุม ใช้หาว่ารอบไหนล่าสุด
+ * ห้ามใช้ตัวเลขในรหัส เพราะรหัสปนกันทั้งปี ค.ศ. (TSRM2023) และเลขรอบ (TSRM34)
+ */
+const meetingTime = (m: MeetingItem) => timeOf(m.meetingDate);
+
+/** เรียงรอบการประชุมแบบเดียวกับหน้าจอ: กำลังจัด → รอเริ่ม → เสร็จสิ้น แล้ววันจัดงานล่าสุดก่อน */
 export function compareMeetings(a: MeetingItem, b: MeetingItem) {
   const STATUS_PRIORITY: Record<string, number> = { ongoing: 1, upcoming: 2, completed: 3 };
   const pA = STATUS_PRIORITY[a.status] || 99;
   const pB = STATUS_PRIORITY[b.status] || 99;
   if (pA !== pB) return pA - pB;
-  const numA = parseInt((a.id.match(/\d+/) || ['0'])[0], 10);
-  const numB = parseInt((b.id.match(/\d+/) || ['0'])[0], 10);
-  if (numA !== numB) return numB - numA;
+  const tA = meetingTime(a);
+  const tB = meetingTime(b);
+  if (tA !== tB) {
+    if (tA === null) return 1;
+    if (tB === null) return -1;
+    return tB - tA;
+  }
   return b.id.localeCompare(a.id);
 }
-
-/** เลขรอบของรหัสการประชุม ใช้แทนวันที่ (รหัสเรียงตามลำดับการจัด) */
-const meetingSeq = (m: MeetingItem) => parseInt((m.id.match(/\d+/) || ['0'])[0], 10);
 
 /** ตัวเลือกการจัดเรียงรายการประชุม ใช้ร่วมกันทุกหน้า */
 export const MEETING_SORTS = [
   sortCustom<MeetingItem>('status', 'กำลังจัดก่อน', compareMeetings),
-  sortNewest<MeetingItem>(meetingSeq),
-  sortOldest<MeetingItem>(meetingSeq),
+  sortNewest<MeetingItem>(meetingTime),
+  sortOldest<MeetingItem>(meetingTime),
   sortNameAsc<MeetingItem>((m) => m.titleTh),
   sortCountDesc<MeetingItem>((m) => m.registered, 'ผู้ลงทะเบียนมากสุด'),
   sortAmountDesc<MeetingItem>((m) => m.revenue, 'รับเงินแล้วมากสุด'),
