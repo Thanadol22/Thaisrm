@@ -17,12 +17,6 @@ export interface DailyProgramInfo {
 }
 
 /** รูปแบบการเข้าร่วมที่รายการรองรับ ('both' / 'hybrid' / ไม่ระบุ = รองรับทั้งสองแบบ) */
-export function programSupportsFormat(programFormat: string | undefined, format: 'onsite' | 'online'): boolean {
-  const f = (programFormat || 'both').toLowerCase();
-  if (f === 'onsite') return format === 'onsite';
-  if (f === 'online') return format === 'online';
-  return true;
-}
 
 const THAI_MONTHS: Record<string, number> = {
   'ม.ค.': 1, 'มกราคม': 1, 'ม.ค': 1,

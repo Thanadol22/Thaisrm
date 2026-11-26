@@ -199,7 +199,3 @@ export const ADMIN_FORMS: AdminFormItem[] = [
     actions: [{ kind: 'tab', label: 'ระบบจัดการอีเมล', tab: 'emails' }],
   },
 ];
-
-export function formsByAudience(audience: FormAudience): AdminFormItem[] {
-  return ADMIN_FORMS.filter((f) => f.audience === audience);
-}

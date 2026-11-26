@@ -40,14 +40,6 @@ export const MEMBERSHIP_TYPE_LABELS: Record<string, string> = {
 };
 
 /**
- * สถานะสมาชิก TSRM (Active / Inactive)
- */
-export const MEMBERSHIP_STATUS_LABELS: Record<string, string> = {
-  Active: "ปกติ",
-  Inactive: "หมดอายุ",
-};
-
-/**
  * ข้อมูลสมาชิก TSRM (ตาราง members)
  */
 export interface Member {

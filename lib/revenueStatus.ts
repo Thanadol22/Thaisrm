@@ -106,10 +106,6 @@ export function classifyBill(input: BillMoneyInput): RevenueStatus {
 export const revenueBucketOf = (status: RevenueStatus): RevenueBucket => REVENUE_STATUS[status].bucket;
 
 /** นับเป็นยอดลงทะเบียน (รับแล้ว + ค้างชำระ + รอตรวจ) */
-export const countsTowardRevenue = (status: RevenueStatus) => {
-  const b = revenueBucketOf(status);
-  return b === 'received' || b === 'outstanding' || b === 'review';
-};
 
 /** บิลชำระภายหลังที่ยังไม่แนบสลิป (บริษัทต้องแนบสลิป / แจ้งค้างชำระ) */
 export const isOutstandingBill = (input: BillMoneyInput) => revenueBucketOf(classifyBill(input)) === 'outstanding';

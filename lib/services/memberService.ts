@@ -1,6 +1,5 @@
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
-import QRCode from 'qrcode';
 import { recordManualStatusOverride } from '@/lib/services/membershipStatusService';
 import { sanitizeMemberInput, sanitizeString } from '@/lib/validators/memberValidator';
 import {
@@ -15,15 +14,8 @@ import {
 } from '@/types/member';
 import { assertMemberDeletable } from '@/lib/services/deleteGuard';
 import { memberNoWhere } from '@/lib/memberRules';
-import { memberPositionOf, positionTypeOf } from '@/lib/memberPosition';
+import { memberPositionOf } from '@/lib/memberPosition';
 
-
-/**
- * ฟังก์ชันช่วยแปลงค่า job_category (เช่น "RM", "1 RM", "1") เป็น MemberType Enum — ใช้กฎกลางใน lib/memberPosition
- */
-export function parseJobCategoryToMemberType(jobCat: string | number | null | undefined): MemberType | null {
-  return positionTypeOf(jobCat);
-}
 
 /**
  * Format Prisma Member Model to Frontend/API Safe DTO (Handles BigInt & Dates)
@@ -136,26 +128,6 @@ export async function syncEducationSequence(): Promise<void> {
     }
   } catch {
     // ignore if sequence does not exist or permission denied
-  }
-}
-
-/**
- * สร้าง QR Code ในรูปแบบ Data URL (Base64)
- */
-export async function generateQrCode(text: string): Promise<string> {
-  try {
-    return await QRCode.toDataURL(text, {
-      errorCorrectionLevel: 'M',
-      margin: 2,
-      width: 300,
-      color: {
-        dark: '#000000',
-        light: '#ffffff',
-      },
-    });
-  } catch (err) {
-    console.error('QR Code Generation error:', err);
-    return '';
   }
 }
 

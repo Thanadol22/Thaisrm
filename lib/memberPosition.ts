@@ -179,7 +179,3 @@ export const LICENSE_FIELD_LABEL_TH = `${MEDICAL_LICENSE_LABEL.th} หรือ$
 export const MEDICAL_LICENSE_REQUIRED_MESSAGE = `ตำแหน่ง RM และ Fellow RM ต้องกรอก${MEDICAL_LICENSE_LABEL.th}`;
 
 /** ข้อความแสดงตำแหน่ง เช่น "1 RM" หรือ "0 อื่นๆ — MFM" */
-export function positionLabel(p: ResolvedPosition | null | undefined): string {
-  if (!p) return '';
-  return p.type === MemberType.OTHER && p.other ? `${p.code} — ${p.other}` : p.code;
-}

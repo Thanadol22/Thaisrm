@@ -45,14 +45,6 @@ export function timingSafeCompare(a: string, b: string): boolean {
 }
 
 /**
- * Hash a password using bcrypt (cost factor 12)
- * ใช้แทน SHA-256 + hardcoded salt เพื่อความปลอดภัยที่สูงขึ้น
- */
-export async function hashAdminPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, 12);
-}
-
-/**
  * Verify admin credentials: ชื่อผู้ใช้ต้องอยู่ในรายการบัญชี และรหัสผ่านตรงกับรหัสกลางใน environment
  * รองรับทั้ง bcrypt hash (ADMIN_PASSWORD_HASH) และ plaintext (ADMIN_PASSWORD)
  * Production ควรใช้ ADMIN_PASSWORD_HASH เท่านั้น

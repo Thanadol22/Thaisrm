@@ -55,7 +55,6 @@ export function compareListNames(a: ListOrderPerson, b: ListOrderPerson): number
 }
 
 /** เรียงตามชื่อภาษาอังกฤษ A-Z (ไม่แก้ array เดิม) */
-export const sortByListNames = <T extends ListOrderPerson>(rows: readonly T[]): T[] => [...rows].sort(compareListNames);
 
 export const ALL_LIST_KEY = 'all';
 export const batchListKey = (b: ListOrderBatch) => b.listKey || ALL_LIST_KEY;

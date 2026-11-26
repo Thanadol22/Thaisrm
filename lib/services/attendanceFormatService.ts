@@ -5,7 +5,6 @@
  * การแก้ไขรูปแบบต้องปรับทุกที่ให้ตรงกัน เพื่อให้ทุกหน้าที่อ่านข้อมูลนี้แสดงผลตรงกัน
  */
 
-import { normalizeMemberNo } from '@/lib/memberRules';
 import { configuredProgramFormat, programFormatOf, type AttendanceFormat } from '@/lib/registrationRules';
 
 // กฎรูปแบบรายหลักสูตรอยู่ที่ lib/registrationRules.ts (ส่งต่อจากที่นี่เพื่อให้จุดเดิมที่ import ไว้ใช้ได้)
@@ -71,18 +70,6 @@ function withAttendeeFormat(att: any, format: AttendanceFormat, meetingActivitie
 }
 
 /** ตำแหน่งผู้เข้าร่วมในรายการกลุ่มที่ตรงกับเลขสมาชิก (หรืออีเมล) ไม่นับผู้ที่ลงกิจกรรมเพิ่มเติม */
-export function findGroupAttendeeIndex(parsed: any, match: { memberNo?: unknown; email?: unknown }): number {
-  if (!isGroupFormatPayload(parsed)) return -1;
-  const no = normalizeMemberNo(match.memberNo);
-  const mail = String(match.email ?? '').trim().toLowerCase();
-  const candidates = parsed.attendees
-    .map((att: any, idx: number) => ({ att, idx }))
-    .filter(({ att }: any) => att && typeof att === 'object' && !att.isAddOn);
-  const byNo = no ? candidates.find(({ att }: any) => normalizeMemberNo(att.memberNo || att.member_no) === no) : null;
-  if (byNo) return byNo.idx;
-  const byMail = mail ? candidates.find(({ att }: any) => String(att.email || '').trim().toLowerCase() === mail) : null;
-  return byMail ? byMail.idx : -1;
-}
 
 /** รูปแบบการเข้าร่วมของผู้เข้าร่วมในรายการกลุ่ม */
 export function attendeeFormatOf(att: any): AttendanceFormat {

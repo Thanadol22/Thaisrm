@@ -20,24 +20,10 @@ import {
   renderMeetingApprovedEmail,
   renderCompanyGroupMembershipApprovedEmail,
   renderAttendeeSponsoredRegistrationEmail,
-  MembershipApprovalEmailOptions,
-  MeetingApprovalEmailOptions,
-  CompanyGroupMembershipApprovalEmailOptions,
-  AttendeeSponsoredRegistrationEmailOptions,
   MeetingApprovalItem,
 } from './emailTemplates/approvalTemplate';
-import {
-  renderSlipRejectionEmail,
-  SlipRejectionEmailOptions,
-} from './emailTemplates/rejectionTemplate';
-import {
-  renderAttendeeTicketEmail,
-  AttendeeTicketEmailOptions,
-} from './emailTemplates/attendeeQrTemplate';
-import {
-  renderAttendeeOnlineEmail,
-  AttendeeOnlineEmailOptions,
-} from './emailTemplates/attendeeOnlineTemplate';
+import { renderSlipRejectionEmail } from './emailTemplates/rejectionTemplate';
+import { renderAttendeeTicketEmail } from './emailTemplates/attendeeQrTemplate';
 import { renderEventPassEmail, type EventPassEmailOptions } from './emailTemplates/eventPassTemplate';
 import { renderMeetingReminderEmail, type MeetingReminderEmailOptions } from './emailTemplates/meetingReminderTemplate';
 import {
@@ -52,10 +38,7 @@ import {
   type SponsorSlipReceivedEmailOptions,
 } from './emailTemplates/requestNoticeTemplate';
 import { billUpdateEmailSubject, renderBillUpdateEmail, type BillUpdateEmailOptions } from './emailTemplates/billUpdateTemplate';
-import {
-  renderCustomBroadcastEmail,
-  CustomBroadcastEmailOptions,
-} from './emailTemplates/customTemplate';
+import { renderCustomBroadcastEmail } from './emailTemplates/customTemplate';
 import {
   renderSponsorOtpEmail,
   SponsorOtpEmailOptions,
@@ -882,49 +865,6 @@ export async function sendEventPassEmail(params: SendEventPassParams): Promise<E
         }]
       : undefined,
     customConfig,
-  });
-}
-
-export interface SendAttendeeOnlineParams {
-  to: string;
-  recipientName: string;
-  meetingName: string;
-  meetingDate?: string;
-  ticketCode: string;
-  memberNo?: string;
-  attendanceStatus?: string;
-  zoomUrl?: string;
-  meetingIdCredentials?: string;
-  passcode?: string;
-  onlineInstructions?: string;
-  extraNote?: string;
-  customConfig?: SmtpConfig;
-}
-
-/**
- * Send Online Access Confirmation (No QR code) to online meeting participants
- */
-export async function sendAttendeeOnlineEmail(params: SendAttendeeOnlineParams): Promise<EmailSendResult> {
-  const html = renderAttendeeOnlineEmail({
-    recipientName: params.recipientName,
-    meetingName: params.meetingName,
-    meetingDate: params.meetingDate,
-    ticketCode: params.ticketCode,
-    memberNo: params.memberNo,
-    attendanceStatus: params.attendanceStatus,
-    zoomUrl: params.zoomUrl,
-    meetingIdCredentials: params.meetingIdCredentials,
-    passcode: params.passcode,
-    onlineInstructions: params.onlineInstructions,
-    extraNote: params.extraNote,
-    layout: await getEmailLayoutContext({ name: params.meetingName }),
-  });
-
-  return dispatchEmail({
-    to: params.to,
-    subject: `ยืนยันสิทธิ์เข้าร่วมประชุมออนไลน์ ${params.meetingName} - คุณ ${params.recipientName}`,
-    html,
-    customConfig: params.customConfig,
   });
 }
 

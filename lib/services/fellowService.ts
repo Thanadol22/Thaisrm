@@ -13,12 +13,6 @@ import { requiresFellowProof } from '@/lib/validators/memberProfileRequired';
 
 export type FellowSource = 'manual' | 'signup' | 'history';
 
-export const FELLOW_SOURCE_LABELS: Record<FellowSource, string> = {
-  manual: 'แอดมินเพิ่ม',
-  signup: 'สมัครสมาชิก',
-  history: 'เคยได้ราคา Fellow',
-};
-
 export function normalizeFellowEmail(value: unknown): string {
   return String(value ?? '').trim().toLowerCase();
 }

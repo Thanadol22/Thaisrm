@@ -19,9 +19,4 @@ export function TsrmLogo({ className = "w-12 h-12" }: { className?: string }) {
   );
 }
 
-// Aliases for flexible naming
-export const ThaiSrmLogo = TsrmLogo;
-export const ThaisrmLogo = TsrmLogo;
-export const Tsrmlogo = TsrmLogo;
-export const BornIvfLogo = TsrmLogo;
 export default TsrmLogo;
