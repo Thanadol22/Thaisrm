@@ -15,7 +15,6 @@ export interface SearchableAttendee {
   nameTh: string;
   nameEn: string;
   code: string;
-  id4Digits?: string;
   email: string;
   phone: string;
   workplace: string;
@@ -33,7 +32,6 @@ export function matchesAttendeeSearch(a: SearchableAttendee, query: string): boo
       a.nameTh,
       a.nameEn,
       a.code,
-      a.id4Digits,
       a.email,
       a.phone,
       // เบอร์โทรที่บันทึกแบบมีขีด/ช่องว่าง ค้นด้วยตัวเลขล้วนได้

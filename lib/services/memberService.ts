@@ -52,7 +52,6 @@ export function toMemberDto(member: any): Member {
     membership_no: memberNo,
     full_name_th: member.fullNameTh || '',
     full_name_en: member.fullNameEn ?? null,
-    id_last4: member.idLast4 ?? null,
     mobile: member.mobile ?? null,
     email: member.email ?? null,
     line_id: member.lineId ?? null,
@@ -243,7 +242,6 @@ export async function createMember(rawInput: CreateMemberInput): Promise<Member>
         member_no,
         fullNameTh: input.full_name_th,
         fullNameEn: input.full_name_en || null,
-        idLast4: input.id_last4 || null,
         mobile: input.mobile || null,
         email: input.email || null,
         lineId: input.line_id || null,
@@ -536,7 +534,6 @@ export async function updateMember(id: string | number | bigint, rawInput: Updat
     const updateData: any = {};
     if (input.full_name_th !== undefined) updateData.fullNameTh = input.full_name_th;
     if (input.full_name_en !== undefined) updateData.fullNameEn = input.full_name_en;
-    if (input.id_last4 !== undefined) updateData.idLast4 = input.id_last4;
     if (input.mobile !== undefined) updateData.mobile = input.mobile;
     if (input.email !== undefined) updateData.email = input.email;
     if (input.line_id !== undefined) updateData.lineId = input.line_id;

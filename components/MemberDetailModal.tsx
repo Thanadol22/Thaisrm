@@ -74,7 +74,6 @@ export function MemberDetailModal({
   const email = member?.email || '';
   const mobile = member?.mobile || member?.phone || '';
   const lineId = member?.line_id || member?.lineId || '';
-  const idLast4 = member?.id_last4 || member?.idLast4 || '';
   const address = member?.address || '';
   const workplace = member?.workplace || '';
   const workPhone = member?.work_phone || member?.workPhone || '';
@@ -439,13 +438,6 @@ export function MemberDetailModal({
               </h4>
 
               <div className="space-y-2 text-sm">
-                <div className="flex items-center justify-between py-1.5 border-b border-slate-200/60 gap-2">
-                  <span className="text-slate-500 text-xs shrink-0">เลขบัตร ปชช. (4 หลักท้าย):</span>
-                  <span className="font-mono font-bold text-slate-800 text-right">
-                    {idLast4 ? `xxxx-xxxx-${idLast4}` : '-'}
-                  </span>
-                </div>
-
                 <div className="flex items-center justify-between py-1.5 border-b border-slate-200/60 gap-2">
                   <span className="text-slate-500 text-xs flex items-center gap-1 shrink-0">
                     <Phone className="w-3 h-3 text-slate-400" />

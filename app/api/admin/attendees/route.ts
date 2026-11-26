@@ -124,7 +124,6 @@ export async function GET(request: NextRequest) {
             member_no: true,
             fullNameTh: true,
             fullNameEn: true,
-            idLast4: true,
             email: true,
             mobile: true,
             workplace: true,
@@ -310,7 +309,6 @@ export async function GET(request: NextRequest) {
         }
       }
       const workplace = isMember ? att.workplace || slipWorkplace || mem?.workplace || '' : att.workplace || '';
-      const id4Digits = isMember ? mem?.idLast4 || phone.slice(-4) : phone.slice(-4);
       const code = isMember ? mem?.member_no || '' : `G-${att.attendance_id.toString().padStart(4, '0')}`;
 
       // Ticket and Payment details
@@ -407,7 +405,6 @@ export async function GET(request: NextRequest) {
         attendanceType,
         nameTh,
         nameEn,
-        id4Digits,
         email,
         phone,
         workplace,

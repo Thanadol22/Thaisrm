@@ -17,7 +17,6 @@ export interface RawMemberResult {
   id: bigint | number | null;
   full_name_th: string | null;
   full_name_en: string | null;
-  id_last4: string | null;
   mobile: string | null;
   email: string | null;
   line_id: string | null;
@@ -236,7 +235,6 @@ export async function GET(req: NextRequest) {
               m.id,
               m.full_name_th,
               m.full_name_en,
-              m.id_last4,
               m.mobile,
               m.email,
               m.line_id,
@@ -263,7 +261,6 @@ export async function GET(req: NextRequest) {
             m.id,
             m.full_name_th,
             m.full_name_en,
-            m.id_last4,
             m.mobile,
             m.email,
             m.line_id,
@@ -319,7 +316,6 @@ export async function GET(req: NextRequest) {
               m.id,
               m.full_name_th,
               m.full_name_en,
-              m.id_last4,
               m.mobile,
               m.email,
               m.line_id,
@@ -349,7 +345,6 @@ export async function GET(req: NextRequest) {
             m.id,
             m.full_name_th,
             m.full_name_en,
-            m.id_last4,
             m.mobile,
             m.email,
             m.line_id,
@@ -408,7 +403,6 @@ export async function GET(req: NextRequest) {
           m.id,
           m.full_name_th,
           m.full_name_en,
-          m.id_last4,
           m.mobile,
           m.email,
           m.line_id,

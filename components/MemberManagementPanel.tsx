@@ -655,11 +655,6 @@ export function MemberManagementPanel({ initialAction }: { initialAction?: strin
                               <span className="font-mono text-xs font-black text-brand-600 px-1.5 py-0.2 rounded bg-blue-50 border border-blue-200">
                                 #{memberNo}
                               </span>
-                              {member.id_last4 && (
-                                <span className="text-[10px] text-slate-400 font-mono">
-                                  ({member.id_last4})
-                                </span>
-                              )}
                             </div>
                             <div className="font-bold text-slate-900 group-hover:text-brand-600 transition truncate max-w-[160px] sm:max-w-[190px]">
                               {member.full_name_th}

@@ -55,7 +55,7 @@ async function findMemberNoByName(applicant: RenewalApplicant): Promise<string |
 
 /**
  * ตรวจว่าผู้สมัครมีบัญชีสมาชิกเดิมหรือไม่ ยืนยันตัวตนด้วยอีเมลคู่กับชื่อ-นามสกุล
- * (เลข 4 หลักท้ายบัตรเป็นข้อมูลจากระบบเก่า ไม่ใช้ตรวจสอบ)
+ * (ระบบไม่ใช้เลข 4 หลักท้ายบัตรแล้ว)
  * - ไม่มีบัญชีที่ใช้อีเมลนี้ แต่มีบัญชีชื่อเดียวกัน -> แจ้งว่าเป็นสมาชิกอยู่แล้ว ให้อัปเดตข้อมูลหรือติดต่อเจ้าหน้าที่
  * - ไม่มีบัญชีที่ใช้อีเมลนี้และไม่มีชื่อซ้ำ -> สมัครใหม่
  * - บัญชีสถานะปกติ -> ห้ามสมัครซ้ำ
@@ -94,7 +94,6 @@ export async function checkMemberRenewal(applicant: RenewalApplicant): Promise<R
 const RENEWABLE_FIELDS = [
   'full_name_th',
   'full_name_en',
-  'id_last4',
   'mobile',
   'email',
   'line_id',
@@ -130,11 +129,6 @@ export async function renewMembership(memberNo: string, payload?: Partial<Create
         target[field] = typeof value === 'string' ? value.trim() : value;
       }
     }
-
-    // ฟอร์มกลุ่มบางแบบส่งเลข 4 หลักท้ายบัตรมาในชื่ออื่น
-    const idLast4 = [source.id_last4, source.idLast4, source.id4Digits]
-      .find((v): v is string => typeof v === 'string' && v.trim() !== '');
-    if (idLast4) input.id_last4 = idLast4.trim();
 
     // เลือกตำแหน่งใหม่ที่ไม่ใช่ "อื่นๆ" -> ล้างข้อความตำแหน่งอื่นๆ เดิม
     if (input.job_category && !input.member_type_other) input.member_type_other = null;

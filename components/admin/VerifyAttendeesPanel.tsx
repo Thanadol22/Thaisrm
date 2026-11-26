@@ -176,7 +176,6 @@ export function VerifyAttendeesPanel({
     isFellow: false,
     nameTh: '',
     nameEn: '',
-    id4Digits: '',
     phone: '',
     email: '',
     workplace: '',
@@ -331,7 +330,6 @@ export function VerifyAttendeesPanel({
         nameTh: m.full_name_th || prev.nameTh,
         nameEn: m.full_name_en || prev.nameEn,
         phone: String(m.mobile || prev.phone).replace(/\D/g, '').slice(0, 10),
-        id4Digits: m.id_last4 || prev.id4Digits,
         email: m.email || prev.email,
         workplace: m.workplace || prev.workplace,
         // สมาชิกหมดอายุคิดราคาบุคคลทั่วไป
@@ -563,7 +561,6 @@ export function VerifyAttendeesPanel({
       isFellow: adminRegData.isFellow,
       nameTh: adminRegData.nameTh.trim(),
       nameEn: adminRegData.nameEn.trim(),
-      id4Digits: adminRegData.id4Digits || adminRegData.phone.slice(-4),
       email: emailTrimmed,
       phone: adminRegData.phone,
       workplace: adminRegData.workplace.trim(),
@@ -599,7 +596,6 @@ export function VerifyAttendeesPanel({
       isFellow: false,
       nameTh: '',
       nameEn: '',
-      id4Digits: '',
       phone: '',
       email: '',
       workplace: '',
@@ -1341,7 +1337,6 @@ export function VerifyAttendeesPanel({
                       )}
                       <div className="text-xs font-mono font-bold text-slate-600 whitespace-nowrap mt-0.5">
                         {a.code}
-                        {a.id4Digits && <span className="font-normal text-slate-400"> · ID4: {a.id4Digits}</span>}
                       </div>
                       <div className="text-xs text-slate-500 truncate max-w-[240px]" title={a.workplace}>{a.workplace}</div>
                     </td>
@@ -1719,10 +1714,6 @@ export function VerifyAttendeesPanel({
                     <div>
                       <span className="text-slate-500">รหัสสมาชิก:</span>{' '}
                       <span className="font-bold text-brand-600">{selectedAttendee.code}</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500">ID 4 ตัวท้าย:</span>{' '}
-                      <span className="font-bold text-slate-800">{selectedAttendee.id4Digits}</span>
                     </div>
                     <div>
                       <span className="text-slate-500">โทรศัพท์:</span>{' '}

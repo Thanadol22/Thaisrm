@@ -130,7 +130,6 @@ export interface AttendeeItem {
   isFellow?: boolean;
   nameTh: string;
   nameEn: string;
-  id4Digits: string;
   email: string;
   phone: string;
   workplace: string;

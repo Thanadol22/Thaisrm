@@ -33,7 +33,6 @@ export async function GET(request: NextRequest) {
             member_no: true,
             fullNameTh: true,
             fullNameEn: true,
-            idLast4: true,
             email: true,
             mobile: true,
             workplace: true,
@@ -171,7 +170,6 @@ export async function GET(request: NextRequest) {
             member_no: true,
             fullNameTh: true,
             fullNameEn: true,
-            idLast4: true,
             email: true,
             mobile: true,
             workplace: true,
@@ -369,7 +367,6 @@ export async function GET(request: NextRequest) {
       memberPayload = {
         full_name_th: memberPayload?.full_name_th || sourceMember?.fullNameTh || nameTh,
         full_name_en: memberPayload?.full_name_en || sourceMember?.fullNameEn || nameEn,
-        id_last4: memberPayload?.id_last4 || memberPayload?.idLast4 || memberPayload?.id4Digits || sourceMember?.idLast4 || '',
         mobile: memberPayload?.mobile || sourceMember?.mobile || phone,
         email: memberPayload?.email || sourceMember?.email || email,
         workplace: memberPayload?.workplace || sourceMember?.workplace || workplace,

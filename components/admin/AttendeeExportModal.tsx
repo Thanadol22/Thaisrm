@@ -357,7 +357,6 @@ export function AttendeeExportModal({
     { key: 'code', label: 'รหัสสมาชิก', width: 13, cell: (a) => text(a.code) },
     { key: 'nameTh', label: 'ชื่อ-นามสกุล', width: 30, locked: true, cell: (a) => text(attendeeNameTh(a)) },
     { key: 'nameEn', label: 'ชื่อภาษาอังกฤษ', width: 28, cell: (a) => text(attendeeNameEn(a)) },
-    { key: 'id4', label: 'เลขท้าย 4 หลัก', width: 12, align: 'center', defaultOn: false, cell: (a) => text(a.id4Digits) },
     { key: 'workplace', label: 'สถานที่ทำงาน', width: 32, wrap: true, cell: (a) => text(a.workplace) },
     { key: 'position', label: 'ตำแหน่ง', width: 20, defaultOn: false, cell: (a) => text(a.position) },
     {

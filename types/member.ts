@@ -57,7 +57,6 @@ export interface Member {
   membership_no: string; // เลขสมาชิก เช่น "0001"
   full_name_th: string; // ชื่อ-นามสกุล ภาษาไทย
   full_name_en?: string | null; // Name ภาษาอังกฤษ
-  id_last4?: string | null; // เลขบัตรประชาชน/บัตรอื่น 4 หลักท้าย
   mobile?: string | null; // หมายเลขโทรศัพท์
   email?: string | null; // อีเมล
   line_id?: string | null; // Line ID
@@ -104,7 +103,6 @@ export interface MemberEducation {
 export interface CreateMemberInput {
   full_name_th: string;
   full_name_en?: string | null;
-  id_last4?: string | null;
   mobile?: string | null;
   email?: string | null;
   line_id?: string | null;
@@ -135,7 +133,6 @@ export interface CreateMemberInput {
 export interface UpdateMemberInput {
   full_name_th?: string;
   full_name_en?: string | null;
-  id_last4?: string | null;
   mobile?: string | null;
   email?: string | null;
   line_id?: string | null;

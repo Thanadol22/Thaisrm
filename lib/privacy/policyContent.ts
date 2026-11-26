@@ -4,7 +4,7 @@
  * แก้เนื้อหาแล้วให้ปรับ POLICY_EFFECTIVE_DATE และถ้าเปลี่ยนประเภทคุกกี้ให้เพิ่ม CONSENT_VERSION ใน lib/privacy/consent.ts
  */
 
-export const POLICY_EFFECTIVE_DATE = { th: '29 ตุลาคม 2569', en: '29 October 2026' } as const;
+export const POLICY_EFFECTIVE_DATE = { th: '26 พฤศจิกายน 2569', en: '26 November 2026' } as const;
 
 export interface PolicySection {
   title: string;
@@ -46,7 +46,7 @@ export const POLICY_CONTENT: Record<'th' | 'en', PolicyContent> = {
       {
         title: 'ข้อมูลที่เราเก็บ',
         bullets: [
-          'ข้อมูลระบุตัวตน: ชื่อ-นามสกุลภาษาไทยและอังกฤษ เลขบัตรประชาชน 4 หลักท้าย รูปถ่าย',
+          'ข้อมูลระบุตัวตน: ชื่อ-นามสกุลภาษาไทยและอังกฤษ รูปถ่าย',
           'ข้อมูลติดต่อ: เบอร์โทรศัพท์ อีเมล LINE ID ที่อยู่',
           'ข้อมูลการทำงานและคุณวุฒิ: สถานที่ทำงาน ตำแหน่ง ประเภทงาน วันเริ่มงาน เลขใบอนุญาต ประวัติการศึกษา ผู้รับรอง และเอกสารประกอบการสมัคร เช่น สำเนาบัตรประชาชน สำเนาวุฒิการศึกษา หนังสือรับรองการทำงาน',
           'ข้อมูลการลงทะเบียนและชำระเงิน: รายการประชุมที่ลงทะเบียน สลิปโอนเงิน ธนาคาร วันเวลาโอน เลขอ้างอิง คูปองส่วนลด และข้อมูลสำหรับออกใบเสร็จ เช่น ชื่อผู้ชำระ ที่อยู่ เลขประจำตัวผู้เสียภาษี',
@@ -137,7 +137,7 @@ export const POLICY_CONTENT: Record<'th' | 'en', PolicyContent> = {
       {
         title: 'Data we collect',
         bullets: [
-          'Identity: full name in Thai and English, last 4 digits of your national ID, photo',
+          'Identity: full name in Thai and English, photo',
           'Contact: phone number, email, LINE ID, address',
           'Work and qualifications: workplace, position, job category, start date, licence number, education, referees and supporting documents such as a copy of your ID card, degree certificate and employment certificate',
           'Registration and payment: conferences registered, transfer slips, bank, transfer date and time, reference number, coupons, and receipt details such as payer name, address and tax ID',

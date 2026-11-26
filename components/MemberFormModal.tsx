@@ -32,7 +32,6 @@ import {
   ShieldCheck,
   Calendar,
   MessageSquare,
-  IdCard,
   Image as ImageIcon,
   Upload
 } from 'lucide-react';
@@ -70,7 +69,6 @@ export function MemberFormModal({
   // Form states
   const [fullNameTh, setFullNameTh] = useState('');
   const [fullNameEn, setFullNameEn] = useState('');
-  const [idLast4, setIdLast4] = useState('');
   const [mobile, setMobile] = useState('');
   const [email, setEmail] = useState('');
   const [lineId, setLineId] = useState('');
@@ -116,7 +114,6 @@ export function MemberFormModal({
       if (member) {
         setFullNameTh(member.full_name_th || '');
         setFullNameEn(member.full_name_en || '');
-        setIdLast4(member.id_last4 || '');
         setMobile(member.mobile || '');
         setEmail(member.email || '');
         setLineId(member.line_id || '');
@@ -148,7 +145,6 @@ export function MemberFormModal({
         // Reset form for create
         setFullNameTh('');
         setFullNameEn('');
-        setIdLast4('');
         setMobile('');
         setEmail('');
         setLineId('');
@@ -212,12 +208,6 @@ export function MemberFormModal({
       return;
     }
 
-    if (idLast4 && !/^\d{4}$/.test(idLast4.trim())) {
-      setFormError('เลขบัตรประชาชน 4 หลักท้ายต้องเป็นตัวเลข 4 หลักเท่านั้น');
-      setActiveTab('basic');
-      return;
-    }
-
     if (email && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email.trim())) {
       setFormError('รูปแบบอีเมลไม่ถูกต้อง');
       setActiveTab('basic');
@@ -254,7 +244,6 @@ export function MemberFormModal({
         const updatePayload: UpdateMemberInput = {
           full_name_th: fullNameTh.trim(),
           full_name_en: fullNameEn.trim() || null,
-          id_last4: idLast4.trim() || null,
           mobile: mobile.trim() || null,
           email: email.trim() || null,
           line_id: lineId.trim() || null,
@@ -291,7 +280,6 @@ export function MemberFormModal({
         const createPayload: CreateMemberInput = {
           full_name_th: fullNameTh.trim(),
           full_name_en: fullNameEn.trim() || null,
-          id_last4: idLast4.trim() || null,
           mobile: mobile.trim() || null,
           email: email.trim() || null,
           line_id: lineId.trim() || null,
@@ -448,22 +436,6 @@ export function MemberFormModal({
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent"
                   />
                   <NamePrefixHint script="en" />
-                </div>
-
-                {/* เลขบัตร 4 ตัวท้าย */}
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                    <IdCard className="w-3.5 h-3.5 text-slate-400" />
-                    <span>เลขประจำตัวประชาชน 4 ตัวท้าย</span>
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={4}
-                    value={idLast4}
-                    onChange={(e) => setIdLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                    placeholder="1234"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent"
-                  />
                 </div>
 
                 {/* เบอร์โทรศัพท์ */}

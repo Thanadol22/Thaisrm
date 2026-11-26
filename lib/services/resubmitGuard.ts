@@ -19,7 +19,7 @@ export class ResubmitScopeError extends Error {
 
 /** ช่องในใบสมัครสมาชิกที่ผู้สมัครกรอกเองได้ */
 const APPLICANT_FIELDS = [
-  'full_name_th', 'full_name_en', 'id_last4', 'idLast4', 'id4Digits', 'mobile', 'email', 'line_id', 'address', 'workplace', 'work_phone',
+  'full_name_th', 'full_name_en', 'mobile', 'email', 'line_id', 'address', 'workplace', 'work_phone',
   'start_date', 'position', 'job_category', 'member_type', 'member_type_other', 'scientist_reg_no', 'scientist_reg_nw', 'referees',
   'photo_path', 'degree_cert_doc', 'work_cert_doc', 'fellow_proof_doc', 'medical_proof_doc', 'educations',
 ] as const;

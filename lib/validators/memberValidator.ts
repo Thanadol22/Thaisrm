@@ -19,7 +19,6 @@ export interface ValidationResult {
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 // เบอร์โทรศัพท์ไทย: 9 หลัก (เบอร์บ้าน 02, 03, 04, 05, 07) หรือ 10 หลัก (เบอร์มือถือ 06, 08, 09) หรือ +66
 const THAI_PHONE_REGEX = /^(0[2-9][0-9]{7,8}|\+66[2-9][0-9]{7,8})$/;
-const ID_LAST4_REGEX = /^[0-9]{4}$/;
 
 /**
  * รูปแบบ Pattern อันตรายที่เสี่ยงต่อ SQL Injection หรือ Script Attack
@@ -67,10 +66,6 @@ export function sanitizeMemberInput<T extends CreateMemberInput | UpdateMemberIn
   if (sanitized.full_name_en !== undefined) {
     const cleaned = sanitizeString(sanitized.full_name_en);
     sanitized.full_name_en = cleaned !== '' ? cleaned : null;
-  }
-  if (sanitized.id_last4 !== undefined) {
-    const cleaned = sanitizeString(sanitized.id_last4);
-    sanitized.id_last4 = cleaned !== '' ? cleaned : null;
   }
   if (sanitized.mobile !== undefined) {
     if (sanitized.mobile === null) {
@@ -206,24 +201,6 @@ export async function validateCreateMember(
     errors.push({ field: 'full_name_en', message: 'ชื่อ-นามสกุล (ภาษาอังกฤษ) ต้องไม่เกิน 255 ตัวอักษร' });
   }
 
-  // 3. ตรวจสอบเลขบัตรประชาชน 4 หลักท้าย
-  if (input.id_last4 && input.id_last4 !== '') {
-    if (!ID_LAST4_REGEX.test(input.id_last4)) {
-      errors.push({ field: 'id_last4', message: 'เลขประจำตัว 4 หลักท้ายต้องเป็นตัวเลข 4 หลักเท่านั้น (เช่น 1234)' });
-    } else if (options.checkDuplicates) {
-      const existingId = await prisma.member.findFirst({
-        where: { idLast4: input.id_last4.trim() },
-        select: { member_no: true, fullNameTh: true },
-      });
-      if (existingId) {
-        errors.push({
-          field: 'id_last4',
-          message: `เลข 4 หลักท้ายบัตรประชาชนนี้ (${input.id_last4}) มีผู้ใช้งานในระบบแล้ว (รหัสสมาชิก: ${existingId.member_no})`,
-        });
-      }
-    }
-  }
-
   // 4. ตรวจสอบเบอร์โทรศัพท์ (จำกัด 9 หรือ 10 หลักตามมาตรฐานไทย เช่น 0812345678 หรือ 021234567)
   if (input.mobile && input.mobile !== '') {
     const cleanPhone = input.mobile.replace(/[\s\-]/g, '');
@@ -349,37 +326,6 @@ export async function validateUpdateMember(
       errors.push({ field: 'full_name_th', message: 'ชื่อ-นามสกุล (ภาษาไทย) ไม่สามารถเว้นว่างได้' });
     } else if (input.full_name_th.length > 255) {
       errors.push({ field: 'full_name_th', message: 'ชื่อ-นามสกุล (ภาษาไทย) ต้องไม่เกิน 255 ตัวอักษร' });
-    }
-  }
-
-  // 2. ตรวจสอบเลขบัตรประชาชน 4 หลักท้าย
-  if (input.id_last4 !== undefined && input.id_last4 !== null && input.id_last4 !== '') {
-    if (!ID_LAST4_REGEX.test(input.id_last4)) {
-      errors.push({ field: 'id_last4', message: 'เลขประจำตัว 4 หลักท้ายต้องเป็นตัวเลข 4 หลักเท่านั้น' });
-    } else {
-      const notConditions: any[] = memberNoWhere(strCurrentId).OR;
-      if (/^\d+$/.test(strCurrentId)) {
-        try {
-          notConditions.push({ id: BigInt(strCurrentId) });
-        } catch {
-          // ignore
-        }
-      }
-
-      const duplicateIdMember = await prisma.member.findFirst({
-        where: {
-          idLast4: input.id_last4.trim(),
-          NOT: notConditions,
-        },
-        select: { member_no: true, fullNameTh: true },
-      });
-
-      if (duplicateIdMember) {
-        errors.push({
-          field: 'id_last4',
-          message: `เลข 4 หลักท้ายบัตรประชาชนนี้ (${input.id_last4}) มีสมาชิกคนอื่นใช้งานแล้ว (รหัสสมาชิก: ${duplicateIdMember.member_no})`,
-        });
-      }
     }
   }
 
