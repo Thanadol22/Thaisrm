@@ -59,3 +59,5 @@ scratch/
 /docs/ws-genetic/HISTORY.md
 
 certificates
+# สคริปต์ชั่วคราวสำหรับตรวจข้อมูลและทดสอบ ห้ามเข้า git
+/scripts/tmp/
