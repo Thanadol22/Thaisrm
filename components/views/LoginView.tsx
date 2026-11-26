@@ -57,6 +57,7 @@ import { ExpiredMemberModal } from '@/components/ExpiredMemberModal';
 import { ChangeFormatModal } from '@/components/ChangeFormatModal';
 import { SignupView } from '@/components/views/SignupView';
 import { MembershipClosedBanner, MEMBERSHIP_SIGNUP_CLOSED } from '@/components/MembershipClosedBanner';
+import { MaintenanceClosedNotice, SYSTEM_MAINTENANCE } from '@/components/MaintenanceBanner';
 import { SponsorAuthModal, SponsorSessionData } from '@/components/SponsorAuthModal';
 import { PositionSelect } from '@/components/PositionSelect';
 import { MEDICAL_LICENSE_LABEL, requiresScientistLicense } from '@/lib/memberPosition';
@@ -327,6 +328,8 @@ export function LoginView({
   const isSpecialForm = Boolean(specialForm);
   // แอดมินทำรายการแทน หรือฟอร์มเฉพาะ: ไม่แสดงส่วนหัว แท็บสมัครสมาชิก และส่วนท้ายของหน้าแรก
   const hidePublicChrome = isAdminMode || isSpecialForm;
+  // ช่วงปิดปรับปรุง: หน้าสาธารณะซ่อนฟอร์มลงทะเบียนและสมัครสมาชิก (แอดมินและฟอร์มเฉพาะยังใช้ได้)
+  const publicFormsClosed = SYSTEM_MAINTENANCE && !hidePublicChrome;
   const { lang, t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'conference' | 'membership'>(defaultTab);
   const [autofillSuccess, setAutofillSuccess] = useState(false);
@@ -1935,7 +1938,7 @@ export function LoginView({
   return (
     <div className={`flex-1 flex flex-col justify-between animate-fade-in ${hidePublicChrome ? '' : 'min-h-[640px]'}`}>
       {/* Header Blue Card Section — ปุ่มอัปเดต/ค้นหา/ภาษาย้ายไปอยู่ใน LoginNavbar */}
-      {!hidePublicChrome && (
+      {!hidePublicChrome && !publicFormsClosed && (
       <div className="bg-brand-500 text-white px-4 sm:px-8 lg:px-12 pt-6 sm:pt-9 pb-6 sm:pb-9 rounded-b-[24px] sm:rounded-b-[36px] shadow-xl relative overflow-hidden">
 
         <div className="max-w-5xl xl:max-w-6xl mx-auto relative z-10 space-y-4 sm:space-y-5">
@@ -1970,6 +1973,11 @@ export function LoginView({
 
       {/* Content Body */}
       <div className={`${isAdminMode ? 'px-0 py-1' : 'px-3 xs:px-4 sm:px-8 lg:px-12 py-4 sm:py-7'} flex-1 flex flex-col justify-between max-w-5xl xl:max-w-6xl mx-auto w-full`}>
+        {publicFormsClosed ? (
+          <div className="flex-1 flex items-center justify-center py-8 sm:py-14">
+            <MaintenanceClosedNotice />
+          </div>
+        ) : (
         <div className="space-y-3.5 sm:space-y-6">
 
           {/* Main Action Segmented Buttons (Conference vs Membership) */}
@@ -3125,9 +3133,10 @@ export function LoginView({
             </div>
           )}
         </div>
+        )}
 
         {/* Security Badge */}
-        <div className={`${isAdminMode ? 'hidden' : ''} text-center pt-4 sm:pt-6 pb-2 space-y-2`}>
+        <div className={`${isAdminMode || publicFormsClosed ? 'hidden' : ''} text-center pt-4 sm:pt-6 pb-2 space-y-2`}>
           <div className="flex items-center justify-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-[13px] sm:text-sm font-bold text-slate-500">
               <Shield className="w-3.5 h-3.5 text-brand-600" />

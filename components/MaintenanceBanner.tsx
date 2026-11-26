@@ -4,6 +4,10 @@ import React from 'react';
 import { Wrench } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 
+// สวิตช์กลางช่วงปิดปรับปรุง: true = ขึ้นป้ายด้านบนหน้า login และปิดฟอร์มลงทะเบียนกับสมัครสมาชิกจากหน้าสาธารณะ
+// (แอดมินยังทำรายการแทนได้จากเมนูแอดมิน)
+export const SYSTEM_MAINTENANCE = true;
+
 /**
  * ป้ายแจ้งระบบปิดปรับปรุง แสดงที่ด้านบนของฟอร์มในหน้า login
  */
@@ -27,6 +31,32 @@ export function MaintenanceBanner() {
           </p>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * การ์ดแจ้งปิดรับลงทะเบียนและสมัครสมาชิกชั่วคราว แสดงแทนฟอร์มในหน้า login ช่วงปิดปรับปรุง
+ */
+export function MaintenanceClosedNotice() {
+  const { lang } = useLanguage();
+
+  return (
+    <div
+      role="status"
+      className="bg-white border border-amber-200 rounded-2xl sm:rounded-3xl p-6 sm:p-10 text-center space-y-3 sm:space-y-4 shadow-sm max-w-xl mx-auto w-full"
+    >
+      <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
+        <Wrench className="w-7 h-7" />
+      </div>
+      <h3 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight text-balance">
+        {lang === 'th' ? 'ปิดรับลงทะเบียนและสมัครสมาชิกชั่วคราว' : 'Registration and Membership Temporarily Closed'}
+      </h3>
+      <p className="text-base text-slate-600 leading-relaxed text-pretty">
+        {lang === 'th'
+          ? 'ระบบกำลังปิดปรับปรุง จะเปิดให้ลงทะเบียนและสมัครสมาชิกอีกครั้งเมื่อปรับปรุงเสร็จ กรุณาติดตามประกาศจากทางสมาคมฯ'
+          : 'The system is under maintenance. Registration and membership applications will reopen once maintenance is complete. Please follow the association’s announcements.'}
+      </p>
     </div>
   );
 }
