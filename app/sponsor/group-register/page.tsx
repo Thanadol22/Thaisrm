@@ -43,6 +43,8 @@ import {
   requiresScientistLicense,
 } from '@/lib/memberPosition';
 import { PrivacyConsentCheckbox, PRIVACY_CONSENT_REQUIRED } from '@/components/privacy/PrivacyConsentCheckbox';
+import { MaintenanceClosedNotice, SYSTEM_MAINTENANCE } from '@/components/MaintenanceBanner';
+import { BrandPage, brandButtonVariants } from '@/components/ui/brand';
 interface SponsorSession {
   sponsorId: string;
   sponsorName: string;
@@ -100,7 +102,7 @@ interface CouponState {
 
 const INACTIVITY_TIMEOUT_SECONDS = 300; // 5 นาที (300 วินาที)
 
-export default function SponsorGroupRegisterPage() {
+function SponsorGroupRegisterPortal() {
   const router = useRouter();
 
   // Step 1: 'email', Step 2: 'otp', Step 3: 'portal'
@@ -1576,5 +1578,45 @@ export default function SponsorGroupRegisterPage() {
         )}
       </main>
     </div>
+  );
+}
+
+// ช่วงปิดปรับปรุง: ปิดหน้านี้สำหรับบริษัท แอดมินที่เข้าระบบอยู่ยังเปิดฟอร์มได้เพื่อทำรายการแทน
+export default function SponsorGroupRegisterPage() {
+  const [gate, setGate] = useState<'checking' | 'open' | 'closed'>(SYSTEM_MAINTENANCE ? 'checking' : 'open');
+
+  useEffect(() => {
+    if (!SYSTEM_MAINTENANCE) return;
+    let cancelled = false;
+    fetch('/api/admin/auth/me', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled) setGate(data?.success && data?.authenticated ? 'open' : 'closed');
+      })
+      .catch(() => {
+        if (!cancelled) setGate('closed');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (gate === 'open') return <SponsorGroupRegisterPortal />;
+
+  return (
+    <BrandPage className="min-h-screen flex items-center justify-center px-4 py-16">
+      {gate === 'checking' ? (
+        <div className="w-8 h-8 border-4 border-brand-600 border-t-transparent rounded-full animate-spin" />
+      ) : (
+        <div className="w-full max-w-xl space-y-6">
+          <MaintenanceClosedNotice variant="company" />
+          <div className="flex justify-center">
+            <Link href="/login" className={brandButtonVariants({ variant: 'cta' })}>
+              กลับหน้าหลัก
+            </Link>
+          </div>
+        </div>
+      )}
+    </BrandPage>
   );
 }
