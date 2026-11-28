@@ -266,6 +266,12 @@ function EmailChangeModal({ currentEmail, onClose, onChanged }: { currentEmail: 
   );
 }
 
+const BLANK_EDUCATION = { degree: '', institution: '', graduation_year: '' };
+
+/** แสดงช่องกรอกวุฒิการศึกษาอย่างน้อยหนึ่งแถวเสมอ (แถวที่ว่างทั้งแถวระบบไม่บันทึกและไม่นับ) */
+const withEducationRow = (member: MemberProfileData): MemberProfileData =>
+  member.educations.length > 0 ? member : { ...member, educations: [{ ...BLANK_EDUCATION }] };
+
 /** ข้อมูลส่วนตัวของสมาชิก (ช่องและเงื่อนไขเดียวกับฟอร์มสมัครสมาชิก) */
 export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
   initial: MemberProfileData;
@@ -274,7 +280,7 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
 }) {
   const request = useAccountRequest();
   const { notify } = useAccount();
-  const [data, setData] = useState<MemberProfileData>(initial);
+  const [data, setData] = useState<MemberProfileData>(() => withEducationRow(initial));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState<'photo' | 'work' | 'degree' | 'medical' | 'fellow' | null>(null);
@@ -316,7 +322,7 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
     setError('');
     try {
       const res = await request('/api/account/member/profile', { method: 'PUT', body: data });
-      setData(res.member);
+      setData(withEducationRow(res.member));
       onSaved(res.member);
       notify('บันทึกข้อมูลส่วนตัวเรียบร้อยแล้ว');
     } catch (err) {
@@ -521,56 +527,53 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
             <SectionTitle icon={GraduationCap}>4. ประวัติการศึกษาและหลักฐานปริญญาบัตร</SectionTitle>
             <button
               type="button"
-              onClick={() => set('educations', [...data.educations, { degree: '', institution: '', graduation_year: '' }])}
+              onClick={() => set('educations', [...data.educations, { ...BLANK_EDUCATION }])}
               className="inline-flex items-center gap-1 text-sm font-bold text-brand-600 hover:underline cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               เพิ่มวุฒิการศึกษา
             </button>
           </div>
-          {data.educations.length === 0 ? (
-            <div className="p-3 rounded-xl border border-dashed border-amber-300 bg-amber-50/40 text-center text-sm text-slate-600">
-              ยังไม่มีประวัติการศึกษา กดปุ่ม &quot;เพิ่มวุฒิการศึกษา&quot; แล้วกรอกวุฒิ สถาบัน และปีที่จบ
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {data.educations.map((edu, idx) => (
-                <div key={idx} className="p-3 rounded-xl border border-slate-200 bg-slate-50 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                  <input
-                    value={edu.degree}
-                    onChange={(e) => updateEducation(idx, { degree: e.target.value })}
-                    placeholder="วุฒิการศึกษา เช่น วท.บ."
-                    aria-label="วุฒิการศึกษา"
-                    className={`${fieldClass(empty(edu.degree))} sm:col-span-4`}
-                  />
-                  <input
-                    value={edu.institution}
-                    onChange={(e) => updateEducation(idx, { institution: e.target.value })}
-                    placeholder="สถาบันหรือมหาวิทยาลัย"
-                    aria-label="สถาบัน"
-                    className={`${fieldClass(empty(edu.institution))} sm:col-span-5`}
-                  />
-                  <input
-                    inputMode="numeric"
-                    maxLength={4}
-                    value={edu.graduation_year || ''}
-                    onChange={(e) => updateEducation(idx, { graduation_year: e.target.value.replace(/\D/g, '').slice(0, 4) })}
-                    placeholder="ปีที่จบ พ.ศ."
-                    aria-label="ปีที่จบ"
-                    className={`${fieldClass(empty(edu.graduation_year))} sm:col-span-2 font-mono`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => set('educations', data.educations.filter((_, i) => i !== idx))}
-                    className="sm:col-span-1 justify-self-end p-2 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"
-                    aria-label="ลบวุฒิการศึกษานี้"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+          <div className="space-y-2">
+            {data.educations.map((edu, idx) => (
+              <div key={idx} className="p-3 rounded-xl border border-slate-200 bg-slate-50 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                <input
+                  value={edu.degree}
+                  onChange={(e) => updateEducation(idx, { degree: e.target.value })}
+                  placeholder="วุฒิการศึกษา เช่น วท.บ."
+                  aria-label="วุฒิการศึกษา"
+                  className={`${fieldClass(empty(edu.degree))} sm:col-span-4`}
+                />
+                <input
+                  value={edu.institution}
+                  onChange={(e) => updateEducation(idx, { institution: e.target.value })}
+                  placeholder="สถาบันหรือมหาวิทยาลัย"
+                  aria-label="สถาบัน"
+                  className={`${fieldClass(empty(edu.institution))} sm:col-span-5`}
+                />
+                <input
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={edu.graduation_year || ''}
+                  onChange={(e) => updateEducation(idx, { graduation_year: e.target.value.replace(/\D/g, '').slice(0, 4) })}
+                  placeholder="ปีที่จบ พ.ศ."
+                  aria-label="ปีที่จบ"
+                  className={`${fieldClass(empty(edu.graduation_year))} sm:col-span-2 font-mono`}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rest = data.educations.filter((_, i) => i !== idx);
+                    set('educations', rest.length > 0 ? rest : [{ ...BLANK_EDUCATION }]);
+                  }}
+                  className="sm:col-span-1 justify-self-end p-2 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"
+                  aria-label="ลบวุฒิการศึกษานี้"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
           <DocumentUpload
             label="หลักฐานปริญญาบัตร"
             value={data.degree_cert_doc}
