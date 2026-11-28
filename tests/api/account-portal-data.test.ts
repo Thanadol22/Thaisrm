@@ -1,6 +1,5 @@
 // พอร์ทัล /account ที่มีข้อมูล: คำขอใบเสร็จ สลิปค่าบูธ แนบสลิปบิล ข้อมูลส่วนตัวและประวัติของสมาชิก
 // ข้อมูลสมมติในฐาน Local อ่าน OTP จาก SMTP sink ไม่ใช้บัญชีแอดมิน
-import { randomUUID } from 'crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import prisma from '@/lib/prisma';
 import { latestOtpFor } from '../helpers/mailbox';
@@ -23,7 +22,7 @@ async function call(method: string, path: string, cookie = '', body?: unknown) {
   return { status: res.status, json: (await res.json()) as Record<string, any>, cookie: (res.headers.get('set-cookie') || '').split(';')[0] };
 }
 
-/** เข้าบัญชีครั้งแรกด้วย OTP แล้วตั้งรหัสผ่านสมมติ คืน cookie ของ session */
+/** เข้าสู่ระบบด้วย OTP (ไม่มีรหัสผ่าน) คืน cookie ของ session */
 async function signIn(email: string) {
   const since = Date.now();
   expect((await call('POST', '/api/account/request-otp', '', { email })).status).toBe(200);
@@ -32,10 +31,9 @@ async function signIn(email: string) {
     await new Promise((r) => setTimeout(r, 250));
     otp = latestOtpFor(email, since);
   }
-  const { json } = await call('POST', '/api/account/verify-otp', '', { email, otp });
-  const password = `Tsrm-${randomUUID()}`.slice(0, 40);
-  const r = await call('POST', '/api/account/set-password', '', { setupToken: json.setupToken, password, confirmPassword: password });
+  const r = await call('POST', '/api/account/verify-otp', '', { email, otp });
   expect(r.status, JSON.stringify(r.json)).toBe(200);
+  expect(r.cookie).toMatch(/^tsrm_account_session=.+/);
   return r.cookie;
 }
 
@@ -215,15 +213,26 @@ describe('พอร์ทัลสมาชิก', () => {
     expect(JSON.stringify(after.json.meetings)).toContain(`TSRM-PT-${run}${no}`.slice(0, 40));
   });
 
-  it('ค่ารหัสผ่านจากระบบเก่าเข้าระบบไม่ได้ และแจ้งให้ตั้งรหัสผ่าน (B69)', async () => {
-    const email = mail(other);
-    const login = (password: string) => call('POST', '/api/account/login', '', { email, password });
-    for (const legacy of ['12345', 'kaew1.0', 'x'.repeat(60)]) {
-      await prisma.member.update({ where: { member_no: other }, data: { password_hash: legacy } });
-      const r = await login(legacy);
-      expect([r.status, r.json.needsSetup, r.cookie], legacy).toEqual([401, true, '']);
-    }
+  it('ค่ารหัสผ่านที่ค้างในฐานไม่กระทบการเข้าด้วย OTP และไม่มี API รหัสผ่านแล้ว (B69)', async () => {
+    await prisma.member.update({ where: { member_no: other }, data: { password_hash: 'kaew1.0' } });
+    const cookie = await signIn(mail(other));
+    expect((await call('GET', '/api/account/me', cookie)).json.member.member_no).toBe(other);
     await prisma.member.update({ where: { member_no: other }, data: { password_hash: null } });
+    for (const path of ['/api/account/login', '/api/account/set-password', '/api/account/change-password']) {
+      const res = await fetch(`${BASE}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-real-ip': ip() }, body: JSON.stringify({ email: mail(other), password: 'kaew1.0' }) });
+      expect(res.status, path).toBe(404);
+    }
+  });
+
+  it('อีเมลของบัญชีเปลี่ยนแล้ว session เดิมใช้ไม่ได้ ต้องขอ OTP ที่อีเมลใหม่', async () => {
+    const cookie = await signIn(mail(other));
+    expect((await call('GET', '/api/account/me', cookie)).status).toBe(200);
+    await prisma.member.update({ where: { member_no: other }, data: { email: mail('moved') } });
+    try {
+      expect((await call('GET', '/api/account/me', cookie)).status).toBe(401);
+    } finally {
+      await prisma.member.update({ where: { member_no: other }, data: { email: mail(other) } });
+    }
   });
 
   it('เปลี่ยนอีเมลไปใช้อีเมลสมาชิกอื่นหรือบริษัทไม่ได้ และยืนยันโดยไม่มีรหัสไม่ได้', async () => {

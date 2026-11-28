@@ -163,7 +163,7 @@ export function renderSponsorHistoryEmail(options: SponsorHistoryEmailOptions): 
     </td>`;
 
   const loginUrl = `${(options.layout?.assetBaseUrl || '').replace(/\/$/, '')}/account`;
-  const howToPay = 'กดปุ่ม <strong>เข้าสู่ระบบ</strong> ที่หน้าลงทะเบียน แล้วเข้าด้วยอีเมลบริษัท ครั้งแรกกด <strong>ลืมรหัสผ่าน</strong> เพื่อตั้งรหัสผ่าน จากนั้นแนบสลิปในรายการที่รอชำระ';
+  const howToPay = 'กดปุ่ม <strong>เข้าสู่ระบบ</strong> ที่หน้าลงทะเบียน แล้วกรอกอีเมลบริษัท ระบบจะส่งรหัสเข้าสู่ระบบไปที่อีเมลทุกครั้ง จากนั้นแนบสลิปในรายการที่รอชำระ';
 
   const content = `
     ${isOverdue

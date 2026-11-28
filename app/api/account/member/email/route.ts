@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 /**
  * POST /api/account/member/email - เปลี่ยนอีเมลของสมาชิก
  * - action 'request': ตรวจว่าอีเมลใหม่ใช้ได้ แล้วส่งรหัสยืนยันไปที่อีเมลใหม่
- * - action 'confirm': ยืนยันรหัสแล้วบันทึกอีเมลใหม่ (รหัสผ่านเดิมยังใช้ได้)
+ * - action 'confirm': ยืนยันรหัสแล้วบันทึกอีเมลใหม่ เครื่องนี้ใช้ต่อได้ เครื่องอื่นที่เข้าอยู่จะหลุด
  */
 export async function POST(req: NextRequest) {
   const limited = limitRequests(req, 'email-change', 5);

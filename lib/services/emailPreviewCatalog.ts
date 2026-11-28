@@ -485,10 +485,10 @@ const CATALOG: CatalogItem[] = [
     id: 'account-otp',
     group: 'รหัสผ่านชั่วคราว',
     label: 'รหัสผ่านชั่วคราวหน้าบัญชี',
-    when: 'เข้า /account ครั้งแรก ลืมรหัสผ่าน หรือเปลี่ยนอีเมล',
+    when: 'เข้าสู่ระบบ /account ทุกครั้ง หรือเปลี่ยนอีเมล',
     build: (ctx) => ({
-      subject: accountOtpSubject('setup', '123456'),
-      html: renderAccountOtpEmail({ otpCode: '123456', purpose: 'setup', recipientName: PERSON, memberNo: '0003', layout: ctx.layout }),
+      subject: accountOtpSubject('login', '123456'),
+      html: renderAccountOtpEmail({ otpCode: '123456', purpose: 'login', recipientName: PERSON, memberNo: '0003', layout: ctx.layout }),
     }),
   },
   {

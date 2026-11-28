@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { consumeOtp, OTP_TOO_MANY_ATTEMPTS_MESSAGE } from '@/lib/security/otpCode';
-import { createSetupToken, findAccountByEmail, normalizeEmail } from '@/lib/security/accountSession';
+import { findAccountByEmail, normalizeEmail, setSessionCookie } from '@/lib/security/accountSession';
 import { ACCOUNT_NOT_FOUND_MESSAGE, limitRequests } from '@/lib/services/accountAuthService';
 
 export const dynamic = 'force-dynamic';
 
-// POST /api/account/verify-otp - ยืนยันรหัส แล้วคืนโทเค็นสำหรับตั้งรหัสผ่าน (อายุ 15 นาที)
+// POST /api/account/verify-otp - ยืนยันรหัส แล้วเข้าสู่ระบบทันที (ขอรหัสใหม่ทุกครั้งที่เข้าสู่ระบบ)
 export async function POST(req: NextRequest) {
   const limited = limitRequests(req, 'verify', 10);
   if (limited) return limited;
@@ -32,7 +32,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: ACCOUNT_NOT_FOUND_MESSAGE }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, setupToken: createSetupToken(account), userType: account.type });
+    const res = NextResponse.json({ success: true, userType: account.type });
+    setSessionCookie(res, account);
+    return res;
   } catch (error) {
     console.error('[AccountVerifyOtp] Error:', error);
     return NextResponse.json({ success: false, message: 'เกิดข้อผิดพลาดในการตรวจสอบรหัส' }, { status: 500 });

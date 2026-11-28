@@ -1,8 +1,8 @@
 import { renderBaseEmailLayout } from './baseLayout';
 import { C, esc, intro, otpBox, paragraph, type EmailLayoutContext } from './components';
 
-/** setup = เข้าสู่ระบบครั้งแรก, reset = ลืมรหัสผ่าน, email_change = ยืนยันอีเมลใหม่ของสมาชิก */
-export type AccountOtpPurpose = 'setup' | 'reset' | 'email_change';
+/** login = เข้าสู่ระบบ (ขอใหม่ทุกครั้ง), email_change = ยืนยันอีเมลใหม่ของสมาชิก */
+export type AccountOtpPurpose = 'login' | 'email_change';
 
 export interface AccountOtpEmailOptions {
   otpCode: string;
@@ -16,15 +16,10 @@ export interface AccountOtpEmailOptions {
 }
 
 const PURPOSE_TEXT: Record<AccountOtpPurpose, { title: string; lead: string; subject: string }> = {
-  setup: {
-    title: 'รหัสยืนยันสำหรับเข้าสู่ระบบครั้งแรก',
-    lead: 'ท่านเข้าสู่ระบบเป็นครั้งแรก กรุณากรอกรหัสด้านล่างในหน้าจอที่เปิดอยู่ แล้วตั้งรหัสผ่านสำหรับเข้าสู่ระบบครั้งถัดไป',
-    subject: 'รหัสยืนยันสำหรับเข้าสู่ระบบครั้งแรก',
-  },
-  reset: {
-    title: 'รหัสยืนยันสำหรับตั้งรหัสผ่านใหม่',
-    lead: 'ท่านขอตั้งรหัสผ่านใหม่ กรุณากรอกรหัสด้านล่างในหน้าจอที่เปิดอยู่ แล้วตั้งรหัสผ่านใหม่',
-    subject: 'รหัสยืนยันสำหรับตั้งรหัสผ่านใหม่',
+  login: {
+    title: 'รหัสเข้าสู่ระบบ',
+    lead: 'ท่านขอเข้าสู่ระบบหน้าบัญชี กรุณากรอกรหัสด้านล่างในหน้าจอที่เปิดอยู่ ทุกครั้งที่เข้าสู่ระบบจะได้รับรหัสใหม่ทางอีเมล',
+    subject: 'รหัสเข้าสู่ระบบ',
   },
   email_change: {
     title: 'ยืนยันอีเมลใหม่',

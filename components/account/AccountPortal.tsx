@@ -8,7 +8,6 @@ import {
   CreditCard,
   FileText,
   Home,
-  KeyRound,
   LogOut,
   Receipt,
   Store,
@@ -22,7 +21,6 @@ import { ACCOUNT_IDLE_SECONDS } from '@/lib/accountIdle';
 import type { MemberProfileData } from '@/lib/services/memberProfileService';
 import { AccountLogin } from '@/components/account/AccountLogin';
 import { AccountProvider, Alert, Spinner, accountRequest, AccountExpiredError, errorMessage } from '@/components/account/accountUi';
-import { ChangePasswordForm } from '@/components/account/ChangePasswordForm';
 import { MemberHistory } from '@/components/account/MemberHistory';
 import { MemberProfileForm } from '@/components/account/MemberProfileForm';
 import { SponsorAttendees } from '@/components/account/SponsorAttendees';
@@ -37,13 +35,12 @@ type Me =
   | { userType: 'member'; email: string; member: MemberProfileData }
   | { userType: 'sponsor'; email: string; sponsor: SponsorInfo };
 
-type MemberTab = 'profile' | 'history' | 'password';
+type MemberTab = 'profile' | 'history';
 
 // "|" คือจุดที่ยอมให้ขึ้นบรรทัดใหม่บนจอแคบ ไม่ให้ตัดกลางคำ เช่น "ลง|ทะเบียน"
 const MEMBER_MENU: { id: MemberTab; label: string; icon: React.ElementType }[] = [
   { id: 'profile', label: 'ข้อมูลส่วนตัว', icon: User },
   { id: 'history', label: 'ประวัติการ|เข้าประชุม', icon: CalendarDays },
-  { id: 'password', label: 'เปลี่ยน|รหัสผ่าน', icon: KeyRound },
 ];
 
 const SPONSOR_MENU: { id: SponsorTab; label: string; icon: React.ElementType }[] = [
@@ -53,7 +50,6 @@ const SPONSOR_MENU: { id: SponsorTab; label: string; icon: React.ElementType }[]
   { id: 'payment', label: 'แนบสลิป|ชำระเงิน', icon: CreditCard },
   { id: 'booth', label: 'แนบสลิป|ค่าบูธ', icon: Store },
   { id: 'receipts', label: 'ขอใบเสร็จ', icon: FileText },
-  { id: 'password', label: 'เปลี่ยน|รหัสผ่าน', icon: KeyRound },
 ];
 
 const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'] as const;
@@ -95,8 +91,8 @@ function broadcast(type: SyncMessage['type']) {
   } catch {}
 }
 
-/** หน้า /account: เข้าสู่ระบบ แล้วแสดงเมนูของสมาชิกหรือบริษัท (entry 'setup' = ลิงก์ตั้งรหัสผ่าน /account/setup) */
-export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }) {
+/** หน้า /account: เข้าสู่ระบบด้วย OTP แล้วแสดงเมนูของสมาชิกหรือบริษัท */
+export function AccountPortal() {
   const { t } = useLanguage();
   const [me, setMe] = useState<Me | null>(null);
   const [phase, setPhase] = useState<'loading' | 'login' | 'ready'>('loading');
@@ -255,7 +251,6 @@ export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }
 
   const content = () => {
     if (!me) return null;
-    if (tab === 'password') return <ChangePasswordForm />;
     if (me.userType === 'member') {
       if (tab === 'history') return <MemberHistory />;
       return (
@@ -312,7 +307,7 @@ export function AccountPortal({ entry = 'login' }: { entry?: 'login' | 'setup' }
 
         {phase === 'login' && (
           <main className="flex-1 flex items-start sm:items-center justify-center px-4 py-8 sm:py-12">
-            <AccountLogin onLoggedIn={onLoggedIn} notice={loginNotice} entry={entry} />
+            <AccountLogin onLoggedIn={onLoggedIn} notice={loginNotice} />
           </main>
         )}
 

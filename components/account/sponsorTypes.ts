@@ -3,7 +3,7 @@ import type { PersonCheckin } from '@/lib/services/sponsorCheckinService';
 import type { BillReceiptStatus } from '@/lib/statusLabels';
 
 /** แท็บของพอร์ทัลบริษัท */
-export type SponsorTab = 'history' | 'attendees' | 'bills' | 'payment' | 'booth' | 'receipts' | 'password';
+export type SponsorTab = 'history' | 'attendees' | 'bills' | 'payment' | 'booth' | 'receipts';
 
 /** แถวรายคนในบิล (จาก /api/account/sponsor/registrations) */
 export interface SponsorBillAttendee {

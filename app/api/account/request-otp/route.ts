@@ -4,7 +4,7 @@ import { ACCOUNT_NOT_FOUND_MESSAGE, limitRequests, maskEmail, sendAccountOtp } f
 
 export const dynamic = 'force-dynamic';
 
-// POST /api/account/request-otp - ขอรหัสยืนยันใหม่ (ส่งซ้ำ หรือ ลืมรหัสผ่าน)
+// POST /api/account/request-otp - ขอรหัสเข้าสู่ระบบ (ขอใหม่ทุกครั้งที่เข้าสู่ระบบ หรือส่งซ้ำ)
 export async function POST(req: NextRequest) {
   const limited = limitRequests(req, 'otp', 5);
   if (limited) return limited;
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: ACCOUNT_NOT_FOUND_MESSAGE }, { status: 404 });
     }
 
-    await sendAccountOtp(account, account.passwordHash ? 'reset' : 'setup');
+    await sendAccountOtp(account, 'login');
     return NextResponse.json({
       success: true,
       message: `ส่งรหัสยืนยัน 6 หลักไปที่ ${maskEmail(account.email)} แล้ว รหัสใช้ได้ 10 นาที`,

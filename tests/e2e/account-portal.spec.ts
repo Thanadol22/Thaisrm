@@ -1,4 +1,4 @@
-// หน้า /account ของสมาชิกและบริษัท: ตั้งรหัสผ่านครั้งแรกด้วย OTP, เข้าด้วยรหัสผ่าน, เปลี่ยนรหัสผ่าน และตัด session เมื่อไม่ใช้งาน
+// หน้า /account ของสมาชิกและบริษัท: เข้าสู่ระบบด้วย OTP ทุกครั้ง (ไม่มีรหัสผ่าน) และตัด session เมื่อไม่ใช้งาน
 // บัญชีสร้างในฐาน Local โดยตรงด้วยข้อมูลสมมติ OTP อ่านจาก SMTP sink
 import { expect, test, type Page } from '@playwright/test';
 import { fakePerson } from './helpers/data';
@@ -10,17 +10,19 @@ import { expectNoPageProblems } from './helpers/flows';
 test.describe.configure({ mode: 'serial' });
 
 const IDLE_MESSAGE = 'ไม่มีการใช้งานเกินกำหนด ระบบออกจากระบบให้อัตโนมัติ กรุณาเข้าสู่ระบบอีกครั้ง';
-const PASSWORD = 'TsrmE2e#2026a';
-const NEW_PASSWORD = 'TsrmE2e#2026b';
+const SEND_BUTTON = 'ส่งรหัสเข้าสู่ระบบ';
 
 let runId = '';
 let company = { name: '', email: '', contact: '' };
-// เพดานขอ OTP นับต่อ IP (5 ครั้งต่อนาที) ในเครื่อง IP มาจาก x-real-ip จึงให้แต่ละรอบใช้ IP สมมติของตัวเอง
+// เพดานขอ OTP นับต่อ IP (5 ครั้งต่อนาที) ในเครื่อง IP มาจาก x-real-ip ทุกข้อขอ OTP จึงให้แต่ละข้อใช้ IP สมมติของตัวเอง
 // รันจอคอมกับมือถือหรือรันซ้ำติดกันจะได้ไม่ชนเพดานของรอบก่อน
-let clientIp = '';
+let ipPrefix = '';
+let ipBase = 0;
+let testNo = 0;
 test.beforeAll(async ({}, testInfo) => {
   runId = `${Date.now().toString(36)}${testInfo.project.name.charAt(0)}`;
-  clientIp = `10.88.${Math.floor(Date.now() / 1000) % 250}.${testInfo.project.name === 'desktop' ? 1 : 2}`;
+  ipPrefix = `10.88.${Math.floor(Date.now() / 1000) % 250}`;
+  ipBase = testInfo.project.name === 'desktop' ? 10 : 60;
   company = {
     name: `บริษัท ทดสอบบัญชี ${runId} จำกัด`,
     email: `tsrmtest.sponsor.account.${runId}@example.test`,
@@ -34,96 +36,74 @@ test.afterAll(async () => {
 });
 
 test.beforeEach(async ({ page, context }) => {
-  await context.setExtraHTTPHeaders({ 'x-real-ip': clientIp });
+  testNo += 1;
+  await context.setExtraHTTPHeaders({ 'x-real-ip': `${ipPrefix}.${ipBase + testNo}` });
   await dismissCookieBannerWhenShown(page);
 });
 
-/** /account/setup: อีเมล → OTP จาก sink → ตั้งรหัสผ่าน แล้วเข้าสู่ระบบทันที */
-async function setupPassword(page: Page, email: string, password: string) {
-  await page.goto('/account/setup');
+/** กรอกอีเมลแล้วกดส่งรหัส คืนรหัสที่อ่านจาก sink */
+async function requestLoginOtp(page: Page, email: string) {
   const since = Date.now();
   await page.getByPlaceholder('เช่น doctor@hospital.com').fill(email);
-  await page.getByRole('button', { name: 'ส่งรหัสยืนยัน' }).click();
+  await page.getByRole('button', { name: SEND_BUTTON }).click();
   let otp: string | null = null;
   await expect.poll(() => (otp = latestOtpFor(email, since)), { timeout: 20_000 }).not.toBeNull();
-  await page.getByLabel('รหัสยืนยัน 6 หลัก').fill(otp!);
-  await page.getByRole('button', { name: 'ยืนยันรหัส' }).click();
+  return otp as unknown as string;
+}
 
-  const fields = page.locator('input[type="password"]');
-  await expect(fields).toHaveCount(2);
-  // รหัสสั้นเกินต้องขึ้นข้อความไทยของระบบ ไม่ใช่ตัวเตือนของเบราว์เซอร์
-  await fields.nth(0).fill('abc12');
-  await fields.nth(1).fill('abc12');
-  await page.getByRole('button', { name: 'บันทึกรหัสผ่านและเข้าสู่ระบบ' }).click();
-  await expect(page.getByText('รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร')).toBeVisible();
-
-  await fields.nth(0).fill(password);
-  await fields.nth(1).fill(`${password}x`);
-  await page.getByRole('button', { name: 'บันทึกรหัสผ่านและเข้าสู่ระบบ' }).click();
-  await expect(page.getByText('รหัสผ่านและยืนยันรหัสผ่านไม่ตรงกัน').first()).toBeVisible();
-
-  await fields.nth(1).fill(password);
-  await page.getByRole('button', { name: 'บันทึกรหัสผ่านและเข้าสู่ระบบ' }).click();
+/** /account: อีเมล → OTP จาก sink → เข้าสู่ระบบทันที */
+async function loginWithOtp(page: Page, email: string) {
+  await page.goto('/account');
+  const otp = await requestLoginOtp(page, email);
+  await page.getByLabel('รหัสยืนยัน 6 หลัก').fill(otp);
+  await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
   await expect(page.getByRole('button', { name: 'ออกจากระบบ' })).toBeVisible({ timeout: 15_000 });
 }
 
-async function loginWithPassword(page: Page, email: string, password: string) {
-  await page.goto('/account');
-  await page.getByPlaceholder('เช่น doctor@hospital.com').fill(email);
-  await page.locator('input[type="password"]').fill(password);
-  await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
-}
-
-test('สมาชิกตั้งรหัสผ่านครั้งแรกด้วย OTP แล้วเข้าด้วยรหัสผ่านได้ รหัสผิดถูกปฏิเสธ', async ({ page }, testInfo) => {
+test('สมาชิกเข้าสู่ระบบด้วย OTP ไม่มีช่องรหัสผ่าน อีเมลผิดและรหัสผิดถูกเตือน ออกแล้วต้องขอรหัสใหม่', async ({ page }, testInfo) => {
   const problems = watchProblems(page);
   const person = fakePerson('acct');
   const memberNo = await createActiveMember(person);
 
-  await setupPassword(page, person.email, PASSWORD);
-  await expect(page.getByText(`เลขสมาชิก ${memberNo}`).first()).toBeVisible();
-
-  await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
-  // อีเมลผิดรูปแบบ: ข้อความไทยของระบบ
-  await loginWithPassword(page, 'tsrmtest-no-at-sign', 'WrongPass#999');
+  await page.goto('/account');
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  // อีเมลผิดรูปแบบ: ข้อความไทยของระบบ ไม่ใช่ตัวเตือนของเบราว์เซอร์
+  await page.getByPlaceholder('เช่น doctor@hospital.com').fill('tsrmtest-no-at-sign');
+  await page.getByRole('button', { name: SEND_BUTTON }).click();
   await expect(page.getByText('รูปแบบอีเมลไม่ถูกต้อง')).toBeVisible();
 
-  await loginWithPassword(page, person.email, 'WrongPass#999');
-  await expect(page.getByText('อีเมลหรือรหัสผ่านไม่ถูกต้อง')).toBeVisible();
-
-  await page.locator('input[type="password"]').fill(PASSWORD);
+  const otp = await requestLoginOtp(page, person.email);
+  const wrong = String((Number(otp) + 1) % 1_000_000).padStart(6, '0');
+  await page.getByLabel('รหัสยืนยัน 6 หลัก').fill(wrong);
+  await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
+  await expect(page.getByText('รหัสยืนยันไม่ถูกต้องหรือหมดอายุแล้ว กรุณาขอรหัสใหม่')).toBeVisible();
+  await page.getByLabel('รหัสยืนยัน 6 หลัก').fill(otp);
   await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
   await expect(page.getByText(`เลขสมาชิก ${memberNo}`).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: /รหัสผ่าน/ })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
+  await expect(page.getByRole('button', { name: SEND_BUTTON })).toBeVisible();
+  await loginWithOtp(page, person.email);
+  await expect(page.getByText(`เลขสมาชิก ${memberNo}`).first()).toBeVisible();
 
   await attachProblems(problems, testInfo);
   await expectNoPageProblems(problems);
 });
 
-test('บริษัทตั้งรหัสผ่าน เปลี่ยนรหัสผ่านแล้วเครื่องอื่นหลุด เครื่องนี้ยังใช้ต่อได้', async ({ page, browser }, testInfo) => {
+test('บริษัทเข้าด้วย OTP ได้ ลิงก์ตั้งรหัสผ่านเดิมพากลับหน้าบัญชี และ API รหัสผ่านเดิมไม่มีแล้ว', async ({ page }, testInfo) => {
   const problems = watchProblems(page);
-  await setupPassword(page, company.email, PASSWORD);
+  await loginWithOtp(page, company.email);
   await expect(page.getByText(company.name).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /รหัสผ่าน/ })).toHaveCount(0);
 
-  // เครื่องที่สองเข้าสู่ระบบไว้ก่อนเปลี่ยนรหัสผ่าน
-  const other = await browser.newContext({ extraHTTPHeaders: { 'x-real-ip': clientIp } });
-  const otherLogin = await other.request.post('/api/account/login', { data: { email: company.email, password: PASSWORD } });
-  expect(otherLogin.status()).toBe(200);
-  expect((await other.request.get('/api/account/me')).status()).toBe(200);
+  await page.goto('/account/setup');
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByText(company.name).first()).toBeVisible({ timeout: 15_000 });
 
-  await page.getByRole('button', { name: /เปลี่ยน\s*รหัสผ่าน/ }).click();
-  await page.getByLabel('รหัสผ่านปัจจุบัน').fill('WrongCurrent#1');
-  await page.getByLabel('รหัสผ่านใหม่', { exact: false }).first().fill(NEW_PASSWORD);
-  await page.getByLabel('ยืนยันรหัสผ่านใหม่').fill(NEW_PASSWORD);
-  await page.getByRole('button', { name: 'บันทึกรหัสผ่านใหม่' }).click();
-  await expect(page.getByText('รหัสผ่านปัจจุบันไม่ถูกต้อง')).toBeVisible();
-
-  await page.getByLabel('รหัสผ่านปัจจุบัน').fill(PASSWORD);
-  await page.getByRole('button', { name: 'บันทึกรหัสผ่านใหม่' }).click();
-  await expect(page.getByText('เปลี่ยนรหัสผ่านเรียบร้อยแล้ว')).toBeVisible();
-
-  expect((await other.request.get('/api/account/me')).status()).toBe(401);
-  expect((await page.request.get('/api/account/me')).status()).toBe(200);
-  expect((await other.request.post('/api/account/login', { data: { email: company.email, password: PASSWORD } })).status()).toBe(401);
-  await other.close();
+  for (const path of ['/api/account/login', '/api/account/set-password', '/api/account/change-password']) {
+    expect((await page.request.post(path, { data: { email: company.email, password: 'x' } })).status(), path).toBe(404);
+  }
 
   await attachProblems(problems, testInfo);
   await expectNoPageProblems(problems);
@@ -132,20 +112,18 @@ test('บริษัทตั้งรหัสผ่าน เปลี่ย�
 test('บริษัทไม่ใช้งานเกิน 5 นาที ถูกออกจากระบบและเห็นข้อความแจ้งเหตุผล', async ({ page }, testInfo) => {
   const problems = watchProblems(page);
   await page.clock.install();
-  await loginWithPassword(page, company.email, NEW_PASSWORD);
+  await loginWithOtp(page, company.email);
   await expect(page.getByText(company.name).first()).toBeVisible({ timeout: 15_000 });
 
   await page.clock.fastForward('05:20');
   await expect(page.getByText(IDLE_MESSAGE)).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: SEND_BUTTON })).toBeVisible();
 
   await attachProblems(problems, testInfo);
   await expectNoPageProblems(problems);
 });
 
 test('กฎ OTP: อีเมลไม่มีในระบบ, ใช้ซ้ำไม่ได้, หมดอายุแล้วใช้ไม่ได้, ผิดครบ 5 ครั้งถูกล็อก', async ({ page }) => {
-  // ข้อนี้ขอ OTP 4 ครั้ง รวมกับข้อก่อนหน้าจะเกินเพดาน 5 ครั้งต่อนาทีของ IP เดียวกัน จึงใช้ IP แยก
-  await page.context().setExtraHTTPHeaders({ 'x-real-ip': `${clientIp}0` });
   const api = page.request;
   const requestOtp = async (email: string) => {
     const since = Date.now();
@@ -184,23 +162,25 @@ test('กฎ OTP: อีเมลไม่มีในระบบ, ใช้ซ
 
 test('หลายแท็บ: ออกที่แท็บหนึ่ง อีกแท็บออกตามโดยไม่มีข้อความไม่ใช้งาน เข้าที่แท็บหนึ่ง อีกแท็บเข้าตาม', async ({ page }, testInfo) => {
   const problems = watchProblems(page);
-  await loginWithPassword(page, company.email, NEW_PASSWORD);
-  await expect(page.getByText(company.name).first()).toBeVisible({ timeout: 15_000 });
+  // บริษัทถูกล็อก OTP จากข้อก่อนหน้า 10 นาที จึงใช้สมาชิกใหม่
+  const person = fakePerson('tabs');
+  const memberNo = await createActiveMember(person);
+  const marker = `เลขสมาชิก ${memberNo}`;
+  await loginWithOtp(page, person.email);
+  await expect(page.getByText(marker).first()).toBeVisible({ timeout: 15_000 });
 
   const second = await page.context().newPage();
   await second.goto('/account');
-  await expect(second.getByText(company.name).first()).toBeVisible({ timeout: 15_000 });
+  await expect(second.getByText(marker).first()).toBeVisible({ timeout: 15_000 });
 
   await second.getByRole('button', { name: 'ออกจากระบบ' }).click();
-  await expect(second.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(second.getByRole('button', { name: SEND_BUTTON })).toBeVisible();
+  await expect(page.getByRole('button', { name: SEND_BUTTON })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText(IDLE_MESSAGE)).toHaveCount(0);
 
-  await second.getByPlaceholder('เช่น doctor@hospital.com').fill(company.email);
-  await second.locator('input[type="password"]').fill(NEW_PASSWORD);
-  await second.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
-  await expect(second.getByText(company.name).first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(company.name).first()).toBeVisible({ timeout: 15_000 });
+  await loginWithOtp(second, person.email);
+  await expect(second.getByText(marker).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(marker).first()).toBeVisible({ timeout: 15_000 });
   await second.close();
 
   await attachProblems(problems, testInfo);
