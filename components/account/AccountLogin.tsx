@@ -106,6 +106,14 @@ export function AccountLogin({ onLoggedIn, notice }: { onLoggedIn: () => void; n
     </label>
   );
 
+  const helpNote = (
+    <p className="text-xs text-slate-500 text-center leading-relaxed text-pretty">
+      ไม่พบรหัสในกล่องจดหมาย กรุณาตรวจสอบในจดหมายขยะ
+      <br />
+      หากยังไม่พบ หรือไม่มีอีเมลในระบบ กรุณาติดต่อสมาคมฯ
+    </p>
+  );
+
   const titles: Record<Step, { title: string; lead: string; Icon: React.ElementType }> = {
     email: {
       title: 'เข้าสู่ระบบ',
@@ -137,9 +145,7 @@ export function AccountLogin({ onLoggedIn, notice }: { onLoggedIn: () => void; n
             {loading ? <RotateCw className="w-5 h-5 animate-spin" /> : <Mail className="w-5 h-5" />}
             ส่งรหัสเข้าสู่ระบบ
           </button>
-          <p className="text-xs text-slate-500 text-center leading-relaxed text-pretty">
-            หากไม่มีอีเมลในระบบหรือไม่ได้รับรหัสยืนยัน กรุณาติดต่อสมาคมฯ
-          </p>
+          {helpNote}
         </form>
       )}
 
@@ -173,6 +179,7 @@ export function AccountLogin({ onLoggedIn, notice }: { onLoggedIn: () => void; n
               {cooldown > 0 ? `ขอรหัสใหม่ได้ใน ${cooldown} วินาที` : 'ขอรหัสใหม่'}
             </button>
           </div>
+          {helpNote}
         </form>
       )}
     </div>
