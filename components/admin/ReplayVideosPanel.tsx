@@ -39,9 +39,11 @@ import {
   BrandButton,
   BrandCard,
   BrandModal,
+  BrandPagination,
   BrandSwitch,
   brandButtonVariants,
   brandInputClass,
+  usePagedList,
 } from '@/components/ui/brand';
 import {
   VIDEO_SOURCE_LABEL,
@@ -134,6 +136,8 @@ export function ReplayVideosPanel({
   }, [activeMeetingId, loadVideos]);
 
   const visibleVideos = programFilter === ALL_PROGRAMS ? videos : videos.filter((v) => v.programId === programFilter);
+  // แบ่งหน้า เริ่มหน้าแรกใหม่เมื่อเปลี่ยนรอบหรือรายการที่กรอง
+  const { anchorRef: listRef, ...pager } = usePagedList(visibleVideos, { resetKey: `${activeMeetingId}|${programFilter}` });
   const programOf = (id: string) => programs.find((p) => p.id === id);
 
   const [editing, setEditing] = useState<ReplayVideo | null>(null);
@@ -416,23 +420,27 @@ export function ReplayVideosPanel({
             }
           />
         ) : (
-          <ol className="divide-y divide-slate-100">
-            {visibleVideos.map((v, i) => (
-              <VideoRow
-                key={v.id}
-                video={v}
-                index={i}
-                total={visibleVideos.length}
-                program={programOf(v.programId)}
-                showProgram={programFilter === ALL_PROGRAMS}
-                busy={busyId !== null}
-                onToggle={(checked) => togglePublished(v, checked)}
-                onMove={(d) => move(i, d)}
-                onEdit={() => setEditing(v)}
-                onDelete={() => setDeleting(v)}
-              />
-            ))}
-          </ol>
+          <>
+            <ol ref={listRef} className="divide-y divide-slate-100">
+              {/* ลำดับนับต่อจากหน้าก่อน: เลื่อนวิดีโอแรก/สุดท้ายของหน้าข้ามไปหน้าข้างเคียงได้ */}
+              {pager.pageItems.map((v, i) => (
+                <VideoRow
+                  key={v.id}
+                  video={v}
+                  index={pager.offset + i}
+                  total={visibleVideos.length}
+                  program={programOf(v.programId)}
+                  showProgram={programFilter === ALL_PROGRAMS}
+                  busy={busyId !== null}
+                  onToggle={(checked) => togglePublished(v, checked)}
+                  onMove={(d) => move(pager.offset + i, d)}
+                  onEdit={() => setEditing(v)}
+                  onDelete={() => setDeleting(v)}
+                />
+              ))}
+            </ol>
+            <BrandPagination {...pager} itemLabel="วิดีโอ" className="rounded-none border-0 border-t border-slate-100 bg-slate-50/70 px-4 sm:px-5 py-4" />
+          </>
         )}
       </BrandCard>
 
