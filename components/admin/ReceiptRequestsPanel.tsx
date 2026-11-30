@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2, CalendarDays, CheckCircle2, Clock, FileClock, Layers, RotateCw } from 'lucide-react';
 import { AdminPageHeader, HeaderButton } from '@/components/admin/AdminPageHeader';
 import { EmptyState, FilterSelect, SearchInput, Segmented, SortSelect, StatCard, StatGrid, Toolbar } from '@/components/admin/ui';
-import { BrandBadge } from '@/components/ui/brand';
+import { BrandBadge, BrandPagination, usePagedList } from '@/components/ui/brand';
 import { sortAmountDesc, sortNameAsc, sortNewest, sortOldest, timeOf, useListSort } from '@/lib/listSort';
 import type { AdminReceiptRequest, ReceiptRequestChannel } from '@/lib/services/sponsorReceiptRequestService';
 
@@ -136,6 +136,11 @@ export function ReceiptRequestsPanel({
   );
 
   const visible = sort(scoped.filter((r) => printFilter === 'all' || r.printed === (printFilter === 'printed')));
+  // แบ่งหน้า 10 คำขอ เปลี่ยนตัวกรอง/การเรียงแล้วกลับหน้า 1 (ติ๊กพิมพ์แล้วไม่ย้อนหน้า)
+  const { anchorRef: listRef, ...pager } = usePagedList(visible, {
+    pageSize: 10,
+    resetKey: JSON.stringify([printFilter, channel, meetingId, search, sortProps.value]),
+  });
 
   return (
     <div className="space-y-6 animate-fade-in pb-12">
@@ -213,13 +218,14 @@ export function ReceiptRequestsPanel({
           <EmptyState icon={FileClock} title="ไม่มีคำขอในเงื่อนไขนี้" />
         </div>
       ) : (
-        <ol className="space-y-3">
-          {visible.map((r, idx) => (
+        <>
+        <ol ref={listRef} className="space-y-3">
+          {pager.pageItems.map((r, idx) => (
             <li
               key={r.id}
               className={`bg-white border rounded-2xl shadow-xs p-4 flex flex-col lg:flex-row gap-4 ${r.printed ? 'border-emerald-200' : 'border-slate-200/90'}`}
             >
-              <span className="text-sm font-bold text-slate-400 lg:w-6 lg:text-right">{idx + 1}.</span>
+              <span className="text-sm font-bold text-slate-400 lg:w-6 lg:text-right">{pager.offset + idx + 1}.</span>
               <div className="flex-1 min-w-0 space-y-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -304,6 +310,8 @@ export function ReceiptRequestsPanel({
             </li>
           ))}
         </ol>
+        <BrandPagination {...pager} itemLabel="คำขอ" />
+        </>
       )}
     </div>
   );

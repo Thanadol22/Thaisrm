@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import { AdminPageHeader, HeaderButton } from './AdminPageHeader';
 import { Btn, IconBtn, Panel, EmptyState, StatGrid, StatCard, Toolbar, SearchInput, Segmented, SortSelect } from './ui';
 import { useListSort } from '@/lib/listSort';
+import { BrandPagination, usePagedList } from '@/components/ui/brand';
 import { AdminTab } from '@/components/AdminNavbar';
 import { MeetingItem } from './types';
 import { MeetingsExportDialog, compareMeetings, MEETING_SORTS } from './MeetingsExportDialog';
@@ -57,6 +58,10 @@ export function MeetingHistoryPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [meetings, sort, search, filterStatus]
   );
+  const { anchorRef: listRef, ...pager } = usePagedList(filteredMeetings, {
+    pageSize: 10,
+    resetKey: JSON.stringify([search, filterStatus, sortProps.value]),
+  });
 
   const countByStatus = (status: MeetingItem['status']) => meetings.filter((m) => m.status === status).length;
 
@@ -109,7 +114,7 @@ export function MeetingHistoryPanel({
       />
 
       {/* Meetings List */}
-      <div className="space-y-4">
+      <div ref={listRef} className="space-y-4">
         {filteredMeetings.length === 0 ? (
           <Panel>
             <EmptyState
@@ -119,7 +124,7 @@ export function MeetingHistoryPanel({
             />
           </Panel>
         ) : (
-          filteredMeetings.map((m) => {
+          pager.pageItems.map((m) => {
             const attendancePercent = m.registered > 0 ? Math.round((m.attended / m.registered) * 100) : 0;
             return (
               <div
@@ -292,6 +297,7 @@ export function MeetingHistoryPanel({
             );
           })
         )}
+        <BrandPagination {...pager} itemLabel="โครงการ" />
       </div>
     </div>
   );

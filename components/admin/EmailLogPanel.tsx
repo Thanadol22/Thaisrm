@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, History, RefreshCw, Search, Send } from 'lucide-react';
 import { emailQuotaWarning } from '@/lib/emailQuotaClient';
+import { BrandPagination, usePagedList } from '@/components/ui/brand';
 
 type LogStatus = 'sent' | 'failed' | 'fallback';
 
@@ -114,6 +115,8 @@ export function EmailLogPanel({ notify }: { notify: (msg: string) => void }) {
   };
 
   const resendableIds = rows.filter((r) => r.canResend).map((r) => r.id);
+  // แบ่งหน้า 20 ฉบับ ปุ่มส่งซ้ำทั้งหมดยังนับทุกฉบับตามตัวกรอง ไม่ใช่เฉพาะหน้าที่เห็น
+  const { anchorRef: listRef, ...pager } = usePagedList(rows, { pageSize: 20, resetKey: JSON.stringify([status, days, query]) });
 
   return (
     <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-xs border border-slate-200/90 space-y-5">
@@ -220,7 +223,8 @@ export function EmailLogPanel({ notify }: { notify: (msg: string) => void }) {
           <p className="text-xs text-slate-400 max-w-sm mx-auto">ระบบเริ่มบันทึกประวัติการส่งอีเมลตั้งแต่อัปเดตเวอร์ชันนี้เป็นต้นไป</p>
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <>
+        <div ref={listRef} className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 text-[11px] font-black text-slate-400 uppercase tracking-wider">
@@ -232,7 +236,7 @@ export function EmailLogPanel({ notify }: { notify: (msg: string) => void }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs font-medium">
-              {rows.map((r) => (
+              {pager.pageItems.map((r) => (
                 <tr key={r.id} className="hover:bg-slate-50/80 transition align-top">
                   <td className="py-3 px-3 text-slate-500 whitespace-nowrap">{formatDateTime(r.at)}</td>
                   <td className="py-3 px-3 font-bold text-slate-900 whitespace-nowrap">{r.to}</td>
@@ -272,6 +276,8 @@ export function EmailLogPanel({ notify }: { notify: (msg: string) => void }) {
             </tbody>
           </table>
         </div>
+        <BrandPagination {...pager} itemLabel="ฉบับ" />
+        </>
       )}
     </div>
   );

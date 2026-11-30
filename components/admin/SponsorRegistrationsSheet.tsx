@@ -8,6 +8,7 @@ import { ExportDialog, type ExportColumn, type ExportFilter, type ExportSelectio
 import type { ExportTone } from '@/lib/export/tableExport';
 import { statusLabelTh } from '@/lib/statusLabels';
 import { normalizeRegistrationStatus, registrationStatusBadge, REGISTRATION_STATUS, type RegistrationStatusKey, type RegistrationStatusTone } from '@/lib/registrationStatus';
+import { BrandPagination, usePagedList } from '@/components/ui/brand';
 import { countUniquePeople } from '@/lib/uniquePeople';
 import { getPricingTone, PRICING_KIND_LABEL_TH, PRICING_TONE_CLASSES, type AttendeePricingKind } from '@/lib/attendeePricingReason';
 
@@ -171,6 +172,17 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
     return result;
   }, [filtered]);
 
+  // แบ่งหน้าตามบิล (10 บิลต่อหน้า) ไม่ตัดคนในบิลเดียวกันไปคนละหน้า ลำดับแถวยังนับต่อเนื่องทั้งรายการ
+  const billGroups = useMemo(
+    () => filtered.flatMap((_, i) => (spans[i] > 0 ? [{ start: i, rows: filtered.slice(i, i + spans[i]) }] : [])),
+    [filtered, spans]
+  );
+  const { anchorRef: sheetRef, ...pager } = usePagedList(billGroups, {
+    pageSize: 10,
+    resetKey: JSON.stringify([company, meeting, status, search, sortProps.value]),
+  });
+  const pageRows = pager.pageItems.flatMap((g) => g.rows.map((r, k) => ({ r, i: g.start + k })));
+
   const totals = useMemo(() => {
     const bills = new Map<string, number>();
     let net = 0;
@@ -290,7 +302,8 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
         ) : filtered.length === 0 ? (
           <EmptyState icon={Users} title="ไม่พบประวัติการลงทะเบียนตามเงื่อนไขที่ค้นหา" />
         ) : (
-          <div className="overflow-auto max-h-[70vh]">
+          <>
+          <div ref={sheetRef} className="overflow-auto max-h-[70vh]">
             <table className="border-collapse text-[12px] text-slate-800 min-w-full">
               <thead>
                 <tr>
@@ -304,12 +317,12 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((r, i) => {
+                {pageRows.map(({ r, i }, n) => {
                   const span = spans[i];
                   const isBillStart = span > 0;
                   const billBg = isBillStart ? 'bg-white' : '';
                   return (
-                    <tr key={r.key} className={`hover:bg-blue-50/60 ${isBillStart && i > 0 ? 'border-t-2 border-t-slate-300' : ''}`}>
+                    <tr key={r.key} className={`hover:bg-blue-50/60 ${isBillStart && n > 0 ? 'border-t-2 border-t-slate-300' : ''}`}>
                       <td className="sticky left-0 bg-slate-100 border border-slate-300 px-2 py-1 text-center text-[10px] font-semibold text-slate-400 tabular-nums">
                         {i + 1}
                       </td>
@@ -389,6 +402,8 @@ export default function SponsorRegistrationsSheet({ sponsors = [] }: { sponsors?
               </tfoot>
             </table>
           </div>
+          <BrandPagination {...pager} itemLabel="บิล" className="rounded-none border-0 border-t border-slate-200 px-4 sm:px-6 py-4" />
+          </>
         )}
       </div>
     </div>

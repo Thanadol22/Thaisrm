@@ -49,6 +49,7 @@ import {
   KeyRound,
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { BrandPagination, usePagedList } from '@/components/ui/brand';
 import { CouponModal, CouponItem } from '@/components/CouponModal';
 import { CouponUsagesModal } from '@/components/CouponUsagesModal';
 import { SponsorCouponHistoryModal } from '@/components/SponsorCouponHistoryModal';
@@ -499,6 +500,12 @@ export default function AdminSponsorsPanel({
       return matchesTier && matchesSearch;
     }));
   }, [meetingSponsors, selectedTier, sponsorSearch, sortSponsorList]);
+
+  // แบ่งหน้าตารางบริษัท เริ่มที่ 10 บริษัทต่อหน้า เปลี่ยนตัวกรอง/การเรียง/งานประชุมแล้วกลับหน้า 1
+  const { anchorRef: sponsorListRef, ...sponsorPager } = usePagedList(filteredSponsors, {
+    pageSize: 10,
+    resetKey: JSON.stringify([viewMeetingId, selectedTier, sponsorSearch, sponsorSort.sortId]),
+  });
 
   // Sponsor & Quota Stats (ของการประชุมที่เลือก)
   const sponsorStats = useMemo(() => {
@@ -1126,14 +1133,17 @@ export default function AdminSponsorsPanel({
                 </div>
 
                 {/* Pagination */}
-                {coupons.length > couponPageSize && (
-                  <div className="p-4 border-t border-slate-100 flex items-center justify-between">
+                {/* นับจากรายการที่แสดงจริง (คูปองล่าสุดของแต่ละบริษัท) ไม่ใช่คูปองทั้งหมดที่เคยออก */}
+                {sortedCoupons.length > 5 && (
+                  <div className="border-t border-slate-100">
                     <PaginationControls
                       currentPage={couponPage}
                       pageSize={couponPageSize}
-                      totalItems={coupons.length}
+                      totalItems={sortedCoupons.length}
                       onPageChange={setCouponPage}
                       onPageSizeChange={setCouponPageSize}
+                      itemLabel="คูปอง"
+                      className="rounded-none border-0 bg-slate-50/70 px-4 sm:px-6 py-4"
                     />
                   </div>
                 )}
@@ -1246,7 +1256,7 @@ export default function AdminSponsorsPanel({
           />
 
           {/* Sponsors Table */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
+          <div ref={sponsorListRef} className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
             {sponsorsLoading ? (
               <div className="py-16 text-center text-xs text-slate-500 flex items-center justify-center gap-2.5">
                 <RotateCw className="w-5 h-5 animate-spin text-blue-600" />
@@ -1269,7 +1279,7 @@ export default function AdminSponsorsPanel({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-medium">
-                    {filteredSponsors.map((sp) => {
+                    {sponsorPager.pageItems.map((sp) => {
                       const tierBadgeStyle =
                         sp.tier === 'Platinum'
                           ? 'bg-purple-50 text-purple-700 border-purple-200'
@@ -1402,6 +1412,17 @@ export default function AdminSponsorsPanel({
               </div>
             )}
           </div>
+
+          {!sponsorsLoading && (
+            <BrandPagination
+              page={sponsorPager.page}
+              pageSize={sponsorPager.pageSize}
+              total={sponsorPager.total}
+              setPage={sponsorPager.setPage}
+              setPageSize={sponsorPager.setPageSize}
+              itemLabel="บริษัท"
+            />
+          )}
         </div>
       )}
 

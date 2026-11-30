@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, ExternalLink, RotateCcw, Store, Undo2, X, XCircle } from 'lucide-react';
 import { Btn, CompanySelect, EmptyState, Panel, Segmented, SortSelect } from '@/components/admin/ui';
+import { BrandPagination, usePagedList } from '@/components/ui/brand';
 import { sortNameAsc, sortNewest, sortOldest, timeOf, useListSort } from '@/lib/listSort';
 import type { BoothSlipDto } from '@/lib/services/boothSlipService';
 import { BOOTH_SLIP_STATUS_LABEL } from '@/lib/statusLabels';
@@ -145,6 +146,10 @@ export function BoothSlipsPanel({ onNotification, onChanged }: { onNotification?
 
   const { sort, sortProps } = useListSort('booth-slips', BOOTH_SORTS);
   const visible = sort(companySlips.filter((s) => filter === 'all' || s.status === filter));
+  const { anchorRef: listRef, ...pager } = usePagedList(visible, {
+    pageSize: 10,
+    resetKey: JSON.stringify([filter, company, sortProps.value]),
+  });
 
   return (
     <Panel
@@ -180,10 +185,11 @@ export function BoothSlipsPanel({ onNotification, onChanged }: { onNotification?
         ) : visible.length === 0 ? (
           <EmptyState icon={Store} title="ไม่มีรายการ" />
         ) : (
-          <ol className="space-y-3">
-            {visible.map((s, idx) => (
+          <>
+          <ol ref={listRef} className="space-y-3">
+            {pager.pageItems.map((s, idx) => (
               <li key={s.id} className="flex flex-col sm:flex-row gap-3 p-3 rounded-xl border border-slate-200">
-                <span className="text-sm font-bold text-slate-400 sm:w-6 sm:text-right">{idx + 1}.</span>
+                <span className="text-sm font-bold text-slate-400 sm:w-6 sm:text-right">{pager.offset + idx + 1}.</span>
                 <a href={s.slipUrl} target="_blank" rel="noopener noreferrer" className="shrink-0">
                   {isPdf(s.slipUrl) ? (
                     <span className="w-20 h-20 rounded-lg border border-rose-200 bg-rose-50 flex items-center justify-center text-xs font-black text-rose-700">PDF</span>
@@ -237,6 +243,8 @@ export function BoothSlipsPanel({ onNotification, onChanged }: { onNotification?
               </li>
             ))}
           </ol>
+          <BrandPagination {...pager} itemLabel="สลิป" />
+          </>
         )}
       </div>
       {rejecting && <RejectDialog slip={rejecting} onClose={() => setRejecting(null)} onConfirm={(reason) => review(rejecting, 'reject', reason)} />}

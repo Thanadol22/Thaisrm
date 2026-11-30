@@ -466,33 +466,36 @@ export function BrandPagination({
   const navButton = cn(brandButtonVariants({ variant: 'secondary', size: 'md' }), 'px-3 whitespace-nowrap');
 
   return (
-    <nav aria-label="เปลี่ยนหน้ารายการ" className={cn('rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 space-y-3', className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
-        <span>
-          แสดง <strong className="text-slate-900">{start.toLocaleString('th-TH')}</strong>–
-          <strong className="text-slate-900">{end.toLocaleString('th-TH')}</strong> จาก{' '}
-          <strong className="text-slate-900">{total.toLocaleString('th-TH')}</strong> {itemLabel}
-        </span>
-        {setPageSize && (
-          <label className="inline-flex items-center gap-2">
-            <span className="text-sm font-semibold text-slate-600 whitespace-nowrap">หน้าละ</span>
-            <select
-              value={pageSize}
-              onChange={(e) => setPageSize(Number(e.target.value))}
-              className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm font-bold text-slate-800 cursor-pointer outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
-            >
-              {pageSizeOptions.map((n) => (
-                <option key={n} value={n}>
-                  {n} {itemLabel}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
+    // จอเล็ก: แถวบน = จำนวนที่แสดง (ซ้าย) + หน้าละ (ขวา), แถวล่าง = ปุ่มเปลี่ยนหน้า
+    // จอใหญ่: แถวเดียว จำนวนที่แสดงชิดซ้าย ปุ่มเปลี่ยนหน้าอยู่กลาง หน้าละชิดขวา
+    <nav
+      aria-label="เปลี่ยนหน้ารายการ"
+      className={cn('rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 grid grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3', className)}
+    >
+      <span className="row-start-1 col-start-1 text-sm text-slate-600">
+        แสดง <strong className="text-slate-900">{start.toLocaleString('th-TH')}</strong>–
+        <strong className="text-slate-900">{end.toLocaleString('th-TH')}</strong> จาก{' '}
+        <strong className="text-slate-900">{total.toLocaleString('th-TH')}</strong> {itemLabel}
+      </span>
+      {setPageSize && (
+        <label className="row-start-1 col-start-2 lg:col-start-3 justify-self-end inline-flex items-center gap-2">
+          <span className="text-sm font-semibold text-slate-600 whitespace-nowrap">หน้าละ</span>
+          <select
+            value={pageSize}
+            onChange={(e) => setPageSize(Number(e.target.value))}
+            className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-2.5 text-sm font-bold text-slate-800 cursor-pointer outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
+          >
+            {pageSizeOptions.map((n) => (
+              <option key={n} value={n}>
+                {n} {itemLabel}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {/* จอแคบ: ช่องเลือกหน้าอยู่บน ปุ่มก่อนหน้า/ถัดไปอยู่ล่างคนละครึ่ง / จอกว้างขึ้นเรียงแถวเดียว */}
       {totalPages > 1 && (
-        <div className="grid grid-cols-2 min-[400px]:grid-cols-[1fr_auto_1fr] sm:flex sm:items-center sm:justify-center gap-2">
+        <div className="row-start-2 col-span-2 lg:row-start-1 lg:col-start-2 lg:col-span-1 grid grid-cols-2 min-[400px]:grid-cols-[1fr_auto_1fr] sm:flex sm:items-center sm:justify-center gap-2">
           <button type="button" onClick={() => setPage(page - 1)} disabled={page <= 1} className={navButton}>
             <ChevronLeft />
             ก่อนหน้า

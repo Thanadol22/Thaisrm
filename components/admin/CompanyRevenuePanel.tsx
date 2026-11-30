@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Banknote, Building2, CalendarDays, CheckCircle2, Clock, Layers, Receipt, RotateCw } from 'lucide-react';
 import { AdminPageHeader, HeaderButton } from '@/components/admin/AdminPageHeader';
 import { CompanySelect, EmptyState, FilterSelect, Segmented, SortSelect, StatCard, StatGrid, Toolbar, SearchInput } from '@/components/admin/ui';
+import { BrandPagination, usePagedList } from '@/components/ui/brand';
 import { sortAmountDesc, sortCountDesc, sortCustom, sortNameAsc, useListSort } from '@/lib/listSort';
 import type { CompanyBill, CompanyRevenue, CompanyRevenueItem } from '@/lib/services/companyRevenueService';
 import { REVENUE_BUCKET, revenueBucketBadge } from '@/lib/revenueStatus';
@@ -158,6 +159,12 @@ export function CompanyRevenuePanel() {
     return t;
   }, [rows]);
 
+  // แบ่งหน้าตามบริษัท 10 บริษัทต่อหน้า แถวรวมด้านล่างยังรวมทุกบริษัทตามตัวกรอง
+  const { anchorRef: listRef, ...pager } = usePagedList(rows, {
+    pageSize: 10,
+    resetKey: JSON.stringify([meetingId, companyId, search, sortProps.value]),
+  });
+
   const showMeetingName = meetingId === 'all' && meetingOptions.length > 1;
   const th = 'py-2.5 px-3 text-[11px] font-bold text-slate-500 whitespace-nowrap';
 
@@ -218,7 +225,8 @@ export function CompanyRevenuePanel() {
         ) : rows.length === 0 ? (
           <EmptyState icon={Building2} title={loading ? 'กำลังคำนวณยอด...' : 'ไม่พบยอดของบริษัทตามตัวกรอง'} />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div ref={listRef} className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-left text-xs sm:text-sm">
               <thead className="bg-slate-50 border-b border-slate-200">
                 <tr>
@@ -230,7 +238,7 @@ export function CompanyRevenuePanel() {
                   <th className={`${th} text-right`}>ยอดรวม</th>
                 </tr>
               </thead>
-              {rows.map((r) => (
+              {pager.pageItems.map((r) => (
                 <tbody key={r.id} className="border-b border-slate-200">
                   <tr className="bg-slate-50/70">
                     <td className="py-3 px-3">
@@ -311,6 +319,8 @@ export function CompanyRevenuePanel() {
               </tfoot>
             </table>
           </div>
+          <BrandPagination {...pager} itemLabel="บริษัท" className="rounded-none border-0 border-t border-slate-100 bg-slate-50/70 px-4 sm:px-6 py-4" />
+          </>
         )}
       </div>
       <p className="text-[11px] text-slate-500">
