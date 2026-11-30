@@ -10,8 +10,9 @@
  */
 
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { AlertCircle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Info, Loader2, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Info, Loader2, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { BackgroundGradientGlow } from '@/components/ui/background-gradient-glow';
@@ -537,5 +538,109 @@ export function BrandPagination({
         </div>
       )}
     </nav>
+  );
+}
+
+/* ─── หน้าต่าง (Modal) ─────────────────────────────────────────────── */
+
+/**
+ * หน้าต่างมาตรฐาน mount ที่ document.body ผ่าน createPortal พร้อม SSR mounted guard และ backdrop ตามกฎข้อ 9
+ * - default: หัวชมพู (ไอคอน + หัวข้อ + บรรทัดรอง) เนื้อหาเลื่อนได้ และแถบปุ่มด้านล่าง
+ * - plain: การ์ดขาวขนาดเล็ก มีแค่ปุ่มปิดมุมขวา เนื้อหาจัดเอง (เช่น หน้าต่างเข้าสู่ระบบ) title ใช้เป็นชื่อสำหรับโปรแกรมอ่านหน้าจอ
+ * ปิดได้ด้วยปุ่มปิด กด Esc หรือคลิกพื้นหลัง ระหว่างเปิดหน้าด้านหลังเลื่อนไม่ได้
+ */
+export function BrandModal({
+  isOpen,
+  title,
+  subtitle,
+  icon: Icon,
+  onClose,
+  footer,
+  children,
+  className,
+  variant = 'default',
+}: {
+  isOpen: boolean;
+  variant?: 'default' | 'plain';
+  title: string;
+  subtitle?: React.ReactNode;
+  icon?: React.ElementType;
+  onClose: () => void;
+  footer?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+  React.useEffect(() => {
+    if (!isOpen) return;
+    // Esc ที่ช่องกรอกใช้ไปแล้ว (ปิดตัวเลือกวันที่/รายการ) หรือระหว่างพิมพ์ภาษา ไม่ปิดหน้าต่าง
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen, onClose]);
+
+  if (!isOpen || !mounted) return null;
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md animate-fade-in"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      {variant === 'plain' ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          className={cn(
+            'relative w-full max-w-md max-h-[92dvh] overflow-y-auto bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 sm:p-8',
+            className,
+          )}
+        >
+          <BrandButton
+            variant="ghost"
+            size="md"
+            icon={X}
+            onClick={onClose}
+            aria-label="ปิด"
+            className="absolute top-3 right-3 w-11 min-h-11 px-0"
+          />
+          {children}
+        </div>
+      ) : (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          className={cn('w-full max-w-2xl max-h-[92dvh] flex flex-col bg-white rounded-3xl shadow-2xl overflow-hidden', className)}
+        >
+          <header className="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 bg-brand-500 text-white">
+            <div className="min-w-0">
+              <h2 className="flex items-center gap-2.5 text-lg font-black leading-tight">
+                {Icon && <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />}
+                <span className="text-balance">{title}</span>
+              </h2>
+              {subtitle && <p className="mt-0.5 text-xs font-semibold text-white/85 truncate">{subtitle}</p>}
+            </div>
+            <BrandButton variant="glass" size="md" icon={X} onClick={onClose} aria-label="ปิด" className="w-11 px-0 shrink-0" />
+          </header>
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6">{children}</div>
+          {footer && (
+            <footer className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 px-5 sm:px-6 py-4 border-t border-slate-100 bg-slate-50">
+              {footer}
+            </footer>
+          )}
+        </div>
+      )}
+    </div>,
+    document.body,
   );
 }

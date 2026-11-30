@@ -118,6 +118,7 @@ export const POLICY_CONTENT: Record<'th' | 'en', PolicyContent> = {
     cookies: [
       { name: 'tsrm_account_session', purpose: 'คงสถานะการเข้าสู่ระบบหน้าบัญชีของฉัน', type: 'จำเป็น', duration: 'จนปิดเบราว์เซอร์ หรือไม่ใช้งานเกินกำหนด' },
       { name: 'tsrm_admin_session', purpose: 'คงสถานะการเข้าสู่ระบบของเจ้าหน้าที่สมาคม', type: 'จำเป็น', duration: 'ตามเวลาหมดอายุของการเข้าสู่ระบบ' },
+      { name: 'tsrm_replay_*', purpose: 'คงสถานะการเข้าชมวิดีโอย้อนหลังของการประชุมแต่ละรอบ', type: 'จำเป็น', duration: 'จนปิดเบราว์เซอร์ หรือครบ 8 ชั่วโมง' },
       { name: 'tsrm_lang', purpose: 'จดจำภาษาที่เลือก', type: 'จำเป็น', duration: 'จนกว่าจะล้างข้อมูลเบราว์เซอร์' },
       { name: 'tsrm_cookie_consent', purpose: 'จดจำการตั้งค่าคุกกี้ของท่าน', type: 'จำเป็น', duration: 'จนกว่าจะล้างข้อมูลเบราว์เซอร์' },
       { name: 'ข้อมูลแบบร่างการกรอกฟอร์ม', purpose: 'เก็บข้อมูลที่กรอกค้างไว้ในเครื่องของท่าน ไม่ให้หายเมื่อย้อนกลับหน้า', type: 'จำเป็น', duration: 'จนส่งฟอร์มหรือยกเลิกการลงทะเบียน' },
@@ -209,6 +210,7 @@ export const POLICY_CONTENT: Record<'th' | 'en', PolicyContent> = {
     cookies: [
       { name: 'tsrm_account_session', purpose: 'Keeps you signed in to My Account', type: 'Essential', duration: 'Until the browser closes or the idle timeout' },
       { name: 'tsrm_admin_session', purpose: 'Keeps association staff signed in', type: 'Essential', duration: 'Until the sign-in expires' },
+      { name: 'tsrm_replay_*', purpose: 'Keeps you signed in to watch the replay videos of each meeting', type: 'Essential', duration: 'Until the browser closes or after 8 hours' },
       { name: 'tsrm_lang', purpose: 'Remembers your language', type: 'Essential', duration: 'Until you clear browser data' },
       { name: 'tsrm_cookie_consent', purpose: 'Remembers your cookie settings', type: 'Essential', duration: 'Until you clear browser data' },
       { name: 'Form drafts', purpose: 'Keeps what you typed on your device so it is not lost when you go back', type: 'Essential', duration: 'Until you submit or cancel the registration' },

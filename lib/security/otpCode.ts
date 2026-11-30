@@ -56,6 +56,23 @@ export async function issueOtp(email: string): Promise<string> {
   return otp;
 }
 
+/** ถูกล็อกจากการกรอกผิดเกินกำหนดอยู่หรือไม่ (ออกรหัสใหม่ตอนนี้ก็ใช้ไม่ได้ จึงไม่ควรส่งอีเมล) */
+export async function isOtpLocked(email: string): Promise<boolean> {
+  const failures = await prisma.sponsor_otp_codes.count({
+    where: {
+      email: { equals: normalizeEmail(email), mode: 'insensitive' },
+      otp_code: FAILED_MARKER,
+      created_at: { gte: new Date(Date.now() - FAILED_WINDOW_MS) },
+    },
+  });
+  return failures >= MAX_FAILED_ATTEMPTS;
+}
+
+/** ลบรหัสที่ยังไม่ใช้ของอีเมลนี้ (เช่น ส่งอีเมลไม่สำเร็จ ให้ขอใหม่ได้ทันที) */
+export async function discardUnusedOtp(email: string): Promise<void> {
+  await prisma.sponsor_otp_codes.deleteMany({ where: { email: { equals: normalizeEmail(email), mode: 'insensitive' }, is_used: false } });
+}
+
 export type OtpCheckResult = { ok: true } | { ok: false; reason: 'invalid' | 'too_many_attempts' };
 
 /** ตรวจรหัสและทำเครื่องหมายว่าใช้แล้ว (ใช้ได้ครั้งเดียว) */

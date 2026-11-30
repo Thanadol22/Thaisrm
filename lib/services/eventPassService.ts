@@ -111,7 +111,12 @@ export interface EventAttendee {
   /** มีหลักสูตรที่ลงทะเบียนแต่เข้าร่วมแบบออนไลน์ทั้งหมด (ไม่มีบัตร) */
   onlineOnly: boolean;
   /** หลักสูตร-วันที่ทั้งหมดที่ลงทะเบียน พร้อมรูปแบบการเข้าร่วม (ใช้ในอีเมลแจ้งเตือนการประชุม) */
-  registeredPrograms: Array<{ programName: string; date: string; format: 'onsite' | 'online' }>;
+  registeredPrograms: Array<{ programId: string; programName: string; programType: string; date: string; format: 'onsite' | 'online' }>;
+  /**
+   * อีเมลที่ยืนยันตัวตนผู้เข้าร่วมได้ (ตัวพิมพ์เล็ก): สมาชิกใช้อีเมลบัญชีสมาชิกเท่านั้น บุคคลทั่วไปใช้อีเมลในแถวผู้เข้าร่วม
+   * ไม่ใช้อีเมลที่ผู้อื่นกรอกแทน (รายการกลุ่ม/บริษัทอาจใส่อีเมลหรือเบอร์สำนักงานเดียวกันให้หลายคน)
+   */
+  emails: string[];
 }
 
 export interface MeetingForPasses {
@@ -381,7 +386,7 @@ export async function computeEventAttendees(
       const regs = registrations.filter((r) => attendeeHasProgram(r.programs, prog));
       if (regs.length === 0) continue;
       const onsite = regs.some((r) => programFormatOf(prog, r.format) === 'onsite');
-      registeredPrograms.push({ programName: prog.name, date: prog.date, format: onsite ? 'onsite' : 'online' });
+      registeredPrograms.push({ programId: prog.id, programName: prog.name, programType: prog.type, date: prog.date, format: onsite ? 'onsite' : 'online' });
       if (!onsite) continue;
       entitlements.push({ programId: prog.id, programName: prog.name, programType: prog.type, date: prog.date });
     }
@@ -405,6 +410,7 @@ export async function computeEventAttendees(
       entitlements,
       onlineOnly: registeredPrograms.length > 0 && entitlements.length === 0,
       registeredPrograms,
+      emails: [String((mem ? mem.email : att.attendee_email) || '').trim().toLowerCase()].filter(isValidEmail),
     });
   }
 

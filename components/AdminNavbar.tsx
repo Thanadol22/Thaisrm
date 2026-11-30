@@ -29,10 +29,11 @@ import {
   Wrench,
   Award,
   ScrollText,
-  UserRound
+  UserRound,
+  MonitorPlay
 } from 'lucide-react';
 
-export type AdminTab = 'dashboard' | 'tools' | 'forms' | 'revenue-ledger' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'export-history' | 'receipt-requests' | 'fellows' | 'emails' | 'audit-log' | 'settings';
+export type AdminTab = 'dashboard' | 'tools' | 'forms' | 'revenue-ledger' | 'revenue-report' | 'company-revenue' | 'members' | 'registration-history' | 'add-meeting' | 'meeting-history' | 'sponsors' | 'coupons' | 'verify-slip' | 'verify-attendees' | 'export-history' | 'receipt-requests' | 'fellows' | 'emails' | 'audit-log' | 'settings' | 'replay-videos';
 
 interface AdminNavbarProps {
   activeTab: AdminTab;
@@ -101,6 +102,7 @@ export const navGroups: { title: string; items: NavItem[] }[] = [
         ],
       },
       { id: 'registration-history', labelTh: 'ค้นหาประวัติการลงทะเบียน', labelEn: 'Registration History', icon: History },
+      { id: 'replay-videos', labelTh: 'วิดีโอย้อนหลัง', labelEn: 'Replay Videos', icon: MonitorPlay },
     ],
   },
   {

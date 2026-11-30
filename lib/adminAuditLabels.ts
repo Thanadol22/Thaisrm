@@ -36,6 +36,7 @@ export const ADMIN_AUDIT_TARGETS = {
   fellow: 'รายชื่อ Fellow',
   special_form: 'ฟอร์มพิเศษ',
   program_image: 'รูปกำหนดการ',
+  replay_video: 'วิดีโอย้อนหลัง',
   print_batch: 'รอบพิมพ์',
   event_pass: 'บัตรเข้างาน',
   email: 'อีเมล',

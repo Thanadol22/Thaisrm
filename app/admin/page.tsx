@@ -26,6 +26,7 @@ import { formatBangkokDate } from '@/lib/services/dailyCheckinService';
 import { DashboardOverviewPanel } from '@/components/admin/DashboardOverviewPanel';
 import { FormsHubPanel } from '@/components/admin/FormsHubPanel';
 import { FellowsPanel } from '@/components/admin/FellowsPanel';
+import { ReplayVideosPanel } from '@/components/admin/ReplayVideosPanel';
 import { RevenueReportPanel } from '@/components/admin/RevenueReportPanel';
 import { CompanyRevenuePanel } from '@/components/admin/CompanyRevenuePanel';
 import { RevenueLedgerPanel } from '@/components/admin/RevenueLedgerPanel';
@@ -71,6 +72,7 @@ const VALID_ADMIN_TABS: AdminTab[] = [
   'emails',
   'audit-log',
   'settings',
+  'replay-videos',
 ];
 
 /**
@@ -964,6 +966,8 @@ export default function AdminPage() {
             }}
           />
         );
+      case 'replay-videos':
+        return <ReplayVideosPanel meetings={meetings} onShowToast={showGlobalToast} />;
       case 'audit-log':
         return <AuditLogPanel />;
       case 'settings':

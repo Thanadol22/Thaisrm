@@ -113,6 +113,7 @@ model meetings {
   online_meeting_links  online_meeting_links[]
   special_forms         special_forms[]
   program_images        meeting_program_images[]
+  replay_videos         meeting_replay_videos[]
   booth_slips           sponsor_booth_slips[]
 }
 
@@ -555,4 +556,30 @@ model meeting_program_images {
   meeting      meetings @relation(fields: [meeting_id], references: [meeting_id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([meeting_id, program_date], map: "idx_program_images_meeting_date")
+}
+
+/// วิดีโอย้อนหลังของการประชุม สมาชิกสถานะปกติที่ลงการประชุมหลักของรอบนั้นดูได้ที่ /replay/<meeting_id>
+/// program_id อ้างอิงรหัสกิจกรรมใน meetings.activities (main หรือเวิร์กช็อป)
+model meeting_replay_videos {
+  id            BigInt    @id @default(autoincrement())
+  meeting_id    String    @db.VarChar(50)
+  program_id    String    @db.VarChar(100)
+  title         String    @db.VarChar(255)
+  speaker       String    @default("") @db.VarChar(255)
+  /// ช่วงของงาน ใช้จัดกลุ่มในหน้ารับชม เช่น Main วันที่ 1
+  session       String    @default("") @db.VarChar(100)
+  recorded_date DateTime? @db.Date
+  /// ความยาวที่แสดง เช่น 45:30
+  duration      String    @default("") @db.VarChar(20)
+  description   String    @default("")
+  /// ลิงก์ YouTube, Vimeo หรือ Google Drive ที่ผู้ดูแลวาง (แปลงเป็นลิงก์ฝังตอนแสดง)
+  video_url     String    @db.VarChar(1000)
+  is_published  Boolean   @default(true)
+  sort_order    Int       @default(0)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+
+  meeting meetings @relation(fields: [meeting_id], references: [meeting_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([meeting_id, sort_order], map: "idx_replay_videos_meeting_order")
 }
