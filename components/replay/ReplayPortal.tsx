@@ -12,7 +12,36 @@ import { Clock, ListVideo, Loader2, Lock, LogIn, LogOut, MonitorPlay, Play, Rota
 import { TsrmLogo } from '@/components/TsrmLogo';
 import { BrandAlert, BrandBadge, BrandButton, BrandCard, BrandHeader, BrandPage, brandInputClass } from '@/components/ui/brand';
 import { ReplayLoginModal } from '@/components/replay/ReplayLoginModal';
-import { groupBySession, toEmbedUrl, type ReplayVideo } from '@/lib/replayVideos';
+import { groupBySession, toEmbedUrl, toThumbnailUrl, type ReplayVideo } from '@/lib/replayVideos';
+
+/** ภาพตัวอย่างในรายการวิดีโอ: ภาพจากคลิปจริง ถ้าไม่มีหรือโหลดไม่ได้ใช้กรอบสีชมพู */
+function VideoThumb({ video, active }: { video: ReplayVideo; active: boolean }) {
+  const src = toThumbnailUrl(video.videoUrl);
+  const [failed, setFailed] = useState(false);
+  const showImage = Boolean(src) && !failed;
+  return (
+    <span
+      className={`relative w-24 aspect-video shrink-0 overflow-hidden rounded-lg flex items-center justify-center ${
+        active ? 'bg-brand-600' : 'bg-brand-400'
+      } ${active && showImage ? 'ring-2 ring-brand-600' : ''}`}
+      aria-hidden="true"
+    >
+      {showImage && (
+        // eslint-disable-next-line @next/next/no-img-element -- ภาพจาก Drive/YouTube โดยตรง ไม่ผ่านตัวปรับภาพของ Next
+        <img
+          src={src!}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      )}
+      <Play className={`relative w-5 h-5 text-white fill-white/90 ${showImage ? 'drop-shadow-md' : ''}`} />
+      {video.duration && <DurationTag value={video.duration} />}
+    </span>
+  );
+}
 
 interface Viewer {
   email: string;
@@ -267,13 +296,7 @@ function ReplayLibrary({ videos }: { videos: ReplayVideo[] }) {
                             active ? 'bg-brand-50' : 'hover:bg-slate-50'
                           }`}
                         >
-                          <span
-                            className={`relative w-24 aspect-video shrink-0 rounded-lg flex items-center justify-center ${active ? 'bg-brand-600' : 'bg-brand-400'}`}
-                            aria-hidden="true"
-                          >
-                            <Play className="w-5 h-5 text-white fill-white/90" />
-                            {v.duration && <DurationTag value={v.duration} />}
-                          </span>
+                          <VideoThumb video={v} active={active} />
                           <span className="min-w-0 space-y-0.5">
                             {active && <span className="block text-[11px] font-black text-brand-600">กำลังเล่น</span>}
                             <span className={`block text-sm font-bold leading-snug text-pretty ${active ? 'text-brand-700' : 'text-slate-900'}`}>

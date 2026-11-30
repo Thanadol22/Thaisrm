@@ -82,6 +82,20 @@ export function toEmbedUrl(url: string): string | null {
   return null;
 }
 
+/**
+ * ภาพตัวอย่างจากคลิปจริง (null = ไม่มี ใช้กรอบสีแทน)
+ * YouTube และ Google Drive สร้างภาพจากรหัสไฟล์ได้เลย ไฟล์ Drive ต้องเปิดแชร์แบบทุกคนที่มีลิงก์
+ * Vimeo ต้องเรียก API ก่อนจึงยังไม่รองรับ
+ */
+export function toThumbnailUrl(url: string): string | null {
+  const embed = toEmbedUrl(url);
+  if (!embed) return null;
+  const parts = new URL(embed).pathname.split('/').filter(Boolean);
+  if (embed.startsWith('https://www.youtube-nocookie.com/embed/')) return `https://i.ytimg.com/vi/${parts[1]}/mqdefault.jpg`;
+  if (embed.startsWith('https://drive.google.com/file/d/')) return `https://drive.google.com/thumbnail?id=${parts[2]}&sz=w480`;
+  return null;
+}
+
 export function emptyReplayVideo(programId = '', session = ''): ReplayVideo {
   return {
     id: '',
