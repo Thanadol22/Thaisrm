@@ -16,6 +16,8 @@ export interface MembershipSignupDraft<TApplicant = unknown, TSponsor = unknown>
   regMode: 'individual' | 'group';
   applicants: TApplicant[];
   sponsorSession: TSponsor | null;
+  /** คำขอใบเสร็จที่กรอกไว้ (null = ไม่ต้องการ) */
+  receiptRequest?: import('@/lib/receiptRequest').ReceiptRequest | null;
   savedAt: string;
   /** ข้อผิดพลาดจากการส่งใบสมัครที่หน้าชำระเงิน ให้แสดงเมื่อย้อนกลับมาแก้ไข */
   issue?: MembershipSignupDraftIssue | null;

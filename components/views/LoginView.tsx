@@ -50,7 +50,8 @@ import { localizedDateText, thaiDateTextToEnglish } from '@/lib/thaiDateText';
 import { usePublicSettings } from '@/lib/usePublicSettings';
 import { TsrmLogo } from '@/components/TsrmLogo';
 import { contactEmailOf, contactWebsiteOf } from '@/lib/systemSettingsDefaults';
-import { EMPTY_RECEIPT_REQUEST, normalizeTaxId, receiptNeedsTaxDetails, receiptRequestError, sanitizeReceiptRequest, type ReceiptRequest } from '@/lib/receiptRequest';
+import { EMPTY_RECEIPT_REQUEST, receiptRequestError, sanitizeReceiptRequest, type ReceiptRequest } from '@/lib/receiptRequest';
+import { ReceiptRequestFields } from '@/components/ReceiptRequestFields';
 import { brandInputClass } from '@/components/ui/brand';
 import { GoogleIcon } from '@/components/GoogleIcon';
 import { ExpiredMemberModal } from '@/components/ExpiredMemberModal';
@@ -2912,162 +2913,15 @@ export function LoginView({
                       )}
 
                       {/* คำขอใบเสร็จรับเงิน */}
-                      {(() => {
-                        const issueOptions = [
-                          {
-                            value: 'self' as const,
-                            th: regMode === 'group' ? 'ออกในนามบริษัท' : 'ออกในนามตนเอง',
-                            en: regMode === 'group' ? 'Issue to the company' : 'Issue to myself',
-                          },
-                          { value: 'other' as const, th: 'ออกในนามอื่น', en: 'Issue to another name' },
-                        ];
-                        return (
-                          <div className={`rounded-xl sm:rounded-2xl border transition-all ${
-                            receiptRequest.wanted ? 'bg-sky-50 border-sky-500 ring-1 ring-sky-500/30' : 'bg-sky-50 border-sky-300 hover:border-sky-400'
-                          }`}>
-                            <label className="flex items-center gap-3 p-3 sm:p-4 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={receiptRequest.wanted}
-                                onChange={(e) =>
-                                  updateReceiptRequest({
-                                    wanted: e.target.checked,
-                                    ...(e.target.checked && regMode === 'group' && receiptRequest.issueTo === 'self' && !receiptRequest.name.trim() && sponsorSession?.sponsorName
-                                      ? { name: sponsorSession.sponsorName }
-                                      : {}),
-                                  })
-                                }
-                                className="w-5 h-5 accent-sky-600 shrink-0"
-                              />
-                              <Receipt className="w-4 h-4 text-sky-600 shrink-0" />
-                              <span className="text-sm font-extrabold text-sky-900 leading-snug">
-                                {lang === 'th' ? 'ต้องการใบเสร็จรับเงิน' : 'I need an official receipt'}
-                              </span>
-                            </label>
-
-                            {receiptRequest.wanted && (
-                              <div className="px-3 sm:px-4 pb-3 sm:pb-4 pt-2.5 border-t border-sky-200 space-y-3">
-                                <p className="flex items-start gap-2 px-3 py-2.5 rounded-xl bg-white border border-sky-200 text-[13px] font-semibold text-sky-900 leading-relaxed text-pretty">
-                                  <MapPin className="w-4 h-4 shrink-0 mt-0.5 text-sky-600" />
-                                  <span>
-                                    {lang === 'th' ? publicSettings.receipt_pickup_note : publicSettings.receipt_pickup_note_en}
-                                  </span>
-                                </p>
-                                <div className="grid grid-cols-2 gap-2 sm:gap-3">
-                                  {issueOptions.map(opt => {
-                                    const active = receiptRequest.issueTo === opt.value;
-                                    return (
-                                      <button
-                                        key={opt.value}
-                                        type="button"
-                                        aria-pressed={active}
-                                        onClick={() =>
-                                          updateReceiptRequest({
-                                            issueTo: opt.value,
-                                            // ในนามบริษัท: เติมชื่อบริษัทที่ลงทะเบียนให้ก่อน แก้ไขได้
-                                            ...(regMode === 'group' && opt.value === 'self' && !receiptRequest.name.trim() && sponsorSession?.sponsorName
-                                              ? { name: sponsorSession.sponsorName }
-                                              : {}),
-                                          })
-                                        }
-                                        className={`py-2 px-3 sm:px-4 rounded-xl border text-sm font-bold transition-all flex items-center justify-center gap-2 min-h-[42px] cursor-pointer active:scale-95 ${
-                                          active
-                                            ? 'bg-white border-sky-500 text-sky-700 shadow-2xs ring-1 ring-sky-500/30 font-black'
-                                            : 'bg-white border-slate-200 hover:border-slate-300 text-slate-600 font-medium'
-                                        }`}
-                                      >
-                                        <span className="text-center leading-snug text-balance">{lang === 'th' ? opt.th : opt.en}</span>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-
-                                {!receiptNeedsTaxDetails(receiptRequest, regMode === 'group') ? (
-                                  <div className="space-y-2.5">
-                                    {/* ในนามตนเอง: ชื่อและสถานที่ทำงานใช้ข้อมูลผู้ลงทะเบียนด้านบน */}
-                                    <dl className="grid grid-cols-1 sm:grid-cols-[9rem_1fr] gap-x-3 gap-y-1 px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-[13px]">
-                                      <dt className="font-bold text-slate-500">{lang === 'th' ? 'ชื่อ-นามสกุลภาษาไทย' : 'Name in Thai'}</dt>
-                                      <dd className="font-semibold text-slate-900 break-words">{attendees[0]?.nameTh?.trim() || '-'}</dd>
-                                      <dt className="font-bold text-slate-500">{lang === 'th' ? 'ชื่อ-นามสกุลภาษาอังกฤษ' : 'Name in English'}</dt>
-                                      <dd className="font-semibold text-slate-900 break-words">{attendees[0]?.nameEn?.trim() || '-'}</dd>
-                                      <dt className="font-bold text-slate-500">{lang === 'th' ? 'สถานที่ทำงาน' : 'Workplace'}</dt>
-                                      <dd className="font-semibold text-slate-900 break-words">{attendees[0]?.workplace?.trim() || '-'}</dd>
-                                    </dl>
-                                    <div className="space-y-1">
-                                      <label className="text-xs font-bold text-slate-600 block">
-                                        {lang === 'th' ? 'เบอร์โทรศัพท์' : 'Phone number'}&nbsp;<span className="text-rose-500">*</span>
-                                      </label>
-                                      <input
-                                        type="tel"
-                                        inputMode="tel"
-                                        value={receiptRequest.phone}
-                                        onChange={(e) => updateReceiptRequest({ phone: e.target.value })}
-                                        maxLength={30}
-                                        className={brandInputClass}
-                                      />
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-                                    <div className="sm:col-span-2 space-y-1">
-                                      <label className="text-xs font-bold text-slate-600 block">
-                                        {regMode === 'group' && receiptRequest.issueTo === 'self'
-                                          ? (lang === 'th' ? 'ชื่อบริษัท' : 'Company name')
-                                          : (lang === 'th' ? 'ชื่อบุคคลหรือบริษัท' : 'Name or company')}&nbsp;<span className="text-rose-500">*</span>
-                                      </label>
-                                      <input
-                                        type="text"
-                                        value={receiptRequest.name}
-                                        onChange={(e) => updateReceiptRequest({ name: e.target.value })}
-                                        maxLength={255}
-                                        className={brandInputClass}
-                                      />
-                                    </div>
-                                    <div className="sm:col-span-2 space-y-1">
-                                      <label className="text-xs font-bold text-slate-600 block">
-                                        {lang === 'th' ? 'ที่อยู่' : 'Address'}&nbsp;<span className="text-rose-500">*</span>
-                                      </label>
-                                      <textarea
-                                        value={receiptRequest.address}
-                                        onChange={(e) => updateReceiptRequest({ address: e.target.value })}
-                                        maxLength={500}
-                                        rows={2}
-                                        className={`${brandInputClass} resize-none leading-relaxed`}
-                                      />
-                                    </div>
-                                    <div className="space-y-1">
-                                      <label className="text-xs font-bold text-slate-600 block">
-                                        {lang === 'th' ? 'เลขประจำตัวผู้เสียภาษี' : 'Tax ID'}&nbsp;<span className="text-rose-500">*</span>
-                                      </label>
-                                      <input
-                                        type="text"
-                                        inputMode="numeric"
-                                        value={receiptRequest.taxId}
-                                        onChange={(e) => updateReceiptRequest({ taxId: normalizeTaxId(e.target.value) })}
-                                        placeholder={lang === 'th' ? 'ตัวเลข 13 หลัก' : '13 digits'}
-                                        className={brandInputClass}
-                                      />
-                                    </div>
-                                    <div className="space-y-1">
-                                      <label className="text-xs font-bold text-slate-600 block">
-                                        {lang === 'th' ? 'เบอร์โทรศัพท์' : 'Phone number'}&nbsp;<span className="text-rose-500">*</span>
-                                      </label>
-                                      <input
-                                        type="tel"
-                                        inputMode="tel"
-                                        value={receiptRequest.phone}
-                                        onChange={(e) => updateReceiptRequest({ phone: e.target.value })}
-                                        maxLength={30}
-                                        className={brandInputClass}
-                                      />
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
+                      <ReceiptRequestFields
+                        value={receiptRequest}
+                        onChange={updateReceiptRequest}
+                        isGroup={regMode === 'group'}
+                        lang={lang}
+                        pickupNote={lang === 'th' ? publicSettings.receipt_pickup_note : publicSettings.receipt_pickup_note_en}
+                        companyName={sponsorSession?.sponsorName}
+                        self={{ nameTh: attendees[0]?.nameTh, nameEn: attendees[0]?.nameEn, workplace: attendees[0]?.workplace }}
+                      />
 
                       {!isAdminMode && (
                         <div className="mt-3 sm:mt-4">

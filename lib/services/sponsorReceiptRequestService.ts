@@ -1,6 +1,6 @@
 import prisma from '@/lib/prisma';
 import { payerError, receiptNeedsTaxDetails, sanitizeReceiptRequest, type ReceiptIssueTo, type ReceiptPayerInput } from '@/lib/receiptRequest';
-import { isGroupConferenceSlip, isGroupMembershipSlip } from '@/lib/slipKind';
+import { isGroupConferenceSlip, isGroupMembershipSlip, isMembershipSlip } from '@/lib/slipKind';
 import { getPaymentSlipSnapshot } from '@/lib/services/paymentSlipSnapshot';
 import { ADD_ON_MERGED_STATUS, parseSlipPayload } from '@/lib/services/registrationAddOnService';
 import { getSponsorRegistrationRows, groupRowsByBill, rowsForSponsor } from '@/lib/services/sponsorRegistrationService';
@@ -459,6 +459,10 @@ export async function setReceiptRequestPrinted(
   return { ok: false, status: 400, message: 'รหัสคำขอไม่ถูกต้อง' };
 }
 
+/** หมวดของคำขอใบเสร็จค่าสมัครสมาชิกในตัวกรองหน้าแอดมิน (ใช้แทนรหัสการประชุม) */
+const MEMBERSHIP_RECEIPT_KEY = 'membership';
+const MEMBERSHIP_RECEIPT_LABEL = 'ค่าสมัครสมาชิก';
+
 /** คำขอใบเสร็จทุกช่องทาง ยังไม่พิมพ์ก่อน แล้วใหม่สุดก่อน (ไม่รวมคำขอที่บริษัทยกเลิก และบิลที่ถูกปฏิเสธหรือยกเลิก) */
 export async function listAllReceiptRequests(): Promise<AdminReceiptRequest[]> {
   const [companyRows, slips, meetings, printedSlips] = await Promise.all([
@@ -499,13 +503,16 @@ export async function listAllReceiptRequests(): Promise<AdminReceiptRequest[]> {
     const tax = receiptNeedsTaxDetails(request, group);
     const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
     const mark = printedSlips[s.slip_id];
-    const name = meetingName.get(s.meeting_id) || s.meeting_id;
+    // บิลสมัครสมาชิกไม่ได้ผูกกับการประชุม (meeting_id เป็นแค่ค่าอ้างอิง) จึงแยกเป็นหมวดสมัครสมาชิก
+    const membership = isMembershipSlip({ ticket_code: s.ticket_code, payload });
+    const name = membership ? MEMBERSHIP_RECEIPT_LABEL : meetingName.get(s.meeting_id) || s.meeting_id;
+    const applicant = membership && !group && payload.memberPayload && typeof payload.memberPayload === 'object' ? payload.memberPayload : null;
     return {
       id: `slip:${s.slip_id}`,
       channel: group ? 'group' : 'individual',
       requesterName,
       requesterEmail: s.guest_email || member?.email || null,
-      meetingIds: [s.meeting_id],
+      meetingIds: [membership ? MEMBERSHIP_RECEIPT_KEY : s.meeting_id],
       meetingNames: [name],
       items: [{ label: name, ref: s.ticket_code || s.slip_id, amount: s.amount }],
       totalAmount: s.amount,
@@ -513,8 +520,8 @@ export async function listAllReceiptRequests(): Promise<AdminReceiptRequest[]> {
       issueTo: request.issueTo,
       // ในนามบริษัท/ในนามอื่น: ใช้ค่าที่กรอกในคำขอ (รายการเก่าที่ยังไม่มีค่า ใช้ข้อมูลบริษัทในบิล)
       // ในนามตนเอง: ชื่อและสถานที่ทำงานจากข้อมูลผู้ลงทะเบียน
-      payerName: tax ? text(request.name) || requesterName : text(payload.nameTh) || requesterName,
-      payerNameEn: tax ? null : text(payload.nameEn) || member?.fullNameEn || null,
+      payerName: tax ? text(request.name) || requesterName : text(payload.nameTh) || text(applicant?.full_name_th) || requesterName,
+      payerNameEn: tax ? null : text(payload.nameEn) || text(applicant?.full_name_en) || member?.fullNameEn || null,
       payerWorkplace: tax ? null : text(payload.workplace) || s.guest_workplace || member?.workplace || null,
       branchName: null,
       payerAddress: tax ? text(request.address) || (group ? text(payload.taxInvoiceAddress) || text(payload.companyAddress) : null) : null,

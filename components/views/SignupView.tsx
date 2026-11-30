@@ -47,6 +47,8 @@ import { ThaiDatePicker } from '@/components/ThaiDatePicker';
 import { useLanguage } from '@/context/LanguageContext';
 import { uploadImageToStorage } from '@/lib/blobUpload';
 import { usePublicSettings } from '@/lib/usePublicSettings';
+import { ReceiptRequestFields } from '@/components/ReceiptRequestFields';
+import { EMPTY_RECEIPT_REQUEST, receiptRequestError, sanitizeReceiptRequest, type ReceiptRequest } from '@/lib/receiptRequest';
 import { CreateMemberInput } from '@/types/member';
 import NamePrefixHint from '@/components/NamePrefixHint';
 import { missingFieldsMessage, missingMemberProfileFields, requiresFellowProof, requiresMedicalProof, requiresScientistLicense } from '@/lib/validators/memberProfileRequired';
@@ -171,6 +173,9 @@ export function SignupView({
   const router = useRouter();
   const isAdminMode = Boolean(adminSponsorSession);
   const [consentChecked, setConsentChecked] = useState(false);
+  // คำขอใบเสร็จรับเงิน (หนึ่งรายการต่อใบสมัคร กฎเดียวกับหน้าลงทะเบียนงานประชุม)
+  const [receiptRequest, setReceiptRequest] = useState<ReceiptRequest>(EMPTY_RECEIPT_REQUEST);
+  const updateReceiptRequest = (patch: Partial<ReceiptRequest>) => setReceiptRequest((prev) => ({ ...prev, ...patch }));
   const { lang, toggleLang, t } = useLanguage();
 
   // Mode: Individual vs Group / Corporate
@@ -262,7 +267,8 @@ export function SignupView({
   }, [sponsorSession, lang, isAdminMode]);
 
   // ค่าสมัครสมาชิกจากหน้าตั้งค่าระบบ
-  const membershipFee = usePublicSettings().annual_membership_fee;
+  const publicSettings = usePublicSettings();
+  const membershipFee = publicSettings.annual_membership_fee;
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -328,6 +334,7 @@ export function SignupView({
     setApplicants(restored);
     setActiveApplicantIdx(0);
     setConsentChecked(true);
+    if (draft.receiptRequest) setReceiptRequest({ ...EMPTY_RECEIPT_REQUEST, ...draft.receiptRequest });
 
     if (draft.regMode === 'group') {
       setRegMode('group');
@@ -644,6 +651,7 @@ export function SignupView({
     setApplicants([createInitialApplicant('1')]);
     setActiveApplicantIdx(0);
     setConsentChecked(false);
+    setReceiptRequest(EMPTY_RECEIPT_REQUEST);
     setSubmitError(null);
     setRegMode('individual');
 
@@ -882,6 +890,13 @@ export function SignupView({
       return;
     }
 
+    const receiptError = receiptRequestError(receiptRequest, lang, { isGroup: regMode === 'group' });
+    if (receiptError) {
+      setSubmitting(false);
+      setSubmitError(receiptError);
+      return;
+    }
+
     // Validate Consent (Required)
     if (!consentChecked) {
       setSubmitting(false);
@@ -1026,6 +1041,7 @@ export function SignupView({
             selectedFellowProofFile: null,
           })),
           sponsorSession: regMode === 'group' ? sponsorSession : null,
+          receiptRequest: sanitizeReceiptRequest(receiptRequest),
           savedAt: new Date().toISOString(),
           issue: null,
         });
@@ -1033,7 +1049,7 @@ export function SignupView({
       }
 
       if (regMode === 'individual' && processedApplicants.length === 1) {
-        const singlePayload = processedApplicants[0];
+        const singlePayload = { ...processedApplicants[0], receiptRequest: sanitizeReceiptRequest(receiptRequest) };
         if (typeof window !== 'undefined' && !isAdminMode) {
           localStorage.setItem('membership_registration', JSON.stringify(singlePayload));
         }
@@ -1053,6 +1069,7 @@ export function SignupView({
             coordinatorEmail: sponsorSession.contactEmail,
           } : undefined,
           applicants: processedApplicants,
+          receiptRequest: sanitizeReceiptRequest(receiptRequest),
           totalAmount: membershipFee * processedApplicants.length,
           submittedAt: new Date().toISOString(),
         };
@@ -1839,6 +1856,17 @@ export function SignupView({
 
             {/* 5. Clause 10.5 Notice Banner & Terms Consent */}
             <div className="space-y-3">
+              {/* คำขอใบเสร็จรับเงิน */}
+              <ReceiptRequestFields
+                value={receiptRequest}
+                onChange={updateReceiptRequest}
+                isGroup={regMode === 'group'}
+                lang={lang}
+                pickupNote={lang === 'th' ? publicSettings.receipt_pickup_note : publicSettings.receipt_pickup_note_en}
+                companyName={sponsorSession?.sponsorName}
+                self={{ nameTh: applicants[0]?.nameTh, nameEn: applicants[0]?.nameEn, workplace: applicants[0]?.workplace }}
+              />
+
               <div className="bg-amber-50/90 border border-amber-300/80 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-1">
                 <div className="flex items-start gap-2.5">
                   <Info className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-amber-700 shrink-0 mt-0.5" />

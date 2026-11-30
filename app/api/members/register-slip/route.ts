@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { receiptRequestError, sanitizeReceiptRequest } from '@/lib/receiptRequest';
 import { getSystemSettings } from '@/lib/services/settingsService';
 import { cleanNameFields } from '@/lib/personName';
 import prisma from '@/lib/prisma';
@@ -42,6 +43,13 @@ export async function POST(request: NextRequest) {
       slipUrl,
       isPayLater: isPayLaterInput,
     } = body;
+
+    // คำขอใบเสร็จรับเงิน (กฎเดียวกับการลงทะเบียนงานประชุม ดู lib/receiptRequest.ts)
+    const receiptRequest = sanitizeReceiptRequest(body.receiptRequest);
+    const receiptError = receiptRequest ? receiptRequestError(receiptRequest, 'th', { isGroup: Boolean(isGroup) }) : null;
+    if (receiptError) {
+      return NextResponse.json({ success: false, error: receiptError, code: 'RECEIPT_REQUEST_INVALID' }, { status: 400 });
+    }
 
     // ประเภท สถานะ และเลขสมาชิก ระบบเป็นผู้กำหนด ไม่รับจากหน้าสมัคร
     const applicants = Array.isArray(rawApplicants) ? rawApplicants.map(publicApplicant) : rawApplicants;
@@ -248,6 +256,7 @@ export async function POST(request: NextRequest) {
         companyName: companyName || 'Corporate Group',
         groupContact: groupContact || null,
         applicants: applicants,
+        ...(receiptRequest ? { receiptRequest } : {}),
         submittedAt: new Date().toISOString(),
         amount: membershipFee * applicants.length,
       };
@@ -384,6 +393,7 @@ export async function POST(request: NextRequest) {
       type: 'membership_registration',
       memberPayload: memberPayload as CreateMemberInput,
       ...(renewMemberNo ? { renewMemberNo } : {}),
+      ...(receiptRequest ? { receiptRequest } : {}),
       submittedAt: new Date().toISOString(),
       amount: membershipFee,
     };

@@ -670,6 +670,7 @@ export function PaymentFlow({
             groupContact: membershipRegData.groupContact,
             applicants: membershipRegData.applicants,
             memberPayload: isGroupMembership ? undefined : membershipRegData,
+            receiptRequest: sanitizeReceiptRequest(membershipRegData.receiptRequest),
             amount: calculationResult.totalAmount,
             bank: isPayLater ? 'ชำระเงินภายหลัง' : systemSettings.bank_name,
             slipUrl: isPayLater ? 'PAY_LATER' : (slipFileUrl || ''),

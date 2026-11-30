@@ -57,6 +57,12 @@ export function isGroupMembershipSlip(s: SlipKindInput | null | undefined): bool
   );
 }
 
+/** บิลสมัครสมาชิก ทั้งรายบุคคลและแบบกลุ่ม (meeting_id ของบิลนี้เป็นแค่ค่าอ้างอิง ไม่ได้ผูกกับการประชุม) */
+export function isMembershipSlip(s: SlipKindInput | null | undefined): boolean {
+  if (!s) return false;
+  return isGroupMembershipSlip(s) || payloadOf(s)?.type === 'membership_registration';
+}
+
 /** บิลในนามบริษัท/กลุ่ม (ประชุมหรือสมัครสมาชิก) */
 export function isCorporateSlip(s: SlipKindInput | null | undefined): boolean {
   return isGroupConferenceSlip(s) || isGroupMembershipSlip(s);
