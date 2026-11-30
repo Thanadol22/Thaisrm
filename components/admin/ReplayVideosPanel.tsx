@@ -12,7 +12,6 @@ import {
   ArrowUp,
   CalendarDays,
   Check,
-  ChevronDown,
   Clock,
   Copy,
   ExternalLink,
@@ -32,7 +31,7 @@ import {
   Users,
 } from 'lucide-react';
 import { AdminPageHeader, HeaderButton, HeaderStat, HeaderStats } from './AdminPageHeader';
-import { EmptyState, Field, IconBtn, Segmented } from './ui';
+import { EmptyState, Field, IconBtn, SearchSelect, Segmented } from './ui';
 import type { MeetingItem } from './types';
 import {
   BrandAlert,
@@ -40,7 +39,6 @@ import {
   BrandButton,
   BrandCard,
   BrandModal,
-  BrandSelect,
   BrandSwitch,
   brandButtonVariants,
   brandInputClass,
@@ -294,26 +292,21 @@ export function ReplayVideosPanel({
           <div className="grid gap-x-6 gap-y-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start">
             {/* เลือกรอบ */}
             <div className="space-y-1.5 min-w-0">
-              <label htmlFor="replay-meeting" className="block text-sm font-bold text-slate-700">
-                การประชุม
-              </label>
-              <div className="relative">
-                <CalendarDays className="w-5 h-5 text-brand-600 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-                <BrandSelect
-                  id="replay-meeting"
-                  value={activeMeetingId}
-                  onChange={(e) => changeMeeting(e.target.value)}
-                  disabled={busyId !== null}
-                  className="appearance-none h-12 pl-11 pr-10 font-bold"
-                >
-                  {sortedMeetings.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.id === latestId ? `${m.titleTh} · รอบล่าสุด` : m.titleTh}
-                    </option>
-                  ))}
-                </BrandSelect>
-                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-              </div>
+              <span className="block text-sm font-bold text-slate-700">การประชุม</span>
+              {/* รายการเปิดลงใต้ช่องเสมอ (select ของเบราว์เซอร์เด้งขึ้นด้านบนเมื่อช่องอยู่ล่างจอ) */}
+              <SearchSelect
+                value={activeMeetingId}
+                onChange={changeMeeting}
+                options={sortedMeetings.map((m) => ({
+                  value: m.id,
+                  label: m.id === latestId ? `${m.titleTh} · รอบล่าสุด` : m.titleTh,
+                }))}
+                icon={CalendarDays}
+                label="การประชุม"
+                placeholder="ค้นหาการประชุม..."
+                placement="down"
+                disabled={busyId !== null}
+              />
               {meeting && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5 text-xs text-slate-600 font-medium">
                   {status && <BrandBadge tone={status.tone}>{status.text}</BrandBadge>}
