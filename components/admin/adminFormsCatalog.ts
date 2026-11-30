@@ -87,7 +87,7 @@ export const ADMIN_FORMS: AdminFormItem[] = [
     audience: 'public',
     title: 'บัญชีสมาชิกและบริษัท',
     description: 'สมาชิกแก้ไขข้อมูลส่วนตัวและดูประวัติ บริษัทดูรายชื่อ บิล แนบสลิป และขอใบเสร็จ',
-    access: 'หน้าแรก ปุ่มเข้าสู่ระบบมุมขวาบน',
+    access: 'หน้าแรก ปุ่มอัปเดตข้อมูลสมาชิกด้านบน',
     href: '/account',
     actions: [{ kind: 'open', label: 'เปิดหน้าเข้าสู่ระบบ', href: '/account' }],
   },

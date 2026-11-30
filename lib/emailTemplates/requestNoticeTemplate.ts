@@ -41,7 +41,7 @@ function renderRequestNoticeEmail(o: RequestNoticeEmailOptions): string {
 }
 
 const formatLabel = (f?: string | null) => (f === 'online' ? 'ออนไลน์' : 'ออนไซต์');
-const COMPANY_MENU = 'กดปุ่ม <strong>เข้าสู่ระบบ</strong> ที่หน้าลงทะเบียน แล้วกรอกอีเมลบริษัท ระบบจะส่งรหัสเข้าสู่ระบบไปที่อีเมลทุกครั้ง';
+const COMPANY_MENU = 'กดปุ่ม <strong>อัปเดตข้อมูลสมาชิก</strong> ด้านบนของหน้าลงทะเบียน ซึ่งเป็นปุ่มเดียวกันทั้งสมาชิกและบริษัท แล้วกรอกอีเมลบริษัท ระบบจะส่งรหัสเข้าสู่ระบบไปที่อีเมลทุกครั้ง';
 
 export interface FormatChangeReceivedEmailOptions {
   recipientName: string;

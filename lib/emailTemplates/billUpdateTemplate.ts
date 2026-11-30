@@ -182,7 +182,7 @@ function nextStepOf(o: BillUpdateEmailOptions): string {
   if (isRejection(o.result)) return '';
   if (o.bill.bucket === 'outstanding') {
     return notice('warn', 'ขั้นตอนถัดไป', o.isCorporate
-      ? 'กรุณาชำระเงินแล้วแนบสลิปในเมนูบริษัท โดยกดปุ่ม <strong>เข้าสู่ระบบ</strong> ที่หน้าลงทะเบียน แล้วเข้าด้วยอีเมลบริษัท'
+      ? 'กรุณาชำระเงินแล้วแนบสลิปในเมนูบริษัท โดยกดปุ่ม <strong>อัปเดตข้อมูลสมาชิก</strong> ด้านบนของหน้าลงทะเบียน ซึ่งเป็นปุ่มเดียวกันทั้งสมาชิกและบริษัท แล้วเข้าด้วยอีเมลบริษัท'
       : 'กรุณาชำระเงินตามยอดบิล แล้วส่งสลิปให้เจ้าหน้าที่');
   }
   if (o.result === 'payment_approved') return '';

@@ -168,7 +168,7 @@ export function renewalBlockedCode(result: BlockedRenewal): string {
  */
 export function renewalBlockedMessage(result: BlockedRenewal, email?: string | null): string {
   if (result.reason === 'name_exists') {
-    return `คุณเป็นสมาชิกสมาคมฯ อยู่แล้ว หากเปลี่ยนอีเมลหรือข้อมูลอื่น กรุณาแก้ไขที่ปุ่ม "เข้าสู่ระบบ" ด้านบน หรือติดต่อเจ้าหน้าที่สมาคมฯ`;
+    return `คุณเป็นสมาชิกสมาคมฯ อยู่แล้ว หากเปลี่ยนอีเมลหรือข้อมูลอื่น กรุณาแก้ไขที่ปุ่ม "อัปเดตข้อมูลสมาชิก" ด้านบนของหน้าแรก หรือติดต่อเจ้าหน้าที่สมาคมฯ`;
   }
   if (result.reason === 'renewal_closed') {
     return `อีเมล ${email} มีบัญชีสมาชิกเดิมอยู่แล้ว ขณะนี้สมาคมฯ ปิดรับการต่ออายุสมาชิก และเปิดรับเฉพาะผู้สมัครสมาชิกใหม่เท่านั้น`;
