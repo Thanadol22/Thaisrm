@@ -1,7 +1,9 @@
 # Starts the SMTP sink and `next dev` for testing. See docs/testing/TEST_PLAN.md section 3.
 # Non-empty values set here win over .env, so mail goes to the local sink only.
-# Real Blob uploads are on by default (decision D6). Pass -NoBlob to keep the guard on.
-param([switch]$NoBlob)
+# Real Blob uploads are paused (2026-11-30, Vercel Blob usage warning): the guard stays on by default.
+# Pass -Blob only when the user approves a real Blob upload round. -NoBlob is kept for old commands.
+param([switch]$Blob, [switch]$NoBlob)
+if ($NoBlob) { $Blob = $false }
 
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
@@ -43,21 +45,21 @@ $env:FRONTEND_URL = 'http://localhost:3000'
 $env:AUTH_URL = 'http://localhost:3000'
 Remove-Item Env:NODE_ENV -ErrorAction SilentlyContinue
 Remove-Item Env:ALLOW_REAL_SMTP_IN_DEV -ErrorAction SilentlyContinue
-if ($NoBlob) {
-  Remove-Item Env:ALLOW_REAL_BLOB_IN_DEV -ErrorAction SilentlyContinue
-} else {
+if ($Blob) {
   $env:ALLOW_REAL_BLOB_IN_DEV = 'true'
+} else {
+  Remove-Item Env:ALLOW_REAL_BLOB_IN_DEV -ErrorAction SilentlyContinue
 }
 
 $sink = Start-Process node -ArgumentList 'tests/setup/smtp-sink.mjs' -PassThru -WindowStyle Hidden `
   -RedirectStandardOutput (Join-Path $tmp 'sink.log') -RedirectStandardError (Join-Path $tmp 'sink.err.log')
 $web = Start-Process cmd.exe -ArgumentList '/c npm run dev > tests\.tmp\dev.log 2>&1' -PassThru -WindowStyle Hidden
 
-@{ sink = $sink.Id; web = $web.Id; blob = (-not $NoBlob); startedAt = (Get-Date).ToString('o') } |
+@{ sink = $sink.Id; web = $web.Id; blob = [bool]$Blob; startedAt = (Get-Date).ToString('o') } |
   ConvertTo-Json | Set-Content (Join-Path $tmp 'server.json') -Encoding UTF8
 
 for ($i = 0; $i -lt 90 -and -not (Test-Port 3000); $i++) { Start-Sleep -Seconds 1 }
 if (-not (Test-Port 3000)) {
   throw 'Web server did not open port 3000 in 90 seconds. See tests\.tmp\dev.log, then run the stop script.'
 }
-Write-Output "Test server ready. web pid=$($web.Id) sink pid=$($sink.Id) realBlob=$(-not $NoBlob)"
+Write-Output "Test server ready. web pid=$($web.Id) sink pid=$($sink.Id) realBlob=$([bool]$Blob)"
