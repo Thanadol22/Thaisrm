@@ -23,7 +23,6 @@ import {
   Link2,
   MonitorPlay,
   Pencil,
-  Play,
   PlusCircle,
   Save,
   Trash2,
@@ -33,6 +32,7 @@ import {
 import { AdminPageHeader, HeaderButton, HeaderStat, HeaderStats } from './AdminPageHeader';
 import { EmptyState, Field, IconBtn, SearchSelect, Segmented } from './ui';
 import type { MeetingItem } from './types';
+import { VideoThumb } from '@/components/replay/VideoThumb';
 import {
   BrandAlert,
   BrandBadge,
@@ -485,17 +485,14 @@ function VideoRow({
     <li className={`flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 px-4 sm:px-5 py-4 ${v.published ? '' : 'bg-slate-50/70'}`}>
       <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
         <span className="w-6 text-center text-sm font-black text-slate-400 tabular-nums shrink-0">{index + 1}</span>
-        <div
-          className={`relative w-28 sm:w-36 aspect-video shrink-0 rounded-xl flex items-center justify-center ${v.published ? 'bg-brand-500' : 'bg-slate-300'}`}
-          aria-hidden="true"
-        >
-          <Play className="w-7 h-7 text-white fill-white/90" />
-          {v.duration && (
-            <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-slate-950/75 text-white text-[10px] font-bold tabular-nums">
-              {v.duration}
-            </span>
-          )}
-        </div>
+        <VideoThumb
+          videoUrl={v.videoUrl}
+          duration={v.duration}
+          className="w-28 sm:w-36 rounded-xl"
+          fallbackClass={v.published ? 'bg-brand-500' : 'bg-slate-300'}
+          iconClass="w-7 h-7"
+          muted={!v.published}
+        />
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
             {showProgram && (
