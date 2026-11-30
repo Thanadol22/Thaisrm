@@ -199,7 +199,7 @@ function LoginContent() {
           onGoogleSignIn={handleGoogleSignIn}
           onGoogleAutofill={handleGoogleAutofill}
           onActiveMeetingChange={setHeroMeeting}
-          defaultTab={tabParam === 'membership' ? 'membership' : 'conference'}
+          defaultTab={tabParam === 'membership' || (SYSTEM_MAINTENANCE && tabParam !== 'conference') ? 'membership' : 'conference'}
           autofillTarget={autofillTarget}
           initialGoogleUser={
             isAutofill && session?.user

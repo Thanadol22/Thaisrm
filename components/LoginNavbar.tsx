@@ -39,7 +39,7 @@ export function LoginNavbar() {
     <>
       <Link href="/account" className={actionButtonClass}>
         <UserCheck className="w-5 h-5 text-blue-100 shrink-0" />
-        <span className="leading-tight min-[380px]:whitespace-nowrap">{lang === 'th' ? 'เข้าสู่ระบบ' : 'Sign In'}</span>
+        <span className="leading-tight min-[380px]:whitespace-nowrap">{lang === 'th' ? 'อัปเดตข้อมูลสมาชิก' : 'Update Member Info'}</span>
       </Link>
       <button type="button" onClick={() => setIsSearchOpen(true)} className={actionButtonClass}>
         <Search className="w-5 h-5 text-blossom-300 shrink-0" />

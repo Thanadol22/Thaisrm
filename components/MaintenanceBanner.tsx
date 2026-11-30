@@ -38,8 +38,29 @@ export function MaintenanceBanner() {
 /**
  * การ์ดแจ้งปิดรับลงทะเบียนและสมัครสมาชิกชั่วคราว แสดงแทนฟอร์มในหน้า login ช่วงปิดปรับปรุง
  */
-export function MaintenanceClosedNotice({ variant = 'public' }: { variant?: 'public' | 'company' }) {
+export function MaintenanceClosedNotice({ variant = 'public' }: { variant?: 'public' | 'company' | 'conference' }) {
   const { lang } = useLanguage();
+
+  if (variant === 'conference') {
+    return (
+      <div
+        role="status"
+        className="bg-white border border-amber-200 rounded-2xl sm:rounded-3xl p-6 sm:p-10 text-center space-y-3 sm:space-y-4 shadow-sm max-w-xl mx-auto w-full"
+      >
+        <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
+          <Wrench className="w-7 h-7" />
+        </div>
+        <h3 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight text-balance">
+          {lang === 'th' ? 'ปิดรับลงทะเบียนงานประชุมชั่วคราว' : 'Conference Registration Temporarily Closed'}
+        </h3>
+        <p className="text-base text-slate-600 leading-relaxed text-pretty">
+          {lang === 'th'
+            ? 'ระบบกำลังปิดปรับปรุง จะเปิดให้ลงทะเบียนงานประชุมอีกครั้งเมื่อปรับปรุงเสร็จ ส่วนการสมัครสมาชิกและต่ออายุสมาชิกใช้งานได้ที่แท็บสมัครสมาชิก'
+            : 'The system is under maintenance. Conference registration will reopen once maintenance is complete. Membership applications and renewals are available in the membership tab.'}
+        </p>
+      </div>
+    );
+  }
 
   if (variant === 'company') {
     return (
