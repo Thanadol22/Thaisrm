@@ -365,7 +365,7 @@ export async function validateUpdateMember(
       if (duplicateMember) {
         errors.push({
           field: 'email',
-          message: `อีเมลนี้ (${input.email}) มีสมาชิกคนอื่นใช้งานแล้ว (รหัส: ${duplicateMember.member_no})`,
+          message: `มีอีเมลนี้แล้ว เป็นของสมาชิกท่านอื่น (รหัส: ${duplicateMember.member_no})`,
         });
       } else {
         // ห้ามใช้อีเมลผู้ติดต่อบริษัท (ตรวจสมาชิกซ้ำแล้วด้านบน จึงไม่ต้องตัดตัวเองออก)

@@ -99,8 +99,8 @@ export async function GET(
           status: isApproved ? 'approved' : 'pending',
           ticketCode: existingGuest?.ticketCode ?? emailListing?.originalTicketCode ?? null,
           message: isApproved
-            ? `อีเมลนี้ (${email}) ได้ลงทะเบียนเข้าร่วมงานประชุมนี้เรียบร้อยแล้ว`
-            : `อีเมลนี้ (${email}) มีรายการลงทะเบียนแล้ว กำลังอยู่ระหว่างรอเจ้าหน้าที่ตรวจสอบการชำระเงิน`,
+            ? `มีอีเมลนี้แล้ว ได้ลงทะเบียนเข้าร่วมงานประชุมนี้เรียบร้อยแล้ว`
+            : `มีอีเมลนี้แล้ว มีรายการลงทะเบียน กำลังอยู่ระหว่างรอเจ้าหน้าที่ตรวจสอบการชำระเงิน`,
           ...(await buildAddOnInfo(meetingId, { email })),
         });
       }

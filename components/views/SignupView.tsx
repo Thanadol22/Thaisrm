@@ -842,8 +842,8 @@ export function SignupView({
           firstByEmail.set(email, i);
         } else if (!issues[i]) {
           issues[i] = lang === 'th'
-            ? `อีเมล ${email} ซ้ำกับผู้สมัครคนที่ ${first + 1}`
-            : `Email ${email} duplicates applicant #${first + 1}`;
+            ? `อีเมลซ้ำกับผู้สมัครคนที่ ${first + 1}`
+            : `Email duplicates applicant #${first + 1}`;
         }
       });
     }

@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
             {
               success: false,
               applicantIndex: i,
-              error: `ผู้สมัครลำดับที่ ${i + 1} (${app.full_name_th || 'ผู้สมัคร'}): อีเมล ${appEmail} ซ้ำกับผู้สมัครท่านอื่นในรายการนี้`,
+              error: `ผู้สมัครลำดับที่ ${i + 1} (${app.full_name_th || 'ผู้สมัคร'}): อีเมลซ้ำกับผู้สมัครท่านอื่นในรายการนี้`,
               code: 'DUPLICATE_APPLICANT_IN_GROUP',
             },
             { status: 400 }

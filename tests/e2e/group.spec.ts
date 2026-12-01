@@ -218,7 +218,8 @@ test('5. สมัครสมาชิกแบบกลุ่ม: อีเม
   await page.getByText(/ข้าพเจ้ายินยอมให้สมาคมฯ/).click();
   await page.getByRole('button', { name: /ส่งใบสมัครสมาชิก \(2 ท่าน/ }).click();
   await expect(page.getByText(/ข้อมูลผู้สมัครยังไม่ผ่านการตรวจสอบ 1 ท่าน/).first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(new RegExp(`อีเมล ${a.email.replace(/\./g, '\.')} ซ้ำกับผู้สมัครคนที่ 1`)).first()).toBeVisible();
+  await expect(page.getByText('อีเมลซ้ำกับผู้สมัครคนที่ 1').first()).toBeVisible();
+  await expect(page.getByText(a.email, { exact: false }).filter({ hasText: 'ซ้ำ' })).toHaveCount(0);
   await expect(page).toHaveURL(/\/signup/);
   await page.screenshot({ path: testInfo.outputPath('dup-email.png') });
 
