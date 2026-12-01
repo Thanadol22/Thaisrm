@@ -43,7 +43,7 @@ export async function hasPendingMembershipRequest(
 }
 
 export function pendingMembershipRequestMessage(email: string): string {
-  return `มีอีเมลนี้แล้ว มีคำขอสมัครสมาชิกอยู่ระหว่างรอเจ้าหน้าที่ตรวจสอบสลิปแล้ว ไม่สามารถส่งซ้ำได้`;
+  return 'อีเมลนี้มีใบสมัครสมาชิกที่รอเจ้าหน้าที่ตรวจสอบสลิปอยู่แล้ว ไม่สามารถส่งซ้ำได้';
 }
 
 export class PendingMembershipRequestError extends Error {
