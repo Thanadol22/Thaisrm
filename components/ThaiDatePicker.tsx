@@ -19,7 +19,13 @@ export interface ThaiDatePickerProps {
   dropdownAlign?: 'left' | 'right';
   showTime?: boolean; // When true, includes hour & minute picker
   theme?: 'light' | 'dark'; // Dark theme for dark cards
+  /** วันล่าสุดที่เลือกได้ (เช่น วันที่เริ่มงานต้องไม่เกินวันนี้) วันหลังจากนี้กดไม่ได้ */
+  maxDate?: Date;
 }
+
+// ปีที่เลือกได้จากรายการปี (ย้อนหลังพอสำหรับวันเริ่มงานของสมาชิกอาวุโส)
+const YEARS_BACK = 80;
+const YEARS_AHEAD = 10;
 
 const THAI_MONTH_FULL = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -150,6 +156,7 @@ export function ThaiDatePicker({
   dropdownAlign = 'left',
   showTime = false,
   theme = 'light',
+  maxDate,
 }: ThaiDatePickerProps) {
   const [mounted, setMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
@@ -274,6 +281,23 @@ export function ThaiDatePicker({
     setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1));
   };
 
+  // วันหลัง maxDate เลือกไม่ได้ (เทียบระดับวัน)
+  const maxDay = maxDate ? new Date(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate()) : null;
+  const isAfterMax = (d: Date) => Boolean(maxDay && d.getTime() > maxDay.getTime());
+  const canGoNext = !maxDay || new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1).getTime() <= maxDay.getTime();
+
+  const nowYear = new Date().getFullYear();
+  const lastYear = maxDay ? maxDay.getFullYear() : nowYear + YEARS_AHEAD;
+  const firstYear = Math.min(nowYear - YEARS_BACK, viewDate.getFullYear());
+  const yearOptions: number[] = [];
+  for (let y = Math.max(lastYear, viewDate.getFullYear()); y >= firstYear; y--) yearOptions.push(y);
+
+  const jumpTo = (y: number, m: number) => {
+    let target = new Date(y, m, 1);
+    if (maxDay && target.getTime() > maxDay.getTime()) target = new Date(maxDay.getFullYear(), maxDay.getMonth(), 1);
+    setViewDate(target);
+  };
+
   const handleClear = (e: React.MouseEvent) => {
     e.stopPropagation();
     setSelectedDate(null);
@@ -283,8 +307,6 @@ export function ThaiDatePicker({
   // Generate calendar days
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
-  const thaiYear = year + 543;
-  const monthName = THAI_MONTH_FULL[month];
 
   const firstDayOfWeek = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -440,13 +462,34 @@ export function ThaiDatePicker({
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <div className="text-sm font-black text-slate-900 tracking-tight">
-                {monthName} {thaiYear}
+              {/* เลือกเดือนและปีได้ทันที ไม่ต้องกดย้อนทีละเดือน */}
+              <div className="flex items-center gap-1.5">
+                <select
+                  aria-label="เลือกเดือน"
+                  value={month}
+                  onChange={(e) => jumpTo(year, Number(e.target.value))}
+                  className="text-sm font-black text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-1.5 py-1 cursor-pointer"
+                >
+                  {THAI_MONTH_FULL.map((name, idx) => (
+                    <option key={name} value={idx}>{name}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="เลือกปี"
+                  value={year}
+                  onChange={(e) => jumpTo(Number(e.target.value), month)}
+                  className="text-sm font-black text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-1.5 py-1 cursor-pointer"
+                >
+                  {yearOptions.map((y) => (
+                    <option key={y} value={y}>{y + 543}</option>
+                  ))}
+                </select>
               </div>
               <button
                 type="button"
                 onClick={handleNextMonth}
-                className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-600 transition cursor-pointer"
+                disabled={!canGoNext}
+                className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-600 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                 aria-label="Next Month"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -467,16 +510,22 @@ export function ThaiDatePicker({
               {calendarCells.map((cell, idx) => {
                 const isSelected = isSameDay(selectedDate, cell.date);
                 const today = isToday(cell.date);
+                const blocked = isAfterMax(cell.date);
 
                 return (
                   <div
                     key={idx}
-                    onClick={() => handleDateClick(cell.date)}
-                    className="relative flex items-center justify-center h-9 text-xs sm:text-sm cursor-pointer select-none"
+                    onClick={() => {
+                      if (!blocked) handleDateClick(cell.date);
+                    }}
+                    aria-disabled={blocked || undefined}
+                    className={`relative flex items-center justify-center h-9 text-xs sm:text-sm select-none ${blocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                   >
                     <div
                       className={`w-8 h-8 flex items-center justify-center rounded-xl transition font-bold ${
-                        !cell.isCurrentMonth
+                        blocked
+                          ? 'text-slate-200 line-through'
+                          : !cell.isCurrentMonth
                           ? 'text-slate-300 hover:bg-slate-50'
                           : isSelected
                           ? 'bg-slate-900 text-white shadow-sm'

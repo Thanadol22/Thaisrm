@@ -601,6 +601,7 @@ export function MemberFormModal({
                   <ThaiDatePicker
                     value={startDate}
                     onChange={setStartDate}
+                    maxDate={new Date()}
                     outputFormat="iso"
                     placeholder="เลือกวันที่เริ่มปฏิบัติงาน"
                   />

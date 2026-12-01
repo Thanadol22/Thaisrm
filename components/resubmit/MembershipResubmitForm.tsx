@@ -310,6 +310,7 @@ export function MembershipResubmitForm({ formData, onChange }: MembershipResubmi
             <ThaiDatePicker
               value={formData.startDate}
               onChange={(val) => onChange('startDate', val)}
+              maxDate={new Date()}
               outputFormat="iso"
               placeholder="เลือกวันที่เริ่มปฏิบัติงาน"
               className="w-full"

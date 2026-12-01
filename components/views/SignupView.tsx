@@ -1495,6 +1495,7 @@ export function SignupView({
                   <ThaiDatePicker
                     value={currentApplicant.startDate}
                     onChange={(val) => updateCurrentApplicant('startDate', val)}
+                    maxDate={new Date()}
                     outputFormat="iso"
                     placeholder={t.signup.startDateLabel || 'เลือกวันที่เริ่มปฏิบัติงาน'}
                     className="w-full"
