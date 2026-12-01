@@ -123,11 +123,17 @@ export function SlipUploadModal({ isOpen, onClose, onSuccess, bankAccount, bankN
             {previewUrl ? (
               <div className="border-2 border-dashed border-brand-600/30 bg-blue-50/40 rounded-2xl p-4 text-center">
                 <div className="space-y-3">
-                  <img
-                    src={previewUrl}
-                    alt="Slip Preview"
-                    className="max-h-48 max-w-full rounded-xl object-contain shadow-md mx-auto"
-                  />
+                  {selectedFile?.type === 'application/pdf' ? (
+                    <div className="w-16 h-20 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto shadow-2xs">
+                      <FileText className="w-8 h-8" />
+                    </div>
+                  ) : (
+                    <img
+                      src={previewUrl}
+                      alt="Slip Preview"
+                      className="max-h-48 max-w-full rounded-xl object-contain shadow-md mx-auto"
+                    />
+                  )}
                   {uploadedFileName && (
                     <div className="flex items-center justify-center gap-1.5 text-xs text-slate-700 font-medium bg-white px-3 py-1.5 rounded-lg max-w-[280px] truncate mx-auto border border-slate-200 shadow-2xs">
                       <FileText className="w-3.5 h-3.5 text-brand-600 shrink-0" />

@@ -141,7 +141,7 @@
     "amountDue": "Amount: 1,000 THB",
     "clickToChange": "Click to change slip image",
     "clickToSelect": "Click here to select slip image",
-    "supportedFormats": "Supports JPG, PNG, WEBP (Max 10MB)",
+    "supportedFormats": "Supports JPG, PNG, WEBP or PDF (Max 10MB)",
     "selectFileAlert": "Please select a payment slip image before uploading",
     "successTitle": "Slip Uploaded Successfully!",
     "successSubtitle": "Payment proof saved. Our team is verifying your access.",

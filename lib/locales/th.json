@@ -141,7 +141,7 @@
     "amountDue": "จำนวน 1,000 บาท",
     "clickToChange": "คลิกเพื่อเปลี่ยนรูปสลิป",
     "clickToSelect": "คลิกที่นี่เพื่อเลือกรูปสลิป",
-    "supportedFormats": "รองรับ JPG, PNG, WEBP (สูงสุด 10MB)",
+    "supportedFormats": "รองรับ JPG, PNG, WEBP หรือ PDF (สูงสุด 10MB)",
     "selectFileAlert": "กรุณาเลือกไฟล์สลิปการโอนเงินก่อนกดอัปโหลด",
     "successTitle": "อัปโหลดสลิปสำเร็จ!",
     "successSubtitle": "ระบบได้บันทึกหลักฐานการชำระเงินเรียบร้อยแล้ว ทีมงานกำลังตรวจสอบสิทธิ์ของคุณ",
