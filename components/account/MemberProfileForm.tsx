@@ -168,6 +168,7 @@ function EmailChangeModal({ currentEmail, onClose, onChanged }: { currentEmail: 
   if (!mounted) return null;
 
   const send = async () => {
+    if (!newEmail) return;
     setLoading(true);
     setError('');
     try {
@@ -181,8 +182,7 @@ function EmailChangeModal({ currentEmail, onClose, onChanged }: { currentEmail: 
     }
   };
 
-  const confirm = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const confirm = async () => {
     setLoading(true);
     setError('');
     try {
@@ -209,7 +209,20 @@ function EmailChangeModal({ currentEmail, onClose, onChanged }: { currentEmail: 
         </div>
         {error && <Alert type="error">{error}</Alert>}
         {info && <Alert type="success">{info}</Alert>}
-        <form onSubmit={confirm} className="space-y-4">
+        {/* Enter ก่อนส่งรหัส = ส่งรหัส, หลังส่งรหัส = ยืนยัน และไม่ให้ submit ไหลไปฟอร์มข้อมูลส่วนตัวผ่าน portal */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (loading) return;
+            if (sent) {
+              if (otp.length === 6) confirm();
+            } else {
+              send();
+            }
+          }}
+          className="space-y-4"
+        >
           <label className="block space-y-1.5">
             <span className="text-sm font-bold text-slate-700">อีเมลใหม่</span>
             <input
@@ -333,6 +346,7 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
   };
 
   return (
+    <>
     <form onSubmit={save} className="space-y-5">
       <Card>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -470,6 +484,7 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
               <ThaiDatePicker
                 value={data.work_start_date}
                 onChange={(val) => set('work_start_date', val)}
+                maxDate={new Date()}
                 outputFormat="iso"
                 placeholder="เลือกวันที่เริ่มปฏิบัติงาน"
                 className="w-full"
@@ -591,19 +606,20 @@ export function MemberProfileForm({ initial, onSaved, onEmailChanged }: {
           {saving ? 'กำลังบันทึก...' : 'บันทึกข้อมูล'}
         </button>
       </div>
-
-      {emailOpen && (
-        <EmailChangeModal
-          currentEmail={data.email}
-          onClose={() => setEmailOpen(false)}
-          onChanged={(email) => {
-            setEmailOpen(false);
-            setData((d) => ({ ...d, email }));
-            onEmailChanged(email);
-            notify('เปลี่ยนอีเมลเรียบร้อยแล้ว ครั้งถัดไปให้เข้าสู่ระบบด้วยอีเมลใหม่');
-          }}
-        />
-      )}
     </form>
+
+    {emailOpen && (
+      <EmailChangeModal
+        currentEmail={data.email}
+        onClose={() => setEmailOpen(false)}
+        onChanged={(email) => {
+          setEmailOpen(false);
+          setData((d) => ({ ...d, email }));
+          onEmailChanged(email);
+          notify('เปลี่ยนอีเมลเรียบร้อยแล้ว ครั้งถัดไปให้เข้าสู่ระบบด้วยอีเมลใหม่');
+        }}
+      />
+    )}
+    </>
   );
 }
