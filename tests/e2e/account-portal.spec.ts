@@ -186,3 +186,58 @@ test('หลายแท็บ: ออกที่แท็บหนึ่ง �
   await attachProblems(problems, testInfo);
   await expectNoPageProblems(problems);
 });
+
+test('เปลี่ยนอีเมลด้วยปุ่ม Enter: ส่งรหัสก่อนแล้วจึงยืนยัน และไม่บันทึกข้อมูลส่วนตัวแทรก', async ({ page }, testInfo) => {
+  const problems = watchProblems(page);
+  const person = fakePerson('acctmail');
+  const memberNo = await createActiveMember(person);
+  await loginWithOtp(page, person.email);
+
+  // ก่อนแก้: Enter ในช่องอีเมลใหม่เรียกยืนยันรหัส (ได้ "รหัสไม่ถูกต้อง") และ submit ทะลุ portal ไปบันทึกฟอร์มข้อมูลส่วนตัว
+  const profileSaves: string[] = [];
+  page.on('request', (req) => {
+    if (req.method() === 'PUT' && req.url().includes('/api/account/member/profile')) profileSaves.push(req.url());
+  });
+
+  const newEmail = person.email.replace('tsrmtest.', 'tsrmtest.new.');
+  await page.getByRole('button', { name: 'เปลี่ยน', exact: true }).click();
+  const since = Date.now();
+  const newEmailInput = page.getByLabel('อีเมลใหม่');
+  await newEmailInput.fill(newEmail);
+  await newEmailInput.press('Enter');
+  await expect(page.getByText(`ส่งรหัสยืนยัน 6 หลักไปที่ ${newEmail} แล้ว`)).toBeVisible();
+  let otp: string | null = null;
+  await expect.poll(() => (otp = latestOtpFor(newEmail, since)), { timeout: 20_000 }).not.toBeNull();
+
+  const otpInput = page.locator('input[autocomplete="one-time-code"]').last();
+  await otpInput.fill(otp as unknown as string);
+  await otpInput.press('Enter');
+  await expect(page.getByText('เปลี่ยนอีเมลเรียบร้อยแล้ว').first()).toBeVisible();
+  expect(profileSaves).toHaveLength(0);
+
+  const saved = await db().member.findUnique({ where: { member_no: memberNo }, select: { email: true } });
+  expect(saved?.email).toBe(newEmail);
+
+  await attachProblems(problems, testInfo);
+  await expectNoPageProblems(problems);
+});
+
+test('ปฏิทินวันที่เริ่มงาน: เลือกเดือนและปีย้อนหลังได้ทันที และเลือกวันในอนาคตไม่ได้', async ({ page }) => {
+  const person = fakePerson('acctdate');
+  await createActiveMember(person);
+  await loginWithOtp(page, person.email);
+
+  await page.getByText('เลือกวันที่เริ่มปฏิบัติงาน').click();
+  await expect(page.getByRole('button', { name: 'Next Month' })).toBeDisabled();
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (tomorrow.getMonth() === new Date().getMonth()) {
+    await expect(page.locator('div.fixed [aria-disabled="true"]').filter({ hasText: new RegExp(`^${tomorrow.getDate()}$`) }).first()).toBeVisible();
+  }
+
+  await page.getByLabel('เลือกปี').selectOption('2006');
+  await page.getByLabel('เลือกเดือน').selectOption('2');
+  const calendar = page.locator('div.fixed').filter({ has: page.getByLabel('เลือกปี') });
+  await calendar.getByText('15', { exact: true }).first().click();
+  await expect(page.getByText('15 มีนาคม 2549').first()).toBeVisible();
+});
