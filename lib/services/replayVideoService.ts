@@ -50,13 +50,34 @@ async function attendeesOf(meetingId: string): Promise<EventAttendee[] | null> {
   return attendees;
 }
 
+/**
+ * อีเมลที่ผู้ใช้สั่งให้สิทธิ์รับชมโดยตรง ไม่ต้องลงทะเบียนการประชุม (ข้ามกฎ isReplayEligible)
+ * เพิ่มรายการตามคำสั่งผู้ใช้เท่านั้น ใส่อีเมลตัวพิมพ์เล็ก
+ */
+const DIRECT_REPLAY_VIEWERS: Record<string, string[]> = {
+  // 1 ธ.ค. 2026 ผู้ใช้สั่งให้สิทธิ์
+  TSRM34: ['member@example.com'],
+};
+
+async function findDirectViewer(meetingId: string, email: string): Promise<ReplayViewer | null> {
+  if (!DIRECT_REPLAY_VIEWERS[meetingId]?.includes(email)) return null;
+  const exists = await prisma.meetings.findUnique({ where: { meeting_id: meetingId }, select: { meeting_id: true } });
+  if (!exists) return null;
+  const member = await prisma.member.findFirst({
+    where: { email: { equals: email, mode: 'insensitive' } },
+    select: { fullNameTh: true, fullNameEn: true },
+  });
+  return { email, name: member?.fullNameTh || member?.fullNameEn || email };
+}
+
 /** ผู้มีสิทธิ์รับชมที่ตรงกับอีเมลนี้ (เทียบทุกอีเมลที่ผู้เข้าร่วมใช้) null = ไม่มีสิทธิ์ หรือไม่พบการประชุม */
 export async function findReplayViewer(meetingId: string, rawEmail: string): Promise<ReplayViewer | null> {
   const email = normalizeEmail(rawEmail);
   if (!email) return null;
   const attendees = await attendeesOf(meetingId);
   const match = attendees?.find((a) => a.emails.includes(email) && isReplayEligible(a));
-  return match ? { email, name: match.name } : null;
+  if (match) return { email, name: match.name };
+  return findDirectViewer(meetingId, email);
 }
 
 /** จำนวนผู้มีสิทธิ์รับชมของรอบ (แสดงในหน้าแอดมิน) */
