@@ -14,6 +14,7 @@ export interface PublicSettings {
   association_name_en: string;
   association_address: string;
   association_contact: string;
+  membership_contact_email: string;
   association_tax_id: string;
   receipt_pickup_note: string;
   receipt_pickup_note_en: string;
@@ -29,6 +30,7 @@ const pick = (s: typeof DEFAULT_SYSTEM_SETTINGS): PublicSettings => ({
   association_name_en: s.association_name_en,
   association_address: s.association_address,
   association_contact: s.association_contact,
+  membership_contact_email: s.membership_contact_email,
   association_tax_id: s.association_tax_id,
   receipt_pickup_note: s.receipt_pickup_note,
   receipt_pickup_note_en: s.receipt_pickup_note_en,

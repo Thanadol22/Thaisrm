@@ -115,6 +115,8 @@ export interface EmailAssociationInfo {
   nameTh: string;
   nameEn: string;
   email: string;
+  /** อีเมลรับเรื่องสมาชิก */
+  memberEmail: string;
   website: string;
 }
 
@@ -130,6 +132,7 @@ export const DEFAULT_ASSOCIATION: EmailAssociationInfo = {
   nameTh: DEFAULT_SYSTEM_SETTINGS.association_name_th,
   nameEn: DEFAULT_SYSTEM_SETTINGS.association_name_en,
   email: contactEmailOf(DEFAULT_SYSTEM_SETTINGS.association_contact),
+  memberEmail: DEFAULT_SYSTEM_SETTINGS.membership_contact_email,
   website: contactWebsiteOf(DEFAULT_SYSTEM_SETTINGS.association_contact),
 };
 

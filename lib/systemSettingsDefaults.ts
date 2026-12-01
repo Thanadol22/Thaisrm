@@ -19,6 +19,8 @@ export interface SystemSettings {
   association_name_en: string;
   association_address: string;
   association_contact: string;
+  /** อีเมลรับเรื่องสมาชิก (ส่งใบสมัคร สอบถามข้อมูลสมาชิก) แยกจากอีเมลส่วนกลางใน association_contact */
+  membership_contact_email: string;
   association_tax_id: string;
 }
 
@@ -34,7 +36,8 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
   association_name_th: 'สมาคมเวชศาสตร์การเจริญพันธุ์ไทย',
   association_name_en: 'Thai Society for Reproductive Medicine',
   association_address: 'ชั้น 8 อาคารเฉลิมพระบารมี ๕๐ ปี เลขที่ 2 ซอยศูนย์วิจัย ถนนเพชรบุรีตัดใหม่ กรุงเทพฯ',
-  association_contact: 'Website: https://thaisrm.com/ E-mail: tsrm.info@gmail.com',
+  association_contact: 'Website: https://thaisrm.com/ E-mail: tsrmcongress@gmail.com',
+  membership_contact_email: 'members.tsrm@gmail.com',
   association_tax_id: '0-9930-00367-70-7',
 };
 

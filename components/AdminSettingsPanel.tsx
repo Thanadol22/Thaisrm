@@ -383,7 +383,23 @@ export function AdminSettingsPanel({ onShowToast, initialSection }: AdminSetting
                 className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:bg-white transition"
               />
               <p className="mt-1 text-[11px] text-slate-500 leading-relaxed text-pretty">
-                อีเมลและเว็บไซต์ในช่องนี้ใช้เป็นช่องทางติดต่อท้ายอีเมลทุกฉบับ
+                อีเมลและเว็บไซต์ในช่องนี้ใช้เป็นช่องทางติดต่อสมาคมท้ายหน้าเว็บและท้ายอีเมลทุกฉบับ
+              </p>
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                อีเมลรับเรื่องสมาชิก
+              </label>
+              <input
+                type="email"
+                value={settings.membership_contact_email}
+                onChange={(e) => handleChange('membership_contact_email', e.target.value)}
+                placeholder="เช่น members.tsrm@gmail.com"
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:bg-white transition"
+              />
+              <p className="mt-1 text-[11px] text-slate-500 leading-relaxed text-pretty">
+                สำหรับสมาชิกส่งใบสมัครและสอบถามข้อมูลสมาชิก แสดงคู่กับอีเมลสมาคมท้ายหน้าเว็บและท้ายอีเมล
               </p>
             </div>
 

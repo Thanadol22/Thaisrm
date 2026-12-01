@@ -3002,6 +3002,11 @@ export function LoginView({
       {!hidePublicChrome && (() => {
         const contactEmail = contactEmailOf(publicSettings.association_contact);
         const website = contactWebsiteOf(publicSettings.association_contact);
+        const memberEmail = publicSettings.membership_contact_email?.trim();
+        const emailChips = [
+          contactEmail && { email: contactEmail, label: lang === 'th' ? 'ติดต่อสมาคม' : 'Association' },
+          memberEmail && memberEmail !== contactEmail && { email: memberEmail, label: lang === 'th' ? 'เรื่องสมาชิก' : 'Membership' },
+        ].filter(Boolean) as { email: string; label: string }[];
         return (
           <footer className="bg-brand-500 text-white px-3.5 xs:px-5 sm:px-8 lg:px-12 pt-5 sm:pt-7 pb-5 sm:pb-7 rounded-t-[24px] sm:rounded-t-[36px] shadow-xl relative overflow-hidden mt-2">
             <div className="max-w-5xl xl:max-w-6xl mx-auto relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -3033,15 +3038,17 @@ export function LoginView({
                     <span className="font-semibold break-all">{website.replace(/^https?:\/\//, '')}</span>
                   </a>
                 )}
-                {contactEmail && (
+                {emailChips.map(({ email, label }) => (
                   <a
-                    href={`mailto:${contactEmail}`}
+                    key={email}
+                    href={`mailto:${email}`}
                     className="flex items-center justify-center gap-1.5 px-3.5 py-2 glass-on-color hover:bg-white/25 text-white rounded-xl text-sm font-bold transition active:scale-95 min-h-[38px]"
                   >
                     <Mail className="w-4 h-4 text-blossom-300 shrink-0" />
-                    <span className="font-semibold break-all">{contactEmail}</span>
+                    <span className="text-white/75 font-bold shrink-0">{label}</span>
+                    <span className="font-semibold break-all">{email}</span>
                   </a>
-                )}
+                ))}
               </div>
             </div>
             <PrivacyLinks className="max-w-5xl xl:max-w-6xl mx-auto relative z-10 mt-4 pt-3 border-t border-white/20 text-xs sm:text-sm" linkClassName="text-white/85 hover:text-white font-semibold" />

@@ -184,7 +184,7 @@ async function getAssociationInfo(): Promise<EmailAssociationInfo> {
   const value = { ...DEFAULT_ASSOCIATION };
   try {
     const rows = await prisma.system_settings.findMany({
-      where: { key: { in: ['association_name_th', 'association_name_en', 'association_contact'] } },
+      where: { key: { in: ['association_name_th', 'association_name_en', 'association_contact', 'membership_contact_email'] } },
       select: { key: true, value: true },
     });
     const get = (k: string) => rows.find((r) => r.key === k)?.value?.trim();
@@ -193,6 +193,7 @@ async function getAssociationInfo(): Promise<EmailAssociationInfo> {
     const contact = get('association_contact') || '';
     value.email = contactEmailOf(contact) || value.email;
     value.website = contactWebsiteOf(contact) || value.website;
+    value.memberEmail = get('membership_contact_email') || value.memberEmail;
   } catch (err) {
     console.error('[EMAIL] Failed to load association settings:', err);
   }

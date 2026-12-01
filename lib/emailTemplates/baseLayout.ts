@@ -81,7 +81,7 @@ function heroAssoc(logoUrl: string, nameTh: string, nameEn: string, tagline?: st
 </td></tr>`;
 }
 
-function footerBand(logoUrl: string, nameTh: string, nameEn: string, email: string, website: string): string {
+function footerBand(logoUrl: string, nameTh: string, nameEn: string, email: string, memberEmail: string, website: string): string {
   const link = (href: string, text: string) =>
     `<a href="${esc(href)}" style="color:${C.brand};text-decoration:none;font-weight:600;white-space:nowrap;">${esc(text)}</a>`;
   const webLabel = website.replace(/^https?:\/\//, '').replace(/\/$/, '');
@@ -96,9 +96,11 @@ function footerBand(logoUrl: string, nameTh: string, nameEn: string, email: stri
   </tr></table>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:14px;border-top:1px solid ${C.brandLine};">
     <tr><td style="padding-top:12px;font-family:${FONT};font-size:13px;line-height:1.9;color:${C.body};">
-      ${email ? `<span style="white-space:nowrap;">อีเมล ${link(`mailto:${email}`, email)}</span>` : ''}
-      ${email && webLabel ? `<span style="color:${C.faint};"> &nbsp;·&nbsp; </span>` : ''}
-      ${webLabel ? `<span style="white-space:nowrap;">เว็บไซต์ ${link(website, webLabel)}</span>` : ''}
+      ${[
+        email ? `<span style="white-space:nowrap;">ติดต่อสมาคม ${link(`mailto:${email}`, email)}</span>` : '',
+        memberEmail && memberEmail !== email ? `<span style="white-space:nowrap;">เรื่องสมาชิก ${link(`mailto:${memberEmail}`, memberEmail)}</span>` : '',
+        webLabel ? `<span style="white-space:nowrap;">เว็บไซต์ ${link(website, webLabel)}</span>` : '',
+      ].filter(Boolean).join(`<span style="color:${C.faint};"> &nbsp;·&nbsp; </span>`)}
     </td></tr>
   </table>
 </td></tr>`;
@@ -163,7 +165,7 @@ export function renderBaseEmailLayout(options: BaseLayoutOptions): string {
     <tr><td class="content" style="padding:24px 18px 28px 18px;font-family:${FONT};color:${C.body};">
       ${contentHtml}
     </td></tr>
-    ${footerBand(logoUrl, nameTh, nameEn, email, website)}
+    ${footerBand(logoUrl, nameTh, nameEn, email, assoc.memberEmail, website)}
   </table>
 </td></tr>
 </table>

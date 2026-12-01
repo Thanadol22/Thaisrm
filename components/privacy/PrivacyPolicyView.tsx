@@ -16,6 +16,7 @@ export function PrivacyPolicyView() {
   const c = POLICY_CONTENT[lang];
   const associationName = lang === 'th' ? settings.association_name_th : settings.association_name_en;
   const contactEmail = contactEmailOf(settings.association_contact);
+  const memberEmail = settings.membership_contact_email?.trim();
 
   const controller = (
     <div className="space-y-1.5 text-sm text-slate-700">
@@ -29,8 +30,20 @@ export function PrivacyPolicyView() {
       {contactEmail && (
         <p className="flex items-center gap-1.5">
           <Mail className="w-4 h-4 shrink-0 text-brand-600" />
+          {memberEmail && memberEmail !== contactEmail && (
+            <span className="shrink-0">{lang === 'th' ? 'ติดต่อสมาคม' : 'Association'}</span>
+          )}
           <a href={`mailto:${contactEmail}`} className="font-bold text-brand-600 underline underline-offset-2 break-all">
             {contactEmail}
+          </a>
+        </p>
+      )}
+      {memberEmail && memberEmail !== contactEmail && (
+        <p className="flex items-center gap-1.5">
+          <Mail className="w-4 h-4 shrink-0 text-brand-600" />
+          <span className="shrink-0">{lang === 'th' ? 'เรื่องสมาชิก' : 'Membership'}</span>
+          <a href={`mailto:${memberEmail}`} className="font-bold text-brand-600 underline underline-offset-2 break-all">
+            {memberEmail}
           </a>
         </p>
       )}

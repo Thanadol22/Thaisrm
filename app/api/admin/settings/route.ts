@@ -78,6 +78,7 @@ async function handlePOST(req: NextRequest) {
     if (typeof body.association_name_en === 'string') payload.association_name_en = body.association_name_en;
     if (typeof body.association_address === 'string') payload.association_address = body.association_address;
     if (typeof body.association_contact === 'string') payload.association_contact = body.association_contact;
+    if (typeof body.membership_contact_email === 'string') payload.membership_contact_email = body.membership_contact_email;
     if (typeof body.association_tax_id === 'string') payload.association_tax_id = body.association_tax_id;
 
     const res = await updateSystemSettings(payload);

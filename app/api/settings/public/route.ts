@@ -24,6 +24,7 @@ export async function GET() {
         association_name_en: settings.association_name_en,
         association_address: settings.association_address,
         association_contact: settings.association_contact,
+        membership_contact_email: settings.membership_contact_email,
         association_tax_id: settings.association_tax_id,
         receipt_pickup_note: settings.receipt_pickup_note,
         receipt_pickup_note_en: settings.receipt_pickup_note_en,
