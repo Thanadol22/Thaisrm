@@ -22,12 +22,12 @@ export function MaintenanceBanner() {
         </span>
         <div className="min-w-0">
           <p className="text-lg sm:text-xl font-black text-amber-900 leading-tight">
-            {lang === 'th' ? 'ระบบปิดปรับปรุงชั่วคราว' : 'System Under Maintenance'}
+            {lang === 'th' ? 'ปิดระบบลงทะเบียนชั่วคราว' : 'Registration Temporarily Closed'}
           </p>
           <p className="mt-1 text-base text-amber-800 leading-relaxed">
             {lang === 'th'
-              ? 'ขณะนี้ระบบอยู่ระหว่างการปรับปรุง ขออภัยในความไม่สะดวก'
-              : 'The system is currently under maintenance. We apologize for the inconvenience.'}
+              ? 'ขณะนี้ปิดเฉพาะการลงทะเบียนงานประชุม ส่วนอื่นของระบบยังใช้งานได้ตามปกติ ขออภัยในความไม่สะดวก'
+              : 'Only conference registration is temporarily closed. Other parts of the system remain available. We apologize for the inconvenience.'}
           </p>
         </div>
       </div>
