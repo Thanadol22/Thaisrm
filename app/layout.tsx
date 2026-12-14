@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Anuphan, Geist_Mono, Sarabun } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
-import { SessionProvider } from "@/components/SessionProvider";
 import { CookieConsent } from "@/components/privacy/CookieConsent";
 
 const anuphan = Anuphan({
@@ -48,13 +47,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${anuphan.variable} ${geistMono.variable} ${sarabun.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans">
-        <SessionProvider>
-          <LanguageProvider>
-            {children}
-            {/* แถบขอความยินยอมคุกกี้ และเปิด Vercel Analytics เมื่อผู้ใช้ยินยอมเท่านั้น */}
-            <CookieConsent />
-          </LanguageProvider>
-        </SessionProvider>
+        <LanguageProvider>
+          {children}
+          {/* แถบขอความยินยอมคุกกี้ และเปิด Vercel Analytics เมื่อผู้ใช้ยินยอมเท่านั้น */}
+          <CookieConsent />
+        </LanguageProvider>
       </body>
     </html>
   );

@@ -160,7 +160,6 @@ export function AdminCompanyMemberModal({ isOpen, onClose, companies, onSuccess,
                   specialForm={specialFormContext}
                   onAdminSubmit={(type, payload) => setPending({ type, payload })}
                   onNavigateToSignup={() => {}}
-                  onGoogleSignIn={() => {}}
                 />
               </div>
 

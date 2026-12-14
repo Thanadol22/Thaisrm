@@ -67,7 +67,6 @@ import { isPersonalEmail, personalEmailRequiredMessage } from '@/lib/validators/
 import { useLanguage } from '@/context/LanguageContext';
 import { PrivacyConsentCheckbox, PRIVACY_CONSENT_REQUIRED } from '@/components/privacy/PrivacyConsentCheckbox';
 import { PrivacyLinks } from '@/components/privacy/CookieConsent';
-import { parseGoogleName } from '@/lib/utils';
 import NamePrefixHint from '@/components/NamePrefixHint';
 
 export interface MeetingActivity {
@@ -202,17 +201,7 @@ const lockedFieldsFrom = (values: Partial<Record<MemberLockableField, string>>):
 
 interface LoginViewProps {
   onNavigateToSignup: () => void;
-  onGoogleSignIn: () => void;
-  onGoogleAutofill?: (tab?: 'conference' | 'membership') => void;
   defaultTab?: 'conference' | 'membership';
-  autofillTarget?: 'conference' | 'membership' | null;
-  initialGoogleUser?: {
-    name?: string | null;
-    email?: string | null;
-    picture?: string | null;
-    given_name?: string | null;
-    family_name?: string | null;
-  } | null;
   /** แอดมินทำรายการแทนบริษัท: ล็อกเป็นแบบกลุ่มในนามบริษัทนี้ (ไม่ต้องยืนยัน OTP) */
   adminSponsorSession?: SponsorSessionData | null;
   /** แอดมิน: ส่งข้อมูลกลับแทนการไปหน้าชำระเงิน */
@@ -314,11 +303,7 @@ export function formatMeetingDateDisplay(meetingOrDate?: any, lang: 'th' | 'en' 
 
 export function LoginView({
   onNavigateToSignup,
-  onGoogleSignIn,
-  onGoogleAutofill,
   defaultTab = 'conference',
-  autofillTarget = null,
-  initialGoogleUser,
   adminSponsorSession = null,
   onAdminSubmit,
   specialForm = null,
@@ -333,7 +318,6 @@ export function LoginView({
   const publicFormsClosed = SYSTEM_MAINTENANCE && !hidePublicChrome;
   const { lang, t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'conference' | 'membership'>(defaultTab);
-  const [autofillSuccess, setAutofillSuccess] = useState(false);
 
   // Active Meeting state
   const [activeMeeting, setActiveMeeting] = useState<any | null>(null);
@@ -1208,28 +1192,10 @@ export function LoginView({
     }
   }, [defaultTab]);
 
-  // Autofill only when explicitly targeted for conference registration
-  useEffect(() => {
-    if (autofillTarget === 'conference' && (initialGoogleUser?.name || initialGoogleUser?.email)) {
-      const { nameTh, nameEn } = parseGoogleName(
-        initialGoogleUser.name,
-        initialGoogleUser.given_name,
-        initialGoogleUser.family_name
-      );
-      updateCurrentAttendee('nameTh', nameTh || '');
-      updateCurrentAttendee('nameEn', nameEn || '');
-      updateCurrentAttendee('email', initialGoogleUser.email || '');
-      setAutofillSuccess(true);
-      const timer = setTimeout(() => setAutofillSuccess(false), 4000);
-      return () => clearTimeout(timer);
-    }
-  }, [initialGoogleUser, autofillTarget]);
-
   // Tab switching clears form fields across tabs
   const handleTabChange = (tab: 'conference' | 'membership') => {
     setActiveTab(tab);
     handleSponsorLogout();
-    setAutofillSuccess(false);
     if (!isAdminMode && typeof window !== 'undefined' && window.location.search) {
       window.history.replaceState({}, '', window.location.pathname);
     }

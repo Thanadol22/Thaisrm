@@ -3,9 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { signIn, signOut, useSession } from 'next-auth/react';
 import { LoginView, formatMeetingDateDisplay } from '@/components/views/LoginView';
-import { ToastNotification } from '@/components/ToastNotification';
 import { LoginHero } from '@/components/LoginHero';
 import { LoginNavbar } from '@/components/LoginNavbar';
 import { ProgramScheduleModal } from '@/components/ProgramScheduleModal';
@@ -16,9 +14,7 @@ import { useLanguage } from '@/context/LanguageContext';
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { data: session, status } = useSession();
-  const { t, lang } = useLanguage();
-  const [notification, setNotification] = useState<string | null>(null);
+  const { lang } = useLanguage();
   const [heroMeeting, setHeroMeeting] = useState<{ meeting_id?: string; meeting_name?: string; description?: string | null; meeting_time?: string | null; location?: string | null; start_date?: string; meeting_date?: string } | null>(null);
   const [isProgramOpen, setIsProgramOpen] = useState(false);
   const [programImages, setProgramImages] = useState<ProgramImage[]>([]);
@@ -60,42 +56,10 @@ function LoginContent() {
     formRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
   }, [reduceMotion]);
 
-  const triggerNotification = (msg: string) => {
-    setNotification(msg);
-    setTimeout(() => setNotification(null), 5000);
-  };
-
-  // Handle URL errors (e.g. ?error=Configuration or ?error=AccessDenied)
-  useEffect(() => {
-    const errorParam = searchParams.get('error');
-    if (errorParam) {
-      if (errorParam === 'Configuration') {
-        triggerNotification(
-          lang === 'th'
-            ? 'เกิดข้อผิดพลาดในการตั้งค่า Google OAuth กรุณาตรวจสอบ Authorized Redirect URI ใน Google Cloud Console'
-            : 'Google OAuth Configuration Error. Please verify Authorized Redirect URI in Google Cloud Console'
-        );
-      } else if (errorParam === 'AccessDenied') {
-        triggerNotification(
-          lang === 'th'
-            ? 'การเข้าสู่ระบบถูกปฏิเสธ'
-            : 'Access was denied during sign in.'
-        );
-      } else {
-        triggerNotification(
-          lang === 'th'
-            ? `การเข้าสู่ระบบไม่สำเร็จ (${errorParam})`
-            : `Sign in failed (${errorParam})`
-        );
-      }
-    }
-  }, [searchParams, lang]);
-
-  const isAutofill = searchParams.get('autofill') === 'true';
   const tabParam = searchParams.get('tab');
 
-  // กลับมาจาก Google / หน้าชำระเงิน หรือมีลิงก์ระบุแท็บ: ข้าม hero ไปที่ฟอร์มทันที
-  const skipHero = isAutofill || Boolean(tabParam) || searchParams.get('restore') === '1';
+  // กลับมาจากหน้าชำระเงิน หรือมีลิงก์ระบุแท็บ: ข้าม hero ไปที่ฟอร์มทันที
+  const skipHero = Boolean(tabParam) || searchParams.get('restore') === '1';
   useEffect(() => {
     if (!skipHero) return;
     const frame = requestAnimationFrame(() => {
@@ -103,41 +67,8 @@ function LoginContent() {
     });
     return () => cancelAnimationFrame(frame);
   }, [skipHero]);
-  const autofillTarget: 'conference' | 'membership' | null = isAutofill
-    ? (tabParam === 'membership' ? 'membership' : 'conference')
-    : null;
 
-  // Handle autofill feedback on return from Google
-  useEffect(() => {
-    if (isAutofill && session?.user) {
-      triggerNotification(
-        lang === 'th'
-          ? 'นำเข้าข้อมูลจากบัญชี Google สำเร็จ'
-          : 'Google account details auto-filled successfully'
-      );
-    }
-  }, [isAutofill, session, lang]);
-
-  const handleGoogleSignIn = async () => {
-    try {
-      await signIn('google', { callbackUrl: '/login' }, { prompt: 'select_account' });
-    } catch (err: any) {
-      console.error('Google Sign In Error:', err);
-      triggerNotification(err.message || t.login.serverError);
-    }
-  };
-
-  const handleGoogleAutofill = async (tab?: 'conference' | 'membership') => {
-    try {
-      const targetTab = tab || (tabParam === 'membership' ? 'membership' : 'conference');
-      await signIn('google', { callbackUrl: `/login?autofill=true&tab=${targetTab}` }, { prompt: 'select_account' });
-    } catch (err: any) {
-      console.error('Google Autofill Error:', err);
-      triggerNotification(err.message || t.login.serverError);
-    }
-  };
-
-  const handleNavigateToSignup = async () => {
+  const handleNavigateToSignup = () => {
     try {
       localStorage.removeItem('user_data');
       localStorage.removeItem('auth_token');
@@ -149,16 +80,11 @@ function LoginContent() {
       document.cookie = 'thaisrm_user=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 UTC;';
       document.cookie = 'thaisrm_token=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 UTC;';
     } catch (e) {}
-    try {
-      await signOut({ redirect: false });
-    } catch (e) {}
     router.push('/signup');
   };
 
   return (
     <div className="min-h-screen app-canvas text-slate-900 flex flex-col items-center justify-start selection:bg-blossom-300 selection:text-slate-900 font-sans">
-      <ToastNotification message={notification} />
-
       <LoginNavbar />
 
       <LoginHero
@@ -196,22 +122,8 @@ function LoginContent() {
         {SYSTEM_MAINTENANCE && <MaintenanceBanner />}
         <LoginView
           onNavigateToSignup={handleNavigateToSignup}
-          onGoogleSignIn={handleGoogleSignIn}
-          onGoogleAutofill={handleGoogleAutofill}
           onActiveMeetingChange={setHeroMeeting}
           defaultTab={tabParam === 'membership' || (SYSTEM_MAINTENANCE && tabParam !== 'conference') ? 'membership' : 'conference'}
-          autofillTarget={autofillTarget}
-          initialGoogleUser={
-            isAutofill && session?.user
-              ? {
-                  name: session.user.name,
-                  email: session.user.email,
-                  picture: (session.user as any).picture || session.user.image || null,
-                  given_name: (session.user as any).given_name || null,
-                  family_name: (session.user as any).family_name || null,
-                }
-              : null
-          }
         />
       </motion.main>
     </div>

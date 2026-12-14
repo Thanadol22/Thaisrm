@@ -370,7 +370,7 @@ export default function SpecialFormPage() {
             </div>
 
             {tab === 'register' ? (
-              <LoginView onNavigateToSignup={() => {}} onGoogleSignIn={() => {}} specialForm={specialForm} />
+              <LoginView onNavigateToSignup={() => {}} specialForm={specialForm} />
             ) : history === null ? (
               <div className="flex justify-center py-12">
                 <Loader2 className="w-7 h-7 text-brand-600 animate-spin" />

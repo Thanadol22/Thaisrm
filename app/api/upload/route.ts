@@ -1,6 +1,5 @@
 import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/auth';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { getClientIp, checkRateLimit } from '@/lib/security/rateLimiter';
 
@@ -49,13 +48,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // ─── Authentication / Source Tracking ─────────────────────────────────
-  // ตรวจสอบ session หากมี เพื่อระบุตัวตนผู้ส่ง (ถ้าไม่มี ถือเป็น public guest/registration)
+  // ─── Source Tracking ─────────────────────────────────────────────────
+  // ระบุผู้ส่ง: แอดมิน หรือผู้ลงทะเบียนทั่วไป
   const adminSession = getAdminSessionFromRequest(request);
-  const userSession = await auth();
-  const uploaderIdentifier = adminSession
-    ? 'admin'
-    : (userSession as any)?.user?.email || 'guest_or_applicant';
+  const uploaderIdentifier = adminSession ? 'admin' : 'guest_or_applicant';
   // ─────────────────────────────────────────────────────────────────────
 
   const body = (await request.json()) as HandleUploadBody;

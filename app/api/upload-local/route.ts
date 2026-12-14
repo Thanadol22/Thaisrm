@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { writeFile, mkdir } from 'fs/promises';
 import path from 'path';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
-import { auth } from '@/auth';
 import { getClientIp, checkRateLimit } from '@/lib/security/rateLimiter';
 import { validateFileBuffer, sanitizeFileName } from '@/lib/security/fileValidator';
 
@@ -33,10 +32,7 @@ export async function POST(request: NextRequest) {
 
   // ─── Source Tracking ─────────────────────────────────────────────────
   const adminSession = getAdminSessionFromRequest(request);
-  const userSession = await auth();
-  const uploaderIdentifier = adminSession
-    ? 'admin'
-    : (userSession as any)?.user?.email || 'guest_or_applicant';
+  const uploaderIdentifier = adminSession ? 'admin' : 'guest_or_applicant';
   // ─────────────────────────────────────────────────────────────────────
 
   try {

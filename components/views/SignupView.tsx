@@ -77,7 +77,6 @@ const applicantFingerprint = (app: ApplicantFormData) =>
 interface SignupViewProps {
   onNavigateToLogin: () => void;
   onSubmitSignup?: (memberData: any) => void;
-  onGoogleSignUp?: () => void;
   onClearForm?: () => void;
   initialUserData?: {
     name?: string | null;
@@ -164,7 +163,6 @@ const isPdfFile = (file: File | null | undefined, previewUrl: string | null | un
 export function SignupView({
   onNavigateToLogin,
   onSubmitSignup,
-  onGoogleSignUp,
   onClearForm,
   initialUserData,
   isEmbedded = false,
