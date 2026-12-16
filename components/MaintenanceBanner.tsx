@@ -9,7 +9,7 @@ import { PUBLIC_EDITING_CLOSED } from '@/lib/publicEditing';
 
 // สวิตช์กลางช่วงปิดปรับปรุง: true = ขึ้นป้ายด้านบนหน้า login และปิดฟอร์มลงทะเบียนกับสมัครสมาชิกจากหน้าสาธารณะ
 // (แอดมินยังทำรายการแทนได้จากเมนูแอดมิน)
-export const SYSTEM_MAINTENANCE = true;
+export const SYSTEM_MAINTENANCE = false;
 
 /**
  * ป้ายแจ้งระบบปิดปรับปรุง แสดงที่ด้านบนของฟอร์มในหน้า login

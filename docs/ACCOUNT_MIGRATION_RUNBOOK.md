@@ -78,13 +78,19 @@
    - repo เดิมตั้งเป็น Archive ได้
    - Neon เดิมเก็บไว้อย่างน้อย 1 เดือนเผื่อต้องย้อนกลับ
 
+## ย้าย Blob (ทำแล้ว 16 ธ.ค. 2026 ตามที่ผู้ใช้สั่ง เปลี่ยนจากแผนทาง A)
+- `node scripts/account-migration/migrate-blob.js copy | verify | rewrite` ใช้ `BLOB_READ_WRITE_TOKEN` (store เดิม), `BLOB_READ_WRITE_TOKEN_NEW` และ `NEON_URL_NEW` ใน `.env`
+- คัดลอก 345 ไฟล์ (57.4 MB) ด้วย pathname เดิม แล้วเปลี่ยน host ในฐานใหม่ `4ejwkwchwl3y5mfv` → `m5azd4l3a8dapapx` (296 แถว 8 คอลัมน์) ไม่เหลือลิงก์ host เดิมในฐานใหม่
+- ย้อนกลับได้ด้วยการเปลี่ยน host กลับ store เดิมยังต้องเก็บไว้ เพราะอีเมลและบัตรที่ส่งไปแล้วชี้ไปที่นั่น
+- `scripts/account-migration/blob-inventory.js` ใช้ดูจำนวนไฟล์และคอลัมน์ที่มีลิงก์ Blob (อ่านอย่างเดียว)
+
 ## Sync repo (🤖)
 ระหว่างรอวันย้าย commit และ push ทุกอย่างเข้า repo เดิม (`Thanadol22/Thaisrm`) ตามปกติ วันย้ายจึงคัดลอกโค้ดล่าสุดไป repo ใหม่ด้วยคำสั่งนี้ (ใช้ได้ซ้ำ ทับของเดิมทุกครั้ง)
 
 ```
 cd <scratchpad>
 rm -rf thaisrm-mirror.git
-git clone --mirror https://github.com/Thanadol22/Thaisrm.git thaisrm-mirror.git
+git clone --mirror https://Thanadol22@github.com/Thanadol22/Thaisrm.git thaisrm-mirror.git
 cd thaisrm-mirror.git
 git push --force https://bornivf2024@github.com/bornivf2024/Thaisrm.git 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
 git ls-remote https://github.com/Thanadol22/Thaisrm.git
@@ -95,6 +101,14 @@ git ls-remote https://bornivf2024@github.com/bornivf2024/Thaisrm.git
 - push `main` เข้า repo ใหม่จะทำให้ Vercel ใหม่ deploy Production อัตโนมัติ ซึ่งไม่เป็นไรเพราะยังไม่มีโดเมนจริง
 - ถ้าระบบขอล็อกอิน GitHub ให้ผู้ใช้ล็อกอินบัญชี `bornivf2024` เอง
 - ตรวจว่า hash ของ `main` และ `dev` จากสองคำสั่ง `ls-remote` ตรงกัน
+- **ผู้ใช้เลือกไม่อัปเกรด Vercel (16 ธ.ค. 2026)** Hobby จะบล็อก deploy ถ้าผู้เขียน commit ล่าสุดไม่ใช่ bornivf2024 หลัง sync ทุกครั้งให้ต่อ commit ว่างในนามบัญชีใหม่ แล้ว push เข้า `main` และ `dev` (ยังอยู่ใน `thaisrm-mirror.git`):
+  ```
+  export GIT_AUTHOR_NAME=bornivf2024 GIT_AUTHOR_EMAIL=368857620+bornivf2024@users.noreply.github.com GIT_COMMITTER_NAME=bornivf2024 GIT_COMMITTER_EMAIL=368857620+bornivf2024@users.noreply.github.com
+  C=$(git commit-tree 'main^{tree}' -p main -m "chore(migration): trigger deploy on new Vercel account")
+  git push https://bornivf2024@github.com/bornivf2024/Thaisrm.git $C:refs/heads/main $C:refs/heads/dev
+  ```
+  repo ใหม่จึงนำ repo เดิมอยู่ 1 commit ว่าง เป็นเรื่องปกติ
+- ระยะ 3 หลังเปลี่ยน remote ให้ตั้ง `git config user.name bornivf2024` และ `user.email` เป็นอีเมล noreply ข้างบนเฉพาะ repo นี้ ไม่อย่างนั้น commit ต่อจากนี้จะ deploy ไม่ได้
 
 ## ถ้าต้องย้อนกลับ
 - ถ้าเกิดก่อนระยะ 2 ข้อ 4 ไม่ต้องทำอะไร ระบบจริงยังอยู่ที่เดิม
