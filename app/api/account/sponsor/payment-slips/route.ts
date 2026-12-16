@@ -7,6 +7,7 @@ import { buildSponsorPortalData, type SponsorPortalData } from '@/lib/services/s
 import { getPaymentChannel } from '@/lib/services/settingsService';
 import { getSponsorBillLinks } from '@/lib/services/sponsorReceiptRequestService';
 import { attachSlipToBill, CANCELLED_BILL_MESSAGE, findSponsorBill, notifySlipReceived } from '@/lib/services/sponsorSlipAttachService';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,6 +61,10 @@ export async function GET(req: NextRequest) {
 
 // POST /api/account/sponsor/payment-slips - แนบสลิปให้บิล (แนบได้เฉพาะบิลที่ยังต้องแนบสลิป)
 export async function POST(req: NextRequest) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   const limited = limitRequests(req, 'payment-slip', 10);
   if (limited) return limited;
 

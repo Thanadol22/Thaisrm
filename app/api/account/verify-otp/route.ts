@@ -2,11 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { consumeOtp, OTP_TOO_MANY_ATTEMPTS_MESSAGE } from '@/lib/security/otpCode';
 import { findAccountByEmail, normalizeEmail, setSessionCookie } from '@/lib/security/accountSession';
 import { ACCOUNT_NOT_FOUND_MESSAGE, limitRequests } from '@/lib/services/accountAuthService';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export const dynamic = 'force-dynamic';
 
 // POST /api/account/verify-otp - ยืนยันรหัส แล้วเข้าสู่ระบบทันที (ขอรหัสใหม่ทุกครั้งที่เข้าสู่ระบบ)
 export async function POST(req: NextRequest) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   const limited = limitRequests(req, 'verify', 10);
   if (limited) return limited;
 

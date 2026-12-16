@@ -59,6 +59,7 @@ import { ChangeFormatModal } from '@/components/ChangeFormatModal';
 import { SignupView } from '@/components/views/SignupView';
 import { MembershipClosedBanner, MEMBERSHIP_SIGNUP_CLOSED } from '@/components/MembershipClosedBanner';
 import { MaintenanceClosedNotice, SYSTEM_MAINTENANCE } from '@/components/MaintenanceBanner';
+import { PUBLIC_EDITING_CLOSED } from '@/lib/publicEditing';
 import { SponsorAuthModal, SponsorSessionData } from '@/components/SponsorAuthModal';
 import { PositionSelect } from '@/components/PositionSelect';
 import { MEDICAL_LICENSE_LABEL, requiresScientistLicense } from '@/lib/memberPosition';
@@ -315,7 +316,8 @@ export function LoginView({
   // แอดมินทำรายการแทน หรือฟอร์มเฉพาะ: ไม่แสดงส่วนหัว แท็บสมัครสมาชิก และส่วนท้ายของหน้าแรก
   const hidePublicChrome = isAdminMode || isSpecialForm;
   // ช่วงปิดปรับปรุง: หน้าสาธารณะซ่อนฟอร์มลงทะเบียนงานประชุม แท็บสมัครสมาชิกยังเปิด (แอดมินและฟอร์มเฉพาะยังใช้ได้)
-  const publicFormsClosed = SYSTEM_MAINTENANCE && !hidePublicChrome;
+  // ช่วงปิดการแก้ไขข้อมูลฝั่งผู้ลงทะเบียน ปิดฟอร์มพิเศษด้วย (แอดมินยังทำแทนได้)
+  const publicFormsClosed = (SYSTEM_MAINTENANCE && !hidePublicChrome) || (PUBLIC_EDITING_CLOSED && !isAdminMode);
   const { lang, t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'conference' | 'membership'>(defaultTab);
 
@@ -345,7 +347,7 @@ export function LoginView({
   // แอดมินปิดรับการต่ออายุสมาชิก: ไม่แนะนำให้สมาชิกเดิมต่ออายุ
   // การตั้งค่าระบบจากหน้าตั้งค่าแอดมิน (ข้อมูลสมาคม ข้อความรับใบเสร็จ การปิดรับต่ออายุ)
   const publicSettings = usePublicSettings();
-  const renewalBlocked = publicSettings.block_membership_renewal;
+  const renewalBlocked = publicSettings.block_membership_renewal || PUBLIC_EDITING_CLOSED;
   const [attendees, setAttendees] = useState<ConferenceAttendee[]>([
     {
       id: '1',

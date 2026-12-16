@@ -4,6 +4,7 @@ import { consumeOtp, OTP_TOO_MANY_ATTEMPTS_MESSAGE } from '@/lib/security/otpCod
 import { accountJson, EMAIL_REGEX, getAccountFromRequest, normalizeEmail, unauthorized } from '@/lib/security/accountSession';
 import { limitRequests, sendAccountOtp } from '@/lib/services/accountAuthService';
 import { memberEmailConflict } from '@/lib/validators/accountEmail';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,10 @@ export const dynamic = 'force-dynamic';
  * - action 'confirm': ยืนยันรหัสแล้วบันทึกอีเมลใหม่ เครื่องนี้ใช้ต่อได้ เครื่องอื่นที่เข้าอยู่จะหลุด
  */
 export async function POST(req: NextRequest) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   const limited = limitRequests(req, 'email-change', 5);
   if (limited) return limited;
 

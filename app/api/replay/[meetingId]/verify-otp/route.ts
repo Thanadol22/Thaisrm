@@ -5,6 +5,7 @@ import { replayOtpKey, setReplayCookie } from '@/lib/security/replaySession';
 import { limitRequests } from '@/lib/services/accountAuthService';
 import { findReplayViewer, REPLAY_NOT_ELIGIBLE_MESSAGE } from '@/lib/services/replayVideoService';
 import { decodeMeetingParam } from '@/lib/replayVideos';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,6 +13,10 @@ type Ctx = { params: Promise<{ meetingId: string }> };
 
 // POST /api/replay/[meetingId]/verify-otp - ยืนยันรหัส แล้วเข้าหน้ารับชมของรอบนี้
 export async function POST(req: NextRequest, { params }: Ctx) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   // ต่อ IP เผื่อหลายคนในเครือข่ายเดียวกัน (การเดารหัสต่ออีเมลคุมด้วย MAX_FAILED_ATTEMPTS ใน otpCode.ts)
   const limited = limitRequests(req, 'replay-verify', 40);
   if (limited) return limited;

@@ -3,9 +3,11 @@
 import React from 'react';
 import { UserX } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { PUBLIC_EDITING_CLOSED } from '@/lib/publicEditing';
 
 // เปิด/ปิดการรับสมัครสมาชิกจากหน้าสาธารณะ (แอดมินยังทำรายการแทนได้)
-export const MEMBERSHIP_SIGNUP_CLOSED = false;
+// ช่วงปิดปรับปรุง (PUBLIC_EDITING_CLOSED) ปิดการสมัครและต่ออายุไปด้วย
+export const MEMBERSHIP_SIGNUP_CLOSED = PUBLIC_EDITING_CLOSED;
 
 /**
  * ป้ายแจ้งปิดรับสมัครสมาชิก แสดงแทนฟอร์มสมัครสมาชิก

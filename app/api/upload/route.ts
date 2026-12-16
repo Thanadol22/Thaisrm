@@ -2,6 +2,7 @@ import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { getClientIp, checkRateLimit } from '@/lib/security/rateLimiter';
+import { PUBLIC_EDITING_CLOSED, PUBLIC_EDITING_CLOSED_MESSAGE } from '@/lib/publicEditing';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,6 +70,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         const contentLength = request.headers.get('content-length');
         if (contentLength && parseInt(contentLength, 10) > MAX_FILE_SIZE_BYTES) {
           throw new Error('ขนาดไฟล์เกินกำหนด (สูงสุด 10 MB)');
+        }
+
+        // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนอัปโหลดไฟล์ไม่ได้ (แอดมินยังอัปโหลดได้)
+        if (PUBLIC_EDITING_CLOSED && !adminSession) {
+          throw new Error(PUBLIC_EDITING_CLOSED_MESSAGE);
         }
 
         // อัปโหลดได้เฉพาะโฟลเดอร์ที่ระบบใช้ / โฟลเดอร์ตารางกิจกรรม (แสดงบนหน้าเว็บ) เฉพาะแอดมิน

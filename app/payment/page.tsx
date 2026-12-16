@@ -10,6 +10,8 @@ import {
   markSponsorActivity,
 } from '@/lib/sponsorSessionActivity';
 import { clearMembershipSignupDraft } from '@/lib/membershipSignupDraft';
+import { MaintenanceClosedPage } from '@/components/MaintenanceBanner';
+import { PUBLIC_EDITING_CLOSED } from '@/lib/publicEditing';
 
 function PaymentContent() {
   const router = useRouter();
@@ -145,6 +147,9 @@ function PaymentContent() {
 
 
 export default function PaymentPage() {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนส่งรายการชำระเงินเองไม่ได้
+  if (PUBLIC_EDITING_CLOSED) return <MaintenanceClosedPage />;
+
   return (
     <Suspense
       fallback={

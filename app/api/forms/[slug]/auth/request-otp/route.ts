@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { sendSponsorOtpEmail } from '@/lib/email';
 import { issueOtp } from '@/lib/security/otpCode';
 import { findAllowedSponsorByEmail, getSpecialFormBySlug, isSpecialFormOpen } from '@/lib/services/specialFormService';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,6 +11,10 @@ const NOT_ALLOWED = 'อีเมลนี้ไม่มีสิทธิ์�
 
 /** POST /api/forms/[slug]/auth/request-otp — ส่งรหัสผ่านชั่วคราวให้ตัวแทนบริษัทที่มีสิทธิ์เข้าฟอร์มเฉพาะ */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   try {
     const { slug } = await params;
     const body = await req.json().catch(() => ({}));

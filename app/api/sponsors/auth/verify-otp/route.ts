@@ -4,11 +4,16 @@ import { consumeOtp, OTP_TOO_MANY_ATTEMPTS_MESSAGE } from '@/lib/security/otpCod
 import { ensureActiveSponsorCoupon } from '@/lib/services/sponsorCouponService';
 import { createOtpSessionToken } from '@/lib/security/otpSessionAuth';
 import { SPONSOR_SESSION_MAX_AGE_SECONDS } from '@/lib/security/sponsorAccess';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function POST(req: NextRequest) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   try {
     const body = await req.json();
     const email = (body.email || '').trim().toLowerCase();

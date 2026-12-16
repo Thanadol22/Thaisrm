@@ -3,9 +3,14 @@ import prisma from '@/lib/prisma';
 import { sendSponsorOtpEmail } from '@/lib/email';
 import { ensureActiveSponsorCoupon } from '@/lib/services/sponsorCouponService';
 import { issueOtp } from '@/lib/security/otpCode';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 
 export async function POST(req: NextRequest) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   try {
     const body = await req.json();
     const email = (body.email || '').trim().toLowerCase();

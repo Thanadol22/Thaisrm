@@ -25,12 +25,20 @@ import {
 } from '@/components/resubmit/CorporateResubmitForm';
 import { SharedSlipResubmitSection } from '@/components/resubmit/SharedSlipResubmitSection';
 import { isGroupConferenceTicket, isGroupMembershipTicket } from '@/lib/slipKind';
+import { MaintenanceClosedPage } from '@/components/MaintenanceBanner';
+import { PUBLIC_EDITING_CLOSED } from '@/lib/publicEditing';
 
 interface ResubmitPageProps {
   params: Promise<{ token: string }>;
 }
 
-export default function ResubmitSlipPage({ params }: ResubmitPageProps) {
+// ช่วงปิดปรับปรุง: ผู้ลงทะเบียนแนบสลิปหรือแก้ข้อมูลใหม่ไม่ได้
+export default function ResubmitSlipPage(props: ResubmitPageProps) {
+  if (PUBLIC_EDITING_CLOSED) return <MaintenanceClosedPage />;
+  return <ResubmitSlipContent {...props} />;
+}
+
+function ResubmitSlipContent({ params }: ResubmitPageProps) {
   const { token } = use(params);
   const router = useRouter();
 

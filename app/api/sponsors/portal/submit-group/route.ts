@@ -9,6 +9,7 @@ import { sendAttendeeTicketEmail, sendAttendeeSponsoredRegistrationEmail, sendRe
 import { isActiveMembershipStatus, memberNameMatches } from '@/lib/memberRules';
 import { isCompletePosition, MEDICAL_LICENSE_REQUIRED_MESSAGE, memberPositionOf, missingScientistLicense, registrationPositionOf } from '@/lib/memberPosition';
 import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 // ส่งอีเมล (รวมงานใน after()) ทีละฉบับ — ให้เวลาพอสำหรับกลุ่มใหญ่
 export const maxDuration = 300;
@@ -28,6 +29,10 @@ interface MemberEntry {
 }
 
 async function handlePOST(req: NextRequest) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   let releaseUnused: (() => Promise<void>) | null = null;
   try {
     const body = cleanNameFields(await req.json());

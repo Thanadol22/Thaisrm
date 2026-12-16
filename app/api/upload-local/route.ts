@@ -4,6 +4,7 @@ import path from 'path';
 import { getAdminSessionFromRequest } from '@/lib/security/adminAuth';
 import { getClientIp, checkRateLimit } from '@/lib/security/rateLimiter';
 import { validateFileBuffer, sanitizeFileName } from '@/lib/security/fileValidator';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +15,10 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_FOLDERS = new Set(['slips', 'photos', 'docs', 'uploads', 'avatars', 'documents', 'programs']);
 
 export async function POST(request: NextRequest) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(request);
+  if (closed) return closed;
+
   // ─── Rate Limiting (สูงสุด 30 ไฟล์ / 1 นาที ต่อ IP) ──────────────────────
   const clientIp = getClientIp(request);
   const rateLimitRes = checkRateLimit(`upload:${clientIp}`, {

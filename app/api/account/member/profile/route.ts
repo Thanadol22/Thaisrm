@@ -2,11 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { accountJson, getAccountFromRequest, unauthorized } from '@/lib/security/accountSession';
 import { limitRequests } from '@/lib/services/accountAuthService';
 import { loadMemberProfile, updateMemberProfile } from '@/lib/services/memberProfileService';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export const dynamic = 'force-dynamic';
 
 // PUT /api/account/member/profile - บันทึกข้อมูลส่วนตัวของสมาชิก (เปลี่ยนอีเมลใช้ /api/account/member/email)
 export async function PUT(req: NextRequest) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   const limited = limitRequests(req, 'profile', 10);
   if (limited) return limited;
 

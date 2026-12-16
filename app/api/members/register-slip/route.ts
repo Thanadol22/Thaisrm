@@ -21,8 +21,13 @@ import {
   renewalBlockedCode,
   renewalBlockedMessage,
 } from '@/lib/services/membershipRenewalService';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export async function POST(request: NextRequest) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(request);
+  if (closed) return closed;
+
   try {
     // ธนาคารรับเงินของสมาคมจากหน้าตั้งค่า (ใช้เมื่อหน้าเว็บไม่ได้ส่งชื่อธนาคารมา)
     const systemSettings = await getSystemSettings();

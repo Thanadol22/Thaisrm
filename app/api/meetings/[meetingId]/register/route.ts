@@ -56,6 +56,7 @@ import { receiptRequestError, sanitizeReceiptRequest } from '@/lib/receiptReques
 import { memberNameMatches, memberNoWhere } from '@/lib/memberRules';
 import { withProgramFormats } from '@/lib/services/attendanceFormatService';
 import { fillBlankMemberFieldsFromRegistration } from '@/lib/services/memberRegistrationFillService';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 // ส่งอีเมล (รวมงานใน after()) ทีละฉบับ — ให้เวลาพอสำหรับกลุ่มใหญ่
 export const maxDuration = 300;
@@ -71,6 +72,10 @@ async function handlePOST(
   request: NextRequest,
   { params }: { params: Promise<{ meetingId: string }> }
 ) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(request);
+  if (closed) return closed;
+
   try {
     // ธนาคารรับเงินของสมาคมจากหน้าตั้งค่า (ใช้เมื่อหน้าเว็บไม่ได้ส่งชื่อธนาคารมา)
     const defaultBankName = (await getSystemSettings()).bank_name;

@@ -9,11 +9,16 @@ import {
   isSpecialFormOpen,
   resolveSpecialFormItems,
 } from '@/lib/services/specialFormService';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export const dynamic = 'force-dynamic';
 
 /** POST /api/forms/[slug]/auth/verify-otp — ยืนยันรหัสผ่านชั่วคราว แล้วส่งข้อมูลฟอร์มและงานประชุมในราคาของฟอร์ม */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   try {
     const { slug } = await params;
     const body = await req.json().catch(() => ({}));

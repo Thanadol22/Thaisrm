@@ -11,6 +11,7 @@ import { isUploadedSlipUrl } from '@/lib/services/boothSlipService';
 import { memberNoWhere } from '@/lib/memberRules';
 import { collectOtherActiveRegistrants } from '@/lib/services/registrationAddOnService';
 import { mergeGroupResubmit, publicApplicant, ResubmitScopeError, resubmitTouchesAttendance, storedBillKind } from '@/lib/services/resubmitGuard';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 // GET: Retrieve slip & rejection details by token with full registration details
 export async function GET(request: NextRequest) {
@@ -462,6 +463,10 @@ export async function GET(request: NextRequest) {
 
 // POST: Resubmit edited details and/or new slip
 export async function POST(request: NextRequest) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(request);
+  if (closed) return closed;
+
   try {
     const body: any = cleanNameFields(await request.json());
     const {

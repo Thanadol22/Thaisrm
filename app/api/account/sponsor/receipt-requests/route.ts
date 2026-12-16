@@ -4,6 +4,7 @@ import { accountJson, getAccountFromRequest, unauthorized } from '@/lib/security
 import { limitRequests } from '@/lib/services/accountAuthService';
 import { sanitizePayer } from '@/lib/receiptRequest';
 import { createSponsorReceiptRequest, getRequestableItems, serializeSponsorReceiptRequest } from '@/lib/services/sponsorReceiptRequestService';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +43,10 @@ export async function GET(req: NextRequest) {
 
 // POST /api/account/sponsor/receipt-requests - ส่งคำขอใบเสร็จ { keys, payerName, branchName, payerAddress, payerTaxId, payerPhone, note }
 export async function POST(req: NextRequest) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   const limited = limitRequests(req, 'receipt-request', 5);
   if (limited) return limited;
 

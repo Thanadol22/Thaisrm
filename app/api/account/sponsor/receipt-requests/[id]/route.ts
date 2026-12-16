@@ -2,11 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { accountJson, getAccountFromRequest, unauthorized } from '@/lib/security/accountSession';
 import { serializeSponsorReceiptRequest } from '@/lib/services/sponsorReceiptRequestService';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export const dynamic = 'force-dynamic';
 
 // DELETE /api/account/sponsor/receipt-requests/[id] - บริษัทยกเลิกคำขอที่ยังรอดำเนินการ (เก็บประวัติไว้เป็นสถานะยกเลิก)
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   try {
     const account = await getAccountFromRequest(req, 'sponsor');
     if (!account) return unauthorized();

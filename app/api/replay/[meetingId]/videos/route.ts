@@ -4,6 +4,7 @@ import { clearReplayCookie, getReplayEmail, REPLAY_SESSION_EXPIRED_MESSAGE } fro
 import { findReplayViewer, listReplayVideos } from '@/lib/services/replayVideoService';
 import { decodeMeetingParam, replayProgramsOf } from '@/lib/replayVideos';
 import { limitRequests } from '@/lib/services/accountAuthService';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +12,10 @@ type Ctx = { params: Promise<{ meetingId: string }> };
 
 // GET /api/replay/[meetingId]/videos - วิดีโอที่เปิดแสดงของรอบนี้ (ต้องเข้าสู่ระบบและยังมีสิทธิ์รับชม)
 export async function GET(req: NextRequest, { params }: Ctx) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   const limited = limitRequests(req, 'replay-videos', 120);
   if (limited) return limited;
 

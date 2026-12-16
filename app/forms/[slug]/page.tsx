@@ -8,6 +8,8 @@ import { TsrmLogo } from '@/components/TsrmLogo';
 import type { SponsorSessionData } from '@/components/SponsorAuthModal';
 import { statusLabelTh } from '@/lib/statusLabels';
 import { clearSponsorActivity, isSponsorActivityFresh, markSponsorActivity } from '@/lib/sponsorSessionActivity';
+import { MaintenanceClosedPage } from '@/components/MaintenanceBanner';
+import { PUBLIC_EDITING_CLOSED } from '@/lib/publicEditing';
 
 interface FormInfo {
   title: string;
@@ -59,7 +61,13 @@ function readSession(slug: string): { session: StoredSession | null; expired: bo
 const SESSION_EXPIRED_NOTICE =
   'เซสชันของบริษัทหมดอายุเนื่องจากไม่มีการใช้งานเกิน 5 นาที กรุณายืนยันตัวตนด้วยรหัสผ่านชั่วคราวอีกครั้ง ข้อมูลผู้ลงทะเบียนที่กรอกไว้ยังอยู่';
 
+// ช่วงปิดปรับปรุง: ปิดฟอร์มพิเศษสำหรับตัวแทนบริษัท
 export default function SpecialFormPage() {
+  if (PUBLIC_EDITING_CLOSED) return <MaintenanceClosedPage />;
+  return <SpecialFormContent />;
+}
+
+function SpecialFormContent() {
   const params = useParams<{ slug: string }>();
   const slug = String(params?.slug || '');
 

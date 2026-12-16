@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { findAccountByEmail, normalizeEmail } from '@/lib/security/accountSession';
 import { ACCOUNT_NOT_FOUND_MESSAGE, limitRequests, maskEmail, sendAccountOtp } from '@/lib/services/accountAuthService';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export const dynamic = 'force-dynamic';
 
 // POST /api/account/request-otp - ขอรหัสเข้าสู่ระบบ (ขอใหม่ทุกครั้งที่เข้าสู่ระบบ หรือส่งซ้ำ)
 export async function POST(req: NextRequest) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   const limited = limitRequests(req, 'otp', 5);
   if (limited) return limited;
 

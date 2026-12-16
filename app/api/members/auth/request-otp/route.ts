@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { sendMemberOtpEmail } from '@/lib/email';
 import { getClientIp, checkRateLimitAsync } from '@/lib/security/rateLimiter';
 import { issueOtp } from '@/lib/security/otpCode';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -13,6 +14,10 @@ export const revalidate = 0;
  * Body: { member_no, email }
  */
 export async function POST(req: NextRequest) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   try {
     const ip = getClientIp(req);
 

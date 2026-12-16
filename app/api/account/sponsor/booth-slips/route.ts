@@ -4,6 +4,7 @@ import { accountJson, getAccountFromRequest, unauthorized } from '@/lib/security
 import { limitRequests } from '@/lib/services/accountAuthService';
 import { getPaymentChannel } from '@/lib/services/settingsService';
 import { currentBoothMeeting, isUploadedSlipUrl, serializeBoothSlip } from '@/lib/services/boothSlipService';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +30,10 @@ export async function GET(req: NextRequest) {
 
 // POST /api/account/sponsor/booth-slips - ส่งสลิปค่าบูธ (ฟอร์มมีแค่ไฟล์สลิป)
 export async function POST(req: NextRequest) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   const limited = limitRequests(req, 'booth-slip', 5);
   if (limited) return limited;
 

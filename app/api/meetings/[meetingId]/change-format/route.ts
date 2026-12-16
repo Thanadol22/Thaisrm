@@ -12,6 +12,7 @@ import { findPersonRegistrations, personFormatOf } from '@/lib/services/formatCh
 import { isActiveMemberNo, ONLINE_MEMBERS_ONLY_MESSAGE } from '@/lib/services/onlineEligibilityService';
 import { changeFormatFee } from '@/lib/registrationRules';
 import { memberNoWhere } from '@/lib/memberRules';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -378,6 +379,10 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ meetingId: string }> }
 ) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   try {
     const { meetingId } = await params;
     const body = await req.json();

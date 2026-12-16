@@ -7,6 +7,7 @@ import { sendAccountOtpEmail } from '@/lib/email';
 import { limitRequests, maskEmail } from '@/lib/services/accountAuthService';
 import { findReplayViewer, REPLAY_NOT_ELIGIBLE_MESSAGE } from '@/lib/services/replayVideoService';
 import { decodeMeetingParam } from '@/lib/replayVideos';
+import { rejectWhilePublicEditingClosed } from '@/lib/security/publicEditingGuard';
 
 /** ขอรหัสใหม่ของอีเมลเดียวกันได้หลังจากนี้ (กันการยิงขอรหัสวนจนอีเมลผู้ใช้เต็มและโควตาส่งอีเมลหมด) */
 const RESEND_SECONDS = 60;
@@ -20,6 +21,10 @@ type Ctx = { params: Promise<{ meetingId: string }> };
 // POST /api/replay/[meetingId]/request-otp - ขอรหัสเข้าชมวิดีโอย้อนหลัง
 // (เฉพาะสมาชิกสถานะปกติที่ลงการประชุมหลักของรอบนี้ ไม่ดูการชำระเงิน — กฎอยู่ที่ isReplayEligible)
 export async function POST(req: NextRequest, { params }: Ctx) {
+  // ช่วงปิดปรับปรุง: ผู้ลงทะเบียนบันทึก/แก้ไขข้อมูลเองไม่ได้ (แอดมินผ่านได้)
+  const closed = rejectWhilePublicEditingClosed(req);
+  if (closed) return closed;
+
   // ต่อ IP เผื่อแพทย์หลายคนใช้เครือข่ายโรงพยาบาลเดียวกัน (ต่ออีเมลคุมด้วย RESEND_SECONDS)
   const limited = limitRequests(req, 'replay-otp', 30);
   if (limited) return limited;
